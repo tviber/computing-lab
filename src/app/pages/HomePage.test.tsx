@@ -32,7 +32,7 @@ describe("HomePage lab visibility", () => {
   });
 
   it.each([true, false])(
-    "uses only the visible catalog for counts, cards, and resume shortcut (calculator open: %s)",
+    "uses only the visible catalog for cards and the resume shortcut (calculator open: %s)",
     async (open) => {
       vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
         const path = String(input);
@@ -51,9 +51,13 @@ describe("HomePage lab visibility", () => {
         );
       });
       await renderAppAt("/", { auth: studentAuth });
-      expect(
-        await screen.findByText(open ? "1 项实验 · 1 个主题" : "0 项实验 · 0 个主题"),
-      ).toBeVisible();
+      expect(screen.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
+      expect(screen.queryByText(/\d+ 项实验/)).toBeNull();
+      if (open) {
+        await screen.findByRole("heading", { name: "实现ALU" });
+      } else {
+        await screen.findByText(/当前没有开放的实验/);
+      }
       expect(screen.queryAllByRole("article")).toHaveLength(open ? 1 : 0);
       expect(screen.queryByRole("radiogroup", { name: "按主题筛选" })).toBeNull();
       if (open) {
@@ -135,8 +139,8 @@ describe("HomePage lab visibility", () => {
   it("switches featured specimen plates on the anonymous landing page", async () => {
     await renderAppAt("/", { auth: anonymousAuth });
 
-    expect(screen.getByRole("heading", { name: "计算实验室" })).toBeVisible();
-    expect(within(screen.getByRole("figure")).getByText("空间采样")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
+    expect(within(screen.getByRole("figure")).getByText("实现ALU")).toBeVisible();
 
     fireEvent.click(screen.getByRole("radio", { name: "实现ALU" }));
     flush();

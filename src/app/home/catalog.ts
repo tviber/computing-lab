@@ -7,6 +7,15 @@ import {
   type LabMetadataEntry,
 } from "../../shared/lab/labMetadata";
 
+export const HOME_HERO_TITLE = "计算机怎么处理信息？";
+
+export const HOME_FEATURED_LABS = [
+  "calculator",
+  "image-sampling",
+  "lunch-shift",
+  "logistic-regression",
+] as const satisfies readonly [LabId, ...LabId[]];
+
 export const HOME_CATEGORY_ORDER: readonly LabCategory[] = [
   "computer-architecture",
   "data-encoding",

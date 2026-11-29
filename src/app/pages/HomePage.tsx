@@ -9,7 +9,7 @@ import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { AppLink } from "../../shared/ui/AppLink";
 import { formatDateTime } from "../../shared/ui/formatDateTime";
 import { Icon } from "../../shared/ui/Icon";
-import { HOME_LABS, presentHomeCategories } from "../home/catalog";
+import { HOME_FEATURED_LABS, HOME_HERO_TITLE, HOME_LABS } from "../home/catalog";
 import { HomeHero } from "../home/HomeHero";
 import { HomeLabCatalog } from "../home/HomeLabCatalog";
 import "./home.css";
@@ -24,13 +24,6 @@ type StudentTask = {
   finalScore: number | null;
   finalTotal: number | null;
 };
-
-const SHOWCASE_LABS = [
-  "image-sampling",
-  "calculator",
-  "lunch-shift",
-  "logistic-regression",
-] as const satisfies readonly LabId[];
 
 const TASK_STATUS: Record<StudentTask["status"], string> = {
   not_started: "未开始",
@@ -147,9 +140,9 @@ function AnonymousLanding() {
       <main class="page-content">
         <HomeHero
           eyebrow="校内信息技术实验"
-          labs={SHOWCASE_LABS}
-          lede="搭一段逻辑电路、拆开一张位图文件头、训练一个垃圾短信分类器——在浏览器里亲手观察计算机如何处理眼前的信息。"
-          title="计算实验室"
+          labs={HOME_FEATURED_LABS}
+          lede="先搭一段逻辑电路，再拆开一张位图文件头，最后训练一个垃圾短信分类器。每一步都在浏览器里完成，结果当场可见。"
+          title={HOME_HERO_TITLE}
         >
           <AppLink class="button button-primary" href="/login">
             登录 <Icon name="arrow-right" size={14} />
@@ -192,7 +185,6 @@ function ClassroomHome() {
   };
 
   const visibleLabs = createMemo(() => (catalog() ? HOME_LABS.filter(cardVisible) : []));
-  const presentCategories = createMemo(() => presentHomeCategories(visibleLabs()));
 
   const recentClassId = createMemo(() => {
     const visit = recentVisit();
@@ -299,21 +291,12 @@ function ClassroomHome() {
   return (
     <AppPageLayout class="home-page" topbarProps={{ showHomeLink: false }}>
       <main class="page-content">
-        <div class="home-header">
-          <div class="home-header-main">
-            <Show when={auth.primaryMembership}>
-              {(membership) => <p class="home-context">{membership().className}</p>}
-            </Show>
-            <div class="home-title-row">
-              <h1 id="current-title">实验课程</h1>
-              <Show when={catalog()}>
-                <span class="home-count">
-                  {visibleLabs().length} 项实验 · {presentCategories().length} 个主题
-                </span>
-              </Show>
-            </div>
-          </div>
-
+        <HomeHero
+          eyebrow="校内信息技术实验"
+          labs={HOME_FEATURED_LABS}
+          lede="选一个实验开始，进度会自动保存。未完成的实验可以从上次的关卡继续。"
+          title={HOME_HERO_TITLE}
+        >
           <Show when={resumeLab()}>
             {(lab) => (
               <AppLink
@@ -340,10 +323,13 @@ function ClassroomHome() {
               </AppLink>
             )}
           </Show>
-        </div>
+        </HomeHero>
 
         <div class="home-content-grid">
           <section aria-labelledby="current-title" class="current-lab-section" id="lab-catalog">
+            <h2 class="sr-only" id="current-title">
+              实验目录
+            </h2>
             <HomeLabCatalog
               emptyMessage="当前没有开放的实验，等管理员开放后再来。"
               hrefFor={(lab) => (classId() ? labHref(lab.id) : null)}

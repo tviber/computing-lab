@@ -137,7 +137,7 @@ describe("application router integration", () => {
     history.back();
     flush();
     await waitFor(() => expect(router.location.pathname).toBe("/"));
-    expect(screen.getByRole("heading", { name: "实验课程" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeInTheDocument();
 
     history.forward();
     flush();
@@ -213,7 +213,7 @@ describe("application router integration", () => {
   it("shows anonymous visitors a landing page with a sign-in entry", async () => {
     await renderAppAt("/", { auth: anonymousAuthState });
 
-    expect(screen.getByRole("heading", { name: "计算实验室" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^登录/ })).toHaveAttribute("href", "/login");
   });
 });

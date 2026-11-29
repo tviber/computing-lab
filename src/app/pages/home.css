@@ -78,6 +78,11 @@
   margin-top: var(--space-6);
 }
 
+.home-hero-actions:empty {
+  display: none;
+  margin-top: 0;
+}
+
 .home-hero-showcase {
   display: grid;
   gap: var(--space-3);
@@ -337,53 +342,6 @@
 
 .plate-accent-fill {
   fill: color-mix(in srgb, var(--plate-accent) 12%, var(--surface));
-}
-
-/* Signed-in Classroom Workbench Header */
-.home-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.home-header-main {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.home-context {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.home-title-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.home-title-row h1 {
-  color: var(--primary);
-  font-size: 26px;
-  font-weight: 740;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.home-count {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 .home-resume-card {
@@ -879,11 +837,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .home-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .home-resume-card {
     width: 100%;
   }
@@ -906,10 +859,6 @@
   .lab-catalog-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
-  }
-
-  .home-title-row h1 {
-    font-size: 23px;
   }
 }
 

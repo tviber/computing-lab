@@ -34,6 +34,8 @@ test("built showcase includes no classroom chunks or API requests; every lab ope
     );
   }
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "开始实现 ALU" })).toHaveCount(0);
   const filter = page.getByRole("radiogroup", { name: "按主题筛选" });
   const cards = page.locator(".lab-card-grid .lab-card");
   await expect(filter.getByRole("radio")).toHaveCount(5);
