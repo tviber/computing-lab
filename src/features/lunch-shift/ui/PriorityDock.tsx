@@ -12,8 +12,8 @@ import "./automationDock.css";
 export const QUEUE_STARTER = `def priority(urgent, wait, cook):
     # 返回一个分数：分数越高越先做；同分就按先来后到
     # urgent：是不是加急单（True / False）
-    # wait：已经等了几拍（0～30）
-    # cook：练习里只分短菜 1、长菜 3
+    # wait：等待进度 0～30（0 是刚到，30 是快超时）
+    # cook：只分短菜 1、长菜 3（不是秒数）
     score = 0
     if urgent:
         score = 0      # 加急单该给多少分？
@@ -118,7 +118,7 @@ export function PriorityDock(props: {
             <td>
               <code>wait</code>
             </td>
-            <td>已经等了几拍（1 拍 = 0.1 秒；0～30）</td>
+            <td>等待进度 0～30：0 是刚到，30 是快超时</td>
           </tr>
           <tr>
             <td>
@@ -132,7 +132,7 @@ export function PriorityDock(props: {
         <strong>返回一个分数：</strong>分数越高越先做；同分就按先来后到。
       </p>
       <p class="lunch-dock-copy lunch-dock-example">
-        举个例子：普通单等了 14 拍，只剩 4 拍；加急单刚到，还有 9 拍。先做普通单。
+        举个例子：普通单的等待进度已经到 14，加急单刚到 1。先做普通单。
       </p>
 
       <p class="eyebrow">你的 priority 函数</p>
@@ -163,7 +163,7 @@ export function PriorityDock(props: {
           onClick={() => props.onSubmit()}
           type="button"
         >
-          {props.submitting ? "正在检查…" : "保存并检查"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
         <span class="lunch-dock-note">12 个排队小场景，选对 {QUEUE_PASS} 个就过关。</span>
       </div>

@@ -160,6 +160,80 @@
   border-style: dashed;
 }
 
+.lunch-answer-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+}
+
+.lunch-answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lunch-answer-head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.lunch-answer-head strong {
+  color: var(--primary);
+  font-size: 13px;
+}
+
+.lunch-answer-head span,
+.lunch-answer-card > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.lunch-answer-card code {
+  padding: 0 4px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: var(--radius-mini);
+  font-size: 11px;
+}
+
+.lunch-answer-card details {
+  border-top: 1px solid var(--border);
+  padding-top: 7px;
+}
+
+.lunch-answer-card summary {
+  color: var(--accent-ink);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.lunch-answer-card details p {
+  margin: 8px 0 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.lunch-answer-card pre {
+  margin: 0;
+  padding: 9px;
+  overflow-x: auto;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-mini);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
 .lunch-dock-actions {
   display: flex;
   flex-wrap: wrap;

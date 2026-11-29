@@ -16,7 +16,6 @@ import {
   createRushState,
   createRushStateFromOrders,
   RUSH_TICK_MS,
-  rushActionableTickets,
   rushPhase,
   rushReport,
   type RushAction,
@@ -151,8 +150,11 @@ export function RushGame(props: {
   ready?: boolean;
   waitingNote?: string;
   passed?: boolean;
+  submitting?: boolean;
   onRequestRules?: () => void;
   onRunComplete?: (actions: ManualShiftAction[], report: RushReport, state: RushState) => void;
+  onSubmit?: () => void;
+  onNextStage?: () => void;
 }) {
   const copy = () => STAGE_COPY[props.stage];
   const [state, setState] = createSignal(
@@ -179,20 +181,7 @@ export function RushGame(props: {
   const served = () =>
     state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length;
   const lost = () => state().tickets.filter((ticket) => ticket.status === "lost").length;
-  const active = createMemo(() =>
-    state().tickets.filter(
-      (ticket) => ticket.arrival <= state().tick && !["served", "lost"].includes(ticket.status),
-    ),
-  );
-  const freeStations = () =>
-    [0, 1].filter(
-      (station) =>
-        !active().some((ticket) => ticket.status === "cooking" && ticket.station === station),
-    );
   const phase = () => rushPhase(state().tick, state().duration);
-  const visibleControls = createMemo(() =>
-    rushActionableTickets(state()).map((ticket) => ticket.id),
-  );
   const ready = () => props.ready ?? true;
   const automatic = () => props.stage === 4 || props.stage === 5;
   const automation = (): RushStageAutomation =>
@@ -412,50 +401,6 @@ export function RushGame(props: {
     setSelected(id);
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!started() || ended() || event.repeat || event.altKey || event.ctrlKey || event.metaKey)
-      return;
-    const target = event.target;
-    if (
-      target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"))
-    )
-      return;
-    const key = event.key.toLowerCase();
-    if (key === "p" || key === "escape") {
-      event.preventDefault();
-      setPlaying((value) => !value);
-      return;
-    }
-    if (!playing() || automatic()) return;
-    if (key === " ") {
-      if (target instanceof HTMLElement && target.closest("button")) return;
-      event.preventDefault();
-    }
-    if (key >= "1" && key <= "6") {
-      const ticketId = visibleControls()[Number(key) - 1];
-      const ticket = state().tickets.find((item) => item.id === ticketId);
-      if (!ticket) return;
-      if (ticket.status === "queued" || ticket.status === "ready") setSelected(ticket.id);
-      return;
-    }
-    const ticket = state().tickets.find((item) => item.id === selected());
-    if (!ticket) return;
-    if ((key === "q" || key === "w") && ticket.status === "queued") {
-      const station = key === "q" ? 0 : 1;
-      if (freeStations().includes(station))
-        act({ type: "cook", id: ticket.id, station: station as 0 | 1 });
-    } else if (key === " " && ticket.status === "ready") {
-      act({ type: "serve", id: ticket.id });
-    }
-  };
-
-  onSettled(() => {
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
-
   createEffect(
     () => [guideArmed(), firstTicket()?.status] as const,
     ([armed, status]) => {
@@ -637,14 +582,6 @@ export function RushGame(props: {
         >
           {sound.muted() ? "开启音效" : "静音"}
         </Button>
-        <span class="rush-key-guide">
-          <Show when={!automatic()}>
-            <kbd>P</kbd> 暂停 <kbd>1–6</kbd> 选票 <kbd>Q/W</kbd> 派灶 <kbd>空格</kbd> 送餐
-          </Show>
-          <Show when={automatic()}>
-            <kbd>P</kbd> 暂停 · 整店自动运行，不用手动点票
-          </Show>
-        </span>
       </div>
       <p class="rush-announcer" aria-live="polite">
         {!ready() && !started()
@@ -686,6 +623,30 @@ export function RushGame(props: {
             {state().tickets.filter((ticket) => ["served", "lost"].includes(ticket.status)).length}{" "}
             / {state().tickets.length}
           </span>
+          <Show when={props.onSubmit}>
+            <div class="rush-settlement-actions">
+              <Button
+                class="button button-primary"
+                disabled={props.submitting}
+                onClick={() => props.onSubmit?.()}
+                type="button"
+              >
+                {props.submitting ? "正在提交…" : props.stage === 1 ? "提交本关" : "提交判题"}
+              </Button>
+              <Show when={props.passed && props.onNextStage}>
+                <Button
+                  class="button button-secondary"
+                  onClick={() => props.onNextStage?.()}
+                  type="button"
+                >
+                  下一关
+                </Button>
+              </Show>
+              <Show when={props.passed}>
+                <span class="rush-settlement-next">本关已通过</span>
+              </Show>
+            </div>
+          </Show>
         </div>
       </Show>
       <p class="rush-footnote">

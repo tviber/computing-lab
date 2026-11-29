@@ -66,11 +66,6 @@
   min-height: 34px;
 }
 
-.rush-game .rush-key-guide {
-  margin-left: auto;
-  font-size: 10px;
-}
-
 .rush-speed {
   display: inline-flex;
   gap: 3px;
@@ -107,7 +102,7 @@
 
 .rush-game .rush-settlement {
   flex: 0 1 auto;
-  max-height: 148px;
+  max-height: 190px;
   margin: 4px 12px 6px;
   padding: 8px 10px;
   overflow-y: auto;
@@ -121,6 +116,24 @@
 .rush-game .rush-settlement p {
   font-size: 10px;
   line-height: 1.35;
+}
+
+.rush-game .rush-settlement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rush-game .rush-settlement-actions .button {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.rush-game .rush-settlement-next {
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .rush-game .rush-footnote {
@@ -180,10 +193,6 @@
   .rush-game .rush-controls {
     gap: 5px;
     padding: 6px 8px 0;
-  }
-
-  .rush-game .rush-key-guide {
-    display: none;
   }
 
   .rush-game .rush-announcer {

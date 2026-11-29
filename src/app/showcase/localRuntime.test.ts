@@ -16,7 +16,6 @@ import { DINNER_SCENARIO } from "../../features/lunch-shift/domain/dinnerScenari
 import {
   advanceRush,
   createRushState,
-  RUSH_DURATION,
   type RushAction,
 } from "../../features/lunch-shift/domain/rushGame";
 import type { TimedRushAction } from "../../features/lunch-shift/domain/rushRun";
@@ -44,7 +43,7 @@ function manualRunActions(): ManualShiftAction[] {
     state = next;
   };
 
-  while (state.tick < RUSH_DURATION) {
+  while (state.tick < state.duration) {
     for (const station of [0, 1] as const) {
       const busy = state.tickets.some(
         (item) => item.status === "cooking" && item.station === station,

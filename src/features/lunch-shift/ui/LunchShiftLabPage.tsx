@@ -294,12 +294,29 @@ export function LunchShiftLabPage() {
               <section aria-label="餐馆舞台" class="lunch-stage-shell">
                 <RushGame
                   automation={stageAutomation()}
+                  onNextStage={
+                    stageIndex() < 5
+                      ? () => dispatch({ type: "select-stage", stageIndex: stageIndex() + 1 })
+                      : undefined
+                  }
                   onRunComplete={onRunComplete}
                   onRequestRules={focusRules}
+                  onSubmit={
+                    stageIndex() === 1
+                      ? () => void submitJudge(1, manualDraft())
+                      : stageIndex() === 2
+                        ? () => void submitJudge(2, intakeDraft())
+                        : stageIndex() === 3
+                          ? () => void submitJudge(3, queueDraft())
+                          : stageIndex() === 4
+                            ? () => void submitJudge(4, finalDraft())
+                            : undefined
+                  }
                   passed={passedStages().includes(stageIndex())}
                   ready={stageReady()}
                   seeds={stageSeeds()}
                   stage={stageIndex()}
+                  submitting={submitting()}
                   waitingNote={waitingNote()}
                 />
               </section>
@@ -372,7 +389,7 @@ export function LunchShiftLabPage() {
                             onClick={() => void submitJudge(1, manualDraft())}
                             type="button"
                           >
-                            {submitting() ? "正在记录…" : "提交这一轮午市"}
+                            {submitting() ? "正在提交…" : "提交本关"}
                           </Button>
                           <span class="lunch-dock-note">过关：跑完整轮，准时送到至少 6 单。</span>
                         </div>
@@ -395,8 +412,16 @@ export function LunchShiftLabPage() {
                           )}
                         </Show>
                         <Show when={outcomeForStage(1)?.testSummary.kind === "manual"}>
-                          <p class="lunch-feedback success">
-                            这一轮已记录。下一关给 B 灶写规则，让它先照顾加急单和快菜。
+                          <p
+                            class={
+                              outcomeForStage(1)?.passed
+                                ? "lunch-feedback success"
+                                : "lunch-feedback"
+                            }
+                          >
+                            {outcomeForStage(1)?.passed
+                              ? "这一轮已记录。下一关给 B 灶写规则，让它先照顾加急单和快菜。"
+                              : "这一轮还没过关：准时送到至少 6 单。再开一轮试试。"}
                           </p>
                         </Show>
                       </section>

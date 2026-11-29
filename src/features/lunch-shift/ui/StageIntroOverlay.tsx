@@ -185,9 +185,11 @@ export function StageIntroOverlay(props: {
           </Show>
         </div>
         <p class="rush-intro-footnote">
-          {props.stage === 2
-            ? "先看看问题，再去右边写你的规则。"
-            : "随时点舞台左下角的【规则卡】重新打开。"}
+          {props.stage === 4
+            ? "不会写也没关系：右边有“一种能过关的答案”，可以直接填入。"
+            : props.stage === 2
+              ? "先看看问题，再去右边写你的规则。"
+              : "随时点舞台左下角的【规则卡】重新打开。"}
         </p>
       </div>
     </div>

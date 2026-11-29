@@ -1,9 +1,9 @@
 import { Button } from "@ui-sdk/solid/button";
 import { createSignal, Show } from "solid-js";
-import { checkPriorityTable } from "../domain/priority.ts";
+import { checkPriorityTable, PRIORITY_REFERENCE_CODE } from "../domain/priority.ts";
 import type { FullAutoDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
-import { checkStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
+import { checkStoveTable, STOVE_REFERENCE_CODE, STOVE_STARTER_CODE } from "../domain/stove.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { QUEUE_STARTER } from "./PriorityDock.tsx";
 import { runPriorityTable, runStoveTable } from "./pyodideRunner.ts";
@@ -48,6 +48,15 @@ export function FullAutoDock(props: {
       setRunning(false);
     }
   };
+  const fillReference = () => {
+    setError(null);
+    props.onChange({
+      assignCode: STOVE_REFERENCE_CODE,
+      assignment: null,
+      queueCode: PRIORITY_REFERENCE_CODE,
+      priority: null,
+    });
+  };
   return (
     <section class="lunch-dock" aria-label="整店自动规则">
       <header class="lunch-dock-head">
@@ -63,7 +72,32 @@ export function FullAutoDock(props: {
         <code>assign_stove</code> 决定去哪口灶，<code>priority</code> 决定谁先做。返回 wait
         的单先留在队里，把灶让给更急的单；跑堂会自动送餐。你只管开店、暂停和看结果。
       </p>
+      <section class="lunch-answer-card" aria-label="一种过关答案">
+        <div class="lunch-answer-head">
+          <div>
+            <strong>不会写？先看一种能过关的答案</strong>
+            <span>填入后点“运行这两条规则”，再提交。</span>
+          </div>
+          <Button class="button button-secondary" onClick={fillReference} type="button">
+            填入这版答案
+          </Button>
+        </div>
+        <p>
+          分灶：加急和 3 秒快菜优先走 B；普通牛肉面和鸡腿饭只走 A，A 忙就先
+          <code>wait</code>。排单：加急加 1 分，等待进度过 10 格再加 1 分。
+        </p>
+        <details>
+          <summary>展开两段完整代码</summary>
+          <p>分灶规则</p>
+          <pre>{STOVE_REFERENCE_CODE}</pre>
+          <p>排单规则</p>
+          <pre>{PRIORITY_REFERENCE_CODE}</pre>
+        </details>
+      </section>
       <p class="eyebrow">1. 分灶规则：每张单去哪口灶</p>
+      <p class="lunch-dock-note">
+        这里的 <code>cook</code> 是秒数：蛋炒饭 3、鸡腿饭 5、牛肉面 8。
+      </p>
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
@@ -71,6 +105,10 @@ export function FullAutoDock(props: {
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
       <p class="eyebrow">2. 排单规则：谁先下锅</p>
+      <p class="lunch-dock-note">
+        这里的 <code>cook</code> 只分短菜 1 / 长菜 3，不是秒数；<code>wait</code> 是 0–30
+        的等待进度，0 是刚到，30 是快超时。可以只用 <code>urgent</code> 和 <code>wait</code>。
+      </p>
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
@@ -92,7 +130,7 @@ export function FullAutoDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "正在检查…" : "保存并检查"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
       </div>
       <Show when={error()}>

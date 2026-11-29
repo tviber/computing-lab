@@ -9,6 +9,7 @@ import {
   RUSH_DURATION,
   rushActionableTickets,
   rushPatience,
+  rushPriorityValue,
   rushReport,
   type RushState,
 } from "./rushGame.ts";
@@ -16,6 +17,8 @@ import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
 import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario.ts";
 import { referenceStoveTable } from "./stove.ts";
 import { compensateLateOrdersFromRush } from "./compensate.ts";
+import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority.ts";
+import { DINNER_SCENARIO } from "./dinnerScenario.ts";
 
 function until(state: RushState, tick: number): RushState {
   while (state.tick < tick) state = advanceRush(state, { type: "step" });
@@ -36,17 +39,17 @@ describe("manual scheduling shift", () => {
     state = until(state, 90);
     expect(state.tickets[1].status).toBe("queued");
   });
-  it("has 13 orders, a gentle three-order opening, and exact 3/5/8-second cook times", () => {
+  it("runs 8 orders in 40 seconds with a three-order opening and exact 3/5/8-second cooks", () => {
     const state = createRushState();
-    expect(state.tickets).toHaveLength(13);
+    expect(state.tickets).toHaveLength(8);
     expect(state.duration).toBe(MANUAL_RUSH_DURATION);
     expect(createRushStateFromOrders([]).duration).toBe(RUSH_DURATION);
-    expect(state.tickets.filter((ticket) => ticket.arrival < 250)).toHaveLength(3);
+    expect(state.tickets.filter((ticket) => ticket.arrival < 200)).toHaveLength(3);
     expect(new Set(state.tickets.map((ticket) => ticket.cook))).toEqual(new Set([30, 50, 80]));
     expect(state.tickets.filter((ticket) => ticket.urgent)).toHaveLength(2);
-    expect(state.tickets.filter((ticket) => ticket.trueDish === "牛肉面")).toHaveLength(4);
-    expect(state.tickets[6]).toMatchObject({ arrival: 350, urgent: true, cook: 30 });
-    expect(state.tickets[11]).toMatchObject({ arrival: 610, urgent: true, cook: 30 });
+    expect(state.tickets.filter((ticket) => ticket.trueDish === "牛肉面")).toHaveLength(2);
+    expect(state.tickets[5]).toMatchObject({ arrival: 225, urgent: true, cook: 30 });
+    expect(state.tickets[7]).toMatchObject({ arrival: 345, urgent: true, cook: 30 });
     expect(
       until(state, 250)
         .tickets.slice(0, 3)
@@ -54,13 +57,13 @@ describe("manual scheduling shift", () => {
     ).toBe(true);
     expect(rushPatience(state.tickets[0], -1)).toBe(1);
   });
-  it("exposes two avoidable slow-stove traps and awards three stars for saving them", () => {
+  it("reserves B for urgent fast orders in the 40-second practice wave", () => {
     const baseline = simulateRush(practiceRushSeeds());
     const reserved = simulateRush(practiceRushSeeds(), referenceStoveTable());
-    expect(baseline.report).toMatchObject({ onTime: 13, urgentOnTime: 2, stars: 2 });
-    expect(baseline.report.strategyNotes.join(" ")).toContain("30.0 秒");
-    expect(reserved.report).toMatchObject({ onTime: 14, urgentOnTime: 3, stars: 3, bestCombo: 14 });
-    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 3 次慢菜堵灶。");
+    expect(baseline.report).toMatchObject({ onTime: 8, urgentOnTime: 1, stars: 1 });
+    expect(baseline.report.strategyNotes.join(" ")).toContain("30.6 秒");
+    expect(reserved.report).toMatchObject({ onTime: 9, urgentOnTime: 3, stars: 1 });
+    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 2 次慢菜堵灶。");
   });
   it("serves one ready plate at a time even when two stoves finish together", () => {
     let state = createRushStateFromOrders([
@@ -97,7 +100,7 @@ describe("manual scheduling shift", () => {
     const partial = {
       ...state,
       tickets: state.tickets.map((ticket) =>
-        ticket.id === 13 ? { ...ticket, status: "lost" as const, onTime: false } : ticket,
+        ticket.id === 8 ? { ...ticket, status: "lost" as const, onTime: false } : ticket,
       ),
     };
     expect(rushReport(partial).stars).toBe(1);
@@ -119,6 +122,34 @@ describe("manual scheduling shift", () => {
 });
 
 describe("assignment automation", () => {
+  it("scales wait by patience so a 2-second normal cannot outrank a just-arrived urgent", () => {
+    const priority = new Array<number>(PRIORITY_TABLE_SIZE);
+    for (const urgent of [false, true])
+      for (let wait = 0; wait <= 30; wait++)
+        for (const cook of [1, 3])
+          priority[priorityIndex(urgent, wait, cook)] = wait - (urgent ? 9 : 18);
+    const state = createRushStateFromOrders([
+      {
+        id: "normal",
+        request: "normal",
+        trueDish: "牛肉面",
+        arrival: 0,
+        urgent: false,
+        patience: 340,
+      },
+      {
+        id: "urgent",
+        request: "urgent",
+        trueDish: "蛋炒饭",
+        arrival: 20,
+        urgent: true,
+        patience: 180,
+      },
+    ]);
+    expect(rushPriorityValue(priority, state.tickets[1], 20)).toBeGreaterThan(
+      rushPriorityValue(priority, state.tickets[0], 20),
+    );
+  });
   it("continues past a waiting slow ticket so a later urgent ticket reaches B", () => {
     let state = createRushStateFromOrders([
       { id: "n1", request: "n1", trueDish: "牛肉面", arrival: 0, urgent: false },
@@ -157,6 +188,20 @@ describe("assignment automation", () => {
 });
 
 describe("replay and final scenarios", () => {
+  it("lets the intuitive wait-minus-deadline rule clear every urgent dinner order", () => {
+    const priority = new Array<number>(PRIORITY_TABLE_SIZE);
+    for (const urgent of [false, true])
+      for (let wait = 0; wait <= 30; wait++)
+        for (const cook of [1, 3])
+          priority[priorityIndex(urgent, wait, cook)] = wait - (urgent ? 9 : 18);
+    const report = simulateRush(
+      finalRushSeeds(DINNER_SCENARIO.orders),
+      referenceStoveTable(),
+      priority,
+    ).report;
+    expect(report.urgentOnTime).toBe(report.urgentTotal);
+    expect(report.onTime).toBeGreaterThanOrEqual(report.total - 1);
+  });
   it("reconstructs the manual outcome from sorted timestamped actions", () => {
     const actions: TimedRushAction[] = [
       { at: 35, type: "serve", id: 1 },

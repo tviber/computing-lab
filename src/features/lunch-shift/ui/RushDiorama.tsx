@@ -3,7 +3,6 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import {
   DELIVERY_TICKS,
-  rushActionableTickets,
   rushDeadline,
   rushPatience,
   rushSecondsLeft,
@@ -155,8 +154,6 @@ export function RushDiorama(props: {
     events()
       .filter((pulse) => ["ready", "served", "lost", "reserve"].includes(pulse.type))
       .slice(-2);
-  const shortcut = (ticketId: number) =>
-    rushActionableTickets(state()).findIndex((ticket) => ticket.id === ticketId) + 1;
   const activityCount = (statuses: string[]) =>
     visible().filter((ticket) => statuses.includes(ticket.status)).length;
   const announcement = () => {
@@ -277,9 +274,6 @@ export function RushDiorama(props: {
                   }}
                   type="button"
                 >
-                  <Show when={shortcut(ticketId) <= 6}>
-                    <em class="rush-ticket-shortcut">{shortcut(ticketId)}</em>
-                  </Show>
                   <small>
                     {ticket().status === "ready"
                       ? runnerBusy()

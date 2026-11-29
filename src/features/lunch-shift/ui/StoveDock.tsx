@@ -120,7 +120,7 @@ export function StoveDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "正在检查…" : "保存并检查"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
       </div>
       <Show when={error()}>
@@ -159,7 +159,7 @@ export function StoveDock(props: {
         )}
       </Show>
       <Show when={props.result?.kind === "stove"}>
-        <p class="lunch-feedback success">这版已经记录，可以提交检查了。</p>
+        <p class="lunch-feedback success">规则已记录。提交后会用隐藏订单检查。</p>
       </Show>
     </section>
   );

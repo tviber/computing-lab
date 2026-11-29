@@ -32,6 +32,11 @@ export function priorityValue(
 /** Code snapshot bound for teacher review — same policy as other labs. */
 export const MAX_CODE_CHARS = 8000;
 
+export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
+    # 加急加 1 分；等待进度过 10 格再加 1 分
+    return (1 if urgent else 0) + (1 if wait >= 10 else 0)
+`;
+
 /**
  * Validate a submitted/restored priority table: exactly 124 finite numbers.
  * Anything else is rejected whole — a partial table would silently reorder
