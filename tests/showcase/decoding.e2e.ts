@@ -284,10 +284,12 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
   await submitAndContinue(page, 5);
 
-  // 6. Wide resizable editor, print output, per-cat diagnostics, then three greens.
+  // 6. Three stage-3 conventions become click-only code chips. Each correct
+  // chip repairs exactly one cat and auto-runs the shared decoder.
+  const stage6 = fixture(6);
+  if (stage6.payload.kind !== "repair") throw new Error("missing repair fixture");
   const tools6 = page.getByRole("complementary", { name: "取证工具抽屉" });
   await expect(tools6).toBeVisible();
-  const stage6Editor = await pythonEditor(page);
   const stage6Box = await tools6.boundingBox();
   expect(stage6Box?.width ?? 0).toBeGreaterThanOrEqual(440);
   const separator = page.getByRole("separator", { name: "调整代码面板宽度" });
@@ -309,51 +311,62 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     )
     .toBeGreaterThan(initialDrawerWidth);
   await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
-  await expect(page.getByText("width = 7, height = +8", { exact: true })).toBeVisible();
-  await expect(page.getByText("width = 8, height = -8", { exact: true })).toBeVisible();
-  await page.screenshot({ path: shot("faults") });
-  const stage6Starter = starterCodeFor(getDecodingStage(6)!, stageSeed(6));
-  const diagnosticStarter = stage6Starter.replace(
-    "    stride = row_bytes\n",
-    `    stride = row_bytes
-    print("width", width, "signed_height", signed_height, "stride", stride)
-`,
-  );
-  await stage6Editor.fill(diagnosticStarter);
-  await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.getByText("运行完成", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByLabel("Python print 输出")).toContainText("signed_height");
-  await expect(page.locator(".decoding-console__diagnostics li.is-failed")).toHaveCount(3);
-  await expect(page.getByText(/行步长没算 padding/).first()).toBeVisible();
-  await expect(page.getByText(/BGR 到 RGB/).first()).toBeVisible();
-  await expect(page.getByText(/负高度不翻转/).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
-  await page.screenshot({ path: shot("console-diagnostics") });
-  await stage6Editor.fill(`def decode(data):
-    width = int.from_bytes(bytes(data[18:22]), "little")
-    signed_height = int.from_bytes(bytes(data[22:26]), "little", signed=True)
-    height = abs(signed_height)
-    offset = int.from_bytes(bytes(data[10:14]), "little")
-    stride = (width * 3 + 3) // 4 * 4
-    print("width", width, "signed_height", signed_height, "stride", stride)
-    pixels = []
-    for y in range(height):
-        row = []
-        for x in range(width):
-            i = offset + y * stride + x * 3
-            b, g, r = data[i:i + 3]
-            row.append([r, g, b])
-        pixels.append(row)
-    if signed_height > 0:
-        pixels.reverse()
-    return pixels
-`);
-  await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.locator(".decoding-instrument__repair-grid .is-repaired")).toHaveCount(3, {
+  const repairCards = page.locator(".decoding-instrument__repair-grid figure");
+  for (const [index, sample] of stage6.payload.samples.entries()) {
+    const height = sample.height > 0 ? `+${sample.height}` : String(sample.height);
+    await expect(repairCards.nth(index).locator("figcaption span")).toHaveText(
+      `width = ${sample.width}, height = ${height}, offset = ${sample.offset}`,
+    );
+  }
+  const blocks = page.getByRole("region", { name: "代码积木插槽" });
+  await expect(blocks).toBeVisible();
+  await expect(page.locator(".python-editor")).toHaveCount(0);
+  await expect(page.getByLabel("代码积木模板")).toContainText("read_int(data, 18)");
+  await expect(page.getByRole("button", { name: "代码插槽 offset" })).toHaveText("54");
+  await expect(page.getByRole("button", { name: "代码插槽 channels" })).toHaveText("[b, g, r]");
+  await expect(page.getByRole("button", { name: "代码插槽 flip" })).toHaveText("True");
+  await expect(page.locator(".decoding-console__diagnostics li.is-failed")).toHaveCount(3, {
     timeout: 30_000,
   });
+  await expect(page.getByText(/文件头第 10–13 字节/).first()).toBeVisible();
+  await expect(page.getByText(/BGR 到 RGB/).first()).toBeVisible();
+  await expect(page.getByText(/负高度不翻转/).first()).toBeVisible();
+  await expect(page.getByText(/stride|4 字节一格的货架/)).toHaveCount(0);
+  await page.screenshot({ path: shot("faults") });
+
+  await page.getByRole("button", { name: "代码插槽 channels" }).click();
+  await page.getByRole("button", { name: "候选 [r, g, b]" }).click();
+  await expect(repairCards.nth(1)).toHaveClass(/is-repaired/, { timeout: 30_000 });
+  await expect(page.locator(".decoding-console__diagnostics li.is-ok")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "代码插槽 channels" })).toHaveText("[r, g, b]");
+  await page.screenshot({ path: shot("repair-channel-green") });
+
+  await page.getByRole("button", { name: "代码插槽 flip" }).click();
+  await page.getByRole("button", { name: "候选 signed_height > 0" }).click();
+  await expect(repairCards.nth(2)).toHaveClass(/is-repaired/, { timeout: 30_000 });
+  await expect(page.locator(".decoding-console__diagnostics li.is-ok")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "代码插槽 flip" })).toHaveText("signed_height > 0");
+  await page.screenshot({ path: shot("repair-height-green") });
+
+  await page.getByRole("button", { name: "代码插槽 offset" }).click();
+  await page.getByRole("button", { name: "候选 read_int(data, 10)" }).click();
+  await expect(repairCards.nth(0)).toHaveClass(/is-repaired/, { timeout: 30_000 });
+  await expect(page.locator(".decoding-instrument__repair-grid .is-repaired")).toHaveCount(3);
   await expect(page.locator(".decoding-console__diagnostics li.is-ok")).toHaveCount(3);
-  await expect(page.getByLabel("Python print 输出")).toContainText("stride 24");
+  await expect(page.getByRole("button", { name: "代码插槽 offset" })).toHaveText(
+    "read_int(data, 10)",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("computing-lab:project:v1:decoding") ?? "{}").drafts?.[6]
+            ?.code,
+      ),
+    )
+    .toContain("offset = read_int(data, 10)");
+  await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
+  await page.screenshot({ path: shot("repair-complete") });
   await page.getByRole("button", { name: "提交本关", exact: true }).click();
   await expect(page.getByText(/E–01 取证完成/)).toBeVisible();
   await page.screenshot({ path: shot("complete") });

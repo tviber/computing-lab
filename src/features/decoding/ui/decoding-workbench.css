@@ -495,6 +495,194 @@
   text-align: right;
 }
 
+.decoding-code-tool__heading {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.decoding-code-mode {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.decoding-code-mode input {
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-ink);
+}
+
+.decoding-code-tool--blocks {
+  overflow-y: auto;
+}
+
+.decoding-block-editor {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.decoding-block-editor__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.decoding-block-editor__header > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.decoding-block-editor__header > span.is-running {
+  color: var(--accent-ink);
+}
+
+.decoding-code-slot__spinner {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: decoding-console-spin 700ms linear infinite;
+}
+
+.decoding-block-code {
+  flex: 0 1 auto;
+  min-height: 210px;
+  max-height: min(46vh, 420px);
+  padding: 12px 14px;
+  border-color: color-mix(in srgb, var(--code-line) 70%, var(--accent-line));
+  font-size: 12px;
+  line-height: 1.65;
+  tab-size: 4;
+}
+
+.decoding-code-slot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0 2px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 48%, var(--code-line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent-soft) 78%, #fff);
+  color: var(--accent-ink);
+  cursor: pointer;
+  font: 650 11px/1.5 var(--font-mono);
+  vertical-align: baseline;
+  white-space: pre;
+}
+
+.decoding-code-slot::before {
+  width: 4px;
+  height: 4px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+}
+
+.decoding-code-slot:hover,
+.decoding-code-slot[aria-expanded="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-ink) 12%, transparent);
+}
+
+.decoding-block-editor__cue {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.decoding-block-options {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent-soft) 42%, #fff);
+}
+
+.decoding-block-options__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.decoding-block-options__label strong {
+  color: var(--accent-ink);
+  font-size: 10px;
+}
+
+.decoding-block-options__label span {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.decoding-block-options__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.decoding-code-chip {
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--secondary);
+  cursor: pointer;
+  font: 600 10px/1.35 var(--font-mono);
+}
+
+.decoding-code-chip[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+  color: #fff;
+}
+
+.decoding-code-chip:hover {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+}
+
+.decoding-code-chip[aria-pressed="true"]:hover {
+  color: #fff;
+}
+
+.decoding-code-tool--blocks .decoding-console {
+  flex-basis: 38%;
+  min-height: 160px;
+  max-height: 40%;
+}
+
 .decoding-console {
   display: flex;
   flex: 0 1 42%;
@@ -869,12 +1057,21 @@
   .decoding-stage-footer > .button {
     min-height: 44px;
   }
+  .decoding-code-tool__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .decoding-block-code {
+    max-height: 42vh;
+  }
 }
 
 @media (pointer: coarse) {
   .decoding-quiet-button,
   .decoding-stage-rail ol button,
-  .decoding-tool-tabs button {
+  .decoding-tool-tabs button,
+  .decoding-code-slot,
+  .decoding-code-chip {
     min-height: 44px;
   }
 }

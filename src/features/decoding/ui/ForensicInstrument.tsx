@@ -7,7 +7,7 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
-import { decodeBmp, pixelDiffCount, type PixelMatrix } from "../domain/bmp.ts";
+import { decodeBmp, pixelDiffCount, readBmpPixelOffset, type PixelMatrix } from "../domain/bmp.ts";
 import {
   AUDIO_SAMPLE_RATE,
   audioFingerprint,
@@ -29,8 +29,8 @@ const DECODERS: { id: DecoderChoice; title: string; mark: string }[] = [
 ];
 
 const faultCopy: Record<string, string> = {
-  padding: "行与行没有排整齐 · 斜切百叶窗",
-  channels: "颜色通道读反 · 冷色猫",
+  offset: "像素起点读错 · 噪点猫",
+  channels: "颜色通道读反 · 蓝精灵猫",
   height: "行序读反 · 倒挂猫",
 };
 
@@ -247,8 +247,7 @@ export function ForensicInstrument(props: Props) {
     const result = output()?.lastRun;
     if (result && "images" in result) return result.images;
     return currentPayload.samples.map((sample) => {
-      const id = sample.id === "channels" || sample.id === "height" ? sample.id : "padding";
-      return repairFaultPixels(sample.bytes, id);
+      return repairFaultPixels(sample.bytes, sample.id);
     });
   });
 
@@ -498,8 +497,8 @@ export function ForensicInstrument(props: Props) {
             <p class="decoding-instrument__eyebrow">BATCH REPAIR / E-01</p>
             <h2>三只病猫，交给 decoder</h2>
             <p class="decoding-instrument__clue">
-              手拧来不及了。修复右侧的 <code>decode(data)</code>
-              ；先让三只猫都有形状，再逐个核对颜色、行序和行步长。
+              右侧代码有 3
+              块高亮插槽。每换对一块芯片，对应病猫就会立刻恢复；先看卡片上的文件头线索。
             </p>
           </div>
         </Show>
@@ -693,13 +692,14 @@ export function ForensicInstrument(props: Props) {
                       ? pixelDiffCount(result.images[index()], decodeBmp(sample().bytes)) === 0
                       : false;
                   };
-                  const faultId = () => sample()?.id ?? "padding";
+                  const faultId = () => sample()?.id ?? "offset";
                   const height = () => sample()?.height ?? 0;
+                  const offset = () => (sample() ? readBmpPixelOffset(sample()!.bytes) : 0);
                   const header = () =>
                     sample()
                       ? `width = ${sample()!.width}, height = ${
                           height() > 0 ? `+${height()}` : height()
-                        }`
+                        }, offset = ${offset()}`
                       : "";
                   return (
                     <figure class={repaired() ? "is-repaired" : ""}>

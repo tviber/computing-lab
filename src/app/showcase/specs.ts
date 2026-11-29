@@ -166,15 +166,31 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   decoding: {
     stages: DECODING_STAGES,
     migrate: (project) => {
-      if (project.decodingRulesVersion === 2) return;
-      project.decodingRulesVersion = 2;
-      project.passedStages = [];
-      project.currentStage = 1;
-      project.drafts = {};
-      project.draftRevisions = {};
-      project.runSummaries = {};
+      const version = project.decodingRulesVersion ?? 0;
+      if (version >= 3) return;
+      project.decodingRulesVersion = 3;
+      if (version < 2) {
+        project.passedStages = [];
+        project.currentStage = 1;
+        project.drafts = {};
+        project.draftRevisions = {};
+        project.runSummaries = {};
+        project.projectGeneration++;
+        return ["解码工作台已升级：六关线索与判题标准全部更新，请从第一张密码纸重新取证。"];
+      }
+      const hadStageSix =
+        project.passedStages.includes(6) ||
+        project.drafts["6"] !== undefined ||
+        project.draftRevisions["6"] !== undefined ||
+        project.runSummaries.s6 !== undefined;
+      project.passedStages = project.passedStages.filter((index) => index !== 6);
+      project.currentStage = nextDecodingStage(project.passedStages);
+      delete project.drafts["6"];
+      delete project.draftRevisions["6"];
+      delete project.runSummaries.s6;
+      if (!hadStageSix) return;
       project.projectGeneration++;
-      return ["解码工作台已升级：六关线索与判题标准全部更新，请从第一张密码纸重新取证。"];
+      return ["第 6 关已换成积木式 decoder 修复：旧记录已清空，前 5 关进度保留。"];
     },
     sanitize: (stage, body) => sanitizeDecoding(body.draft, stage),
     evaluate: (project, stage, body) => verdict(evaluateDecodingSubmission(project, stage, body)),

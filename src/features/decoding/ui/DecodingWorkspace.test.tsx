@@ -5,6 +5,7 @@ import { createDecodingPreviewActions, decodingPreviewFixtures } from "../previe
 import { DecodingWorkspace } from "./DecodingWorkspace.tsx";
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   window.sessionStorage.clear();
 });
@@ -44,4 +45,33 @@ it("restores the per-session drag width when the stage six drawer opens", () => 
     "aria-valuenow",
     "590",
   );
+});
+
+it("starts stage six in block mode and exposes an optional free editor switch", () => {
+  vi.useFakeTimers();
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "repair-stage");
+  if (!scene) throw new Error("missing repair scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  expect(screen.getByRole("region", { name: "代码积木插槽" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "代码插槽 offset" })).toBeVisible();
+  expect(screen.getAllByText(/width = 8, height = [+-]8, offset = \d+/)).toHaveLength(3);
+
+  const freeMode = screen.getByRole("switch", { name: "自由编辑模式（可选）" });
+  expect(freeMode).not.toBeChecked();
+  fireEvent.click(freeMode);
+  flush();
+  expect(freeMode).toBeChecked();
+  expect(screen.queryByRole("region", { name: "代码积木插槽" })).toBeNull();
+
+  fireEvent.click(freeMode);
+  flush();
+  expect(freeMode).not.toBeChecked();
+  expect(screen.getByRole("region", { name: "代码积木插槽" })).toBeVisible();
 });

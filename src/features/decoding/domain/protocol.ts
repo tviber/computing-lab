@@ -25,12 +25,22 @@ export type FileVerdict = {
   fingerprint?: number[];
 };
 export type LabFile = { id: string; meta: string; bytes: number[] };
+export type RepairSampleId = "offset" | "channels" | "height";
 export type LabPayload =
   | { kind: "codes"; codes: number[] }
   | { kind: "bits"; groups: string[] }
   | { kind: "bmp"; bytes: number[]; width: number; height: number }
   | { kind: "files"; files: LabFile[] }
-  | { kind: "repair"; samples: { id: string; bytes: number[]; width: number; height: number }[] };
+  | {
+      kind: "repair";
+      samples: {
+        id: RepairSampleId;
+        bytes: number[];
+        width: number;
+        height: number;
+        offset: number;
+      }[];
+    };
 
 export type DecodingDraft = {
   code: string;

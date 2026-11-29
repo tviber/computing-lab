@@ -1,4 +1,5 @@
 import { hiddenChannelIndexForSeed } from "./rng.ts";
+import { buildRepairCode, defaultRepairSlotValues } from "./repairCode.ts";
 
 /** Six sequential actions on the same damaged evidence disk, E-01. */
 export type DecodingKind = "codes" | "bits" | "bmp" | "bmp-script" | "files" | "repair";
@@ -133,34 +134,13 @@ export const DECODING_STAGES: DecodingStageDef[] = [
     englishTitle: "Repair Three Cats",
     track: "core",
     kind: "repair",
-    mission: "剩下三张病猫图。修好同事的 decode(data)，一次救回整批证据。",
-    task: "用同一份 decode(data) 让三张猫全部恢复。",
-    clue: "三只猫的宽度和高度写在卡片上。每修好一类问题，就会有一只猫亮绿。",
-    hint: "BMP 把每行像素装进 4 字节一格的货架：一行占不满也要占整格。负高度表示文件已经从上往下排好。",
+    mission: "三只猫都被同一份 decode(data) 读坏了。点击代码里高亮的 3 个插槽，换掉错误芯片。",
+    task: "切换 3 个插槽芯片，救回三只猫并提交同一份 decode(data)。",
+    clue: "每只猫卡片都写着 width、height 和 offset。修对一处，对应猫就会立刻变绿。",
+    hint: "先试插槽里的候选芯片。颜色不对看通道，倒挂看有符号高度，顶部有杂色就看文件头里的像素起点。",
     judgeNote: "逐张核对三张修复图。",
     takeaway: "修好一种规则，就能批量救回同类证据。",
-    starterCode: `def decode(data):
-    width = int.from_bytes(bytes(data[18:22]), "little")
-    signed_height = int.from_bytes(bytes(data[22:26]), "little", signed=True)
-    height = abs(signed_height)
-    offset = int.from_bytes(bytes(data[10:14]), "little")
-
-    bytes_per_pixel = 3
-    row_bytes = width * bytes_per_pixel
-    stride = row_bytes
-
-    pixels = []
-    for y in range(height):
-        row = []
-        for x in range(width):
-            i = offset + y * stride + x * bytes_per_pixel
-            b, g, r = data[i:i + bytes_per_pixel]
-            row.append([b, g, r])
-        pixels.append(row)
-
-    pixels.reverse()
-    return pixels
-`,
+    starterCode: buildRepairCode(defaultRepairSlotValues()),
   },
 ];
 export const DECODING_CORE_STAGES = DECODING_STAGES;

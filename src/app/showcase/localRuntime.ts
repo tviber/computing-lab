@@ -29,7 +29,7 @@ function read(storage: Storage, labId: LabId): LocalProject {
   }
   return {
     ...(labId === "lunch-shift" ? { lunchRulesVersion: 1 } : {}),
-    ...(labId === "decoding" ? { decodingRulesVersion: 2 } : {}),
+    ...(labId === "decoding" ? { decodingRulesVersion: 3 } : {}),
     userId: LOCAL_LEARNER_ID,
     labId,
     currentStage: 1,

@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -577,6 +577,42 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           draft_revisions = '{}',
           project_generation = project_generation + 1
         WHERE lab_id = 'decoding';
+      `);
+    },
+  },
+  {
+    // v26 -> v27: stage 6 now teaches the extended BMP offset seen in stage 3
+    // instead of 4-byte stride padding. Its old passes, draft and submissions
+    // cannot be judged against the new three-cat payload; stages 1–5 and their
+    // drafts remain compatible. Bump generation only for affected projects so
+    // a stale tab cannot restore the retired decoder.
+    targetVersion: 27,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions
+        WHERE lab_id = 'decoding' AND stage_index = 6;
+        UPDATE student_projects SET
+          passed_stages = (
+            SELECT COALESCE(json_group_array(value), '[]')
+            FROM json_each(passed_stages)
+            WHERE value != 6
+          ),
+          current_stage = (
+            SELECT COALESCE(MIN(j.value), 6)
+            FROM json_each('[1,2,3,4,5]') j
+            WHERE j.value NOT IN (
+              SELECT value FROM json_each(passed_stages) WHERE value != 6
+            )
+          ),
+          draft_graph = json_remove(draft_graph, '$."6"'),
+          draft_revisions = json_remove(draft_revisions, '$."6"'),
+          project_generation = project_generation + 1
+        WHERE lab_id = 'decoding'
+          AND (
+            EXISTS (SELECT 1 FROM json_each(passed_stages) WHERE value = 6)
+            OR json_type(draft_graph, '$."6"') IS NOT NULL
+            OR json_type(draft_revisions, '$."6"') IS NOT NULL
+          );
       `);
     },
   },
