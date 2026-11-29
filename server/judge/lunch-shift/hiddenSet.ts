@@ -95,14 +95,16 @@ export const FINAL_FIXTURES: FixtureOrder[] = [
 export const FINAL_SCENARIO = buildScenario("F", FINAL_FIXTURES);
 
 /**
- * The stage-4 intake view of the final set: ids and customer wording
- * only — the browser's AI needs the raw sentences to predict tickets,
- * but expected tickets, arrival/cook shape and everything else stays
- * server-side. Shipped only once the stage is unlocked (see
- * projectExtras), and even then the student's Python only ever sees
+ * The stage-4 intake view of the final set. The browser needs ids, wording,
+ * the real dish, and urgency so its local diorama simulates exactly the same
+ * orders the server grades. Notes, tables, arrival/cook shape, and the full
+ * expected ticket stay server-side. Shipped only once the stage is unlocked
+ * (see projectExtras); the student's Python still sees only
  * (similarity, margin) numbers.
  */
 export const FINAL_PUBLIC_ORDERS = FINAL_SCENARIO.orders.map((order) => ({
   id: order.id,
   request: order.request,
+  trueDish: order.expected!.item,
+  urgent: order.expected!.urgent,
 }));

@@ -20,7 +20,10 @@ import {
   type RushAction,
 } from "../../../src/features/lunch-shift/domain/rushGame.ts";
 import { compensateLateOrdersFromRush } from "../../../src/features/lunch-shift/domain/compensate.ts";
-import { rushSeedsFromResolvedOrders } from "../../../src/features/lunch-shift/domain/rushScenario.ts";
+import {
+  finalRushSeeds,
+  rushSeedsFromResolvedOrders,
+} from "../../../src/features/lunch-shift/domain/rushScenario.ts";
 import { FINAL_PUBLIC_ORDERS, FINAL_SCENARIO } from "./hiddenSet.ts";
 
 const LAB_ID = "lunch-shift";
@@ -239,8 +242,8 @@ describe("lunch-shift judge", () => {
     if ("error" in balanced) return;
     expect(balanced.passed).toBe(true);
     expect(balanced.score).toBe(12);
-    // Stage 3's pass unlocks stage 4 — the order wording rides along so
-    // the page needs no reload (ids + request text only).
+    // Stage 3's pass unlocks stage 4 — the order data rides along so the
+    // page needs no reload.
     expect(balanced.aiOrders).toEqual(FINAL_PUBLIC_ORDERS);
   });
 
@@ -262,17 +265,32 @@ describe("lunch-shift judge", () => {
     priority,
   });
 
-  it("the public AI orders carry ids and wording only — no answers", () => {
+  it("public AI orders carry the stage simulation metadata but not full answers", () => {
     expect(FINAL_PUBLIC_ORDERS).toHaveLength(FINAL_SCENARIO.orders.length);
     for (const order of FINAL_PUBLIC_ORDERS) {
-      expect(Object.keys(order).sort()).toEqual(["id", "request"]);
+      expect(Object.keys(order).sort()).toEqual(["id", "request", "trueDish", "urgent"]);
     }
+    expect(
+      finalRushSeeds(FINAL_PUBLIC_ORDERS).map(({ trueDish, urgent, cook }) => ({
+        trueDish,
+        urgent,
+        cook,
+      })),
+    ).toEqual(
+      FINAL_SCENARIO.orders.map(({ expected }) => ({
+        trueDish: expected!.item,
+        urgent: expected!.urgent,
+        cook: expected!.item === "牛肉面" ? 66 : expected!.item === "鸡腿饭" ? 49 : 36,
+      })),
+    );
     const serialized = JSON.stringify(FINAL_PUBLIC_ORDERS);
     for (const order of FINAL_SCENARIO.orders) {
       expect(serialized).not.toContain(JSON.stringify(order.expected));
       expect(serialized).not.toContain(`"cookTicks":${order.cookTicks}`);
       expect(serialized).not.toContain(`"arrivalTick":${order.arrivalTick}`);
     }
+    expect(serialized).not.toContain('"note":');
+    expect(serialized).not.toContain('"table":');
   });
 
   it("stage 4 requires stage 3 passed", () => {

@@ -144,7 +144,7 @@ test("stage 1 stays gentle in the first 20 seconds and cooks from one ticket cli
   expect(score).toBeLessThan(1_000);
 });
 
-test("stage 2 runs the real BGE and links three match bars to similarity and margin", async ({
+test("stage 2 auto-runs the real BGE and links match bars to similarity and margin", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -154,7 +154,6 @@ test("stage 2 runs the real BGE and links three match bars to similarity and mar
 
   const runRules = page.getByRole("button", { name: "运行并同步到舞台" });
   await expect(runRules).toBeEnabled();
-  await runRules.click();
   await expect(page.getByText("已接入舞台", { exact: true })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("button", { name: "开门，让 AI 接单" })).toBeEnabled();
 

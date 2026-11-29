@@ -20,6 +20,7 @@ import type {
   LunchJudgeResult,
   LunchProjectExtras,
   LunchProjectPayload,
+  LunchRushOrder,
   ManualShiftDraft,
   QueueDraft,
 } from "../domain/protocol.ts";
@@ -198,11 +199,15 @@ export function LunchShiftLabPage() {
       ? intakeRushSeeds(observations)
       : intakeRushSeedsFromResults(intakeDraft().results);
   };
-  const finalOrders = () => {
+  const finalOrders = (): LunchRushOrder[] => {
     const orders = state().aiOrders;
-    return orders && orders.length > 0
-      ? orders
-      : INTAKE_SCENARIO.orders.map(({ id, request }) => ({ id, request }));
+    if (orders && orders.length > 0) return orders;
+    return INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
+      id,
+      request,
+      trueDish: expected!.item,
+      urgent: expected!.urgent,
+    }));
   };
   const stageFourSeeds = () =>
     stageFourReady()
@@ -253,7 +258,7 @@ export function LunchShiftLabPage() {
 
   const waitingNote = () =>
     stageIndex() === 2
-      ? "先在右侧运行 need_confirm，让 AI 接单台把三根匹配条接到舞台。"
+      ? "AI 接单台会在本地模型就绪后自动接入舞台，先观察三根匹配条。"
       : stageIndex() === 3
         ? "先在右侧运行 priority，两口灶才会按你的规则排单。"
         : stageIndex() === 4

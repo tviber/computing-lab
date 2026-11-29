@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { observationsFromPredictions, type IntakeObservation } from "../domain/aiIntake.ts";
 import type { AiIntakeDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
@@ -41,9 +41,12 @@ export function IntakeDock(props: {
   const result = () => (props.result?.kind === "ai-intake" ? props.result : null);
   const ready = () => props.draft.results !== null;
 
-  const run = async () => {
+  const run = async (automatic = false) => {
     setRunning(true);
     setError(null);
+    setNote(
+      automatic ? "模型已就绪，正在自动把 AI 接单台接到舞台…" : "正在让 AI 接单台读取本关顾客…",
+    );
     try {
       const confirmCode = source();
       const punct = describeFullWidthPunctuation(confirmCode);
@@ -77,6 +80,16 @@ export function IntakeDock(props: {
       setRunning(false);
     }
   };
+
+  let autoRunStarted = false;
+  createEffect(
+    () => [model.modelStatus(), props.orders.length] as const,
+    ([status, orderCount]) => {
+      if (autoRunStarted || status !== "ready" || orderCount === 0) return;
+      autoRunStarted = true;
+      void run(true);
+    },
+  );
 
   return (
     <section class="lunch-dock" aria-label="AI 接单台规则">

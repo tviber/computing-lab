@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -456,6 +456,32 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           user_id TEXT PRIMARY KEY NOT NULL REFERENCES users (id) ON DELETE CASCADE
         );
       `);
+    },
+  },
+  {
+    // v22 -> v23: lunch-shift stage 1 moved from a one-answer training draft
+    // to a replayable manual rush timeline. Old stage-1 passes, drafts and
+    // submissions no longer describe the graded experience, so that slot
+    // resets while stages 2–5 keep their work. Bumping the generation fences
+    // stale autosaves from tabs that still hold the old stage-1 form.
+    targetVersion: 23,
+    apply(db) {
+      db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index = 1");
+      db.exec(
+        "UPDATE student_projects SET " +
+          "passed_stages=(SELECT json_group_array(value) FROM json_each(passed_stages) " +
+          "WHERE value != 1), " +
+          "draft_graph=json_remove(draft_graph, '$.\"1\"'), " +
+          "draft_revisions=json_remove(draft_revisions, '$.\"1\"'), " +
+          "current_stage=(SELECT COALESCE(MIN(j.value), 6) FROM json_each('[1,2,3,4,5]') j " +
+          "WHERE j.value NOT IN " +
+          "(SELECT value FROM json_each(passed_stages) WHERE value != 1)), " +
+          "project_generation=project_generation + 1 " +
+          "WHERE lab_id='lunch-shift' AND (" +
+          "EXISTS (SELECT 1 FROM json_each(passed_stages) WHERE value = 1) " +
+          "OR json_type(draft_graph, '$.\"1\"') IS NOT NULL " +
+          "OR json_type(draft_revisions, '$.\"1\"') IS NOT NULL)",
+      );
     },
   },
 ];

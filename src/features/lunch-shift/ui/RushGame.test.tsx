@@ -75,19 +75,26 @@ it("lets one ticket click enter an empty stove and one pass click deliver", asyn
 
 it("keeps the suspicious guest's stage controls mounted while the manual check runs", async () => {
   vi.useFakeTimers();
+  const suspicious = createRushState().tickets.find((ticket) => ticket.suspicious)!;
   renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
-  await vi.advanceTimersByTimeAsync(24_600);
-  const card = document.querySelector<HTMLElement>('.rush-stage-request[data-request-id="7"]');
+  await vi.advanceTimersByTimeAsync(suspicious.arrival * 100 + 100);
+  const card = document.querySelector<HTMLElement>(
+    `.rush-stage-request[data-request-id="${suspicious.id}"]`,
+  );
   expect(card).toBeInTheDocument();
-  const confirm = screen.getByRole("button", { name: /人工确认 7 号模糊订单，花费 1.2 秒/ });
+  const confirm = screen.getByRole("button", {
+    name: new RegExp(`人工确认 ${suspicious.id} 号模糊订单，花费 1.2 秒`),
+  });
   fireEvent.click(confirm);
   await vi.advanceTimersByTimeAsync(100);
   expect(card).toHaveClass("is-confirming");
   expect(card?.querySelector("button")).toBeDisabled();
   const mountedCard = card;
   await vi.advanceTimersByTimeAsync(500);
-  expect(document.querySelector('.rush-stage-request[data-request-id="7"]')).toBe(mountedCard);
+  expect(document.querySelector(`.rush-stage-request[data-request-id="${suspicious.id}"]`)).toBe(
+    mountedCard,
+  );
   expect(mountedCard).toHaveClass("is-confirming");
 });
 

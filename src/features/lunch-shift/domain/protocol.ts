@@ -175,11 +175,24 @@ export type LunchJudgeResult = {
   passedStages: number[];
   unlockedComponent: null;
   /**
-   * Stage-4 order wording, shipped the moment the result unlocks the
-   * stage — same payload as LunchProjectExtras.aiOrders, so a student
-   * who passes stage 3 mid-session can play stage 4 without a reload.
+   * Stage-4 order wording plus the minimum stage metadata, shipped the
+   * moment the result unlocks the stage — same payload as
+   * LunchProjectExtras.aiOrders, so a student who passes stage 3
+   * mid-session can play stage 4 without a reload.
    */
-  aiOrders: { id: string; request: string }[] | null;
+  aiOrders: LunchRushOrder[] | null;
+};
+
+/**
+ * The browser needs the real dish and urgency to animate the same rush the
+ * server grades. Notes, tables, arrival/cook shape, and the rest of the
+ * expected ticket stay server-side.
+ */
+export type LunchRushOrder = {
+  id: string;
+  request: string;
+  trueDish: string;
+  urgent: boolean;
 };
 
 /** Extra fields merged into GET /project: latest recorded summary per graded stage. */
@@ -192,11 +205,12 @@ export type LunchProjectExtras = {
     compensate: LunchTestSummary | null;
   };
   /**
-   * Stage-4 order requests for the browser's AI intake — ids and
-   * wording only, no expected tickets. Null until the stage unlocks:
-   * these are the graded orders, so they ship as late as possible.
+   * Stage-4 order requests for the browser's AI intake plus the real dish
+   * and urgency needed to simulate the graded stage. The full expected
+   * ticket is never sent. Null until the stage unlocks: these are the
+   * graded orders, so they ship as late as possible.
    */
-  aiOrders: { id: string; request: string }[] | null;
+  aiOrders: LunchRushOrder[] | null;
 };
 
 export type LunchProjectPayload = LabProjectPayload<LunchDraft> & LunchProjectExtras;

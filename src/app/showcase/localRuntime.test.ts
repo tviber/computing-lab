@@ -313,7 +313,14 @@ describe("browser lab host", () => {
     const project = await transport.load<LocalProject>("browser", "lunch-shift");
     expect(
       localSpecs["lunch-shift"].extras!({ ...project, passedStages: [1, 2, 3] }).aiOrders,
-    ).toEqual(INTAKE_SCENARIO.orders.map(({ id, request }) => ({ id, request })));
+    ).toEqual(
+      INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
+        id,
+        request,
+        trueDish: expected!.item,
+        urgent: expected!.urgent,
+      })),
+    );
   });
 
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {

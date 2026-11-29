@@ -46,6 +46,15 @@ describe("manual lunch rush", () => {
     expect(firstFour.every((ticket) => rushPatience(ticket, 199) > 0.1)).toBe(true);
   });
 
+  it("ramps arrivals gradually after the gentle opening", () => {
+    const arrivals = createRushState().tickets.map((ticket) => ticket.arrival);
+    const gaps = arrivals.slice(1).map((arrival, index) => arrival - arrivals[index]!);
+    expect(arrivals.slice(0, 4)).toEqual([0, 55, 120, 185]);
+    expect(gaps.slice(3).every((gap, index) => index === 0 || gap <= gaps[index - 1]!)).toBe(true);
+    expect(gaps[3]).toBe(25);
+    expect(gaps.at(-1)).toBe(10);
+  });
+
   it("settles every order at closing and stops the clock", () => {
     let state = createRushState();
     for (let i = 0; i < RUSH_DURATION; i++) state = advanceRush(state, { type: "step" });
@@ -286,8 +295,8 @@ describe("rush scenarios", () => {
   it("applies model observations to the final public order set", () => {
     const seeds = finalRushSeeds(
       [
-        { id: "F01", request: "6号桌蛋炒饭，不要香菜" },
-        { id: "F02", request: "2号桌鸡腿饭，加急" },
+        { id: "F01", request: "6号桌蛋炒饭，不要香菜", trueDish: "蛋炒饭", urgent: false },
+        { id: "F02", request: "2号桌鸡腿饭，加急", trueDish: "鸡腿饭", urgent: true },
       ],
       new Map([
         [
@@ -347,7 +356,7 @@ describe("rush scenarios", () => {
 
   it("reopens stage 5 from the persisted stage-4 intake rows", () => {
     const seeds = finalRushSeedsFromResults(
-      [{ id: "F01", request: "6号桌蛋炒饭，加急" }],
+      [{ id: "F01", request: "6号桌蛋炒饭，加急", trueDish: "蛋炒饭", urgent: true }],
       [
         {
           id: "F01",
@@ -365,12 +374,25 @@ describe("rush scenarios", () => {
     });
   });
 
-  it("does not turn a politely unhurried request into an urgent ticket", () => {
+  it("uses the stage-4 dish and urgency metadata instead of guessing from wording", () => {
     const seeds = finalRushSeeds([
-      { id: "F01", request: "6号桌蛋炒饭，不赶时间，慢慢做。" },
-      { id: "F07", request: "7号桌牛肉面，不用加急。" },
+      {
+        id: "F01",
+        request: "老样子，别写菜名，慢慢来。",
+        trueDish: "蛋炒饭",
+        urgent: false,
+      },
+      {
+        id: "F07",
+        request: "照旧，不赶时间。",
+        trueDish: "牛肉面",
+        urgent: true,
+      },
     ]);
-    expect(seeds.map((seed) => seed.urgent)).toEqual([false, false]);
+    expect(seeds.map(({ trueDish, urgent, cook }) => ({ trueDish, urgent, cook }))).toEqual([
+      { trueDish: "蛋炒饭", urgent: false, cook: 36 },
+      { trueDish: "牛肉面", urgent: true, cook: 66 },
+    ]);
   });
 
   it("turns the finished rush into compensation rows with real overtime", () => {

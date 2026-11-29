@@ -1,5 +1,6 @@
 import { DISHES } from "./contracts";
 import type { AiResultRow } from "./aiIntake";
+import type { LunchRushOrder } from "./protocol";
 import type { RushMatchScore, RushOrderSeed } from "./rushGame";
 import { INTAKE_FIXTURES, QUEUE_FIXTURES, type FixtureOrder } from "./scenarios";
 
@@ -118,35 +119,21 @@ export function queueRushSeeds(): RushOrderSeed[] {
   return seedsFromFixtures(QUEUE_FIXTURES, "Q");
 }
 
-function dishIn(request: string): string {
-  const named = DISHES.find((dish) => request.includes(dish));
-  if (named) return named;
-  if (request.includes("炒饭")) return "蛋炒饭";
-  if (request.includes("面")) return "牛肉面";
-  return "鸡腿饭";
-}
-
-function requestIsUrgent(request: string): boolean {
-  if (/不赶时间|不用加急|不着急|不要催|慢慢来|慢慢做|正常做/.test(request)) return false;
-  return /加急|赶时间|急着|急单|快一点/.test(request);
-}
-
 export function finalRushSeeds(
-  orders: readonly { id: string; request: string }[],
+  orders: readonly LunchRushOrder[],
   observations?: ReadonlyMap<string, RushIntakeObservation>,
 ): RushOrderSeed[] {
   return orders.map((order, index) => {
-    const dish = dishIn(order.request);
     const observation = observations?.get(order.id);
-    const predictedDish = observation?.predictedDish ?? dish;
+    const predictedDish = observation?.predictedDish ?? order.trueDish;
     return {
       id: order.id,
       request: order.request,
-      trueDish: dish,
+      trueDish: order.trueDish,
       predictedDish,
       arrival: PRACTICE_RUSH_ARRIVALS[index] ?? index * 40,
-      urgent: requestIsUrgent(order.request),
-      cook: cookTicks(dish),
+      urgent: order.urgent,
+      cook: cookTicks(order.trueDish),
       matchScores: observation?.matchScores ?? fallbackMatches(predictedDish),
       similarity: observation?.similarity ?? 1,
       margin: observation?.margin ?? 0.8,
@@ -162,15 +149,8 @@ export function finalRushSeeds(
  * observations are gone.
  */
 export function finalRushSeedsFromResults(
-  orders: readonly { id: string; request: string }[],
+  orders: readonly LunchRushOrder[],
   results: readonly AiResultRow[] | null | undefined,
 ): RushOrderSeed[] {
-  return rushSeedsFromResolvedOrders(
-    orders.map((order) => ({
-      ...order,
-      trueDish: dishIn(order.request),
-      urgent: requestIsUrgent(order.request),
-    })),
-    results,
-  );
+  return rushSeedsFromResolvedOrders(orders, results);
 }

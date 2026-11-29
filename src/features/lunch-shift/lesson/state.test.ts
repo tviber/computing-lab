@@ -113,7 +113,7 @@ describe("judge-result", () => {
   });
 
   it("ships stage-4 orders with a stage-3 pass so no reload is needed", () => {
-    const orders = [{ id: "F01", request: "3号桌牛肉面" }];
+    const orders = [{ id: "F01", request: "3号桌牛肉面", trueDish: "牛肉面", urgent: false }];
     const next = transitionLunchLesson(stateWithDrafts(), {
       type: "judge-result",
       outcome: outcome({
@@ -153,7 +153,7 @@ describe("judge-result", () => {
       currentStage: 1,
       passedStages: [],
       drafts: { 2: { confirmCode: "return True", results: [] } },
-      aiOrders: [{ id: "F01", request: "牛肉面" }],
+      aiOrders: [{ id: "F01", request: "牛肉面", trueDish: "牛肉面", urgent: false }],
       freeNavigation: true,
     });
     staff = transitionLunchLesson(staff, { type: "select-stage", stageIndex: 5 });
@@ -164,7 +164,7 @@ describe("judge-result", () => {
       currentStage: 1,
       passedStages: [],
       drafts: {},
-      aiOrders: [{ id: "F01", request: "牛肉面" }],
+      aiOrders: [{ id: "F01", request: "牛肉面", trueDish: "牛肉面", urgent: false }],
       freeNavigation: true,
       isReset: true,
     });

@@ -213,7 +213,12 @@ export const localSpecs: Record<LabId, LocalSpec> = {
     affected: lunchStageAffectedByReset,
     extras: (project) => ({
       aiOrders: lunchStageUnlocked(project.passedStages, 4)
-        ? INTAKE_SCENARIO.orders.map(({ id, request }) => ({ id, request }))
+        ? INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
+            id,
+            request,
+            trueDish: expected!.item,
+            urgent: expected!.urgent,
+          }))
         : null,
     }),
   },
