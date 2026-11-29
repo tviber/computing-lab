@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -482,6 +482,21 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           "OR json_type(draft_graph, '$.\"1\"') IS NOT NULL " +
           "OR json_type(draft_revisions, '$.\"1\"') IS NOT NULL)",
       );
+    },
+  },
+  {
+    // v23 -> v24: scheduling and stove routing replace the old restaurant contracts.
+    targetVersion: 24,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions WHERE lab_id = 'lunch-shift';
+        UPDATE student_projects SET
+          current_stage = 1, passed_stages = '[]',
+          draft_graph = CASE WHEN json_valid(draft_graph)
+            THEN json_remove(draft_graph, '$."1"', '$."2"', '$."4"', '$."5"') ELSE '{}' END,
+          draft_revisions = '{}', project_generation = project_generation + 1
+        WHERE lab_id = 'lunch-shift';
+      `);
     },
   },
 ];

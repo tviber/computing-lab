@@ -48,6 +48,10 @@ it("uses the just-finished rush as the compensation context", () => {
         score: 1200,
         terminal: true,
         total: 20,
+        stars: 1,
+        urgentOnTime: 1,
+        urgentTotal: 2,
+        strategyNotes: [],
       }}
       submitted={false}
       submitting={false}
@@ -57,4 +61,20 @@ it("uses the just-finished rush as the compensation context", () => {
   expect(screen.getByText("7")).toBeInTheDocument();
   expect(screen.getAllByText("M01").length).toBeGreaterThan(0);
   expect(screen.getAllByText("M02").length).toBeGreaterThan(0);
+});
+
+it("preserves an empty real dinner bill instead of replacing it with fixed bad orders", () => {
+  render(() => (
+    <CompensatePanel
+      draft={{ code: "", compensate: null }}
+      onChange={() => {}}
+      onSubmit={() => {}}
+      orders={[]}
+      result={null}
+      submitted={false}
+      submitting={false}
+    />
+  ));
+  expect(screen.getByText(/补偿账单为 0/)).toBeInTheDocument();
+  expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
 });

@@ -12,9 +12,8 @@ bun run build
 SPA history fallback：`/labs/*` 等页面地址回退到 `/index.html`，`assets/` 和 `vendor/`
 中的文件按原路径提供。子路径部署在构建时设置 `VITE_BASE_PATH=/your-path/`。
 
-不要遗漏 `public/vendor` 中的 Pyodide、ONNX 与 BGE 模型资源。`postinstall` 从固定依赖
-同步 Pyodide，BGE 权重由仓库携带，`bun run sync:embed` 可校验它们。
-首次加载 AI 模型体积较大，静态托管需允许相应文件大小与 WASM MIME 类型。
+不要遗漏 `public/vendor` 中的 Pyodide 运行时。`postinstall` 从固定依赖同步这些文件，
+静态托管需提供正确的 WASM MIME 类型。餐馆规则在本地 Python 中运行，无需下载 AI 模型。
 浏览器会本地保存进度，服务商不需要配置 `/api` 重写或会话 Cookie。
 
 ### Vercel staging 预览与生产发布

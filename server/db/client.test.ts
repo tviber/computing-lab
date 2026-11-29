@@ -83,6 +83,42 @@ describe("migrate", () => {
     db.close();
   });
 
+  it("migrates v23 restaurant artefacts, preserves priority code and invalidates stale writers", () => {
+    const db = fixtureDb(23);
+    db.exec(`
+      INSERT INTO users (id, student_no, name, password_hash) VALUES ('u23', 'n23', 'n', 'h');
+      INSERT INTO student_projects
+        (id,user_id,class_id,lab_id,current_stage,passed_stages,draft_graph,draft_revisions,project_generation)
+      VALUES ('p23','u23','c23','lunch-shift',6,'[1,2,3,4,5]',
+        '{"1":{"actions":[]},"2":{"confirmCode":"old"},"3":{"code":"priority","priority":[]},"4":{"confirmCode":"old"},"5":{"code":"old"}}',
+        '{"1":2,"2":3,"3":5,"4":7,"5":9}',4);
+      INSERT INTO submissions (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
+        VALUES ('s23','p23','u23','lunch-shift',2,'{}',12,12,1,'{}');
+    `);
+    migrate(db);
+    expect(
+      db
+        .prepare(
+          "SELECT current_stage,passed_stages,draft_graph,draft_revisions,project_generation FROM student_projects WHERE id='p23'",
+        )
+        .get(),
+    ).toMatchObject({
+      current_stage: 1,
+      passed_stages: "[]",
+      draft_graph: '{"3":{"code":"priority","priority":[]}}',
+      draft_revisions: "{}",
+      project_generation: 5,
+    });
+    expect(
+      db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE project_id='p23'").get(),
+    ).toMatchObject({ n: 0 });
+    migrate(db);
+    expect(
+      db.prepare("SELECT project_generation FROM student_projects WHERE id='p23'").get(),
+    ).toMatchObject({ project_generation: 5 });
+    db.close();
+  });
+
   it("creates the full schema from an empty database", () => {
     const db = new DatabaseSync(":memory:");
     migrate(db);
@@ -259,8 +295,8 @@ describe("migrate", () => {
       draft_revisions: string;
     };
     // v15 keeps stage 3, but v16 (the probe battery rescoring) drops it
-    // as well; v23 resets stage 1, leaving stage 5 from the old chain.
-    expect(row.passed_stages).toBe("[5]");
+    // as well; v24 clears all remaining restaurant passes.
+    expect(row.passed_stages).toBe("[]");
     // The manual-rush replay reopens stage 1.
     expect(row.current_stage).toBe(1);
     expect(row.draft_graph).toBe("{}");
@@ -270,7 +306,7 @@ describe("migrate", () => {
         "SELECT stage_index FROM submissions WHERE lab_id='lunch-shift' ORDER BY stage_index",
       )
       .all() as { stage_index: number }[];
-    expect(stages.map((s) => s.stage_index)).toEqual([5]);
+    expect(stages.map((s) => s.stage_index)).toEqual([]);
     db.close();
   });
 
@@ -309,19 +345,18 @@ describe("migrate", () => {
       draft_graph: string;
       draft_revisions: string;
     };
-    // v23 also resets stage 1, so stage 2 is the only surviving pass and
-    // the new manual rush reopens as the first unpassed stage.
-    expect(row.passed_stages).toBe("[2]");
+    // v24 resets the remaining restaurant work for stove routing.
+    expect(row.passed_stages).toBe("[]");
     expect(row.current_stage).toBe(1);
-    // The stage-3 queue draft is dropped; the stage-4 AI draft survives.
-    expect(row.draft_graph).toBe('{"4":{"confirmCode":"c"}}');
-    expect(row.draft_revisions).toBe('{"4":3}');
+    // The incompatible stage-4 draft is also removed by v24.
+    expect(row.draft_graph).toBe("{}");
+    expect(row.draft_revisions).toBe("{}");
     const stages = db
       .prepare(
         "SELECT stage_index FROM submissions WHERE lab_id='lunch-shift' ORDER BY stage_index",
       )
       .all() as { stage_index: number }[];
-    expect(stages.map((s) => s.stage_index)).toEqual([2]);
+    expect(stages.map((s) => s.stage_index)).toEqual([]);
     db.close();
   });
 
@@ -356,18 +391,18 @@ describe("migrate", () => {
 
     expect(versionOf(db)).toBe(SCHEMA_VERSION);
     expect(db.prepare("SELECT * FROM student_projects WHERE id='p1'").get()).toMatchObject({
-      passed_stages: "[2]",
+      passed_stages: "[]",
       current_stage: 1,
-      draft_graph: '{"2":{"confirmCode":"x"}}',
-      draft_revisions: '{"2":2}',
-      project_generation: 5,
+      draft_graph: "{}",
+      draft_revisions: "{}",
+      project_generation: 6,
     });
     expect(db.prepare("SELECT * FROM student_projects WHERE id='p2'").get()).toMatchObject({
-      passed_stages: "[2,3]",
-      current_stage: 4,
-      draft_graph: '{"2":{"confirmCode":"y"}}',
-      draft_revisions: '{"2":3}',
-      project_generation: 7,
+      passed_stages: "[]",
+      current_stage: 1,
+      draft_graph: "{}",
+      draft_revisions: "{}",
+      project_generation: 8,
     });
     expect(db.prepare("SELECT * FROM student_projects WHERE id='p3'").get()).toMatchObject({
       lab_id: "calculator",
@@ -377,12 +412,7 @@ describe("migrate", () => {
       project_generation: 0,
     });
     expect(db.prepare("SELECT id, lab_id, stage_index FROM submissions ORDER BY id").all()).toEqual(
-      [
-        { id: "s2", lab_id: "lunch-shift", stage_index: 2 },
-        { id: "s3", lab_id: "lunch-shift", stage_index: 5 },
-        { id: "s4", lab_id: "lunch-shift", stage_index: 2 },
-        { id: "s5", lab_id: "calculator", stage_index: 1 },
-      ],
+      [{ id: "s5", lab_id: "calculator", stage_index: 1 }],
     );
     db.close();
   });

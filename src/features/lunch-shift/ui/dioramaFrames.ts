@@ -31,17 +31,7 @@ export const DIORAMA_FRAMES: Record<DioramaRole, readonly string[]> = {
 };
 
 export type ActorMotion =
-  | "idle"
-  | "working"
-  | "confirming"
-  | "cooking"
-  | "burst"
-  | "rework"
-  | "running"
-  | "waiting"
-  | "worried"
-  | "happy"
-  | "upset";
+  "idle" | "working" | "cooking" | "burst" | "running" | "waiting" | "worried" | "happy" | "upset";
 
 /**
  * Deterministic frame timeline. All timers in the stage come from the
@@ -54,16 +44,14 @@ export function actorFrame(
   reducedMotion = false,
 ): number {
   if (reducedMotion) {
-    if (motion === "confirming" || motion === "upset") return 3;
-    if (motion === "cooking" || motion === "burst" || motion === "rework") return 2;
+    if (motion === "upset") return 3;
+    if (motion === "cooking" || motion === "burst") return 2;
     return 0;
   }
   const cursor = Math.floor(tick / 4);
   if (motion === "working") return [1, 2, 1, 3][cursor % 4]!;
-  if (motion === "confirming") return 3;
   if (motion === "cooking") return [1, 2, 3, 2][cursor % 4]!;
   if (motion === "burst") return cursor % 2 === 0 ? 3 : 2;
-  if (motion === "rework") return [2, 1, 2, 3][cursor % 4]!;
   if (motion === "running") return cursor % 4;
   if (motion === "waiting") return cursor % 8 < 6 ? 0 : 1;
   if (motion === "worried") return [2, 3, 2, 1][cursor % 4]!;

@@ -181,16 +181,26 @@
   .lunch-lab .lab-rail-zone {
     position: relative;
     top: auto;
-    max-height: 48px;
-    overflow: hidden;
+    height: 54px;
+    max-height: 54px;
+    grid-template-rows: 52px;
+    overflow: visible;
+    z-index: 40;
   }
 
   .lunch-lab .lab-page-grid.is-collapsed .lab-rail-zone {
-    max-height: 44px;
+    max-height: 54px;
   }
 
-  .lunch-lab .lab-rail-on-zone:not(.is-collapsed) {
-    max-height: 48px;
+  .lunch-lab .lab-rail-scroll {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    max-height: min(320px, 50dvh);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
   }
 
   .lunch-workspace {

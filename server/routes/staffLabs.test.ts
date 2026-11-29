@@ -55,7 +55,7 @@ const LAB_CASES: LabCase[] = [
       stageIndex: 2,
       expectedRevision: 0,
       expectedGeneration: 0,
-      draft: { confirmCode: "return True" },
+      draft: { code: 'def assign_stove(u, c, a, b): return "wait"' },
     },
     judgeBody: {
       stageIndex: 3,
@@ -422,7 +422,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       completed: [1, 2, 3, 9, 10, 11],
       preserved: [1, 2, 3, 10, 11],
     },
-    { labId: "lunch-shift", fromStage: 4, completed: [1, 2, 3, 4, 5], preserved: [1, 2, 3, 5] },
+    { labId: "lunch-shift", fromStage: 4, completed: [1, 2, 3, 4, 5], preserved: [1, 2, 3] },
     { labId: "lunch-shift", fromStage: 3, completed: [1, 2, 3, 4, 5], preserved: [1, 2] },
   ] satisfies {
     labId: LabId;

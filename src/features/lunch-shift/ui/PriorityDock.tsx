@@ -34,7 +34,7 @@ export function PriorityDock(props: {
   passed: boolean;
   onChange: (draft: QueueDraft) => void;
   onSubmit: () => void;
-  onPrepared: (payload: PriorityPrepared) => void;
+  onPrepared?: (payload: PriorityPrepared) => void;
 }) {
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
@@ -79,7 +79,7 @@ export function PriorityDock(props: {
       setPrepared(true);
       setNote("排单规则已接入舞台：对比两口灶每次先挑谁。");
       props.onChange(draft);
-      props.onPrepared({ draft, table });
+      props.onPrepared?.({ draft, table });
     } catch (runError) {
       setError(friendlyRunError(runError instanceof Error ? runError.message : String(runError)));
     } finally {
@@ -100,7 +100,7 @@ export function PriorityDock(props: {
       </header>
 
       <p class="lunch-dock-copy">
-        前台继续沿用第 2 关的 <code>need_confirm</code> 自动接单。每次有灶空出来，舞台都会调用一次{" "}
+        继续沿用第 2 关的 <code>assign_stove</code> 分流。每次有灶空出来，舞台都会调用一次{" "}
         <code>priority(urgent, wait, cook)</code>。
         返回值最大的小票先下锅；一样大时仍按先来后到。舞台把等待时间压到 0～30 的刻度，长菜映射为{" "}
         <code>cook=3</code>。

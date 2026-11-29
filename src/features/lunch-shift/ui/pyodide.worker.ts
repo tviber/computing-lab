@@ -8,9 +8,7 @@
  *   kind "compensate": same pattern for compensate(urgent, overtime,
  *                    delivered, price) — urgent × overtime(0–30) ×
  *                    delivered × price(0–30).
- *   kind "confirm":  AI intake — need_confirm(similarity, margin) over
- *                    each [similarity, margin] case sent with the
- *                    request → one strict boolean per order.
+ *   kind "assign_stove": 24 combinations of urgency, cook time and free stoves.
  *
  * Each run gets a fresh globals dict so runs can't leak state.
  */
@@ -24,52 +22,35 @@ import { assertPyCallable } from "../../../shared/lab/pyProxy.ts";
 type RunRequest =
   | { id: number; kind: "priority"; code: string }
   | { id: number; kind: "compensate"; code: string }
-  | { id: number; kind: "confirm"; code: string; cases: [number, number][] };
+  | { id: number; kind: "assign_stove"; code: string };
 
 const PRIORITY_CALL = `[priority(u, w, c) for u in (False, True) for w in range(31) for c in (1, 3)]`;
 const COMPENSATE_CALL = `[compensate(u, o, d, p) for u in (False, True) for o in range(31) for d in (False, True) for p in range(31)]`;
-const CONFIRM_CALL = `[need_confirm(s, m) for s, m in __import__("json").loads(cases_json)]`;
+const STOVE_CALL = `[assign_stove(u, c, a, b) for u in (False, True) for c in (3, 5, 8) for a in (False, True) for b in (False, True)]`;
 
 const SIGNATURES = {
   priority: "priority(urgent, wait, cook)",
   compensate: "compensate(urgent, overtime, delivered, price)",
-  confirm: "need_confirm(similarity, margin)",
+  assign_stove: "assign_stove(urgent, cook, stove_a_free, stove_b_free)",
 } as const;
 
 async function runRequest(pyodide: PyodideInterface, request: RunRequest): Promise<object> {
   const globals = pyodide.toPy({});
   try {
     pyodide.runPython(request.code, { globals });
-    const name = request.kind === "confirm" ? "need_confirm" : request.kind;
+    const name = request.kind;
     assertPyCallable(globals, name, SIGNATURES[request.kind as keyof typeof SIGNATURES]);
-    if (request.kind === "confirm") {
-      globals.set("cases_json", JSON.stringify(request.cases));
-    }
     const call =
       request.kind === "compensate"
         ? COMPENSATE_CALL
-        : request.kind === "confirm"
-          ? CONFIRM_CALL
+        : request.kind === "assign_stove"
+          ? STOVE_CALL
           : PRIORITY_CALL;
     const out = pyodide.runPython(call, { globals });
     try {
       const result = out.toJs() as unknown;
-      if (request.kind === "confirm" && Array.isArray(result)) {
-        // Strict booleans only — "False" or 1 would silently coerce, and
-        // a wrong-typed verdict is exactly the bug the student must see.
-        return {
-          result: result.map((value, index) => {
-            if (typeof value !== "boolean") {
-              const [similarity, margin] = request.cases[index];
-              throw new Error(
-                `need_confirm(similarity=${similarity}, margin=${margin}) 要返回 True 或 False，实际返回了 ${JSON.stringify(value)}`,
-              );
-            }
-            return value;
-          }),
-        };
-      }
-      if (request.kind !== "confirm" && Array.isArray(result)) {
+      if (request.kind === "assign_stove") return { result };
+      if (Array.isArray(result)) {
         // None → name the exact case instead of a table-index error later;
         // True/False are perfectly good answers → 1/0.
         const name = request.kind;

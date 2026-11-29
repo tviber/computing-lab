@@ -8,10 +8,8 @@
 - Avoid spawning too many Node processes in parallel on this machine: test runners are capped at 2 workers (`maxWorkers: 2` in `vitest.config.ts`, `workers: 2` in `playwright.config.ts`); keep it that way and do not run several heavy scripts at once.
 - `local/` holds gitignored local-only material. For deployment, start with
   `docs/deployment.md` and `deploy/` and check `local/deploy/` if provisioned.
-- The AI-intake model ships with the repo: `public/vendor/models/` holds
-  the pinned BGE weights (verified by `bun run sync:embed`, sha256-locked;
-  `--force` re-downloads) and the ONNX runtime pair is bundled via `?url`
-  imports — a clean `git archive` deploy needs no extra fetch.
+- Lunch-shift runs Python rules in the shared Pyodide worker; it has no embedding-model dependency.
+  `postinstall` syncs the pinned Pyodide runtime into `public/vendor/`.
 
 ## Boundaries
 

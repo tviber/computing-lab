@@ -19,7 +19,6 @@ export const BUNDLE_BUDGETS = {
     "stats-foundations": 140 * KIB,
   },
   assetGzipBytes: {
-    "embed-worker": 164 * KIB,
     "formula-renderer": 80 * KIB,
     "python-code": 120 * KIB,
   },
@@ -28,11 +27,6 @@ export const BUNDLE_BUDGETS = {
 export const CLASSROOM_ENTRY_GZIP_BYTES = 140 * KIB;
 
 const ASSET_BUDGETS = [
-  {
-    id: "embed-worker",
-    label: "AI intake Worker",
-    pattern: /^assets\/embed\.worker-.*\.js$/,
-  },
   {
     id: "formula-renderer",
     label: "KaTeX renderer",
@@ -247,7 +241,7 @@ export function evaluateBundleReport(report, budgets = BUNDLE_BUDGETS) {
     }
   }
   if (report.vendor.bytes === 0) {
-    violations.push("dist/vendor: offline model assets are missing");
+    violations.push("dist/vendor: offline Python runtime assets are missing");
   }
   return violations;
 }

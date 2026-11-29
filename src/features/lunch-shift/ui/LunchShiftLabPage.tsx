@@ -9,29 +9,22 @@ import { OptionalChallengeGroup, StageLink } from "../../../shared/lab/StageRail
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
-import type { IntakeObservation } from "../domain/aiIntake.ts";
 import type { CompensateLateOrder } from "../domain/compensate.ts";
 import { compensateLateOrdersFromRush } from "../domain/compensate.ts";
 import type {
-  AiDraft,
-  AiIntakeDraft,
+  FullAutoDraft,
+  StoveDraft,
   CompensateDraft,
   LunchDraft,
   LunchJudgeResult,
   LunchProjectExtras,
   LunchProjectPayload,
-  LunchRushOrder,
   ManualShiftDraft,
   QueueDraft,
 } from "../domain/protocol.ts";
 import type { RushReport, RushState } from "../domain/rushGame.ts";
-import {
-  finalRushSeeds,
-  finalRushSeedsFromResults,
-  intakeRushSeeds,
-  intakeRushSeedsFromResults,
-} from "../domain/rushScenario.ts";
-import { INTAKE_SCENARIO } from "../domain/scenarios.ts";
+import { finalRushSeeds, practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
+import { baselineStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
 import { LUNCH_STAGES, lunchStageAffectedByReset } from "../domain/stages.ts";
 import {
   createLunchLessonState,
@@ -43,22 +36,15 @@ import {
   type LunchLessonState,
 } from "../lesson/state.ts";
 import { CompensatePanel } from "./CompensatePanel.tsx";
-import { FullAutoDock, type FullAutoPrepared } from "./FullAutoDock.tsx";
-import { IntakeDock, type IntakePrepared } from "./IntakeDock.tsx";
-import { PriorityDock, type PriorityPrepared } from "./PriorityDock.tsx";
+import { FullAutoDock } from "./FullAutoDock.tsx";
+import { StoveDock } from "./StoveDock.tsx";
+import { PriorityDock, QUEUE_STARTER } from "./PriorityDock.tsx";
 import { warmPyodide } from "./pyodideRunner.ts";
 import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
 import "./lunchShift.css";
 import "./lunchStageLayout.css";
 
 const MAIN_STAGES = LUNCH_STAGES.filter((stage) => stage.index !== 5);
-
-function observationMap(
-  observations: Record<string, IntakeObservation> | undefined,
-): ReadonlyMap<string, IntakeObservation> | undefined {
-  if (!observations || Object.keys(observations).length === 0) return undefined;
-  return new Map(Object.entries(observations));
-}
 
 export function LunchShiftLabPage() {
   const runtime = useLabRuntime();
@@ -74,9 +60,6 @@ export function LunchShiftLabPage() {
   const [judgedStage, setJudgedStage] = createSignal<number | null>(null);
   const [dockCollapsed, setDockCollapsed] = createSignal(false);
   const [manualReport, setManualReport] = createSignal<RushReport | null>(null);
-  const [intakePrepared, setIntakePrepared] = createSignal<IntakePrepared | null>(null);
-  const [priorityPrepared, setPriorityPrepared] = createSignal<PriorityPrepared | null>(null);
-  const [fullAutoPrepared, setFullAutoPrepared] = createSignal<FullAutoPrepared | null>(null);
   const [stageFiveOrders, setStageFiveOrders] = createSignal<CompensateLateOrder[] | null>(null);
   const [stageFiveReport, setStageFiveReport] = createSignal<RushReport | null>(null);
 
@@ -133,9 +116,6 @@ export function LunchShiftLabPage() {
         initializedStage = true;
         return;
       }
-      setIntakePrepared(null);
-      setPriorityPrepared(null);
-      setFullAutoPrepared(null);
       setManualReport(null);
       setStageFiveOrders(null);
       setStageFiveReport(null);
@@ -163,107 +143,60 @@ export function LunchShiftLabPage() {
     outcomeForStage(index)?.testSummary ?? state().runSummaries[key];
 
   const manualDraft = () => draftOf(state(), 1) as ManualShiftDraft;
-  const intakeDraft = () => draftOf(state(), 2) as AiIntakeDraft;
+  const intakeDraft = () => draftOf(state(), 2) as StoveDraft;
   const queueDraft = () => draftOf(state(), 3) as QueueDraft;
-  const finalDraft = () => draftOf(state(), 4) as AiDraft;
+  const finalDraft = () => draftOf(state(), 4) as FullAutoDraft;
   const compensateDraft = () => draftOf(state(), 5) as CompensateDraft;
 
-  const stageTwoReady = () => {
-    const prepared = intakePrepared();
-    return (
-      prepared !== null &&
-      prepared.draft.confirmCode === intakeDraft().confirmCode &&
-      prepared.draft.results !== null
-    );
-  };
-  const stageThreeReady = () => {
-    const prepared = priorityPrepared();
-    return prepared !== null && prepared.draft.code === queueDraft().code;
-  };
-  const stageFourReady = () => {
-    const prepared = fullAutoPrepared();
-    return (
-      prepared !== null &&
-      prepared.draft.confirmCode === finalDraft().confirmCode &&
-      prepared.draft.queueCode === finalDraft().queueCode &&
-      prepared.draft.results !== null &&
-      prepared.draft.priority !== null
-    );
-  };
-
-  const stageTwoSeeds = () =>
-    stageTwoReady() ? intakeRushSeeds(observationMap(intakePrepared()?.observations)) : undefined;
-  const stageThreeSeeds = () => {
-    const observations = observationMap(intakePrepared()?.observations);
-    return observations
-      ? intakeRushSeeds(observations)
-      : intakeRushSeedsFromResults(intakeDraft().results);
-  };
-  const finalOrders = (): LunchRushOrder[] => {
-    const orders = state().aiOrders;
-    if (orders && orders.length > 0) return orders;
-    return INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
-      id,
-      request,
-      trueDish: expected!.item,
-      urgent: expected!.urgent,
-    }));
-  };
-  const stageFourSeeds = () =>
-    stageFourReady()
-      ? finalRushSeeds(finalOrders(), observationMap(fullAutoPrepared()?.observations))
-      : undefined;
-  const stageFiveSeeds = () =>
-    fullAutoPrepared() !== null
-      ? finalRushSeeds(finalOrders(), observationMap(fullAutoPrepared()!.observations))
-      : finalRushSeedsFromResults(finalOrders(), finalDraft().results);
-
+  const untouched = (code: string, starter: string) =>
+    !code.trim() || code.trim() === starter.trim();
+  const assignmentReady = (code: string, table: StoveDraft["assignment"]) =>
+    table !== null || untouched(code, STOVE_STARTER_CODE);
+  const priorityReady = (code: string, table: QueueDraft["priority"]) =>
+    table !== null || untouched(code, QUEUE_STARTER);
+  const finalOrders = () => state().aiOrders ?? [];
+  const stageSeeds = () =>
+    stageIndex() >= 4
+      ? finalRushSeeds(finalOrders())
+      : stageIndex() >= 2
+        ? practiceRushSeeds()
+        : undefined;
   const stageAutomation = (): RushStageAutomation => {
-    if (stageIndex() === 1) {
-      return { intake: "manual", kitchen: "manual", delivery: "manual", priority: null };
-    }
-    if (stageIndex() === 2) {
+    if (stageIndex() === 1)
       return { intake: "auto", kitchen: "manual", delivery: "manual", priority: null };
-    }
-    if (stageIndex() === 3) {
-      return {
-        intake: "auto",
-        kitchen: "priority",
-        delivery: "manual",
-        priority: priorityPrepared()?.table ?? queueDraft().priority,
-      };
-    }
+    const final = stageIndex() >= 4;
     return {
       intake: "auto",
       kitchen: "priority",
-      delivery: "auto",
-      priority: fullAutoPrepared()?.table ?? finalDraft().priority,
+      delivery: final ? "auto" : "manual",
+      assignment:
+        (final ? finalDraft().assignment : intakeDraft().assignment) ?? baselineStoveTable(),
+      priority: final ? finalDraft().priority : stageIndex() === 3 ? queueDraft().priority : null,
     };
   };
-
-  const stageSeeds = () => {
-    if (stageIndex() === 2) return stageTwoSeeds();
-    if (stageIndex() === 3) return stageThreeSeeds();
-    if (stageIndex() === 4) return stageFourSeeds();
-    if (stageIndex() === 5) return stageFiveSeeds();
-    return undefined;
-  };
-
   const stageReady = () => {
-    if (stageIndex() === 2) return stageTwoReady();
-    if (stageIndex() === 3) return stageThreeReady();
-    if (stageIndex() === 4) return stageFourReady();
-    return true;
+    if (stageIndex() === 1) return true;
+    if (stageIndex() >= 4)
+      return (
+        assignmentReady(finalDraft().assignCode, finalDraft().assignment) &&
+        priorityReady(finalDraft().queueCode, finalDraft().priority)
+      );
+    return (
+      assignmentReady(intakeDraft().code, intakeDraft().assignment) &&
+      (stageIndex() !== 3 || priorityReady(queueDraft().code, queueDraft().priority))
+    );
   };
+  const waitingNote = () => "规则已修改，请先运行同步，让舞台使用这版代码。";
 
-  const waitingNote = () =>
-    stageIndex() === 2
-      ? "AI 接单台会在本地模型就绪后自动接入舞台，先观察三根匹配条。"
-      : stageIndex() === 3
-        ? "先在右侧运行 priority，两口灶才会按你的规则排单。"
-        : stageIndex() === 4
-          ? "先在右侧把 need_confirm 与 priority 同时挂载到舞台。"
-          : "";
+  const finalReplay = createMemo(() =>
+    simulateRush(finalRushSeeds(finalOrders()), finalDraft().assignment, finalDraft().priority),
+  );
+  const compensationReady = () => {
+    const status = state().saveStatusByStage[4];
+    return stageReady() && (status === undefined || status === "saved") && finalOrders().length > 0;
+  };
+  const compensationOrders = () =>
+    stageFiveOrders() ?? compensateLateOrdersFromRush(finalReplay().state);
 
   const onRunComplete = (
     actions: ManualShiftDraft["actions"],
@@ -306,7 +239,7 @@ export function LunchShiftLabPage() {
                         unlocked={isStageUnlocked(state(), item.index)}
                       />
                     </li>
-                    <Show when={item.index === 3}>
+                    <Show when={item.index === 4}>
                       <li class="stage-branch-item">
                         <OptionalChallengeGroup
                           open={state().stageIndex === 5}
@@ -402,7 +335,7 @@ export function LunchShiftLabPage() {
                     <Show when={project.projectLoaded && stageIndex() === 1}>
                       <section class="lunch-manual-dock" aria-label="手动午市复盘">
                         <p>
-                          这一关不需要写代码。开店后亲手接单、下锅、送餐；跑完一分钟，提交这一轮的真实决策时间线。
+                          这一关不需要写代码。开店后来客自动出票，亲手安排灶台与送餐顺序；跑完一分钟，提交这一轮的真实决策时间线。
                         </p>
                         <div class="lunch-stage-dock-actions">
                           <Button
@@ -437,19 +370,17 @@ export function LunchShiftLabPage() {
                         </Show>
                         <Show when={outcomeForStage(1)?.testSummary.kind === "manual"}>
                           <p class="lunch-feedback success">
-                            这一轮已经记录。下一关会让 AI 接管前台，但厨房仍由你手动操作。
+                            这一轮已经记录。下一关会让自动分灶机预留快道，你继续负责送餐。
                           </p>
                         </Show>
                       </section>
                     </Show>
 
                     <Show when={project.projectLoaded && stageIndex() === 2}>
-                      <IntakeDock
+                      <StoveDock
                         draft={intakeDraft()}
                         onChange={(draft) => dispatch({ type: "update-intake", draft })}
-                        onPrepared={setIntakePrepared}
                         onSubmit={() => void submitJudge(2, intakeDraft())}
-                        orders={INTAKE_SCENARIO.orders}
                         result={summaryFor(2, "intake")}
                         submitting={submitting()}
                       />
@@ -459,7 +390,6 @@ export function LunchShiftLabPage() {
                       <PriorityDock
                         draft={queueDraft()}
                         onChange={(draft) => dispatch({ type: "update-queue", draft })}
-                        onPrepared={setPriorityPrepared}
                         onSubmit={() => void submitJudge(3, queueDraft())}
                         passed={passedStages().includes(3)}
                         result={summaryFor(3, "queue")}
@@ -471,25 +401,30 @@ export function LunchShiftLabPage() {
                       <FullAutoDock
                         draft={finalDraft()}
                         onChange={(draft) => dispatch({ type: "update-final", draft })}
-                        onPrepared={setFullAutoPrepared}
                         onSubmit={() => void submitJudge(4, finalDraft())}
-                        orders={finalOrders()}
                         result={summaryFor(4, "final")}
                         submitting={submitting()}
                       />
                     </Show>
 
                     <Show when={project.projectLoaded && stageIndex() === 5}>
-                      <CompensatePanel
-                        draft={compensateDraft()}
-                        onChange={(draft) => dispatch({ type: "update-compensate", draft })}
-                        orders={stageFiveOrders() ?? undefined}
-                        runReport={stageFiveReport()}
-                        onSubmit={() => void submitJudge(5, compensateDraft())}
-                        result={summaryFor(5, "compensate")}
-                        submitted={passedStages().includes(5)}
-                        submitting={submitting()}
-                      />
+                      <Show when={!compensationReady()}>
+                        <p class="lunch-dock-note">
+                          晚高峰规则已更新，请先回第 4 关运行并保存，再按同一轮结果补偿。
+                        </p>
+                      </Show>
+                      <Show when={compensationReady()}>
+                        <CompensatePanel
+                          draft={compensateDraft()}
+                          onChange={(draft) => dispatch({ type: "update-compensate", draft })}
+                          orders={compensationOrders()}
+                          runReport={stageFiveReport() ?? finalReplay().report}
+                          onSubmit={() => void submitJudge(5, compensateDraft())}
+                          result={summaryFor(5, "compensate")}
+                          submitted={passedStages().includes(5)}
+                          submitting={submitting()}
+                        />
+                      </Show>
                     </Show>
                   </div>
                 </div>

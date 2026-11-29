@@ -11,7 +11,7 @@ bun run bundle:check -- dist-classroom
 
 - 入口的递归静态 JS 闭包；
 - 每个实验路由在入口之外新增的递归静态 JS 闭包；
-- Python 编辑器、AI intake Worker、KaTeX 渲染器等重资源；
+- Python 编辑器、KaTeX 渲染器等重资源；
 - `dist/vendor/` 离线资产，只报告、不计入 JS 预算。
 
 超限时 CI 失败，并列出最大的 5 个 JS chunk 及 manifest 来源。预算配置在
@@ -47,10 +47,9 @@ bun run bundle:check -- dist-classroom
 | `LogisticRegressionLabPage-*.js` | 122,351 B |  36.1 KiB |
 | `MathFormula-*.js`（KaTeX）      | 259,155 B |  74.2 KiB |
 | `pythonCode-*.js`                | 340,680 B | 111.5 KiB |
-| `embed.worker-*.js`              | 546,787 B | 152.1 KiB |
 
-`public/vendor/models/` 的 BGE 模型约 23.4 MiB，`ort` WASM 约 26.8 MiB，二者都是
-离线自托管资产，不属于前端 JS 预算。
+餐馆已移除 Embedding 接单，BGE 模型、ORT WASM 和 embedding worker 不再打包，
+因此移除该 worker 的必需产物检查。`public/vendor/` 继续提供离线 Python 运行时。
 
 ## 当前边界
 

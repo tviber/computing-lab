@@ -11,7 +11,8 @@ import { CALCULATOR_STAGES } from "../../features/calculator/domain/stages";
 import { STATS_FOUNDATIONS_STAGES } from "../../features/stats-foundations/domain/stages";
 import type { LocalProject } from "./specs";
 import { localSpecs } from "./specs";
-import { INTAKE_SCENARIO } from "../../features/lunch-shift/domain/scenarios";
+import { referenceStoveTable } from "../../features/lunch-shift/domain/stove";
+import { DINNER_SCENARIO } from "../../features/lunch-shift/domain/dinnerScenario";
 import {
   advanceRush,
   createRushState,
@@ -44,15 +45,9 @@ function manualRunActions(): ManualShiftAction[] {
   };
 
   while (state.tick < RUSH_DURATION) {
-    for (const ticket of state.tickets.filter(
-      (item) => item.arrival <= state.tick && item.status === "incoming",
-    )) {
-      act({ type: "intake", id: ticket.id });
-    }
     for (const station of [0, 1] as const) {
       const busy = state.tickets.some(
-        (item) =>
-          (item.status === "cooking" || item.status === "rework") && item.station === station,
+        (item) => item.status === "cooking" && item.station === station,
       );
       const queued = state.tickets.find((item) => item.status === "queued");
       if (!busy && queued) act({ type: "cook", id: queued.id, station });
@@ -313,14 +308,7 @@ describe("browser lab host", () => {
     const project = await transport.load<LocalProject>("browser", "lunch-shift");
     expect(
       localSpecs["lunch-shift"].extras!({ ...project, passedStages: [1, 2, 3] }).aiOrders,
-    ).toEqual(
-      INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
-        id,
-        request,
-        trueDish: expected!.item,
-        urgent: expected!.urgent,
-      })),
-    );
+    ).toEqual(DINNER_SCENARIO.orders.map(({ id, request }) => ({ id, request })));
   });
 
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {
@@ -339,6 +327,51 @@ describe("browser lab host", () => {
       expectedGeneration: 0,
     });
     expect(storedProject("lunch-shift").runSummaries).toEqual({});
+  });
+
+  it("migrates legacy restaurant progress without losing priority code", async () => {
+    const transport = createLocalTransport(localStorage);
+    const project = await transport.load<LocalProject>("browser", "lunch-shift");
+    seedProject("lunch-shift", {
+      ...project,
+      lunchRulesVersion: undefined,
+      currentStage: 5,
+      passedStages: [1, 2, 3, 4],
+      drafts: { "2": { confirmCode: "old", results: [] }, "3": { code: "priority", priority: [] } },
+    });
+    const migrated = await transport.load<LocalProject>("browser", "lunch-shift");
+    expect(migrated).toMatchObject({
+      currentStage: 1,
+      passedStages: [],
+      drafts: { "3": { code: "priority", priority: [] } },
+      projectGeneration: 1,
+    });
+    expect(migrated.drafts).not.toHaveProperty("2");
+    expect(await transport.load<LocalProject>("browser", "lunch-shift")).toMatchObject({
+      projectGeneration: 1,
+    });
+  });
+
+  it("resets pass-only legacy restaurant progress once", async () => {
+    const transport = createLocalTransport(localStorage);
+    const project = await transport.load<LocalProject>("browser", "lunch-shift");
+    seedProject("lunch-shift", {
+      ...project,
+      lunchRulesVersion: undefined,
+      currentStage: 5,
+      passedStages: [1, 2, 3, 4],
+      drafts: {},
+      runSummaries: {},
+    });
+    expect(await transport.load<LocalProject>("browser", "lunch-shift")).toMatchObject({
+      lunchRulesVersion: 1,
+      currentStage: 1,
+      passedStages: [],
+      projectGeneration: 1,
+    });
+    expect(await transport.load<LocalProject>("browser", "lunch-shift")).toMatchObject({
+      projectGeneration: 1,
+    });
   });
 
   it("reports storage write failures without claiming a saved draft", async () => {
@@ -365,19 +398,15 @@ describe("browser lab host", () => {
       for (let wait = 0; wait <= 30; wait++)
         for (const cook of [1, 3])
           priority[priorityIndex(urgent, wait, cook)] = wait - (urgent ? 9 : 18);
-    const results = INTAKE_SCENARIO.orders.map((order) => ({
-      id: order.id,
-      ticket: order.expected,
-      confirmed: false,
-    }));
+    const assignment = referenceStoveTable();
     const drafts = [
       { actions: manualRunActions() },
-      { confirmCode: "def need_confirm(similarity, margin): return False", results },
+      { code: "def assign_stove(u,c,a,b): return A", assignment },
       {
         priorityCode: "def priority(urgent, wait, cook): return wait - (9 if urgent else 18)",
         priority,
       },
-      { results, priority },
+      { assignment, priority },
     ];
     for (const [index, draft] of drafts.entries())
       expect(

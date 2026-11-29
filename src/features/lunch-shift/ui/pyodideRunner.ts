@@ -44,19 +44,11 @@ export async function runCompensateTable(
   return payload.result;
 }
 
-/**
- * AI intake: evaluate need_confirm(similarity, margin) once per
- * [similarity, margin] pair, in one run. Returns a raw list — the
- * caller validates it's all booleans.
- */
-export async function runNeedConfirm(
+/** Evaluate all 24 assignment inputs; the domain validates the returned choices. */
+export async function runStoveTable(
   code: string,
-  cases: [number, number][],
   timeoutMs = WORKER_RUN_TIMEOUT_MS,
 ): Promise<unknown> {
-  const payload = await client.run<{ result: unknown }>(
-    { kind: "confirm", code, cases },
-    timeoutMs,
-  );
+  const payload = await client.run<{ result: unknown }>({ kind: "assign_stove", code }, timeoutMs);
   return payload.result;
 }

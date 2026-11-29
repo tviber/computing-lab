@@ -1,6 +1,7 @@
 import type {
   LunchDraft,
   LunchJudgeResult,
+  LunchProjectExtras,
   LunchTestSummary,
 } from "../../src/features/lunch-shift/domain/protocol.ts";
 import {
@@ -16,7 +17,7 @@ import { judgeLunchShiftSubmission } from "../judge/lunch-shift/judge.ts";
 import { saveStageDraft } from "../judge/pipeline.ts";
 import { labRoutes } from "./labRoutes.ts";
 
-const SUMMARY_STAGES: Record<number, "manual" | "intake" | "queue" | "final" | "compensate"> = {
+const SUMMARY_STAGES: Record<number, keyof LunchProjectExtras["runSummaries"]> = {
   1: "manual",
   2: "intake",
   3: "queue",
@@ -27,13 +28,7 @@ const SUMMARY_STAGES: Record<number, "manual" | "intake" | "queue" | "final" | "
 function latestRunSummaries(
   db: import("node:sqlite").DatabaseSync,
   projectId: string,
-): {
-  manual: LunchTestSummary | null;
-  intake: LunchTestSummary | null;
-  queue: LunchTestSummary | null;
-  final: LunchTestSummary | null;
-  compensate: LunchTestSummary | null;
-} {
+): LunchProjectExtras["runSummaries"] {
   const rows = db
     .prepare(
       `SELECT stage_index AS stageIndex, test_summary AS testSummary
@@ -42,13 +37,13 @@ function latestRunSummaries(
        ORDER BY submitted_at DESC`,
     )
     .all(projectId) as { stageIndex: number; testSummary: string }[];
-  const found: {
-    manual: LunchTestSummary | null;
-    intake: LunchTestSummary | null;
-    queue: LunchTestSummary | null;
-    final: LunchTestSummary | null;
-    compensate: LunchTestSummary | null;
-  } = { manual: null, intake: null, queue: null, final: null, compensate: null };
+  const found: LunchProjectExtras["runSummaries"] = {
+    manual: null,
+    intake: null,
+    queue: null,
+    final: null,
+    compensate: null,
+  };
   for (const row of rows) {
     const key = SUMMARY_STAGES[row.stageIndex];
     if (key && found[key] === null) {
