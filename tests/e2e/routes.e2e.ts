@@ -19,7 +19,7 @@ test("serves the root app, calculator entry, and not-found fallback", async ({ p
 
   const root = await page.goto(".", { waitUntil: "networkidle" });
   expect(root?.status()).toBe(200);
-  await expect(page.locator("h1").first()).toHaveText(/计算实验室/);
+  await expect(page.locator("h1").first()).toHaveText(/计算机怎么处理信息/);
 
   const calculator = await page.goto("labs/calculator", { waitUntil: "networkidle" });
   expect(calculator?.status()).toBe(200);
@@ -138,7 +138,7 @@ test("browser back leaves a lab and forward reopens it without a redirect loop",
   await page.getByLabel("学号").fill("teacher");
   await page.getByLabel("密码").fill("teacher-dev-password");
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "实验课程" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
   const homeUrl = page.url();
 
   const card = page
@@ -166,7 +166,7 @@ test("browser back leaves a lab and forward reopens it without a redirect loop",
 
   await page.goBack();
   await expect(page).toHaveURL(homeUrl);
-  await expect(page.getByRole("heading", { name: "实验课程" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
 
   await page.goForward();
   await expect(page).toHaveURL(labUrl);
@@ -217,7 +217,7 @@ test("student field guide aligns progress and reserves a sidebar only for assign
 
   const root = await page.goto(".");
   expect(root?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "实验课程" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
   await expect(page.getByRole("link", { name: /继续未完成实验/ })).toBeVisible();
   const assignment = page.getByRole("link", { name: "开始作答：课堂实验记录" });
   await expect(assignment).toBeVisible();
@@ -337,7 +337,9 @@ test("completes the first calculator stage through the real API", async ({ page,
   await page.getByRole("button", { name: "登录" }).click();
   expect((await loginResponse).status()).toBe(200);
   // The response precedes auth hydration and the login page's redirect.
-  await expect(page.getByRole("heading", { name: "实验课程", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "计算机怎么处理信息？", exact: true }),
+  ).toBeVisible();
 
   await page.goto(`classes/${classId}/labs/calculator`, { waitUntil: "networkidle" });
   await expect(page.getByRole("main", { name: "计算器实验区" })).toBeVisible();

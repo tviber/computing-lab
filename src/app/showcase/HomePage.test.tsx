@@ -8,6 +8,9 @@ describe("showcase home catalog", () => {
   it("shares the full catalog with filters, category labels, and lab links", () => {
     render(() => <ShowcaseHomePage />);
 
+    expect(screen.getByRole("heading", { name: "计算机怎么处理信息？" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "开始实现 ALU" })).toBeNull();
+
     const filter = screen.getByRole("radiogroup", { name: "按主题筛选" });
     expect(within(filter).getAllByRole("radio")).toHaveLength(5);
     for (const label of Object.values(LAB_CATEGORY_LABELS)) {
