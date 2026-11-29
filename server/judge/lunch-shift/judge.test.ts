@@ -128,6 +128,7 @@ describe("lunch-shift authoritative replay", () => {
     expect(result).toMatchObject({ passed: true, passedStages: [1, 2], aiOrders: null });
     if ("error" in result || result.testSummary.kind !== "stove") throw Error("stove summary");
     expect(result.testSummary.savedUrgent).toBeGreaterThan(0);
+    expect(result.testSummary.report.onTime).toBe(result.testSummary.report.total);
     expect(result.testSummary.report.urgentOnTime).toBe(result.testSummary.report.urgentTotal);
   });
   it("preserves the priority probes and ships dinner orders only after stage 3", () => {
@@ -165,6 +166,9 @@ describe("lunch-shift authoritative replay", () => {
       score: expected.report.onTime,
       testSummary: { kind: "final", report: expected.report },
     });
+    if ("error" in result || result.testSummary.kind !== "final") throw Error("final summary");
+    expect(result.testSummary.report.onTime).toBe(result.testSummary.report.total);
+    expect(result.testSummary.report.urgentOnTime).toBe(result.testSummary.report.urgentTotal);
     expect(
       judgeLunchShiftSubmission(
         db,
@@ -175,9 +179,6 @@ describe("lunch-shift authoritative replay", () => {
           tableFor(() => 0),
         ),
       ),
-    ).toMatchObject({ passed: false });
-    expect(
-      judgeLunchShiftSubmission(db, project, 4, finalDraft(baselineStoveTable(), balanced)),
     ).toMatchObject({ passed: false });
   });
   it("requires stage 4 for compensation and replays its actual problem orders", () => {
@@ -206,7 +207,7 @@ describe("lunch-shift authoritative replay", () => {
       expected.map(({ id, overtime }) => ({ id, overtime })),
     );
   });
-  it("replays the same dinner problems in the compensation stage", () => {
+  it("leaves nothing to compensate after a perfect reference dinner", () => {
     const { db, project } = setupProject([1, 2, 3, 4]);
     const draft = finalDraft();
     saveStageDraft(db, project, 4, draft);
@@ -217,16 +218,13 @@ describe("lunch-shift authoritative replay", () => {
     const expected = compensateLateOrdersFromRush(
       simulateRush(finalRushSeeds(FINAL_PUBLIC_ORDERS), draft.assignment, draft.priority).state,
     );
-    expect(expected).toHaveLength(1);
-    expect(expected[0]).toMatchObject({ id: "F08", delivered: false });
+    expect(expected).toHaveLength(0);
     const result = judgeLunchShiftSubmission(db, saved, 5, {
       code: "rule",
       compensate: Array(COMPENSATE_TABLE_SIZE).fill(0),
     });
     if ("error" in result || result.testSummary.kind !== "compensate")
       throw Error("compensation summary");
-    expect(result.testSummary.orders?.map(({ id, overtime }) => ({ id, overtime }))).toEqual(
-      expected.map(({ id, overtime }) => ({ id, overtime })),
-    );
+    expect(result.testSummary.orders).toEqual([]);
   });
 });

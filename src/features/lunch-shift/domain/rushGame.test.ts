@@ -15,10 +15,19 @@ import {
 } from "./rushGame.ts";
 import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
 import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario.ts";
-import { referenceStoveTable } from "./stove.ts";
+import { baselineStoveTable, referenceStoveTable } from "./stove.ts";
 import { compensateLateOrdersFromRush } from "./compensate.ts";
 import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority.ts";
 import { DINNER_SCENARIO } from "./dinnerScenario.ts";
+
+const balancedPriority = () => {
+  const table = new Array<number>(PRIORITY_TABLE_SIZE);
+  for (const urgent of [false, true])
+    for (let wait = 0; wait <= 30; wait++)
+      for (const cook of [1, 3])
+        table[priorityIndex(urgent, wait, cook)] = (urgent ? 1 : 0) + (wait >= 10 ? 1 : 0);
+  return table;
+};
 
 function until(state: RushState, tick: number): RushState {
   while (state.tick < tick) state = advanceRush(state, { type: "step" });
@@ -60,10 +69,12 @@ describe("manual scheduling shift", () => {
   it("reserves B for urgent fast orders in the 40-second practice wave", () => {
     const baseline = simulateRush(practiceRushSeeds());
     const reserved = simulateRush(practiceRushSeeds(), referenceStoveTable());
-    expect(baseline.report).toMatchObject({ onTime: 8, urgentOnTime: 1, stars: 1 });
-    expect(baseline.report.strategyNotes.join(" ")).toContain("30.6 秒");
-    expect(reserved.report).toMatchObject({ onTime: 9, urgentOnTime: 3, stars: 1 });
-    expect(reserved.report.strategyNotes).toContain("你让加急单先下锅，躲过了 2 次慢菜堵灶。");
+    expect(baseline.report).toMatchObject({ onTime: 9, urgentOnTime: 2, stars: 1 });
+    expect(baseline.report.strategyNotes.join(" ")).toContain("22.8 秒");
+    expect(reserved.report).toMatchObject({ onTime: 10, urgentOnTime: 3, stars: 3 });
+    expect(reserved.report.onTime).toBe(reserved.report.total);
+    expect(reserved.report.urgentOnTime).toBe(reserved.report.urgentTotal);
+    expect(reserved.report.strategyNotes).toContain("你让加急单先下锅，躲过了 3 次慢菜堵灶。");
   });
   it("serves one ready plate at a time even when two stoves finish together", () => {
     let state = createRushStateFromOrders([
@@ -200,7 +211,25 @@ describe("replay and final scenarios", () => {
       priority,
     ).report;
     expect(report.urgentOnTime).toBe(report.urgentTotal);
-    expect(report.onTime).toBeGreaterThanOrEqual(report.total - 1);
+    expect(report.onTime).toBe(report.total);
+  });
+  it("clears every dinner order with the reference stove and balanced priority", () => {
+    const report = simulateRush(
+      finalRushSeeds(DINNER_SCENARIO.orders),
+      referenceStoveTable(),
+      balancedPriority(),
+    ).report;
+    expect(report.onTime).toBe(report.total);
+    expect(report.urgentOnTime).toBe(report.urgentTotal);
+  });
+  it("still lets the default stove table miss an urgent dinner order", () => {
+    const report = simulateRush(
+      finalRushSeeds(DINNER_SCENARIO.orders),
+      baselineStoveTable(),
+      null,
+    ).report;
+    expect(report.onTime).toBeLessThan(report.total);
+    expect(report.urgentOnTime).toBeLessThan(report.urgentTotal);
   });
   it("reconstructs the manual outcome from sorted timestamped actions", () => {
     const actions: TimedRushAction[] = [
