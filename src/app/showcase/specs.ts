@@ -265,7 +265,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
     stages: LOGISTIC_REGRESSION_STAGES,
     sanitize: (stage, body) => sanitizeLogisticRegressionDraft(stage, body.draft),
     onReset: (project, affected) => {
-      if (affected(4)) delete project.trainedSettings;
+      if (affected(3)) delete project.trainedSettings;
     },
     evaluate: (project, stage, body) => {
       const outcome = verdict(

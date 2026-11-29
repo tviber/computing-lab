@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DERIVATION_STEPS } from "../../src/features/logistic-regression/domain/derivation.ts";
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -31,12 +32,19 @@ async function openStage(page: Page, labId: string, stage: number) {
     },
     { labId, stage },
   );
-  // Optional stages (e.g. logistic regression 6) are selected explicitly;
-  // currentStage alone resumes the lab's mainline stage.
+  // Optional stages (e.g. the logistic derivation bonus, index 5) are selected
+  // explicitly; currentStage alone resumes the lab's mainline stage.
   await page.goto(`/labs/${labId}?stage=${stage}`);
   await expect(page).toHaveURL(new RegExp(`/labs/${labId}\\?stage=${stage}$`));
   await expect(page).not.toHaveTitle("");
-  await expect(page.getByRole("heading", { name: "本关任务", exact: true })).toBeVisible();
+  // Most labs open on a "本关任务" brief; logistic-regression opens on its
+  // stage-overlay card instead, so accept either page heading.
+  await expect(
+    page
+      .getByRole("heading", { name: "本关任务", exact: true })
+      .or(page.getByRole("heading", { level: 1 }))
+      .first(),
+  ).toBeVisible();
   await expect(page.locator("main math").first()).toBeAttached();
 }
 
@@ -100,26 +108,24 @@ test("statistics math updates through sliders, answers, feedback and narrow layo
 test("other formula-heavy labs preserve data and render their teaching math", async ({ page }) => {
   const errors = watchErrors(page);
   for (const [labId, stages] of [
-    ["logistic-regression", [3, 4, 6]],
+    ["logistic-regression", [2, 3, 5]],
     ["calculator", [2, 5, 6, 7]],
     ["image-sampling", [1, 4]],
     ["color-quantization", [1]],
   ] as const) {
     for (const stage of stages) {
       await openStage(page, labId, stage);
-      if (labId === "logistic-regression" && stage === 6) {
-        await page.getByRole("radio", { name: "负数", exact: true }).click();
-        await expect(page.locator(".sgd-step-result math")).not.toHaveCount(0);
-        await page.getByRole("button", { name: "数学推导", exact: true }).click();
-        await expect(page.locator("math[display=block]")).toHaveCount(6);
-        await page.getByRole("button", { name: "按梯度更新一步", exact: true }).click();
-        await expect(page.getByRole("list", { name: "跳跃历史轨迹" })).toBeVisible();
+      if (labId === "logistic-regression" && stage === 5) {
+        // Every derivation card is a rendered formula, so a broken renderer
+        // shows up as a missing card or a KaTeX error rather than a silent gap.
+        await expect(page.locator(".lr-derive-card")).toHaveCount(DERIVATION_STEPS.length * 3);
+        await expect(page.getByRole("button", { name: /约分抵消/ })).toBeDisabled();
       }
       for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await expectHealthyMath(page);
       }
-      if (labId === "logistic-regression" && stage === 6) {
+      if (labId === "logistic-regression" && stage === 5) {
         await page.screenshot({ path: "/tmp/issue185-logistic-mobile.png", fullPage: true });
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.screenshot({ path: "/tmp/issue185-logistic-desktop.png", fullPage: true });

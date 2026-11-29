@@ -21,7 +21,6 @@ const SUMMARY_KEYS: Record<number, keyof LogisticRegressionRunSummaries> = {
   3: "s3",
   4: "s4",
   5: "s5",
-  6: "s6",
 };
 
 function latestRunSummaries(
@@ -32,7 +31,7 @@ function latestRunSummaries(
     .prepare(
       `SELECT stage_index AS stageIndex, test_summary AS testSummary
        FROM submissions
-       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index BETWEEN 1 AND 6
+       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index BETWEEN 1 AND 5
        ORDER BY submitted_at DESC, rowid DESC`,
     )
     .all(projectId) as { stageIndex: number; testSummary: string }[];
@@ -42,7 +41,6 @@ function latestRunSummaries(
     s3: null,
     s4: null,
     s5: null,
-    s6: null,
   };
   for (const row of rows) {
     const key = SUMMARY_KEYS[row.stageIndex];
@@ -58,7 +56,7 @@ export function logisticRegressionRoutes() {
   return labRoutes<LogisticRegressionDraft, LogisticRegressionJudgeResult>({
     labId: "logistic-regression",
     stageCount: LOGISTIC_REGRESSION_CORE_STAGES.length,
-    optionalStageIndexes: [6],
+    optionalStageIndexes: [5],
     staffNavigation: false,
     projectExtras: (db, project) => {
       const trainedSettings = latestPassedTraining(db, project.id);
@@ -76,7 +74,6 @@ export function logisticRegressionRoutes() {
       _expectedComponents,
       expectedGeneration,
     ) => {
-      if (stageIndex === 5) return { error: "invalid-stage", status: 400 };
       return saveStageDraft(
         db,
         project,

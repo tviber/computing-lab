@@ -54,7 +54,7 @@ export const labMetadata = {
   },
   "logistic-regression": {
     title: "逻辑回归",
-    description: "从给词语打分开始，训练一个垃圾短信分类器，再用自己写的短信试试它。",
+    description: "先当黑客骗过关键词拦截器，再手调词权、训练模型，最后回头攻破自己训出来的分类器。",
     category: "artificial-intelligence",
   },
   "image-sampling": {

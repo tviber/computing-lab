@@ -1224,7 +1224,7 @@ describe("lab visibility", () => {
     };
     expect(labs.find((lab) => lab.id === "logistic-regression")).toMatchObject({
       id: "logistic-regression",
-      stageCount: 5,
+      stageCount: 4,
       hidden: false,
       openClassIds: null,
     });

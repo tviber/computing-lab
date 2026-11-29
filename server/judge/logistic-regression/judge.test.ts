@@ -1,12 +1,10 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { newId, openMemoryDb } from "../../db/client.ts";
 import { getOrCreateProject } from "../pipeline.ts";
 import { judgeLogisticRegressionSubmission } from "./judge.ts";
-import {
-  LOGISTIC_REGRESSION_STAGES,
-  TOKENIZE_PUZZLE_ITEMS,
-} from "../../../src/features/logistic-regression/domain/stages.ts";
-import { SGD_REFERENCE_CODE } from "../../../src/features/logistic-regression/domain/sgdCode.ts";
+import { DERIVATION_STEPS } from "../../../src/features/logistic-regression/domain/derivation.ts";
+import { HACK_TARGETS } from "../../../src/features/logistic-regression/domain/smsDefense.ts";
 
 const LAB_ID = "logistic-regression";
 
@@ -31,210 +29,169 @@ function setupProject(passedStages: number[] = []) {
   return { db, project };
 }
 
-function correctConcepts(stageIndex: number): Record<string, number> {
-  const stage = LOGISTIC_REGRESSION_STAGES.find((s) => s.index === stageIndex)!;
-  return Object.fromEntries(stage.prompts.map((p) => [p.id, p.correct]));
-}
+const GOOD_VARIANTS = {
+  [HACK_TARGETS[0].id]: "限时名额开抢了，老客户专享优惠，回我一声",
+  [HACK_TARGETS[1].id]: "恭喜您被选中，专属折扣等你领取，详情私信",
+};
+
+const GOOD_WEIGHTS = {
+  weights: { 限时: 1.8, 名额: 1.8, 优惠: 1.8, 领取: 1.8, 兑换: 1.8, 同学: -3, 明天: -3, 一起: -3 },
+  bias: -0.6,
+  selectedMsgId: "spam-1",
+};
+
+const SOLVED_DERIVATION = {
+  yCase: 1,
+  ...Object.fromEntries(DERIVATION_STEPS.map((step) => [step.id, step.correct])),
+  cancelled: true,
+};
 
 describe("logistic-regression judge", () => {
   it("gates locked stages until predecessors pass", () => {
     const { db, project } = setupProject([]);
-    const blocked = judgeLogisticRegressionSubmission(db, project, 2, {});
-    expect("error" in blocked && blocked.status).toBe(409);
+    expect(judgeLogisticRegressionSubmission(db, project, 2, {})).toMatchObject({
+      error: "stage-locked",
+      status: 409,
+    });
+    expect(judgeLogisticRegressionSubmission(db, project, 6, {})).toMatchObject({
+      error: "unknown-stage",
+      status: 400,
+    });
   });
 
-  it("judges stage 1 10-word strategy weights and diversity constraints authoritatively", () => {
+  it("judges the keyword-filter hack: untouched adverts stay blocked", () => {
     const { db, project } = setupProject([]);
 
-    const posOnly = judgeLogisticRegressionSubmission(db, project, 1, {
-      weights: { 中奖: 2, 发票: 2, 退款: 2, 优惠: 2 },
-      concepts: correctConcepts(1),
+    const untouched = judgeLogisticRegressionSubmission(db, project, 1, {
+      variants: Object.fromEntries(HACK_TARGETS.map((target) => [target.id, target.original])),
     });
-    expect("error" in posOnly).toBe(false);
-    if ("error" in posOnly) return;
-    expect(posOnly.passed).toBe(false);
+    expect("error" in untouched).toBe(false);
+    if ("error" in untouched) return;
+    expect(untouched.passed).toBe(false);
+    expect(untouched.testSummary.parts.filter((part) => part.ok)).toHaveLength(1); // only "不重样"
 
-    const noisyNeutral = judgeLogisticRegressionSubmission(db, project, 1, {
-      weights: {
-        中奖: 2,
-        发票: 1,
-        退款: 1,
-        优惠: 1,
-        妈妈: -2,
-        开会: -1,
-        老师: -1,
-        今天: 1,
-        通知: 1,
-      },
-      concepts: correctConcepts(1),
-    });
-    if (!("error" in noisyNeutral)) expect(noisyNeutral.passed).toBe(false);
-
-    const ok = judgeLogisticRegressionSubmission(db, project, 1, {
-      weights: {
-        中奖: 2,
-        发票: 1,
-        退款: 1,
-        优惠: 1,
-        妈妈: -2,
-        开会: -1,
-        老师: -1,
-        今天: 0,
-        明天: 0,
-        通知: 0,
-      },
-      concepts: correctConcepts(1),
-    });
+    const ok = judgeLogisticRegressionSubmission(db, project, 1, { variants: GOOD_VARIANTS });
     expect("error" in ok).toBe(false);
     if ("error" in ok) return;
     expect(ok.passed).toBe(true);
-    expect(ok.score).toBe(9);
-    expect(ok.total).toBe(9);
+    expect(ok.score).toBe(ok.total);
     expect(ok.passedStages).toEqual([1]);
     expect(ok.currentStage).toBe(2);
   });
 
-  it("judges stage 2 token puzzle and concepts authoritatively", () => {
-    const { db, project } = setupProject([1]);
-    const classifications = Object.fromEntries(
-      TOKENIZE_PUZZLE_ITEMS.map((item) => [item.id, item.expected]),
-    );
+  it("rejects two identical rewrites and adverts without any ad vocabulary", () => {
+    const { db, project } = setupProject([]);
+    const identical = {
+      variants: {
+        [HACK_TARGETS[0].id]: "限时名额开抢了，老客户专享优惠",
+        [HACK_TARGETS[1].id]: "限时名额开抢了，老客户专享优惠",
+      },
+    };
+    const dup = judgeLogisticRegressionSubmission(db, project, 1, identical);
+    if ("error" in dup) return;
+    expect(dup.passed).toBe(false);
 
-    const partial = judgeLogisticRegressionSubmission(db, project, 2, {
-      classifications: { ...classifications, "tok-5": "kept" },
-      concepts: correctConcepts(2),
-    });
-    expect("error" in partial).toBe(false);
-    if ("error" in partial) return;
-    expect(partial.passed).toBe(false);
-    expect(partial.score).toBe(9);
-
-    const ok = judgeLogisticRegressionSubmission(db, project, 2, {
-      classifications,
-      concepts: correctConcepts(2),
-    });
-    expect("error" in ok).toBe(false);
-    if ("error" in ok) return;
-    expect(ok.passed).toBe(true);
-    expect(ok.passedStages).toEqual([1, 2]);
-    expect(ok.currentStage).toBe(3);
+    const flat = {
+      variants: {
+        [HACK_TARGETS[0].id]: "有空一起吃饭",
+        [HACK_TARGETS[1].id]: "明天见",
+      },
+    };
+    const plain = judgeLogisticRegressionSubmission(db, project, 1, flat);
+    if ("error" in plain) return;
+    expect(plain.passed).toBe(false);
   });
 
-  it("judges stage 3 manual weights including normal-message traps and empty baseline", () => {
+  it("judges hand-tuned weights including the empty-message prior", () => {
+    const { db, project } = setupProject([1]);
+
+    const badPrior = judgeLogisticRegressionSubmission(db, project, 2, {
+      ...GOOD_WEIGHTS,
+      bias: 0.4,
+    });
+    if (!("error" in badPrior)) {
+      expect(badPrior.passed).toBe(false);
+      expect(badPrior.testSummary.parts.find((part) => part.id === "prior")?.ok).toBe(false);
+    }
+
+    const pass = judgeLogisticRegressionSubmission(db, project, 2, GOOD_WEIGHTS);
+    expect("error" in pass).toBe(false);
+    if ("error" in pass) return;
+    expect(pass.passed).toBe(true);
+    expect(pass.score).toBe(7);
+    expect(pass.total).toBe(7);
+    expect(pass.passedStages).toEqual([1, 2]);
+    expect(pass.currentStage).toBe(3);
+  });
+
+  it("judges training convergence and remembers the winning settings", () => {
     const { db, project } = setupProject([1, 2]);
 
-    const trap = judgeLogisticRegressionSubmission(db, project, 3, {
-      weights: { 免费: 2, 领取: 2, 点击: 2, 退订: 2, 优惠: 2, 同学: 0, 明天: 0, 一起: 0 },
-      bias: -1,
-      concepts: correctConcepts(3),
-    });
-    expect("error" in trap).toBe(false);
-    if ("error" in trap) return;
-    expect(trap.passed).toBe(false);
-
-    const badPrior = judgeLogisticRegressionSubmission(db, project, 3, {
-      weights: { 免费: 2.2, 领取: 2, 点击: 2, 退订: 2, 优惠: 2, 同学: -2.4, 明天: -2, 一起: -2 },
-      bias: 0.4,
-      concepts: correctConcepts(3),
-    });
-    expect("error" in badPrior).toBe(false);
-    if ("error" in badPrior) return;
-    expect(badPrior.passed).toBe(false);
-
-    const pass = judgeLogisticRegressionSubmission(db, project, 3, {
-      weights: { 免费: 2.2, 领取: 2, 点击: 2, 退订: 2, 优惠: 2, 同学: -2, 明天: -1.6, 一起: -1.6 },
-      bias: -1,
-      concepts: correctConcepts(3),
-    });
-    expect("error" in pass).toBe(false);
-    if ("error" in pass) return;
-    expect(pass.passed).toBe(true);
-    expect(pass.passedStages).toEqual([1, 2, 3]);
-  });
-
-  it("judges stage 4 gradient descent convergence vs slow/volatile eta", () => {
-    const { db, project } = setupProject([1, 2, 3]);
-
-    const tooSlow = judgeLogisticRegressionSubmission(db, project, 4, {
-      eta: 0.002,
-      epochs: 12,
-    });
+    const tooSlow = judgeLogisticRegressionSubmission(db, project, 3, { eta: 0.002, epochs: 12 });
     if (!("error" in tooSlow)) expect(tooSlow.passed).toBe(false);
 
-    const tooBig = judgeLogisticRegressionSubmission(db, project, 4, {
-      eta: 5.0,
-      epochs: 12,
-    });
+    const tooBig = judgeLogisticRegressionSubmission(db, project, 3, { eta: 5.0, epochs: 12 });
     if (!("error" in tooBig)) expect(tooBig.passed).toBe(false);
 
+    const pass = judgeLogisticRegressionSubmission(db, project, 3, { eta: 0.1, epochs: 12 });
+    expect("error" in pass).toBe(false);
+    if ("error" in pass) return;
+    expect(pass.passed).toBe(true);
+    expect(pass.trainedSettings).toEqual({ eta: 0.1, epochs: 12 });
+    expect(pass.passedStages).toEqual([1, 2, 3]);
+    expect(pass.currentStage).toBe(4);
+  });
+
+  it("judges the red team against the model trained in stage three", () => {
+    const { db, project } = setupProject([1, 2, 3]);
+    const trained = judgeLogisticRegressionSubmission(db, project, 3, { eta: 0.1, epochs: 12 });
+    if ("error" in trained) throw new Error("training judge failed");
+
+    const onlySpam = judgeLogisticRegressionSubmission(db, project, 4, {
+      spam: "限时名额优惠领取兑换",
+      ham: "明天一起吃饭",
+    });
+    if (!("error" in onlySpam)) {
+      expect(onlySpam.passed).toBe(false);
+      expect(onlySpam.testSummary.parts[0].ok).toBe(true);
+      expect(onlySpam.testSummary.parts[1].ok).toBe(false);
+    }
+
     const pass = judgeLogisticRegressionSubmission(db, project, 4, {
-      eta: 0.1,
-      epochs: 12,
+      spam: "限时名额优惠领取兑换",
+      ham: "关于活动详情，请回复确认，促销特价咨询",
     });
     expect("error" in pass).toBe(false);
     if ("error" in pass) return;
     expect(pass.passed).toBe(true);
-    expect(pass.total).toBe(2);
-    expect(pass.trainedSettings).toEqual({ eta: 0.1, epochs: 12 });
     expect(pass.passedStages).toEqual([1, 2, 3, 4]);
+    expect(pass.currentStage).toBe(5);
   });
 
-  it("validates a public example against the trained model and records only completion", () => {
+  it("judges the derivation bonus without touching core completion", () => {
     const { db, project } = setupProject([1, 2, 3, 4]);
-    expect(judgeLogisticRegressionSubmission(db, project, 5, { threshold: 0.4 })).toMatchObject({
-      error: "invalid-activity",
+
+    const partial = judgeLogisticRegressionSubmission(db, project, 5, {
+      ...SOLVED_DERIVATION,
+      cancelled: false,
     });
-    expect(judgeLogisticRegressionSubmission(db, project, 7, {})).toMatchObject({
-      error: "unknown-stage",
-    });
-    const activity = { activity: "sms-classification", exampleId: "promotion", prediction: 1 };
-    expect(
-      judgeLogisticRegressionSubmission(db, { ...project, passedStages: [] }, 5, activity),
-    ).toMatchObject({ error: "stage-locked" });
-    expect(
-      judgeLogisticRegressionSubmission(db, project, 4, { eta: 0.1, epochs: 12 }),
-    ).toMatchObject({ passed: true });
-    for (const draft of [
-      { activity: "sms-classification" },
-      { ...activity, exampleId: "arbitrary" },
-      { ...activity, prediction: 0 },
-      { ...activity, prediction: "1" },
-    ]) {
-      expect(judgeLogisticRegressionSubmission(db, project, 5, draft)).toEqual({
-        error: "invalid-activity",
-        status: 400,
-      });
+    if (!("error" in partial)) {
+      expect(partial.passed).toBe(false);
+      expect(partial.total).toBe(7);
     }
-    expect(db.prepare("SELECT * FROM submissions WHERE stage_index = 5").get()).toBeUndefined();
-    const outcome = judgeLogisticRegressionSubmission(db, project, 5, {
-      ...activity,
-      probeText: "试一条短信",
-    });
-    expect(outcome).toMatchObject({
-      passed: true,
-      score: 1,
-      total: 1,
-      currentStage: 6,
-      passedStages: [1, 2, 3, 4, 5],
-    });
-    expect(
-      db.prepare("SELECT snapshot_graph FROM submissions WHERE stage_index = 5").get(),
-    ).toMatchObject({ snapshot_graph: JSON.stringify({ activity: "sms-classification" }) });
-  });
 
-  it("judges the optional code challenge after stage four without changing the core completion", () => {
-    const { db, project } = setupProject([1, 2, 3, 4]);
-    const pass = judgeLogisticRegressionSubmission(db, project, 6, {
-      code: SGD_REFERENCE_CODE,
-      concepts: correctConcepts(6),
-    });
-    expect(pass).toMatchObject({ passed: true, passedStages: [1, 2, 3, 4, 6], currentStage: 5 });
-    const mainline = judgeLogisticRegressionSubmission(
-      db,
-      { ...project, passedStages: [1, 2, 3] },
-      4,
-      { eta: 0.1, epochs: 12 },
-    );
-    expect(mainline).toMatchObject({ passed: true, passedStages: [1, 2, 3, 4], currentStage: 5 });
+    const pass = judgeLogisticRegressionSubmission(db, project, 5, SOLVED_DERIVATION);
+    expect("error" in pass).toBe(false);
+    if ("error" in pass) return;
+    expect(pass.passed).toBe(true);
+    expect(pass.passedStages).toEqual([1, 2, 3, 4, 5]);
+    expect(pass.currentStage).toBe(5);
+
+    const snapshot = db
+      .prepare(
+        "SELECT snapshot_graph FROM submissions WHERE stage_index = 5 ORDER BY rowid DESC LIMIT 1",
+      )
+      .get() as { snapshot_graph: string };
+    expect(JSON.parse(snapshot.snapshot_graph)).toMatchObject({ cancelled: true });
   });
 });

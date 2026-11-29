@@ -35,7 +35,13 @@ const ASSET_BUDGETS = [
   {
     id: "python-code",
     label: "Python editor runtime",
-    pattern: /^assets\/(?:pythonCode|PythonEditor)-.*\.js$/,
+    // The editor runtime, the worker client and pythonCode.css land in one
+    // shared chunk. Rollup names a multi-module chunk after whichever module
+    // it walks first, so the same bytes come out as `pythonCode`, `PythonEditor`
+    // or `createWorkerClient` depending on unrelated import order elsewhere in
+    // the app. Match all of them instead of pinning one and failing on a graph
+    // reshuffle.
+    pattern: /^assets\/(?:pythonCode|PythonEditor|createWorkerClient)-.*\.js$/,
   },
 ];
 

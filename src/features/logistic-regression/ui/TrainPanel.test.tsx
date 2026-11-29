@@ -6,66 +6,79 @@ import type { TrainDraft } from "../domain/protocol.ts";
 import { LOGISTIC_REGRESSION_STAGES } from "../domain/stages.ts";
 import { TrainPanel } from "./TrainPanel.tsx";
 
+const TRAIN_STAGE = LOGISTIC_REGRESSION_STAGES[2];
+
+function renderTrainPanel(
+  draft: () => TrainDraft,
+  onChange: (next: TrainDraft) => void = () => {},
+) {
+  return render(() => (
+    <TrainPanel
+      draft={draft()}
+      hasNextStage
+      onBonusStage={() => {}}
+      onChange={onChange}
+      onNextStage={() => {}}
+      onSubmit={() => {}}
+      passed={false}
+      result={null}
+      stage={TRAIN_STAGE}
+      submitting={false}
+    />
+  ));
+}
+
 describe("TrainPanel deferred parameter consistency", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it("shows recalculating badge, disables submit, and binds ExperimentComparison to run params while deferred", () => {
+  it("keeps the previous loss on screen and blocks submit until the new params settle", () => {
     vi.useFakeTimers();
-    const stage = LOGISTIC_REGRESSION_STAGES[3];
+    const [draft, setDraft] = createSignal<TrainDraft>({
+      eta: 0.1,
+      epochs: 12,
+      inspectEpoch: 12,
+      showBgd: false,
+    });
 
-    function Harness() {
-      const [draft, setDraft] = createSignal<TrainDraft>({
-        eta: 0.1,
-        epochs: 12,
-        inspectEpoch: 12,
-        showBgd: false,
-      });
-      return (
-        <TrainPanel
-          draft={draft()}
-          hasNextStage
-          onBonusStage={() => {}}
-          onChange={setDraft}
-          onNextStage={() => {}}
-          onSubmit={() => {}}
-          passed={false}
-          result={null}
-          stage={stage}
-          submitting={false}
-        />
-      );
-    }
+    renderTrainPanel(draft, setDraft);
+    expect(screen.getByRole("button", { name: "提交第 3 关判定" })).toBeEnabled();
 
-    render(() => <Harness />);
-    expect(screen.getByRole("button", { name: "提交第 4 关判定" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "记录当前结果作对照" }));
+    flush();
+    const lossRow = () => screen.getByRole("row", { name: /验证损失/ });
+    const lossCells = () =>
+      within(lossRow())
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+    const recordedLoss = lossCells()[1];
+    expect(lossCells()).toEqual([recordedLoss, recordedLoss]);
 
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "学习率预设" })).getByRole("radio", {
-        name: /较大/,
+        name: /偏大/,
       }),
     );
     flush();
 
-    expect(screen.getByText("正在按新参数重新计算…")).toBeInTheDocument();
+    // The badge switches immediately and submit locks, while the numbers on
+    // screen still describe the settled run rather than the pending one.
+    expect(screen.getAllByText("正在重新计算…").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "正在重新计算…" })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "记录当前结果作对照" }));
-    flush();
-    const comparison = screen.getByRole("table", { name: "已记录与当前的公开实验结果" });
-    expect(within(comparison).getByRole("row", { name: /学习率/ })).toHaveTextContent("0.1");
-    expect(within(comparison).getByRole("row", { name: /学习率/ })).not.toHaveTextContent("0.8");
+    expect(lossCells()).toEqual([recordedLoss, recordedLoss]);
 
     vi.runAllTimers();
     flush();
-    expect(screen.queryByText(/正在按新参数重新计算/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "提交第 4 关判定" })).toBeEnabled();
+
+    expect(screen.queryAllByText("正在重新计算…")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "提交第 3 关判定" })).toBeEnabled();
+    expect(lossCells()[1]).not.toBe(recordedLoss);
+    expect(screen.getByText(/本次只改变了：学习率/)).toBeInTheDocument();
   });
 
-  it("reports accuracy and BCE baseline comparisons independently when accuracy beats 86% but BCE exceeds prior loss", () => {
-    const stage = LOGISTIC_REGRESSION_STAGES[3];
+  it("compares training against the all-zero and majority-class baselines", () => {
     const realRun = logisticRegression.trainLogisticRegression({
       trainCount: logisticRegression.MAX_SAMPLE_SIZE,
       eta: 0.1,
@@ -89,24 +102,17 @@ describe("TrainPanel deferred parameter consistency", () => {
       epochsHistory: tweakedHistory,
     });
 
-    render(() => (
-      <TrainPanel
-        draft={{ eta: 0.1, epochs: 12, inspectEpoch: 12, showBgd: false }}
-        hasNextStage
-        onBonusStage={() => {}}
-        onChange={() => {}}
-        onNextStage={() => {}}
-        onSubmit={() => {}}
-        passed={false}
-        result={null}
-        stage={stage}
-        submitting={false}
-      />
-    ));
+    renderTrainPanel(() => ({ eta: 0.1, epochs: 12, inspectEpoch: 12, showBgd: false }));
 
-    const beforeAfter = screen.getByLabelText("训练前后验证短信表现对比");
-    expect(within(beforeAfter).getByText(/分对 270 \/ 300 条（90\.0%）/)).toBeInTheDocument();
-    expect(within(beforeAfter).getByText(/准确率：已超过 86\.0% 多数类基线/)).toBeInTheDocument();
-    expect(within(beforeAfter).getByText(/高于训练集固定先验基线/)).toBeInTheDocument();
+    const baselines = screen.getByRole("group", { name: "训练前后验证短信表现对比" });
+    expect(within(baselines).getByText("训练前（全 0 权重）")).toBeInTheDocument();
+    expect(within(baselines).getByText("多数类基线（不学词）")).toBeInTheDocument();
+    expect(within(baselines).getByText(/分对 270 \/ 300 条（90\.0%）/)).toBeInTheDocument();
+
+    const baselinePct = (realRun.baselineAcc * 100).toFixed(1);
+    expect(
+      within(baselines).getByText(new RegExp(`已超过 ${baselinePct}% 多数类基线`)),
+    ).toBeInTheDocument();
+    expect(within(baselines).getByText(/BCE 0\.5500/)).toBeInTheDocument();
   });
 });

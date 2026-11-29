@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -613,6 +613,25 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
             OR json_type(draft_graph, '$."6"') IS NOT NULL
             OR json_type(draft_revisions, '$."6"') IS NOT NULL
           );
+      `);
+    },
+  },
+  {
+    // v27 -> v28: the logistic-regression unit moved from "hand-tune the
+    // numbers" to a four-stage spam-defence line plus an optional derivation
+    // game. Old stage numbers, drafts and submissions describe a different
+    // curriculum, so this lab resets the way lunch-shift did in v24; bumping
+    // the generation fences stale autosaves from tabs holding the old forms.
+    targetVersion: 28,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions WHERE lab_id = 'logistic-regression';
+        UPDATE student_projects SET
+          current_stage = 1, passed_stages = '[]',
+          unlocked_submodules = '[]',
+          draft_graph = '{}', draft_revisions = '{}',
+          project_generation = project_generation + 1
+        WHERE lab_id = 'logistic-regression';
       `);
     },
   },
