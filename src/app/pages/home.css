@@ -506,6 +506,10 @@
   font-weight: 600;
 }
 
+.home-filter-bar + .lab-catalog-grid {
+  margin-top: var(--space-4);
+}
+
 .home-filter-pill[data-checked] .home-filter-count {
   color: color-mix(in srgb, var(--surface) 82%, transparent);
 }
@@ -629,7 +633,7 @@
   color: var(--secondary);
 }
 
-.lab-card h3 {
+.lab-card h2 {
   margin: 0;
   color: var(--primary);
   font-size: 17px;
