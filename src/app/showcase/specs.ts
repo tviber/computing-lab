@@ -32,7 +32,7 @@ import {
 import { publicGalleryFor as quantGallery } from "../../features/color-quantization/domain/fixtures";
 import { evaluateLunchShiftSubmission } from "../../features/lunch-shift/lesson/judge";
 import { sanitizeLunchDraft } from "../../features/lunch-shift/lesson/state";
-import { INTAKE_SCENARIO, trainingOrderFor } from "../../features/lunch-shift/domain/scenarios";
+import { INTAKE_SCENARIO } from "../../features/lunch-shift/domain/scenarios";
 import {
   LUNCH_STAGES,
   lunchStageAffectedByReset,
@@ -205,16 +205,20 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   },
   "lunch-shift": {
     stages: LUNCH_STAGES,
-    summaryKeys: { 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
+    summaryKeys: { 1: "manual", 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
     sanitize: (stage, body) => sanitizeLunchDraft(stage, body.draft),
     evaluate: (project, stage, body) =>
       verdict(evaluateLunchShiftSubmission(project, stage, body.draft, INTAKE_SCENARIO)),
     next: nextLunchStage,
     affected: lunchStageAffectedByReset,
     extras: (project) => ({
-      training: trainingOrderFor(project.userId),
       aiOrders: lunchStageUnlocked(project.passedStages, 4)
-        ? INTAKE_SCENARIO.orders.map(({ id, request }) => ({ id, request }))
+        ? INTAKE_SCENARIO.orders.map(({ id, request, expected }) => ({
+            id,
+            request,
+            trueDish: expected!.item,
+            urgent: expected!.urgent,
+          }))
         : null,
     }),
   },

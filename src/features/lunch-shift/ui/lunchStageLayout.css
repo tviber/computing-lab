@@ -1,0 +1,249 @@
+/* Viewport-locked lunch lab shell. The stage never leaves the primary viewport. */
+
+.lunch-lab {
+  --lunch-stage-pad: 12px;
+  --lunch-dock-w: clamp(320px, 29vw, 390px);
+  min-height: 0;
+}
+
+.lunch-lab .page-layout-content {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lunch-lab .page-content {
+  height: 100%;
+  max-height: 100%;
+  padding-block: var(--lunch-stage-pad);
+  overflow: hidden;
+}
+
+.lunch-lab .lab-page-grid {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  align-items: stretch;
+}
+
+.lunch-lab .lab-rail-zone {
+  top: 0;
+  max-height: 100%;
+}
+
+.lunch-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--lunch-dock-w);
+  gap: var(--space-4);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lunch-stage-shell {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lunch-stage-shell > .rush-game {
+  width: 100%;
+  height: 100%;
+}
+
+.lunch-stage-dock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.lunch-stage-dock-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.lunch-stage-dock-head strong {
+  display: block;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.lunch-stage-dock-head p {
+  margin-top: 2px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.lunch-stage-dock-toggle,
+.lunch-stage-dock-reopen {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  color: var(--secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.lunch-stage-dock-toggle:hover,
+.lunch-stage-dock-reopen:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
+}
+
+.lunch-stage-dock-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 14px 16px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.lunch-stage-dock-scroll > .stage-brief {
+  margin-top: 0;
+}
+
+.lunch-stage-dock-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.lunch-stage-dock-content .lunch-challenge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lunch-stage-dock-content .lunch-challenge > p:first-child {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.lunch-stage-dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.lunch-stage-dock-empty {
+  padding: var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.lunch-stage-dock-reopen {
+  position: fixed;
+  z-index: 30;
+  right: max(var(--page-gutter), 18px);
+  bottom: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.lunch-workspace.is-stage-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lunch-workspace.is-stage-only .lunch-stage-dock {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .lunch-lab .lab-page-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .lunch-lab .lab-rail-zone {
+    position: relative;
+    top: auto;
+    max-height: 48px;
+    overflow: hidden;
+  }
+
+  .lunch-lab .lab-page-grid.is-collapsed .lab-rail-zone {
+    max-height: 44px;
+  }
+
+  .lunch-lab .lab-rail-on-zone:not(.is-collapsed) {
+    max-height: 48px;
+  }
+
+  .lunch-workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 56%) minmax(0, 44%);
+    gap: 8px;
+  }
+
+  .lunch-workspace.is-stage-only {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .lunch-stage-dock {
+    border-radius: var(--radius-control);
+  }
+
+  .lunch-stage-dock-scroll {
+    padding: 10px 12px 20px;
+  }
+
+  .lunch-stage-dock-head {
+    padding: 8px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lunch-lab {
+    --lunch-stage-pad: 6px;
+  }
+
+  .lunch-lab .page-content {
+    padding-inline: 6px;
+  }
+
+  .lunch-workspace {
+    grid-template-rows: minmax(0, 58%) minmax(0, 42%);
+  }
+
+  .lunch-stage-dock-head p {
+    display: none;
+  }
+
+  .lunch-stage-dock-toggle {
+    min-height: 36px;
+  }
+}
+
+@media (max-height: 720px) and (min-width: 961px) {
+  .lunch-lab {
+    --lunch-stage-pad: 6px;
+  }
+
+  .lunch-stage-dock-head {
+    padding-block: 8px;
+  }
+}

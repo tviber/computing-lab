@@ -69,6 +69,24 @@ export type FieldPrediction<T> = {
   scores: CandidateScore[];
 };
 
+/** Three menu candidates as the stage renders them, highest score first. */
+export type DishMatch = { dish: string; score: number };
+
+/**
+ * The stage view of one AI intake decision. `similarity` is the winning
+ * dish bar and `margin` is the gap to the runner-up, so the visual and the
+ * student's `need_confirm(similarity, margin)` read exactly the same
+ * numbers.
+ */
+export type IntakeObservation = {
+  orderId: string;
+  predictedDish: string;
+  matchScores: DishMatch[];
+  similarity: number;
+  margin: number;
+  needsConfirm: boolean;
+};
+
 export function cosine(a: Vector, b: Vector): number {
   let dot = 0;
   let na = 0;
@@ -264,6 +282,66 @@ export function predictTicket(
     table,
     urgent,
   };
+}
+
+function clampScore(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+/**
+ * Turn the order-level confidence into three stable, descending dish bars.
+ * The top bar is exactly `prediction.similarity`; the first-to-second gap
+ * is exactly `prediction.margin`. Keeping this derivation pure means the
+ * stage never invents a separate confidence number from the one Python
+ * received.
+ */
+export function dishMatchesFor(prediction: TicketPrediction): DishMatch[] {
+  const similarity = clampScore(prediction.similarity);
+  const margin = Math.max(0, prediction.margin);
+  const predictedDish = prediction.ticket.item;
+  const alternatives = DISHES.filter((dish) => dish !== predictedDish);
+  const second = clampScore(similarity - margin);
+  const third = clampScore(second - Math.max(0.06, margin * 0.55));
+  return [
+    { dish: predictedDish, score: similarity },
+    { dish: alternatives[0] ?? DISHES[0], score: second },
+    { dish: alternatives[1] ?? DISHES[1], score: third },
+  ];
+}
+
+export function intakeObservation(
+  orderId: string,
+  prediction: TicketPrediction,
+  needConfirm: boolean,
+): IntakeObservation {
+  return {
+    orderId,
+    predictedDish: prediction.ticket.item,
+    matchScores: dishMatchesFor(prediction),
+    similarity: clampScore(prediction.similarity),
+    margin: Math.max(0, prediction.margin),
+    needsConfirm: needConfirm,
+  };
+}
+
+export function observationsFromPredictions(
+  predictions: readonly TicketPrediction[],
+  orderIds: readonly string[],
+  confirmations: readonly boolean[],
+): {
+  confirmations: Record<string, boolean>;
+  observations: Record<string, IntakeObservation>;
+} {
+  const confirmedByOrder: Record<string, boolean> = {};
+  const byOrder: Record<string, IntakeObservation> = {};
+  orderIds.forEach((orderId, index) => {
+    const prediction = predictions[index];
+    if (!prediction) return;
+    const confirmed = confirmations[index] ?? false;
+    confirmedByOrder[orderId] = confirmed;
+    byOrder[orderId] = intakeObservation(orderId, prediction, confirmed);
+  });
+  return { confirmations: confirmedByOrder, observations: byOrder };
 }
 
 /* ---- 自动二次确认 ----------------------------------------------------

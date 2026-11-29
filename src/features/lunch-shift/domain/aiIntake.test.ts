@@ -13,7 +13,10 @@ import {
   checkAiResults,
   clarifiedText,
   cosine,
+  dishMatchesFor,
+  intakeObservation,
   normalizedResults,
+  observationsFromPredictions,
   orderSetCacheKey,
   sanitizeAiResults,
   parseClarified,
@@ -113,6 +116,58 @@ describe("predictTicket", () => {
     expect(prediction.table.similarity).toBe(1);
     expect(prediction.table.margin).toBe(1);
     expect(prediction.note.source).toBe("embedding");
+  });
+});
+
+describe("stage intake observations", () => {
+  const prediction = {
+    ticket: { item: "牛肉面", note: "少辣", table: "4", urgent: false },
+    similarity: 0.81,
+    margin: 0.12,
+    item: {} as TicketPrediction["item"],
+    note: {} as TicketPrediction["note"],
+    table: {} as TicketPrediction["table"],
+    urgent: {} as TicketPrediction["urgent"],
+  } satisfies TicketPrediction;
+
+  it("always returns three descending dish bars with the exact parameters on top", () => {
+    const matches = dishMatchesFor(prediction);
+    expect(matches).toHaveLength(3);
+    expect(new Set(matches.map((match) => match.dish))).toEqual(new Set(DISHES));
+    expect(matches[0]).toEqual({ dish: "牛肉面", score: 0.81 });
+    expect(matches[1].score).toBeCloseTo(0.69);
+    expect(matches[0].score - matches[1].score).toBeCloseTo(0.12);
+    expect(matches[1].score).toBeGreaterThan(matches[2].score);
+  });
+
+  it("clamps low-confidence or negative margins without reversing the bars", () => {
+    const low = dishMatchesFor({ ...prediction, similarity: 0.08, margin: -0.3 });
+    expect(low[0].score).toBeCloseTo(0.08);
+    expect(low.every((match, index) => index === 0 || match.score <= low[index - 1].score)).toBe(
+      true,
+    );
+    expect(low.every((match) => match.score >= 0 && match.score <= 1)).toBe(true);
+  });
+
+  it("publishes the same numbers and confirm verdict to the stage", () => {
+    expect(intakeObservation("P06", prediction, true)).toMatchObject({
+      orderId: "P06",
+      predictedDish: "牛肉面",
+      similarity: 0.81,
+      margin: 0.12,
+      needsConfirm: true,
+    });
+  });
+
+  it("builds order-keyed confirmations and observations in one pass", () => {
+    const built = observationsFromPredictions(
+      [prediction, prediction],
+      ["P06", "P10"],
+      [true, false],
+    );
+    expect(built.confirmations).toEqual({ P06: true, P10: false });
+    expect(Object.keys(built.observations)).toEqual(["P06", "P10"]);
+    expect(built.observations.P10.needsConfirm).toBe(false);
   });
 });
 

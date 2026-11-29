@@ -5,13 +5,22 @@ import {
   COMPENSATE_PASS_REVIEWS,
   COMPENSATE_PASS_SPEND,
   compensateLateOrders,
+  compensateLateOrdersFromRush,
   evaluateCompensation,
 } from "../domain/compensate.ts";
 import { sameTicket, type Scenario, type Ticket } from "../domain/contracts.ts";
 import { checkPriorityTable } from "../domain/priority.ts";
 import type { LunchJudgeResult, LunchTestSummary } from "../domain/protocol.ts";
 import { pickProbe, QUEUE_PROBES } from "../domain/queueProbes.ts";
-import { INTAKE_SCENARIO, QUEUE_SCENARIO, trainingOrderFor } from "../domain/scenarios.ts";
+import { INTAKE_SCENARIO, QUEUE_SCENARIO } from "../domain/scenarios.ts";
+import {
+  advanceRush,
+  automateRush,
+  createRushStateFromOrders,
+  RUSH_DURATION,
+} from "../domain/rushGame.ts";
+import { replayRushRun } from "../domain/rushRun.ts";
+import { rushSeedsFromResolvedOrders } from "../domain/rushScenario.ts";
 import { simulate } from "../domain/simulator.ts";
 import {
   AI_CONFIRM_BUDGET,
@@ -19,17 +28,51 @@ import {
   AI_SERVED_MIN,
   getLunchStage,
   lunchStageUnlocked,
+  MANUAL_PASS_ON_TIME,
   QUEUE_PASS,
 } from "../domain/stages.ts";
 import {
   sanitizeAiDraft,
   sanitizeAiIntakeDraft,
   sanitizeCompensateDraft,
+  sanitizeManualDraft,
   sanitizeQueueDraft,
-  sanitizeTrainingDraft,
 } from "./state.ts";
 
 import { gateStage, type JudgeProject } from "../../../shared/lab/judging.ts";
+
+function stageFiveProblemOrders(project: JudgeProject<unknown>, finalScenario: Scenario) {
+  const raw = project.drafts["4"];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return compensateLateOrders();
+  const stageFour = raw as { results?: unknown; priority?: unknown };
+  const { results, errors: resultErrors } = checkAiResults(stageFour.results, finalScenario.orders);
+  const { table, errors: priorityErrors } = checkPriorityTable(stageFour.priority);
+  if (resultErrors.length > 0 || priorityErrors.length > 0 || results === null || table === null) {
+    return compensateLateOrders();
+  }
+  const resolved = finalScenario.orders.flatMap((order) =>
+    order.expected
+      ? [
+          {
+            id: order.id,
+            request: order.request,
+            trueDish: order.expected.item,
+            urgent: order.expected.urgent,
+          },
+        ]
+      : [],
+  );
+  if (resolved.length !== finalScenario.orders.length) return compensateLateOrders();
+
+  let state = createRushStateFromOrders(rushSeedsFromResolvedOrders(resolved, results));
+  for (let tick = 0; tick < RUSH_DURATION; tick++) {
+    state = automateRush(state, { intake: "auto", kitchen: "priority", delivery: "auto" }, table);
+    state = advanceRush(state, { type: "step" });
+  }
+  const actual = compensateLateOrdersFromRush(state);
+  return actual.length > 0 ? actual : compensateLateOrders();
+}
+
 export function evaluateLunchShiftSubmission(
   project: JudgeProject<unknown>,
   stageIndex: number,
@@ -51,28 +94,13 @@ export function evaluateLunchShiftSubmission(
   let snapshot: unknown;
 
   if (stageIndex === 1) {
-    const draft = sanitizeTrainingDraft(rawDraft);
+    const draft = sanitizeManualDraft(rawDraft);
     snapshot = draft;
-    const training = trainingOrderFor(project.userId).ticket;
-    const differences: string[] = [];
-    const ticketOk = draft.ticket != null && sameTicket(draft.ticket, training);
-    if (!ticketOk) {
-      if (!draft.ticket || draft.ticket.item !== training.item)
-        differences.push(`菜品应为${training.item}`);
-      if (!draft.ticket || draft.ticket.note !== training.note)
-        differences.push(`备注应为${training.note}`);
-      if (!draft.ticket || draft.ticket.table !== training.table)
-        differences.push(`桌号应为 ${training.table}，写错会送错桌`);
-      if (!draft.ticket || draft.ticket.urgent !== training.urgent)
-        differences.push(training.urgent ? "顾客说了赶时间，应选加急" : "顾客说不赶时间，应选普通");
-    }
-    if (draft.kitchenChoice === null) differences.push("还没有决定先做哪张订单");
-    const deliveryOk = draft.deliveredTable === training.table;
-    if (!deliveryOk) differences.push("送餐桌号要和小票一致");
-    passed = draft.step === "done" && ticketOk && deliveryOk && draft.kitchenChoice !== null;
-    score = passed ? 1 : 0;
-    total = 1;
-    testSummary = { kind: "training", differences };
+    const run = replayRushRun(draft.actions);
+    passed = run.report.terminal && run.report.onTime >= MANUAL_PASS_ON_TIME;
+    score = run.report.onTime;
+    total = run.report.total;
+    testSummary = { kind: "manual", ...run.report };
   } else if (stageIndex === 2) {
     const draft = sanitizeAiIntakeDraft(rawDraft);
     snapshot = draft;
@@ -153,7 +181,7 @@ export function evaluateLunchShiftSubmission(
         errors,
       };
     } else {
-      const late = compensateLateOrders();
+      const late = stageFiveProblemOrders(project, finalScenario);
       const bill = evaluateCompensation(late, table);
       const best = bestCompensation(late);
       passed =

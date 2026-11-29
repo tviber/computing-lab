@@ -1,0 +1,679 @@
+/* Diorama-only layer: frame rigs, actor states, match bars, and pass targets. */
+
+.rush-diorama .rush-frame-rig {
+  display: block;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+  transition:
+    left 0.1s linear,
+    filter 0.16s ease;
+}
+
+.rush-frame-rig .rush-actor-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.rush-frame-rig .rush-actor-layer.is-active {
+  opacity: 1;
+}
+
+.rush-diorama .rush-actor-clerk {
+  z-index: 4;
+  left: 27%;
+  bottom: 17%;
+  width: 12.5%;
+  transform-origin: 50% 92%;
+}
+
+.rush-diorama .rush-actor-chef {
+  z-index: 3;
+  left: 39%;
+  bottom: 14%;
+  width: 18%;
+  transform-origin: 50% 92%;
+}
+
+.rush-diorama .rush-actor-chef.is-cooking {
+  filter: drop-shadow(0 7px 6px #2b1a1542) drop-shadow(0 0 16px #ffad42a8);
+}
+
+.rush-diorama .rush-actor-chef.is-rework {
+  filter: drop-shadow(0 7px 6px #2b1a1542) drop-shadow(0 0 16px #d84c32b8);
+}
+
+.rush-diorama .rush-actor-chef.has-chef-burst {
+  z-index: 5;
+  left: 38.5%;
+  bottom: 14%;
+  width: 19%;
+  pointer-events: none;
+  animation: rush-chef-burst 0.65s cubic-bezier(0.18, 0.78, 0.2, 1) both;
+}
+
+.rush-chef-burst-flash {
+  position: absolute;
+  z-index: 6;
+  left: 37%;
+  bottom: 13%;
+  width: 21%;
+  object-fit: contain;
+  pointer-events: none;
+  animation: rush-chef-flash 0.55s ease-out both;
+}
+
+.rush-diorama .rush-actor-runner {
+  right: auto;
+  left: var(--runner-left, 63%);
+  bottom: 19%;
+  z-index: 5;
+  width: 15.5%;
+  transform-origin: 50% 90%;
+}
+
+.rush-diorama .rush-actor-runner.is-running {
+  animation: rush-runner-bob 0.24s ease-in-out infinite alternate;
+}
+
+.rush-diorama .rush-actor-customer {
+  z-index: 4;
+  left: 79%;
+  bottom: 32%;
+  width: 13%;
+  transform-origin: 50% 92%;
+}
+
+.rush-diorama .rush-actor-customer.is-waiting {
+  animation: rush-customer-wait 2.8s ease-in-out infinite;
+}
+
+.rush-diorama .rush-actor-customer.is-worried {
+  filter: drop-shadow(0 7px 6px #2b1a1542) drop-shadow(0 0 12px #e88b3a99);
+  animation: rush-customer-worry 0.8s ease-in-out infinite alternate;
+}
+
+.rush-diorama .rush-actor-customer.is-happy {
+  filter: drop-shadow(0 7px 6px #2b1a1542) drop-shadow(0 0 14px #ffd45baa);
+  animation: rush-customer-happy 0.55s ease-out both;
+}
+
+.rush-diorama .rush-actor-customer.is-upset:not(.upset-still) {
+  opacity: 0;
+}
+
+.rush-diorama .rush-actor-customer.upset-still {
+  z-index: 6;
+  left: 79%;
+  bottom: 32%;
+  width: 13%;
+  animation: rush-customer-upset 0.6s ease-out both;
+}
+
+.rush-runner-path {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  animation: rush-path-reveal 0.8s ease-out both;
+}
+
+.rush-runner-path path {
+  fill: none;
+  stroke: #fff1b9b8;
+  stroke-width: 4;
+  stroke-dasharray: 8 13;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 3px #57301980);
+}
+
+.rush-runner-plate {
+  position: absolute;
+  z-index: 7;
+  left: 64%;
+  bottom: 38%;
+  width: 8%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 5px #3d20066b);
+  animation: rush-runner-plate 0.8s ease-out both;
+  pointer-events: none;
+}
+
+.rush-clerk-bubble,
+.rush-diorama .rush-customer-bubble {
+  position: absolute;
+  z-index: 13;
+  display: grid;
+  gap: 1px;
+  max-width: 20%;
+  padding: 7px 10px;
+  border: 1px solid #fff3c7d9;
+  border-radius: 12px 12px 12px 4px;
+  color: #4a3020;
+  background: #fff9e7f2;
+  box-shadow: 0 8px 18px #2f1b1038;
+  font-size: clamp(9px, 1vw, 12px);
+  line-height: 1.25;
+  pointer-events: none;
+  animation: rush-bubble-in 0.24s ease-out both;
+}
+
+.rush-clerk-bubble {
+  left: 34%;
+  bottom: 43%;
+}
+
+.rush-clerk-bubble b,
+.rush-customer-bubble b {
+  font-size: 1.05em;
+}
+
+.rush-clerk-bubble span,
+.rush-customer-bubble span {
+  color: #896744;
+  font-size: 0.82em;
+}
+
+.rush-diorama .rush-customer-bubble {
+  right: 2%;
+  bottom: 46%;
+  border-radius: 12px 12px 4px;
+}
+
+.rush-customer-bubble.is-happy {
+  color: #6b420f;
+  background: #fff2b8f5;
+  border-color: #f6c651;
+}
+
+.rush-customer-bubble.is-happy i {
+  position: absolute;
+  color: #f7b723;
+  font-size: 18px;
+  font-style: normal;
+  animation: rush-star-pop 0.8s ease-out both;
+}
+
+.rush-customer-bubble.is-happy i:first-of-type {
+  top: -14px;
+  right: 8px;
+}
+
+.rush-customer-bubble.is-happy i:last-of-type {
+  right: -12px;
+  bottom: 3px;
+  animation-delay: 120ms;
+}
+
+.rush-customer-bubble.is-upset {
+  color: #fff4e4;
+  background: #b6372df0;
+  border-color: #ffc9a7;
+}
+
+.rush-customer-bubble.is-upset span {
+  color: #ffd8bd;
+}
+
+.rush-customer-bubble.is-worried {
+  color: #6e4917;
+  background: #fff1c8ed;
+  border-color: #e5b868;
+  animation: rush-customer-worry 0.8s ease-in-out infinite alternate;
+}
+
+.rush-chef-rework {
+  position: absolute;
+  z-index: 8;
+  left: 48%;
+  bottom: 48%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 9px;
+  color: #fff8e9;
+  background: #8b2e27e8;
+  border: 1px solid #ffc8a4;
+  border-radius: 999px;
+  font-size: clamp(9px, 1vw, 12px);
+  pointer-events: none;
+  animation: rush-rework-shake 0.6s ease-in-out infinite alternate;
+}
+
+.rush-chef-rework i {
+  position: absolute;
+  top: -13px;
+  color: #9ad9ff;
+  font-size: 13px;
+  font-style: normal;
+  text-shadow: 0 1px 0 #fff;
+}
+
+.rush-chef-rework i:last-child {
+  left: -8px;
+  top: -8px;
+  animation-delay: 220ms;
+}
+
+.rush-black-smoke {
+  position: absolute;
+  z-index: 2;
+  left: 20%;
+  top: -32%;
+  width: 60%;
+  height: 74%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 42% 62%, #2b2422c7, transparent 54%),
+    radial-gradient(circle at 66% 34%, #3b3330a8, transparent 48%);
+  filter: blur(6px);
+  opacity: 0.9;
+  animation: rush-smoke-rise 0.9s ease-out both;
+  pointer-events: none;
+}
+
+.rush-diorama .rush-wok-frames {
+  position: absolute;
+  z-index: 1;
+  left: 8%;
+  top: -16%;
+  width: 88%;
+  filter: drop-shadow(0 8px 8px #4b280c4d);
+  pointer-events: none;
+}
+
+.rush-diorama .rush-wok-frames .rush-actor-layer {
+  object-fit: contain;
+}
+
+.rush-automation-chip {
+  position: absolute;
+  z-index: 9;
+  top: 2.5%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  color: #fff5dc;
+  background: #6d3d21d9;
+  border: 1px solid #ffe7a880;
+  border-radius: 999px;
+  box-shadow: 0 5px 14px #2d1a1033;
+  font-size: 10px;
+  transform: translateX(-50%);
+  backdrop-filter: blur(7px);
+}
+
+.rush-automation-chip b {
+  padding: 2px 5px;
+  color: #6a3718;
+  background: #ffda87;
+  border-radius: 999px;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.rush-ai-match {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px dashed #a7774666;
+  text-align: left;
+}
+
+.rush-ai-match .rush-ai-match-title,
+.rush-ai-match .rush-ai-match-row,
+.rush-ai-match .rush-ai-match-gap,
+.rush-ai-match .rush-ai-match-cause {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rush-ai-match-title {
+  justify-content: space-between;
+  color: #6d4b2e;
+  font-size: 8px;
+}
+
+.rush-ai-match-title b {
+  color: #8c4b1c;
+  font-size: 9px;
+}
+
+.rush-ai-match-title em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.rush-ai-match .rush-ai-match-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 28px;
+  gap: 4px;
+  color: #7d5b3d;
+  font-size: 7.5px;
+}
+
+.rush-ai-match-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rush-ai-match-row i {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  background: #73533824;
+  border-radius: 99px;
+}
+
+.rush-ai-match-row i b {
+  display: block;
+  height: 100%;
+  background: #c99558;
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+
+.rush-ai-match-row.is-winner {
+  color: #593716;
+  font-weight: 850;
+}
+
+.rush-ai-match-row.is-winner i b {
+  background: linear-gradient(90deg, #f2a62e, #d85c2f);
+  box-shadow: 0 0 6px #ea8d2d88;
+}
+
+.rush-ai-match-row em {
+  text-align: right;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.rush-ai-match-gap {
+  justify-content: space-between;
+  padding: 2px 4px;
+  color: #74421f;
+  background: #e7c58c42;
+  border-radius: 4px;
+  font-size: 7.5px;
+}
+
+.rush-ai-match-gap b {
+  white-space: nowrap;
+}
+
+.rush-ai-match-gap span {
+  color: #94633b;
+}
+
+.rush-ai-match-cause {
+  padding: 3px 4px;
+  color: #8f311f;
+  background: #f7d0a170;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.rush-stage-request.is-confirming .rush-ai-match {
+  opacity: 0.45;
+}
+
+.rush-diorama .rush-stage-pass-hotspot {
+  min-height: 88px;
+  align-content: center;
+}
+
+.rush-diorama .rush-pass-send {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px;
+  font-size: clamp(13px, 1.4vw, 17px);
+}
+
+.rush-diorama .rush-stage-pass-hotspot.is-ready {
+  border-width: 2px;
+}
+
+@keyframes rush-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rush-chef-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-4deg);
+  }
+  22% {
+    opacity: 0.92;
+    transform: scale(1.08) rotate(2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2) rotate(0);
+  }
+}
+
+@keyframes rush-customer-wait {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(0.5deg);
+  }
+}
+
+@keyframes rush-customer-worry {
+  from {
+    transform: translateX(-1px) rotate(-1deg);
+  }
+  to {
+    transform: translateX(2px) rotate(1deg) scale(1.015);
+  }
+}
+
+@keyframes rush-customer-happy {
+  0% {
+    transform: scale(0.97) translateY(4px);
+  }
+  55% {
+    transform: scale(1.06) translateY(-4px);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rush-star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.15) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.8) rotate(20deg);
+  }
+}
+
+@keyframes rush-rework-shake {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes rush-smoke-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.75);
+  }
+  35% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1.24);
+  }
+}
+
+@keyframes rush-path-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rush-runner-plate {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-90px, -10px) scale(0.82) rotate(-14deg);
+  }
+}
+
+@container rush (inline-size < 680px) {
+  .rush-diorama .rush-actor-clerk {
+    left: 26%;
+    bottom: 16%;
+    width: 13%;
+  }
+
+  .rush-diorama .rush-actor-chef {
+    left: 39%;
+    bottom: 13%;
+    width: 18%;
+  }
+
+  .rush-diorama .rush-actor-runner {
+    width: 16%;
+    bottom: 18%;
+  }
+
+  .rush-diorama .rush-actor-customer {
+    left: 78%;
+    bottom: 31%;
+    width: 14%;
+  }
+
+  .rush-clerk-bubble {
+    left: 33%;
+    bottom: 39%;
+    max-width: 27%;
+    padding: 5px 7px;
+    font-size: 8px;
+  }
+
+  .rush-customer-bubble {
+    right: 1%;
+    bottom: 39%;
+    max-width: 27%;
+    padding: 5px 7px;
+    font-size: 8px;
+  }
+
+  .rush-chef-rework {
+    left: 44%;
+    bottom: 41%;
+    padding: 3px 6px;
+    font-size: 8px;
+  }
+
+  .rush-automation-chip {
+    top: 1.5%;
+    padding: 4px 7px;
+    font-size: 7px;
+  }
+
+  .rush-ai-match-title,
+  .rush-ai-match-gap {
+    font-size: 7px;
+  }
+
+  .rush-ai-match .rush-ai-match-row {
+    grid-template-columns: 34px minmax(0, 1fr) 24px;
+    font-size: 6.5px;
+  }
+
+  .rush-ai-match-cause {
+    font-size: 6.5px;
+  }
+
+  .rush-diorama .rush-stage-pass-hotspot {
+    min-height: 76px;
+  }
+
+  .rush-diorama .rush-pass-send {
+    min-height: 46px;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+}
+
+@media (pointer: coarse) {
+  .rush-diorama .rush-pass-send {
+    min-height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rush-frame-rig,
+  .rush-frame-rig *,
+  .rush-diorama .rush-actor-chef.has-chef-burst,
+  .rush-chef-burst-flash,
+  .rush-diorama .rush-actor-runner.is-running,
+  .rush-diorama .rush-actor-customer,
+  .rush-runner-path,
+  .rush-runner-plate,
+  .rush-clerk-bubble,
+  .rush-customer-bubble,
+  .rush-chef-rework,
+  .rush-black-smoke {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .rush-black-smoke {
+    opacity: 0.35;
+  }
+
+  .rush-customer-bubble.is-happy i {
+    opacity: 0;
+  }
+}
