@@ -311,13 +311,12 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     )
     .toBeGreaterThan(initialDrawerWidth);
   await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
-  for (const sample of stage6.payload.samples) {
+  const repairCards = page.locator(".decoding-instrument__repair-grid figure");
+  for (const [index, sample] of stage6.payload.samples.entries()) {
     const height = sample.height > 0 ? `+${sample.height}` : String(sample.height);
-    await expect(
-      page.getByText(`width = ${sample.width}, height = ${height}, offset = ${sample.offset}`, {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(repairCards.nth(index).locator("figcaption span")).toHaveText(
+      `width = ${sample.width}, height = ${height}, offset = ${sample.offset}`,
+    );
   }
   const blocks = page.getByRole("region", { name: "代码积木插槽" });
   await expect(blocks).toBeVisible();
@@ -335,7 +334,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await expect(page.getByText(/stride|4 字节一格的货架/)).toHaveCount(0);
   await page.screenshot({ path: shot("faults") });
 
-  const repairCards = page.locator(".decoding-instrument__repair-grid figure");
   await page.getByRole("button", { name: "代码插槽 channels" }).click();
   await page.getByRole("button", { name: "候选 [r, g, b]" }).click();
   await expect(repairCards.nth(1)).toHaveClass(/is-repaired/, { timeout: 30_000 });
