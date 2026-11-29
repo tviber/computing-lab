@@ -14,19 +14,19 @@ import {
 import type { StoveChoice } from "./stove.ts";
 
 /** Stage 2 uses one 40-second wave: two slow dishes block both stoves under the
- *  baseline, while the reference rule keeps B free for the urgent fried rice. */
+ *  baseline, while the reference rule keeps B free for the urgent orders. */
 export function practiceRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
     [60, "鸡腿饭", false],
-    [120, "蛋炒饭", false],
-    [180, "蛋炒饭", false],
-    [260, "蛋炒饭", false],
-    [280, "牛肉面", false],
-    [286, "牛肉面", false],
-    [300, "蛋炒饭", true],
-    [306, "蛋炒饭", true],
-    [312, "蛋炒饭", true],
+    [100, "蛋炒饭", false],
+    [140, "蛋炒饭", false],
+    [170, "蛋炒饭", false],
+    [214, "牛肉面", false],
+    [214, "牛肉面", false],
+    [216, "蛋炒饭", true],
+    [222, "蛋炒饭", true],
+    [228, "牛肉面", true],
   ];
   return waves.map(([arrival, trueDish, urgent], index) => ({
     id: `P${String(index + 1).padStart(2, "0")}`,
@@ -46,12 +46,12 @@ function requestIsUrgent(request: string): boolean {
   if (/不赶时间|不用加急|不着急|不要催|慢慢来|慢慢做|正常做/.test(request)) return false;
   return /加急|赶时间|急着|急单|快一点/.test(request);
 }
-/** The final service compresses 10 arrivals into a 40-second dinner peak:
- *  stove reservation, then urgent queue priority, at real dinner pressure. */
+/** The final service opens with six dinner orders, then puts the last four
+ *  tickets at 18.8–20.6s so both stoves and the runner can clear before closing. */
 export function finalRushSeeds(
   orders: readonly { id: string; request: string }[],
 ): RushOrderSeed[] {
-  const arrivals = [0, 40, 120, 160, 170, 180, 300, 300, 304, 310];
+  const arrivals = [20, 28, 34, 42, 44, 50, 188, 192, 196, 206];
   return orders.map((order, index) => {
     const trueDish = dishIn(order.request);
     const urgent = requestIsUrgent(order.request);

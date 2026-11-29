@@ -202,13 +202,13 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   await expect(page.getByText("这版规则能用了", { exact: true })).toBeVisible({
     timeout: 60_000,
   });
-  await expect(page.getByText("多救回几张加急单")).toContainText("2");
+  await expect(page.getByText("多救回几张加急单")).toContainText("1");
   await pauseClock(page);
   await page.getByRole("button", { name: "用这版规则开门" }).click();
   for (let tick = 0; tick < 400; tick++) {
     await sendReady(page);
     await page.clock.runFor(100);
-    if (tick === 293) {
+    if (tick === 214) {
       await expect(page.locator(".rush-stage-toast--reserve")).toContainText(
         "B 灶先留着，给后面的快菜",
       );
@@ -216,7 +216,7 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
     }
   }
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 3 / 3");
-  await expect(page.locator(".rush-settlement")).toContainText("准时 9 单");
+  await expect(page.locator(".rush-settlement")).toContainText("准时 10 单");
   await page.locator(".lunch-stage-dock").getByRole("button", { name: "提交判题" }).click();
   await expect(
     page.getByText("规则记下了。提交后会拿一套没给你看过的订单再跑一遍。"),
@@ -266,10 +266,10 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   await expect(page.locator(".rush-settlement")).toContainText("已结束订单 10 / 10");
   await expect(page.locator(".rush-settlement")).toContainText("这轮跑完了");
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 6 / 6");
-  await expect(page.locator(".rush-score")).toContainText("准时 9");
+  await expect(page.locator(".rush-score")).toContainText("准时 10");
   await page.screenshot({ path: "test-results/lunch-auto-settlement.png" });
   await page.locator(".lunch-stage-dock").getByRole("button", { name: "提交判题" }).click();
-  await expect(page.locator(".lunch-dock-metrics")).toContainText("9 / 10");
+  await expect(page.locator(".lunch-dock-metrics")).toContainText("10 / 10");
 });
 
 test("desktop keeps the stage in the viewport while the dock scrolls; narrow pages do not overflow", async ({
