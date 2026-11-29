@@ -1,4 +1,13 @@
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  Show,
+  untrack,
+} from "solid-js";
 import { useLabRuntime } from "../../../shared/lab/runtime";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
@@ -32,7 +41,9 @@ import {
 } from "../lesson/state.ts";
 import { AiIntakePanel } from "./AiIntakePanel.tsx";
 import { CompensatePanel } from "./CompensatePanel.tsx";
-import { RushGame } from "./RushGame.tsx";
+const RushGame = lazy(() =>
+  import("./RushGame.tsx").then((module) => ({ default: module.RushGame })),
+);
 import { warmPyodide } from "./pyodideRunner.ts";
 import { QueuePanel } from "./QueuePanel.tsx";
 import { TrainingPanel } from "./TrainingPanel.tsx";
@@ -211,7 +222,9 @@ export function LunchShiftLabPage() {
               </Show>
 
               <Show when={project.projectLoaded && stage()?.index === 1}>
-                <RushGame />
+                <Loading fallback={<p role="status">正在准备午高峰舞台…</p>}>
+                  <RushGame />
+                </Loading>
                 <TrainingPanel
                   draft={draftOf(state(), 1) as TrainingDraft}
                   onChange={(draft) => dispatch({ type: "update-training", draft })}
