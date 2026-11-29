@@ -29,6 +29,7 @@ function read(storage: Storage, labId: LabId): LocalProject {
   }
   return {
     ...(labId === "lunch-shift" ? { lunchRulesVersion: 1 } : {}),
+    ...(labId === "decoding" ? { decodingRulesVersion: 1 } : {}),
     userId: LOCAL_LEARNER_ID,
     labId,
     currentStage: 1,
@@ -65,9 +66,13 @@ export function createLocalTransport(storage: Storage): LabTransport {
         }
       };
 
+      const migrationNotices = spec.migrate?.(project) ?? [];
+      if (migrationNotices.length) persist();
+
       if (operation === "load") {
-        const draftNotices = spec.onLoad?.(project) ?? [];
-        if (draftNotices.length) persist();
+        const loadNotices = spec.onLoad?.(project) ?? [];
+        if (loadNotices.length) persist();
+        const draftNotices = [...migrationNotices, ...loadNotices];
         return { ...payload(), ...(draftNotices.length ? { draftNotices } : {}) };
       }
 

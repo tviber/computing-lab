@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   BUNDLE_BUDGETS,
   CLASSROOM_ENTRY_GZIP_BYTES,
+  buildBundleReport,
   budgetsForDist,
   collectStaticClosure,
   evaluateBundleReport,
@@ -56,5 +60,26 @@ describe("bundle budget checks", () => {
     expect(
       collectStaticClosure(manifest, "src/features/calculator/ui/CalculatorLabPage.tsx"),
     ).toEqual(new Set(["src/features/calculator/ui/CalculatorLabPage.tsx"]));
+  });
+
+  it("recognizes the current PythonEditor chunk name", () => {
+    const directory = mkdtempSync(join(tmpdir(), "computing-lab-bundle-"));
+    try {
+      mkdirSync(join(directory, "assets"));
+      mkdirSync(join(directory, ".vite"));
+      writeFileSync(join(directory, "assets", "index.js"), "entry");
+      writeFileSync(join(directory, "assets", "PythonEditor-hash.js"), "python runtime");
+      writeFileSync(
+        join(directory, ".vite", "manifest.json"),
+        JSON.stringify({
+          "index.html": { file: "assets/index.js", isEntry: true },
+          "src/shared/ui/PythonEditor.tsx": { file: "assets/PythonEditor-hash.js" },
+        }),
+      );
+      const report = buildBundleReport(directory);
+      expect(report.missingAssets).not.toContain("python-code");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

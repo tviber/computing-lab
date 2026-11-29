@@ -5,17 +5,16 @@ import { expectFrameHeightSynced, fullPageShot } from "./helpers";
 
 const scenarios = [
   "initial",
-  "incomplete-cloze",
   "decoded",
-  "run-error",
   "bits-stage",
   "bmp-stage",
   "files-stage",
+  "plane-stage",
+  "repair-stage",
   "judge-failed",
   "saving",
   "save-error",
   "load-error",
-  "wrong-pick",
 ];
 
 for (const viewport of ["desktop", "tablet", "mobile"]) {
@@ -46,15 +45,26 @@ for (const viewport of ["desktop", "tablet", "mobile"]) {
       await expect(frame.locator(".lab-preview-event")).toHaveAttribute("data-scene", scenario);
       await expect(frame.getByRole("main", { name: "解码实验区" })).toBeVisible();
       await expect(frame.locator("vite-error-overlay")).toHaveCount(0);
+      await frame.getByRole("button", { name: "开始破译" }).click();
+      await expect(frame.getByRole("dialog")).toHaveCount(0);
       if (scenario === "files-stage") {
-        await expect(frame.getByRole("button", { name: "提交判定", exact: true })).toBeDisabled();
+        await expect(frame.getByRole("button", { name: "提交本关", exact: true })).toBeDisabled();
+      }
+      if (scenario === "repair-stage") {
+        await expect(frame.getByRole("button", { name: "提交本关", exact: true })).toBeDisabled();
+        await expect(frame.getByRole("img", { name: /猫.*预览/ })).toHaveCount(3);
+      }
+      if (scenario === "plane-stage") {
+        await expect(frame.getByRole("img", { name: "猫图位平面 X 光" })).toBeVisible();
+        await expect(frame.getByRole("slider", { name: "位平面" })).toHaveValue("0");
       }
       if (scenario === "decoded") {
-        await expect(frame.getByRole("button", { name: "提交判定", exact: true })).toBeEnabled();
-        await frame.getByRole("button", { name: "提交判定", exact: true }).click();
+        await expect(frame.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
+        await frame.getByRole("button", { name: "提交本关", exact: true }).click();
         await expect(frame.getByRole("status")).toContainText("submit");
       }
-      if (scenario === "judge-failed") await expect(frame.getByText(/判定未通过/)).toBeVisible();
+      if (scenario === "judge-failed")
+        await expect(frame.getByText("第 1 个字符不符", { exact: true })).toBeVisible();
       if (scenario === "save-error")
         await expect(frame.getByText("保存失败", { exact: true })).toBeVisible();
       if (scenario === "load-error")

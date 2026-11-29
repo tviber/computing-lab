@@ -1,0 +1,238 @@
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
+import { afterEach, expect, it, vi } from "vitest";
+import type { DecodingLabActions, DecodingLabViewModel } from "../controller/viewModel.ts";
+import { AUDIO_SAMPLE_RATE, defaultControls } from "../domain/forensics.ts";
+import { ForensicInstrument } from "./ForensicInstrument.tsx";
+
+function stageModel(index = 4): DecodingLabViewModel {
+  return {
+    stage: {
+      index,
+      id: `stage-${index}`,
+      title: "证据盘",
+      englishTitle: "Evidence",
+      track: "core",
+      kind: index === 4 ? "files" : "bmp-script",
+      mission: "读出证据",
+      task: "采用读法",
+      judgeNote: "比对产物",
+      takeaway: "字节有不同读法",
+      starterCode: "",
+    },
+    stagePassed: false,
+    finalMessage: null,
+    controls: defaultControls(index),
+    evidence: [],
+    rail: { corePassed: 3, coreTotal: 6, core: [], challenges: [] },
+    feedback: {
+      saveStatus: "idle",
+      unresolvedSyncConflict: false,
+      conflictLocalAvailable: false,
+      message: null,
+      error: null,
+    },
+    payload: {
+      kind: "files",
+      files: [{ id: "E-01-A", meta: "未知采样", bytes: [0, 255, 128, 64, 192] }],
+    },
+    verdicts: [],
+    editor: null,
+    output: null,
+    submission: { submitting: false, blocker: null },
+    judge: null,
+  };
+}
+
+function actions(): DecodingLabActions {
+  return {
+    selectStage: vi.fn(),
+    dismissMessage: vi.fn(),
+    setCode: vi.fn(),
+    setControls: vi.fn(),
+    run: vi.fn(),
+    setVerdict: vi.fn(),
+    submit: vi.fn(async () => undefined),
+    restoreConflictLocal: vi.fn(),
+    discardConflictLocal: vi.fn(),
+    retrySyncConflict: vi.fn(),
+  };
+}
+
+function audioMock(options: { deferResume?: boolean } = {}) {
+  let resumePlayback: (() => void) | undefined;
+  const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null };
+  const gain = { gain: { value: 1 }, connect: vi.fn() };
+  const copyToChannel = vi.fn();
+  const createBuffer = vi.fn(() => ({ copyToChannel }));
+  const createGain = vi.fn(() => gain);
+  const close = vi.fn(async () => undefined);
+  const resume = vi.fn(() =>
+    options.deferResume
+      ? new Promise<void>((resolve) => {
+          resumePlayback = resolve;
+        })
+      : Promise.resolve(),
+  );
+  const constructor = vi.fn(function () {
+    return {
+      state: "running",
+      destination: {},
+      createBuffer,
+      createBufferSource: vi.fn(() => source),
+      createGain,
+      close,
+      resume,
+    };
+  });
+  vi.stubGlobal("AudioContext", constructor);
+  return {
+    constructor,
+    source,
+    gain,
+    createBuffer,
+    createGain,
+    copyToChannel,
+    close,
+    resume,
+    resumePlayback: () => resumePlayback?.(),
+  };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("requires a click, caps samples, and stops audio when the decoder slot changes", async () => {
+  const audio = audioMock();
+  render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  flush();
+  expect(audio.constructor).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await Promise.resolve();
+  expect(audio.constructor).toHaveBeenCalledWith();
+  expect(audio.createBuffer).toHaveBeenCalledWith(1, 5, AUDIO_SAMPLE_RATE);
+  expect(audio.source.start).toHaveBeenCalledOnce();
+  expect(audio.gain.gain.value).toBe(0.55);
+  const samples = audio.copyToChannel.mock.calls[0][0] as Float32Array;
+  expect(Math.max(...samples.map(Math.abs)) * audio.gain.gain.value).toBeLessThanOrEqual(0.14);
+  fireEvent.click(screen.getByRole("button", { name: "静音" }));
+  expect(audio.gain.gain.value).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: /TXT.*文字/ }));
+  flush();
+  expect(audio.source.stop).toHaveBeenCalledOnce();
+  expect(audio.close).toHaveBeenCalledOnce();
+});
+
+it("shows a recoverable error when the device rejects AudioContext construction", async () => {
+  const audio = audioMock();
+  audio.constructor.mockImplementationOnce(function () {
+    throw new DOMException("Unsupported output device", "NotSupportedError");
+  });
+  render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  flush();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  flush();
+  expect(screen.getByRole("alert")).toHaveTextContent("声音未能启动");
+  expect(screen.getByRole("button", { name: /播放声音/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "停止" })).toBeDisabled();
+  expect(audio.close).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await Promise.resolve();
+  flush();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(audio.source.start).toHaveBeenCalledOnce();
+});
+
+it.each(["createBuffer", "createGain"] as const)(
+  "closes partially initialized audio after %s fails",
+  (method) => {
+    const audio = audioMock();
+    audio[method].mockImplementationOnce(() => {
+      throw new RangeError("Audio resource unavailable");
+    });
+    render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+    fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+    flush();
+    fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+    flush();
+    expect(screen.getByRole("alert")).toHaveTextContent("声音未能启动");
+    expect(screen.getByRole("button", { name: /播放声音/ })).toBeEnabled();
+    expect(audio.close).toHaveBeenCalledOnce();
+    expect(audio.source.start).not.toHaveBeenCalled();
+    expect(audio.source.stop).toHaveBeenCalledTimes(method === "createGain" ? 1 : 0);
+  },
+);
+
+it.each(["resume", "start"] as const)(
+  "cleans up and reports an error when playback %s fails",
+  async (method) => {
+    const audio = audioMock();
+    if (method === "resume") {
+      audio.resume.mockRejectedValueOnce(new Error("Audio device unavailable"));
+    } else {
+      audio.source.start.mockImplementationOnce(() => {
+        throw new Error("Audio source unavailable");
+      });
+    }
+    render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+    fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+    flush();
+    fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(screen.getByRole("alert")).toHaveTextContent("声音未能启动");
+    expect(screen.getByRole("button", { name: /播放声音/ })).toBeEnabled();
+    expect(audio.source.stop).toHaveBeenCalledOnce();
+    expect(audio.close).toHaveBeenCalledOnce();
+  },
+);
+
+it("does not start a resumed source after leaving the stage", async () => {
+  const audio = audioMock({ deferResume: true });
+  const [model, setModel] = createSignal(stageModel());
+  render(() => <ForensicInstrument actions={actions()} model={model()} />);
+  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  flush();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  setModel(stageModel(5));
+  flush();
+  audio.resumePlayback();
+  await Promise.resolve();
+  expect(audio.source.start).not.toHaveBeenCalled();
+  expect(audio.source.stop).toHaveBeenCalledOnce();
+  expect(audio.close).toHaveBeenCalledOnce();
+});
+
+it("keeps the selected sample playing through a draft save or adopted verdict update", async () => {
+  const audio = audioMock();
+  const [model, setModel] = createSignal(stageModel());
+  render(() => <ForensicInstrument actions={actions()} model={model()} />);
+  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  flush();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await Promise.resolve();
+  setModel((previous) => ({
+    ...previous,
+    feedback: { ...previous.feedback, saveStatus: "saved" },
+    verdicts: [{ decoder: "audio", fingerprint: [5, 101] }],
+  }));
+  flush();
+  expect(audio.source.start).toHaveBeenCalledOnce();
+  expect(audio.source.stop).not.toHaveBeenCalled();
+  expect(audio.close).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "停止" })).toBeEnabled();
+});
+
+it("stops a playing source when the instrument unmounts", async () => {
+  const audio = audioMock();
+  const view = render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  flush();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await Promise.resolve();
+  view.unmount();
+  expect(audio.source.stop).toHaveBeenCalledOnce();
+  expect(audio.close).toHaveBeenCalledOnce();
+});

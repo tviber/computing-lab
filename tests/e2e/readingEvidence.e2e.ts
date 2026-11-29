@@ -27,58 +27,16 @@ for (const width of [1440, 390]) {
     const labs = `classes/${classes[0].id}/labs`;
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${labs}/decoding?stage=3`);
-    const reader = page.getByRole("region", { name: "原始数据" });
-    await reader.getByRole("radio", { name: /^宽/ }).click();
-    const table = reader.getByRole("table");
-    const metrics = await table.evaluate((element) => {
-      const cells = Array.from(element.querySelectorAll("td"), (cell) =>
-        cell.getBoundingClientRect(),
-      );
-      const first = cells[0];
-      return {
-        widthSpread:
-          Math.max(...cells.map((cell) => cell.width)) -
-          Math.min(...cells.map((cell) => cell.width)),
-        equalHeight: cells.every((cell) => cell.height === first.height),
-        joined: cells.every(
-          (cell, index) =>
-            (index % 10 === 0 || cells[index - 1].right === cell.left) &&
-            (index < 10 || cells[index - 10].bottom === cell.top),
-        ),
-        right: cells[9].right,
-        marked: element.querySelectorAll(".is-field").length,
-      };
-    });
-    expect(metrics).toMatchObject({ equalHeight: true, joined: true, marked: 4 });
-    expect(metrics.widthSpread, "equal tracks, allowing subpixel layout rounding").toBeLessThan(
-      0.25,
-    );
-    expect(metrics.right).toBeLessThanOrEqual(width);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "开始破译" }).click();
+    const reader = page.getByRole("region", { name: "原始字节流" });
+    await expect(reader.getByRole("table", { name: "BMP 字节" })).toBeVisible();
+    const widthControl = page.getByRole("slider", { name: "Width", exact: true });
+    await expect(widthControl).toBeVisible();
+    await widthControl.fill("8");
+    await expect(widthControl).toHaveValue("8");
+    await expect(page.getByRole("img", { name: "BMP 实时解码图像" })).toBeVisible();
     await reader.screenshot({ path: testInfo.outputPath("byte-reader.png") });
-    await reader.getByRole("button", { name: /展开其余/ }).click();
-    await expect(table.getByRole("cell").last()).toHaveAttribute("title", "data[245]");
-
-    await reader.getByRole("button", { name: "试读图像高度" }).click();
-    const practice = reader.getByRole("form", { name: "试读图像高度" });
-    const source = practice.getByRole("radio", { name: /^从 #18 开始/ });
-    await source.check();
-    const height = practice.getByRole("textbox", { name: /图像高度/ });
-    await height.fill("8");
-    await height.press("Enter");
-    await expect(practice.getByRole("status")).toContainText("选中了宽度字段");
-    const beforeHeight = practice.getByRole("radio", { name: /^从 #21 开始/ });
-    await beforeHeight.check();
-    await beforeHeight.press("ArrowRight");
-    await expect(practice.getByRole("radio", { name: /^从 #22 开始/ })).toBeChecked();
-    await practice.getByRole("button", { name: "核对读数" }).click();
-    await expect(practice.getByRole("status")).toContainText("还原 8 行像素");
-    await expect(practice.locator(".katex-html")).toBeVisible();
-    await expect(practice.locator("math")).toBeAttached();
-    await expect(practice.locator(".katex-error")).toHaveCount(0);
-    await expect(practice.locator("td.is-field")).toHaveCount(4);
-    await reader.screenshot({ path: testInfo.outputPath("height-practice.png") });
-    await reader.getByRole("button", { name: "返回字段导览" }).click();
-    await expect(table.getByRole("cell").last()).toHaveAttribute("title", "data[245]");
 
     await page.goto(`${labs}/image-sampling?stage=1`);
     await expect(page.getByRole("button", { name: "重置进度" })).toBeEnabled();

@@ -1,8 +1,9 @@
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, snapshot } from "solid-js";
 import { createReducer } from "../../../shared/lab/createReducer";
-import { useLabSession } from "../../../shared/lab/useLabSession";
-import type { PixelHover, PixelMatrix } from "../domain/bmp.ts";
-import { assembleCloze, hasCloze } from "../domain/cloze.ts";
+import { statusForStage } from "../../../shared/lab/saveStatus.ts";
+import { useAutosaveDraft } from "../../../shared/lab/useAutosaveDraft";
+import { reconcileConflictedStage, useLabProject } from "../../../shared/lab/useLabProject";
+
 import { runData } from "../domain/payload.ts";
 import type {
   DecodingDraft,
@@ -11,7 +12,6 @@ import type {
   LabPayload,
 } from "../domain/protocol.ts";
 import { friendlyRunError } from "../domain/runErrors.ts";
-import { getDecodingStage } from "../domain/stages.ts";
 import { sanitizePixels, sanitizeText } from "../domain/verify.ts";
 import {
   createDecodingLessonState,
@@ -20,17 +20,11 @@ import {
   stageOf,
   transitionDecodingLesson,
   type DecodingLessonAction,
-  type DecodingLessonState,
 } from "../lesson/state.ts";
-import { BMP_HELPER, runDecode, warmPyodide } from "../runtime/pyodideRunner.ts";
+import { BMP_HELPER, runDecode } from "../runtime/pyodideRunner.ts";
 import { createDecodingViewModel } from "./createViewModel.ts";
 import { useDecodeExecution } from "./useDecodeExecution.ts";
-import type {
-  DecodingLabActions,
-  DecodingRunResult,
-  DecodingWorkspaceProps,
-  SampleOutcome,
-} from "./viewModel.ts";
+import type { DecodingLabActions, DecodingRunResult, DecodingWorkspaceProps } from "./viewModel.ts";
 
 export type DecodingControllerOptions = {
   scopeId: string;
@@ -50,39 +44,26 @@ export function useDecodingLabController(
     createDecodingLessonState(1, getOpts().staff ?? false),
   );
   const [submitError, setSubmitError] = createSignal<string | null>(null);
-  const [sampleFills, setSampleFills] = createSignal<Record<string, string>>(
-    stageOf(state())?.example?.blankDefaults ?? {},
-  );
-  const [sampleRevision, setSampleRevision] = createSignal(0);
-  const [sampleHover, setSampleHover] = createSignal<PixelHover | null>(null);
-  const [wrongPick, setWrongPick] = createSignal<{ promptId: string; option: number } | null>(null);
-
   const stage = createMemo(() => stageOf(state()));
   const draft = createMemo(() => draftOf(state()));
   const payload = createMemo(() => state().payloads[state().stageIndex]);
   const inputRevision = createMemo(() => state().inputRevisions[state().stageIndex] ?? 0);
-
-  onSettled(() => {
-    warmPyodide();
-  });
+  const visiblePayload = createMemo(() => snapshot(payload()));
+  const hiddenPayload = createMemo(() => snapshot(state().payloads[5]));
 
   let clearTransientRef: (() => void) | null = null;
 
-  const session = useLabSession<
+  const project = useLabProject<
     DecodingDraft,
     { payloads: Record<number, LabPayload> },
-    DecodingLessonAction,
-    DecodingLessonState
+    DecodingLessonAction
   >(() => {
     const opts = getOpts();
     return {
-      scopeId: () => opts.scopeId,
+      scopeId: opts.scopeId,
       labId: "decoding",
-      ready: () => opts.ready,
-      state,
-      dispatch,
-      dispatchSession: dispatch,
-      draftOf: (stageIndex) => draftOf(state(), stageIndex),
+      ready: opts.ready,
+      stageIndex: state().stageIndex,
       onResetSuccess: () => clearTransientRef?.(),
       toAction: (proj, meta) => ({
         type: "load-project",
@@ -96,9 +77,47 @@ export function useDecodingLabController(
         freeNavigation: proj.staffFreeNavigation ?? getOpts().staff ?? false,
         isReset: meta?.isReset,
       }),
+      dispatch,
     };
   });
-  const project = session.project;
+
+  const reconcileConflict = (s: number) =>
+    reconcileConflictedStage({
+      fetchProject: project.fetchProject,
+      stageIndex: s,
+      onResolved: (stageIndex, proj) =>
+        dispatch({
+          type: "resolve-save-conflict",
+          stageIndex,
+          draft: proj.drafts?.[stageIndex],
+          revision: proj.draftRevisions?.[stageIndex],
+        }),
+      onSyncError: (stageIndex) => dispatch({ type: "mark-save-sync-error", stageIndex }),
+    });
+
+  useAutosaveDraft<DecodingDraft>(() => {
+    const currentState = state();
+    return {
+      flushPreservedDrafts: project.flushPreservedDrafts,
+      saveStatuses: project.projectLoaded ? currentState.saveStatusByStage : undefined,
+      scopeId: getOpts().scopeId,
+      labId: "decoding",
+      saveStatus:
+        project.projectLoaded && !project.resetting
+          ? statusForStage(currentState.saveStatusByStage, currentState.stageIndex)
+          : "idle",
+      stageIndex: currentState.stageIndex,
+      draftOf: (index) => draftOf(state(), index),
+      deps: [currentState.drafts],
+      expectedGeneration: project.projectGeneration,
+      resetVersion: project.saveGeneration,
+      expectedRevisionOf: (s) => state().draftRevisions[s] ?? 0,
+      onSaving: (s) => dispatch({ type: "mark-saving", stageIndex: s }),
+      onSaved: (s, revision) => dispatch({ type: "mark-saved", stageIndex: s, revision }),
+      onError: (s) => dispatch({ type: "mark-save-error", stageIndex: s }),
+      onConflict: (s) => reconcileConflict(s),
+    };
+  });
 
   const decodeExec = useDecodeExecution<DecodingRunResult>(() => ({
     stageIndex: state().stageIndex,
@@ -106,37 +125,23 @@ export function useDecodingLabController(
     describeError: (error) =>
       friendlyRunError(error instanceof Error ? error.message : String(error)),
   }));
-  const previewExec = useDecodeExecution<PixelMatrix>(() => ({
-    stageIndex: state().stageIndex,
-    inputRevision: 0,
-  }));
-  const sampleExec = useDecodeExecution<SampleOutcome>(() => ({
-    stageIndex: state().stageIndex,
-    inputRevision: sampleRevision(),
-  }));
-
-  const clearTransientRuns = (stageIndex: number) => {
+  const clearTransientRuns = () => {
     decodeExec.clear();
-    previewExec.clear();
-    sampleExec.clear();
     project.invalidateJudge();
     setSubmitError(null);
-    setSampleHover(null);
-    setWrongPick(null);
-    setSampleRevision(0);
-    setSampleFills(getDecodingStage(stageIndex)?.example?.blankDefaults ?? {});
   };
-  clearTransientRef = () => clearTransientRuns(state().stageIndex);
+  clearTransientRef = () => clearTransientRuns();
 
-  let lastStageIndex = state().stageIndex;
-  createEffect(
-    () => state().stageIndex,
-    (stageIndex) => {
-      if (stageIndex === lastStageIndex) return;
-      lastStageIndex = stageIndex;
-      clearTransientRuns(stageIndex);
-    },
-  );
+  const executionContext = createMemo(() => {
+    const opts = getOpts();
+    return `${opts.scopeId}\0${opts.userId}\0${opts.ready ? 1 : 0}\0${state().stageIndex}`;
+  });
+  let lastExecutionContext: string | undefined;
+  createEffect(executionContext, (context) => {
+    if (context === lastExecutionContext) return;
+    lastExecutionContext = context;
+    clearTransientRuns();
+  });
 
   let stageLinkApplied = false;
   createEffect(
@@ -151,102 +156,54 @@ export function useDecodingLabController(
     },
   );
 
-  const model = createMemo(() => {
-    const currentStage = stage();
-    const running = decodeExec.running || previewExec.running || sampleExec.running;
-    return createDecodingViewModel({
-      state: state(),
+  const model = createMemo(() =>
+    createDecodingViewModel({
+      state: {
+        ...state(),
+        payloads: { 5: hiddenPayload()!, [state().stageIndex]: visiblePayload()! },
+      },
       userId: getOpts().userId,
-      running,
+      running: decodeExec.running,
       lastRun: decodeExec.result,
-      runError: decodeExec.error ?? previewExec.error,
-      preview: previewExec.result,
-      sampleFills: sampleFills(),
-      samplePrintout: sampleExec.result?.stdout ?? null,
-      samplePixels: sampleExec.result?.pixels ?? null,
-      samplePrintError:
-        sampleExec.error ??
-        (sampleExec.result &&
-        (currentStage?.kind === "bmp" || currentStage?.kind === "bmp-script") &&
-        !sampleExec.result.pixels
-          ? "样例 data 没有解出合法的像素矩阵。"
-          : null),
-      sampleHover: sampleHover(),
-      wrongPick: wrongPick(),
+      runError: decodeExec.error,
       submitting: project.submittingJudge || project.resetting,
       loadError: project.loadError ?? null,
       submitError: submitError(),
-    });
-  });
+    }),
+  );
 
   const run = () => {
-    const currentStage = stage();
     const currentPayload = payload();
     const currentEditor = model().editor;
-    if (!currentStage || !currentPayload || currentPayload.kind === "files" || !currentEditor) {
-      return;
-    }
-    if (currentEditor.cloze && !currentEditor.complete) {
-      decodeExec.fail("还有空没填上，每个空都要填。");
-      return;
-    }
+    if (!currentPayload || !currentEditor) return;
     const { source } = currentEditor;
-    const kind = currentStage.kind;
-    const data = runData(currentPayload);
     void decodeExec.execute(async () => {
-      const preamble = kind === "bmp-script" ? BMP_HELPER : undefined;
-      const result = await runDecode(source, data, { preamble });
-      if (kind === "bmp") {
-        const pixels = sanitizePixels(result);
-        if (!pixels) {
-          throw new Error("decode 要返回像素二维列表：pixels[y][x] = [R, G, B]，每个分量 0～255。");
+      if (currentPayload.kind === "repair") {
+        // One worker, one request: all samples use the same decoder definition.
+        // Python returns even incorrect but well-formed matrices for visual diagnosis.
+        const result = await runDecode(
+          source,
+          currentPayload.samples.map((sample) => [...sample.bytes]),
+          {
+            call: "[decode(sample) for sample in data]",
+          },
+        );
+        if (!Array.isArray(result) || result.length !== currentPayload.samples.length) {
+          throw new Error("decode 要为三份文件各返回一张像素矩阵。");
         }
-        return { pixels } as DecodingRunResult;
+        const images = result.map(sanitizePixels);
+        if (!images.every((image): image is NonNullable<typeof image> => image !== null)) {
+          throw new Error("猫图还没成形：每张图应返回二维列表，像素写成 [R, G, B]。");
+        }
+        return { images };
       }
+      // Project state is backed by Solid stores. Re-materialize worker input as
+      // plain structured-cloneable data before crossing the worker boundary.
+      const workerData = JSON.parse(JSON.stringify(runData(currentPayload))) as unknown;
+      const result = await runDecode(source, workerData, { preamble: BMP_HELPER });
       const text = sanitizeText(result);
-      if (!text) throw new Error("decode 要返回一个字符串（1～200 个字符）。");
+      if (!text) throw new Error("密文还没提取出来：decode 要返回一段 1～200 字符的文字。");
       return { text } as DecodingRunResult;
-    });
-  };
-
-  const runPreview = () => {
-    const currentStage = stage();
-    const currentPayload = payload();
-    if (!currentPayload || currentPayload.kind !== "bmp" || currentStage?.kind !== "bmp-script") {
-      return;
-    }
-    void previewExec.execute(async () => {
-      const result = await runDecode("", runData(currentPayload), {
-        preamble: BMP_HELPER,
-        call: "decode_bmp(data)",
-      });
-      const clean = sanitizePixels(result);
-      if (!clean) throw new Error("预览解码没有得到合法的像素列表。");
-      return clean;
-    });
-  };
-
-  const printExample = () => {
-    const currentStage = stage();
-    if (!currentStage?.example?.run) return;
-    const expectImage = currentStage.kind === "bmp" || currentStage.kind === "bmp-script";
-    const input = currentStage.example.input;
-    const currentFills = sampleFills();
-    setSampleHover(null);
-    void sampleExec.execute(async () => {
-      const source = hasCloze(input) ? assembleCloze(input, currentFills) : input;
-      const outcome = await runDecode(source, null, {
-        call: expectImage ? "decode_bmp(data)" : "None",
-        captureStdout: true,
-        preamble: expectImage ? BMP_HELPER : undefined,
-        useCodeData: true,
-      });
-      if (typeof outcome !== "object" || outcome === null || !("stdout" in outcome)) {
-        throw new Error("没有捕获到 print 输出。");
-      }
-      const { stdout, result: value } = outcome as { stdout: unknown; result: unknown };
-      const pixels = expectImage ? sanitizePixels(value) : null;
-      return { stdout: String(stdout), pixels };
     });
   };
 
@@ -265,23 +222,20 @@ export function useDecodingLabController(
     const submittedStage = currentStage.index;
     const submittedRevision = inputRevision();
     setSubmitError(null);
-    const lastRun = decodeExec.result;
+    const lastRun = currentModel.output?.lastRun;
     const artifact =
       currentStage.kind === "files"
         ? { verdicts: currentDraft.verdicts }
-        : currentStage.kind === "bmp"
-          ? { pixels: lastRun && "pixels" in lastRun ? lastRun.pixels : [] }
-          : { text: lastRun && "text" in lastRun ? lastRun.text : "" };
+        : currentStage.kind === "repair"
+          ? { images: lastRun && "images" in lastRun ? lastRun.images : [] }
+          : currentStage.kind === "bmp"
+            ? { pixels: lastRun && "pixels" in lastRun ? lastRun.pixels : [] }
+            : { text: lastRun && "text" in lastRun ? lastRun.text : "" };
     const submission: DecodingSubmission = {
       stageIndex: currentStage.index,
       artifact,
-      code: currentModel.editor?.cloze
-        ? currentModel.editor.source
-        : currentDraft.code || undefined,
-      conceptAnswers:
-        currentStage.prompts && currentStage.prompts.length > 0
-          ? currentDraft.conceptAnswers
-          : undefined,
+      code: currentModel.editor?.source,
+      controls: currentModel.controls,
     };
     const response = await project.postJudge<DecodingJudgeResult>(submission, {
       isStillCurrent: () =>
@@ -291,7 +245,11 @@ export function useDecodingLabController(
       const outcome = response.outcome;
       dispatch({ type: "judge-result", outcome });
       if (!outcome.passed) {
-        dispatch({ type: "message", text: "判定未通过。看看右侧每一项的检查结果。" });
+        dispatch({
+          type: "message",
+          text:
+            outcome.parts.find((part) => !part.ok)?.detail ?? "证据还没对齐，调整读法后再试一次。",
+        });
       }
     } else if (response.status === "error") {
       setSubmitError(response.error);
@@ -303,23 +261,9 @@ export function useDecodingLabController(
       dispatch({ type: "select-stage", stageIndex });
     },
     dismissMessage: () => dispatch({ type: "dismiss-message" }),
-    setFill: (blankId, value) => dispatch({ type: "set-fill", blankId, value }),
-    setSampleFill: (blankId, value) => {
-      setSampleFills((prev) => ({ ...prev, [blankId]: value }));
-      setSampleRevision((rev) => rev + 1);
-    },
-    setSampleHover,
+    setCode: (code) => dispatch({ type: "set-code", code }),
+    setControls: (patch) => dispatch({ type: "set-controls", patch }),
     run,
-    runPreview,
-    printExample,
-    answerPrompt: (promptId, option) => {
-      setWrongPick(null);
-      dispatch({ type: "answer-prompt", promptId, option });
-      const prompt = stage()?.prompts?.find((p) => p.id === promptId);
-      if (prompt && !prompt.options[option]?.correct) {
-        setWrongPick({ promptId, option });
-      }
-    },
     setVerdict: (fileIndex, verdict, expectDecoder) =>
       dispatch({
         type: "set-verdict",
@@ -333,7 +277,7 @@ export function useDecodingLabController(
       dispatch({ type: "restore-conflict-draft", stageIndex: state().stageIndex }),
     discardConflictLocal: () =>
       dispatch({ type: "discard-conflict-draft", stageIndex: state().stageIndex }),
-    retrySyncConflict: () => session.reconcileConflict(state().stageIndex),
+    retrySyncConflict: () => reconcileConflict(state().stageIndex),
   };
 
   return {

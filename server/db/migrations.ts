@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -497,6 +497,66 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           draft_revisions = '{}', project_generation = project_generation + 1
         WHERE lab_id = 'lunch-shift';
       `);
+    },
+  },
+  {
+    // v24 -> v25: decoding stages 4–6 now require audio, red-channel LSBs,
+    // and three repaired images. Their old artefacts cannot be mapped. The
+    // word/sentence and 24-bit BMP contracts in stages 1–3 remain compatible
+    // (the cat glyph changed), so keep that work and remove only the retired
+    // reflection answers from its drafts.
+    // A generation bump fences autosaves and judges from the old workbench.
+    targetVersion: 25,
+    apply(db) {
+      db.exec("DELETE FROM submissions WHERE lab_id = 'decoding' AND stage_index NOT IN (1, 2, 3)");
+      const projects = db
+        .prepare(
+          `SELECT id, passed_stages, draft_graph, draft_revisions
+           FROM student_projects WHERE lab_id = 'decoding'`,
+        )
+        .all() as {
+        id: string;
+        passed_stages: string;
+        draft_graph: string;
+        draft_revisions: string;
+      }[];
+      const update = db.prepare(
+        `UPDATE student_projects
+         SET passed_stages = ?, current_stage = ?, draft_graph = ?, draft_revisions = ?,
+             project_generation = project_generation + 1
+         WHERE id = ?`,
+      );
+      for (const project of projects) {
+        const oldPassed = parseJsonColumn<unknown>(project.passed_stages, []);
+        const passed = [1, 2, 3].filter(
+          (index) => Array.isArray(oldPassed) && oldPassed.includes(index),
+        );
+        const oldDrafts = parseJsonColumn<Record<string, unknown> | null>(project.draft_graph, {});
+        const oldRevisions = parseJsonColumn<Record<string, unknown> | null>(
+          project.draft_revisions,
+          {},
+        );
+        const drafts: Record<string, unknown> = {};
+        const revisions: Record<string, unknown> = {};
+        for (const index of [1, 2, 3]) {
+          const draft = oldDrafts?.[index];
+          if (draft !== undefined) {
+            if (draft && typeof draft === "object" && !Array.isArray(draft)) {
+              const retained = { ...draft } as Record<string, unknown>;
+              delete retained.conceptAnswers;
+              drafts[index] = retained;
+            } else drafts[index] = draft;
+          }
+          if (oldRevisions?.[index] !== undefined) revisions[index] = oldRevisions[index];
+        }
+        update.run(
+          JSON.stringify(passed),
+          [1, 2, 3].find((index) => !passed.includes(index)) ?? 4,
+          JSON.stringify(drafts),
+          JSON.stringify(revisions),
+          project.id,
+        );
+      }
     },
   },
 ];

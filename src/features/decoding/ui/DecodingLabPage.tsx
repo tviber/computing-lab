@@ -31,7 +31,7 @@ export function DecodingLabPage() {
 
   return (
     <AppPageLayout
-      class="decoding-lab"
+      class="decoding-lab decoding-workbench-page"
       topbar={
         <SaveIndicator
           onDiscardLocal={

@@ -30,30 +30,22 @@ describe("cloze parsing", () => {
   });
 });
 
-describe("stage templates", () => {
-  it("every write-code stage starter is a well-formed cloze template", () => {
-    for (const stage of DECODING_STAGES) {
-      for (const [v, template] of [stage.starterCode, ...(stage.starterVariants ?? [])].entries()) {
-        if (!template) continue;
-        expect(hasCloze(template), `stage ${stage.index} variant ${v}`).toBe(true);
-        const ids = parseCloze(template)
-          .filter((p) => p.kind === "blank")
-          .map((p) => (p.kind === "blank" ? p.id : ""));
-        expect(new Set(ids).size, `stage ${stage.index} variant ${v} duplicate ids`).toBe(
-          ids.length,
-        );
-      }
+describe("stage code access", () => {
+  it("keeps manual stages free of starter code", () => {
+    expect(DECODING_STAGES.slice(0, 4).every((stage) => stage.starterCode === "")).toBe(true);
+    for (const stage of DECODING_STAGES.slice(4)) {
+      expect(stage.starterCode).toContain("def decode(data):");
+      expect(hasCloze(stage.starterCode)).toBe(false);
     }
   });
 
-  it("starterCodeFor picks deterministically across the variant pool", () => {
-    const stage = DECODING_STAGES.find((s) => s.index === 3)!;
-    const pool = [stage.starterCode, ...(stage.starterVariants ?? [])];
-    expect(starterCodeFor(stage, 0)).toBe(stage.starterCode);
-    expect(starterCodeFor(stage, pool.length)).toBe(stage.starterCode);
-    expect(starterCodeFor(stage, 1)).toBe(pool[1]);
-    // A stage without variants always returns its starter.
-    const noVariants = DECODING_STAGES.find((s) => s.index === 6)!;
-    expect(starterCodeFor(noVariants, 7)).toBe(noVariants.starterCode);
+  it("resolves each starter deterministically, including legacy variant lists", () => {
+    for (const stage of DECODING_STAGES) {
+      expect(starterCodeFor(stage, 0)).toBe(stage.starterCode);
+      expect(starterCodeFor(stage, 7)).toBe(stage.starterCode);
+    }
+    const legacy = { ...DECODING_STAGES[5], starterVariants: ["legacy"] };
+    expect(starterCodeFor(legacy, 1)).toBe("legacy");
+    expect(starterCodeFor(legacy, 2)).toBe(legacy.starterCode);
   });
 });
