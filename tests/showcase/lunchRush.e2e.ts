@@ -1,369 +1,310 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-async function clickStageTarget(page: Page, target: Locator): Promise<boolean> {
-  try {
-    await target.waitFor({ state: "visible", timeout: 1200 });
-    if (!(await target.isEnabled())) return false;
-    await target.scrollIntoViewIfNeeded({ timeout: 1200 });
-    const point = await target.evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      const hit = document.elementFromPoint(x, y);
-      return {
-        x,
-        y,
-        receivesPointer: hit === element || (hit instanceof Node && element.contains(hit)),
-      };
+const LUNCH_PROJECT_KEY = "computing-lab:project:v1:lunch-shift";
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+async function openLunchStage(page: Page, stage: 1 | 2 | 3 | 4): Promise<void> {
+  // The vendored 24 MB ONNX weight load can hit ERR_CACHE_WRITE_FAILURE in
+  // headless Chromium. Serve the same preview asset as no-store instead.
+  await page.route("**/vendor/models/**/*.onnx", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-modified-since"];
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "cache-control": "no-store" },
     });
-    expect(point.receivesPointer, "stage target must be the real pointer hit target").toBe(true);
-    // Native pointer input at the checked center avoids locator stability retries
-    // racing the 100 ms live clock and reactive keyed ticket nodes.
-    await page.mouse.click(point.x, point.y);
-    return true;
-  } catch {
-    // A human-priority ticket can expire between rendering its affordance and
-    // the pointer arriving. Re-read the stage on the next loop rather than
-    // letting Playwright wait for a stale reactive node until the global timeout.
-    return false;
-  }
+  });
+  await page.goto("/");
+  await page.evaluate(
+    ({ key, stageIndex }) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          userId: "local-learner-v1",
+          labId: "lunch-shift",
+          currentStage: stageIndex,
+          passedStages: [1, 2, 3, 4],
+          drafts: {},
+          draftRevisions: {},
+          projectGeneration: 0,
+          unlockedSubmodules: [],
+          runSummaries: {},
+        }),
+      );
+    },
+    { key: LUNCH_PROJECT_KEY, stageIndex: stage },
+  );
+  await page.goto("/labs/lunch-shift");
+  await expect(page.locator(`.rush-game--stage-${stage}`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".lunch-stage-dock")).toBeVisible();
 }
 
-async function screenshotGame(page: Page, path: string) {
-  const game = page.locator(".rush-game");
-  await game.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
-  const box = await game.boundingBox();
+async function pauseClock(page: Page): Promise<void> {
+  await page.clock.install();
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1_000);
+}
+
+async function stageTick(page: Page): Promise<number> {
+  return Number(await page.locator(".rush-diorama").getAttribute("data-tick"));
+}
+
+async function expectStageInsideViewport(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();
   expect(viewport).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.y).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
-  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
-  await page.screenshot({
-    path,
-    clip: {
-      x: Math.floor(box!.x),
-      y: Math.floor(box!.y),
-      width: Math.ceil(box!.width),
-      height: Math.ceil(box!.height),
-    },
-  });
+  expect(box!.x).toBeGreaterThanOrEqual(-1);
+  expect(box!.y).toBeGreaterThanOrEqual(-1);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
 }
 
-async function openLunchRush(page: Page) {
-  await page.goto("/labs/lunch-shift?stage=1");
-  await page.evaluate(() => {
-    localStorage.setItem(
-      "computing-lab:project:v1:lunch-shift",
-      JSON.stringify({
-        userId: "local-learner-v1",
-        labId: "lunch-shift",
-        currentStage: 1,
-        passedStages: Array.from({ length: 11 }, (_, index) => index + 1),
-        drafts: {},
-        draftRevisions: {},
-        projectGeneration: 0,
-        unlockedSubmodules: [],
-        runSummaries: {},
-      }),
-    );
-  });
-  await page.goto("/labs/lunch-shift?stage=1");
-  await expect(page.getByRole("heading", { name: "小满餐馆 · 午市开火" })).toBeVisible();
-  await expect(page.locator(".rush-diorama")).toHaveClass(/is-ready|is-fallback/);
-}
-
-test("manual rush supports stage play and reaches full settlement", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 1500 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await openLunchRush(page);
-  await page.screenshot({
-    path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-01-before-open.png",
-  });
-  await page.getByRole("button", { name: "开门！我来接单" }).click();
-  expect(
-    await clickStageTarget(
-      page,
-      page.locator(".rush-stage-request[data-request-id='1'] > button:first-child"),
-    ),
-  ).toBe(true);
-  await expect(page.locator(".rush-stage-ticket[data-ticket-id='1']")).toBeVisible();
-  expect(await clickStageTarget(page, page.locator(".rush-stage-ticket[data-ticket-id='1']"))).toBe(
-    true,
-  );
-  expect(
-    await clickStageTarget(page, page.locator(".rush-stage-burner.is-available").first()),
-  ).toBe(true);
-  await expect(page.locator(".rush-stage-burner.is-busy")).toBeVisible();
-  await page.screenshot({
-    path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-02-first-fire.png",
-  });
-
-  const deadline = Date.now() + 72_000;
-  let peakShot = false;
-  let sprintShot = false;
-  let concurrentShot = false;
-  let wrongOrderShot = false;
-  let confirmedOrder = false;
-  const confirmedIds = new Set<number>();
-  let testedPassHotspot = false;
-  const servedIds = new Set<number>();
-  while (Date.now() < deadline && (await page.locator(".rush-settlement").count()) === 0) {
-    const remaining = Number(
-      (await page.locator(".rush-score strong").innerText()).replace("s", ""),
-    );
-    if (!peakShot && remaining <= 45) {
-      peakShot = true;
-      await page.screenshot({
-        path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-03-peak.png",
-      });
-    }
-    if (!sprintShot && remaining <= 16) {
-      sprintShot = true;
-      await page.screenshot({
-        path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-04-sprint.png",
-      });
-    }
-    const sample = await page.locator(".rush-diorama").evaluate((root) => {
-      const ticketNodes = [...root.querySelectorAll<HTMLButtonElement>(".rush-stage-ticket")];
-      const burners = [...root.querySelectorAll<HTMLButtonElement>(".rush-stage-burner")];
-      const requests = [...root.querySelectorAll<HTMLElement>(".rush-stage-request")];
-      return {
-        dual:
-          burners.length === 2 && burners.every((burner) => burner.classList.contains("is-busy")),
-        tickets: ticketNodes.map((button) => ({
-          id: Number(button.dataset.ticketId),
-          ready: button.classList.contains("is-ready"),
-          suspicious: button.classList.contains("is-suspicious"),
-          urgent: button.classList.contains("is-urgent"),
-          selected: button.classList.contains("is-selected"),
-          enabled: !button.disabled,
-          waiting: button.getAttribute("aria-label")?.includes("待跑堂回位") ?? false,
-          label: button.getAttribute("aria-label") ?? "",
-          confirmVisible: Boolean(
-            button.parentElement
-              ?.querySelector<HTMLButtonElement>(".rush-stage-confirm")
-              ?.getBoundingClientRect().width,
-          ),
-          confirmEnabled:
-            button.parentElement?.querySelector<HTMLButtonElement>(".rush-stage-confirm")
-              ?.disabled === false,
-        })),
-        burners: burners.map((button) => !button.classList.contains("is-busy")),
-        requests: requests.map((card) => ({
-          id: Number(card.dataset.requestId),
-          urgent: card.classList.contains("is-urgent"),
-          suspicious: card.classList.contains("is-suspicious"),
-          incoming: card.querySelector<HTMLButtonElement>("button")?.disabled === false,
-          confirming: card.classList.contains("is-confirming"),
-        })),
-      };
-    });
-    if (sample.dual && !concurrentShot) {
-      concurrentShot = true;
-      await page.screenshot({
-        path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-03-dual-stove.png",
-      });
-    }
-
-    const ready = sample.tickets.find((ticket) => ticket.ready && ticket.enabled);
-    if (ready) {
-      const sent = !testedPassHotspot
-        ? await clickStageTarget(page, page.locator(".rush-stage-pass-hotspot .rush-pass-send"))
-        : await clickStageTarget(
-            page,
-            page.locator(`.rush-stage-ticket[data-ticket-id='${ready.id}']`),
-          );
-      if (sent) {
-        testedPassHotspot = true;
-        servedIds.add(ready.id);
-      }
-    } else {
-      const free = sample.burners.findIndex(Boolean);
-      const riskyGuest = sample.requests.find((request) => request.incoming && request.id === 7);
-      if (riskyGuest) {
-        await clickStageTarget(
-          page,
-          page.locator(`.rush-stage-request[data-request-id='7'] > button:first-child`),
-        );
-      } else {
-        const confirming = sample.requests.some((request) => request.confirming);
-        const incomingRisk = sample.requests.find(
-          (request) =>
-            request.incoming &&
-            request.suspicious &&
-            [12, 17].includes(request.id) &&
-            !request.confirming &&
-            !confirming &&
-            !confirmedIds.has(request.id),
-        );
-        if (incomingRisk) {
-          const confirm = page.locator(
-            `.rush-stage-request[data-request-id='${incomingRisk.id}'] .rush-stage-confirm`,
-          );
-          await clickStageTarget(page, confirm);
-          confirmedIds.add(incomingRisk.id);
-          confirmedOrder = true;
-        }
-        const riskyQueued = sample.tickets.find(
-          (ticket) =>
-            ticket.enabled &&
-            ticket.suspicious &&
-            ticket.id !== 7 &&
-            ticket.confirmVisible &&
-            ticket.confirmEnabled,
-        );
-        if (riskyQueued) {
-          await clickStageTarget(
-            page,
-            page
-              .locator(`.rush-ticket-rack [data-ticket-id='${riskyQueued.id}']`)
-              .locator("xpath=..")
-              .locator(".rush-stage-confirm"),
-          );
-          confirmedIds.add(riskyQueued.id);
-          confirmedOrder = true;
-        }
-        const selected = sample.tickets.find((ticket) => ticket.selected && ticket.enabled);
-        if (!incomingRisk && !riskyQueued && selected && free >= 0) {
-          await clickStageTarget(page, page.locator(".rush-stage-burner.is-available").first());
-          if (selected.id === 7) {
-            await page
-              .locator(".rush-stage-toast--wrong")
-              .waitFor({ state: "visible", timeout: 12_000 });
-            wrongOrderShot = true;
-            await page.screenshot({
-              path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-04-wrong-order.png",
-            });
-          }
-        }
-        const queued = sample.tickets
-          .filter((ticket) => ticket.enabled && !ticket.ready)
-          .sort((a, b) => {
-            const aSeconds = Number(a.label.match(/(\d+) 秒离席/)?.[1] ?? 0);
-            const bSeconds = Number(b.label.match(/(\d+) 秒离席/)?.[1] ?? 0);
-            return (
-              Number(b.id === 7) - Number(a.id === 7) ||
-              Number(b.urgent) - Number(a.urgent) ||
-              bSeconds - aSeconds
-            );
-          })[0];
-        if (!incomingRisk && !riskyQueued && !selected && queued && free >= 0) {
-          await clickStageTarget(
-            page,
-            page.locator(`.rush-stage-ticket[data-ticket-id='${queued.id}']`),
-          );
-        } else if (!incomingRisk && !riskyQueued && !selected && (!queued || free < 0)) {
-          const target = sample.requests.find(
-            (request) =>
-              request.incoming && request.suspicious && request.id !== 7 && !request.confirming,
-          );
-          if (target) {
-            const confirm = page.locator(
-              `.rush-stage-request[data-request-id='${target.id}'] .rush-stage-confirm`,
-            );
-            await clickStageTarget(page, confirm);
-            const requestId = Number(target.id);
-            confirmedIds.add(requestId);
-            confirmedOrder = true;
-          } else {
-            const request = sample.requests.find((item) => item.incoming);
-            if (request) {
-              const intake = page.locator(
-                `.rush-stage-request[data-request-id='${request.id}'] > button:first-child`,
-              );
-              await clickStageTarget(page, intake);
-            }
-          }
-        }
-      }
-    }
-    await page.waitForTimeout(140);
+async function expectModelReady(page: Page, stage: 1 | 2 | 3 | 4): Promise<void> {
+  const status = page.locator(".lunch-note").filter({ hasText: "本地模型" }).first();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(status).toContainText(/已就绪|加载失败/, { timeout: 120_000 });
+    if ((await status.innerText()).includes("已就绪")) return;
+    // Chromium can report ERR_CACHE_WRITE_FAILURE when the 24 MB ONNX file is
+    // first fetched. The server is healthy, so one fresh page retries cleanly.
+    if (attempt === 1) break;
+    await page.reload();
+    await expect(page.locator(`.rush-game--stage-${stage}`)).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".lunch-note").filter({ hasText: "本地模型" }).first()).toBeVisible();
   }
-  await expect(page.locator(".rush-settlement")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(".rush-request-rack")).toHaveClass(/is-empty/);
-  await expect(page.locator(".rush-ticket-rack")).toHaveClass(/is-empty/);
-  await expect(page.locator(".rush-settlement-toast")).toContainText("午市收档");
-  await page.setViewportSize({ width: 1280, height: 1500 });
-  await page.locator(".page-layout-content").evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await screenshotGame(page, "local/lunch-rush-arcade/playtest/final-arcade-e2e-05-settlement.png");
-  await page.setViewportSize({ width: 390, height: 1500 });
-  await page.locator(".page-layout-content").evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await expect(page.locator(".rush-settlement")).toBeVisible();
-  const mobileScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(mobileScrollWidth).toBeLessThanOrEqual(390);
-  await screenshotGame(
-    page,
-    "local/lunch-rush-arcade/playtest/final-arcade-e2e-06-mobile-settlement.png",
+  throw new Error("本地 BGE 模型在两次页面加载后仍未就绪。");
+}
+
+test("stage 1 stays gentle in the first 20 seconds and cooks from one ticket click", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLunchStage(page, 1);
+  await pauseClock(page);
+
+  const start = page.getByRole("button", { name: "开门！我来接单" });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.locator(".rush-diorama")).toHaveClass(/is-playing/);
+
+  const seenRequestIds = new Set<number>();
+  let directTicketCook = false;
+  for (let elapsedTicks = 0; elapsedTicks < 199; elapsedTicks++) {
+    const arrivedIds = await page.locator(".rush-diorama").evaluate((root) => {
+      const requestIds = [...root.querySelectorAll<HTMLElement>(".rush-stage-request")].map(
+        (element) => Number(element.dataset.requestId),
+      );
+      const ticketIds = [...root.querySelectorAll<HTMLElement>(".rush-stage-ticket")].map(
+        (element) => Number(element.dataset.ticketId),
+      );
+      return [...new Set([...requestIds, ...ticketIds])];
+    });
+    for (const id of arrivedIds) seenRequestIds.add(id);
+
+    const pass = page.locator(".rush-pass-send:not([disabled])");
+    if ((await pass.count()) > 0) await pass.first().click();
+
+    const incoming = page.locator(".rush-stage-request > button:first-child:not([disabled])");
+    for (let index = 0, count = await incoming.count(); index < count; index++) {
+      await incoming.first().click();
+    }
+
+    const freeStoves =
+      (await page.locator(".rush-stage-burner").count()) -
+      (await page.locator(".rush-stage-burner.is-busy").count());
+    for (let station = 0; station < freeStoves; station++) {
+      const queued = page.locator(".rush-stage-ticket:not(.is-ready):not([disabled])").first();
+      if ((await queued.count()) === 0) break;
+      await queued.click();
+      directTicketCook = true;
+    }
+
+    await page.clock.runFor(100);
+  }
+
+  await expect(page.locator(".rush-phase")).toContainText("01 / 热身");
+  expect([...seenRequestIds].sort((left, right) => left - right)).toEqual([1, 2, 3, 4]);
+  expect(directTicketCook).toBe(true);
+
+  const score = Number(
+    (await page.locator(".rush-score span").first().innerText())
+      .replace(",", "")
+      .match(/\d+/)?.[0] ?? Number.NaN,
   );
-  expect(peakShot).toBe(true);
-  expect(sprintShot).toBe(true);
-  expect(concurrentShot).toBe(true);
-  expect(confirmedOrder).toBe(true);
-  expect(testedPassHotspot).toBe(true);
-  expect(wrongOrderShot).toBe(true);
-  const terminalCount = await page.locator(".rush-settlement-audit").innerText();
-  expect(terminalCount).toMatch(/20\s*\/\s*20/);
-  expect(servedIds.size).toBeGreaterThan(5);
-  expect(errors).toEqual([]);
+  const onTime = Number(
+    (await page.locator(".rush-score span").nth(1).innerText()).match(/准时 (\d+)/)?.[1] ?? 0,
+  );
+  expect(onTime).toBeGreaterThanOrEqual(3);
+  expect(score).toBeLessThan(1_000);
 });
 
-test("touch stage confirmation keeps a full-size target and confirms in place", async ({
-  browser,
+test("stage 2 runs the real BGE and links three match bars to similarity and margin", async ({
+  page,
 }) => {
-  test.setTimeout(60_000);
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 1,
-    isMobile: true,
-    hasTouch: true,
-    reducedMotion: "reduce",
-  });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  try {
-    await openLunchRush(page);
-    await page.getByRole("button", { name: "开门！我来接单" }).tap();
-    const request = page.locator('.rush-stage-request[data-request-id="7"]');
-    await expect(request).toBeVisible({ timeout: 30_000 });
-    await request.locator("button").first().tap();
-    const ticket = page.locator('.rush-ticket-rack [data-ticket-id="7"]');
-    await expect(ticket).toBeVisible();
-    const confirm = page.locator(
-      '.rush-stage-ticket-wrap:has([data-ticket-id="7"]) .rush-stage-confirm',
-    );
-    await expect(confirm).toBeVisible();
-    const targetSize = await confirm.evaluate((element) => ({
-      minHeight: Number.parseFloat(getComputedStyle(element).minHeight),
-      height: element.getBoundingClientRect().height,
-    }));
-    expect(targetSize.minHeight).toBeGreaterThanOrEqual(44);
-    expect(targetSize.height).toBeGreaterThanOrEqual(44);
-    await confirm.tap();
-    const confirmingRequest = page.locator('.rush-stage-request[data-request-id="7"]');
-    await expect(confirmingRequest).toHaveClass(/is-confirming/);
-    await expect(confirmingRequest.locator("button").first()).toBeDisabled();
-    await page.locator(".rush-game").screenshot({
-      path: "local/lunch-rush-arcade/playtest/final-v5-touch-confirming.png",
-      fullPage: true,
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLunchStage(page, 2);
+  await expectModelReady(page, 2);
+
+  const runRules = page.getByRole("button", { name: "运行并同步到舞台" });
+  await expect(runRules).toBeEnabled();
+  await runRules.click();
+  await expect(page.getByText("已接入舞台", { exact: true })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("button", { name: "开门，让 AI 接单" })).toBeEnabled();
+
+  await pauseClock(page);
+  await page.getByRole("button", { name: "开门，让 AI 接单" }).click();
+  await page.clock.runFor(1_000);
+  expect(await stageTick(page)).toBeGreaterThanOrEqual(8);
+  expect(await stageTick(page)).toBeLessThanOrEqual(12);
+
+  const match = page.locator(".rush-stage-request .rush-ai-match").first();
+  await expect(match).toBeVisible();
+  await expect(match).toHaveAttribute("aria-label", "AI 与三道菜的匹配度");
+
+  const sample = await match.evaluate((element) => {
+    const rows = [...element.querySelectorAll<HTMLElement>(".rush-ai-match-row")].map((row) => {
+      const score = row.querySelector("em")?.textContent ?? "";
+      return {
+        dish: row.dataset.dish ?? "",
+        score,
+        width: row.querySelector<HTMLElement>("i > b")?.style.width ?? "",
+        winner: row.classList.contains("is-winner"),
+      };
     });
-    expect(errors).toEqual([]);
-  } finally {
-    await context.close();
+    return {
+      rows,
+      similarity: element.querySelector(".rush-ai-match-title em")?.textContent ?? "",
+      margin: element.querySelector(".rush-ai-match-gap > b")?.textContent ?? "",
+      lead: element.querySelector(".rush-ai-match-gap > span")?.textContent ?? "",
+    };
+  });
+
+  expect(sample.rows).toHaveLength(3);
+  expect(new Set(sample.rows.map((row) => row.dish)).size).toBe(3);
+  expect(sample.rows.filter((row) => row.winner)).toHaveLength(1);
+  expect(sample.rows[0].winner).toBe(true);
+  expect(sample.rows.every((row) => row.score === row.width)).toBe(true);
+
+  const scores = sample.rows.map((row) => Number(row.score.replace("%", "")));
+  expect(scores[0]).toBeGreaterThanOrEqual(scores[1]);
+  expect(scores[1]).toBeGreaterThanOrEqual(scores[2]);
+
+  const similarity = Number(sample.similarity.match(/(\d+)%/)?.[1]);
+  const margin = Number(sample.margin.match(/margin \+(\d+)%/)?.[1]);
+  const lead = Number(sample.lead.match(/(\d+)%/)?.[1]);
+  expect(scores[0]).toBe(similarity);
+  expect(margin).toBe(lead);
+  expect(Math.abs(scores[0] - scores[1] - margin)).toBeLessThanOrEqual(1);
+  expect(sample.lead).toContain(`领先 ${sample.rows[1].dish}`);
+
+  await page.clock.runFor(900);
+  await expect(page.locator(".rush-stage-ticket")).toHaveCount(1);
+  await expect(page.locator(".rush-automation-chip")).toContainText("AI 接单台");
+});
+
+test("stage 4 settles without manual clicks and supports pause plus 2x", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLunchStage(page, 4);
+  await expectModelReady(page, 4);
+
+  const mountSystem = page.getByRole("button", { name: "运行并挂载到舞台" });
+  await expect(mountSystem).toBeEnabled();
+  await mountSystem.click();
+  await expect(page.getByText("系统已挂载", { exact: true })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("button", { name: "开店，全自动运行" })).toBeEnabled();
+
+  await pauseClock(page);
+  await page.getByRole("button", { name: "开店，全自动运行" }).click();
+  await expect(page.locator(".rush-automation-chip")).toContainText("全自动营业");
+  await expect(page.locator(".rush-diorama")).toHaveClass(/is-playing/);
+  await page.clock.runFor(1_000);
+
+  const firstRequest = page.locator(".rush-stage-request > button:first-child").first();
+  await expect(firstRequest).toBeVisible();
+  await expect(firstRequest).toBeDisabled();
+
+  await page.getByRole("button", { name: "暂停营业" }).click();
+  const pausedTick = await stageTick(page);
+  expect(pausedTick).toBeGreaterThan(0);
+  await page.clock.runFor(5_000);
+  expect(await stageTick(page)).toBe(pausedTick);
+  await expect(page.getByRole("button", { name: "继续营业" })).toBeVisible();
+
+  await page.getByRole("button", { name: "继续营业" }).click();
+  const speedTwo = page.getByRole("button", { name: "2x", exact: true });
+  await speedTwo.click();
+  await expect(speedTwo).toHaveAttribute("aria-pressed", "true");
+  const tickBeforeFast = await stageTick(page);
+  await page.clock.runFor(2_000);
+  expect((await stageTick(page)) - tickBeforeFast).toBeGreaterThanOrEqual(30);
+
+  for (let index = 0; index < 8; index++) {
+    if ((await page.locator(".rush-settlement").count()) > 0) break;
+    await page.clock.runFor(5_000);
   }
+
+  const settlement = page.locator(".rush-settlement");
+  await expect(settlement).toBeVisible({ timeout: 10_000 });
+  await expect(settlement).toContainText("终态订单 12 / 12");
+  await expect(settlement).toContainText("全自动系统已经跑完");
+  await expect(page.locator(".rush-diorama")).toHaveAttribute("data-tick", "600");
+  const onTime = Number(
+    (await page.locator(".rush-score span").nth(1).innerText()).match(/准时 (\d+)/)?.[1] ?? 0,
+  );
+  expect(onTime).toBeGreaterThan(0);
+});
+
+test("desktop keeps the stage in the viewport while the dock scrolls; narrow pages do not overflow", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openLunchStage(page, 4);
+
+  const stageShell = page.locator(".lunch-stage-shell");
+  const diorama = page.locator(".rush-diorama");
+  await expectStageInsideViewport(page, stageShell);
+  await expectStageInsideViewport(page, diorama);
+  const stageBefore = await diorama.boundingBox();
+
+  const dock = page.locator(".lunch-stage-dock-scroll");
+  const dockScroll = await dock.evaluate((element) => {
+    const max = element.scrollHeight - element.clientHeight;
+    element.scrollTop = max;
+    return { max, scrollTop: element.scrollTop, scrollHeight: element.scrollHeight };
+  });
+  expect(dockScroll.max).toBeGreaterThan(0);
+  expect(dockScroll.scrollTop).toBeGreaterThan(0);
+  await expect(diorama).toBeVisible();
+  await expectStageInsideViewport(page, diorama);
+
+  const stageAfter = await diorama.boundingBox();
+  expect(stageAfter).not.toBeNull();
+  expect(stageBefore).not.toBeNull();
+  expect(Math.abs(stageAfter!.x - stageBefore!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(stageAfter!.y - stageBefore!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(stageAfter!.width - stageBefore!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(stageAfter!.height - stageBefore!.height)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(diorama).toBeVisible();
+  const narrow = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    stage: document.querySelector<HTMLElement>(".rush-diorama")?.getBoundingClientRect(),
+  }));
+  expect(narrow.document).toBeLessThanOrEqual(narrow.viewport);
+  expect(narrow.body).toBeLessThanOrEqual(narrow.viewport);
+  expect(narrow.stage).toBeDefined();
+  expect(narrow.stage!.left).toBeGreaterThanOrEqual(-1);
+  expect(narrow.stage!.right).toBeLessThanOrEqual(narrow.viewport + 1);
 });

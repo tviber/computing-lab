@@ -11,7 +11,15 @@ import { CALCULATOR_STAGES } from "../../features/calculator/domain/stages";
 import { STATS_FOUNDATIONS_STAGES } from "../../features/stats-foundations/domain/stages";
 import type { LocalProject } from "./specs";
 import { localSpecs } from "./specs";
-import { trainingOrderFor, INTAKE_SCENARIO } from "../../features/lunch-shift/domain/scenarios";
+import { INTAKE_SCENARIO } from "../../features/lunch-shift/domain/scenarios";
+import {
+  advanceRush,
+  createRushState,
+  RUSH_DURATION,
+  type RushAction,
+} from "../../features/lunch-shift/domain/rushGame";
+import type { TimedRushAction } from "../../features/lunch-shift/domain/rushRun";
+import type { ManualShiftAction } from "../../features/lunch-shift/domain/protocol";
 import { DECODING_STAGES } from "../../features/decoding/domain/stages";
 import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
@@ -23,6 +31,38 @@ import {
 import { SGD_REFERENCE_CODE } from "../../features/logistic-regression/domain/sgdCode";
 
 const STORAGE_PREFIX = "computing-lab:project:v1:";
+
+function manualRunActions(): ManualShiftAction[] {
+  let state = createRushState();
+  const actions: TimedRushAction[] = [];
+  const act = (action: Exclude<RushAction, { type: "step" }>) => {
+    const before = state;
+    const next = advanceRush(state, action);
+    if (next === state) return;
+    actions.push({ ...action, at: before.tick });
+    state = next;
+  };
+
+  while (state.tick < RUSH_DURATION) {
+    for (const ticket of state.tickets.filter(
+      (item) => item.arrival <= state.tick && item.status === "incoming",
+    )) {
+      act({ type: "intake", id: ticket.id });
+    }
+    for (const station of [0, 1] as const) {
+      const busy = state.tickets.some(
+        (item) =>
+          (item.status === "cooking" || item.status === "rework") && item.station === station,
+      );
+      const queued = state.tickets.find((item) => item.status === "queued");
+      if (!busy && queued) act({ type: "cook", id: queued.id, station });
+    }
+    const ready = state.tickets.find((item) => item.status === "ready");
+    if (ready) act({ type: "serve", id: ready.id });
+    state = advanceRush(state, { type: "step" });
+  }
+  return actions;
+}
 
 function seedProject(labId: string, project: LocalProject) {
   localStorage.setItem(STORAGE_PREFIX + labId, JSON.stringify(project));
@@ -261,19 +301,13 @@ describe("browser lab host", () => {
     ).toMatchObject({ passed: true });
   });
 
-  it("supplies restaurant training and public final orders with consistent identifiers", async () => {
+  it("replays the manual restaurant shift and ships public final orders", async () => {
     const transport = createLocalTransport(localStorage);
-    const training = trainingOrderFor(LOCAL_LEARNER_ID);
     expect(
       await transport.judge("browser", "lunch-shift", {
         stageIndex: 1,
         expectedGeneration: 0,
-        draft: {
-          step: "done",
-          ticket: training.ticket,
-          kitchenChoice: "urgent",
-          deliveredTable: training.ticket.table,
-        },
+        draft: { actions: manualRunActions() },
       }),
     ).toMatchObject({ passed: true });
     const project = await transport.load<LocalProject>("browser", "lunch-shift");
@@ -284,19 +318,14 @@ describe("browser lab host", () => {
 
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {
     const transport = createLocalTransport(localStorage);
-    const training = trainingOrderFor(LOCAL_LEARNER_ID);
-    await transport.judge("browser", "lunch-shift", {
+    const outcome = (await transport.judge("browser", "lunch-shift", {
       stageIndex: 1,
       expectedGeneration: 0,
-      draft: {
-        step: "done",
-        ticket: training.ticket,
-        kitchenChoice: "urgent",
-        deliveredTable: training.ticket.table,
-      },
-    });
+      draft: { actions: manualRunActions() },
+    })) as { testSummary: unknown };
     expect(storedProject("lunch-shift").runSummaries).toEqual({
-      s1: { kind: "training", differences: [] },
+      s1: outcome.testSummary,
+      manual: outcome.testSummary,
     });
     await transport.reset("browser", "lunch-shift", {
       scope: "lab",
@@ -324,7 +353,6 @@ describe("browser lab host", () => {
 
   it("runs the restaurant mainline with public scenario data through final unlock", async () => {
     const transport = createLocalTransport(localStorage);
-    const training = trainingOrderFor(LOCAL_LEARNER_ID);
     const priority = new Array<number>(PRIORITY_TABLE_SIZE);
     for (const urgent of [false, true])
       for (let wait = 0; wait <= 30; wait++)
@@ -336,12 +364,7 @@ describe("browser lab host", () => {
       confirmed: false,
     }));
     const drafts = [
-      {
-        step: "done",
-        ticket: training.ticket,
-        kitchenChoice: "urgent",
-        deliveredTable: training.ticket.table,
-      },
+      { actions: manualRunActions() },
       { confirmCode: "def need_confirm(similarity, margin): return False", results },
       {
         priorityCode: "def priority(urgent, wait, cook): return wait - (9 if urgent else 18)",

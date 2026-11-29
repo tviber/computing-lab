@@ -60,7 +60,58 @@ describe("draftOf stage-4 seeding", () => {
   });
 });
 
+describe("manual stage draft", () => {
+  it("sanitizes a replayable timeline and drops malformed actions", () => {
+    const state = transitionLunchLesson(createLunchLessonState(1), {
+      type: "update-manual",
+      draft: {
+        actions: [
+          { at: 30, type: "intake", id: 2 },
+          { at: 30, type: "cook", id: 2, station: 1 },
+          { at: -1, type: "intake", id: 1 },
+          { at: 10, type: "cook", id: 3, station: 4 as 0 | 1 },
+        ],
+      },
+    });
+    expect(draftOf(state, 1)).toEqual({
+      actions: [
+        { at: 30, type: "intake", id: 2 },
+        { at: 30, type: "cook", id: 2, station: 1 },
+      ],
+    });
+  });
+});
+
 describe("judge-result", () => {
+  it("fills missing persisted summaries with nulls instead of dropping stage keys", () => {
+    const next = transitionLunchLesson(createLunchLessonState(1), {
+      type: "load-project",
+      currentStage: 2,
+      passedStages: [1],
+      drafts: {},
+      runSummaries: {
+        manual: {
+          kind: "manual",
+          delivered: 8,
+          onTime: 7,
+          late: 1,
+          lost: 0,
+          mistakes: 0,
+          bestCombo: 5,
+          score: 1000,
+          total: 20,
+        },
+      } as LunchLessonState["runSummaries"],
+    });
+    expect(next.runSummaries).toEqual({
+      manual: expect.objectContaining({ kind: "manual", onTime: 7 }),
+      intake: null,
+      queue: null,
+      final: null,
+      compensate: null,
+    });
+  });
+
   it("ships stage-4 orders with a stage-3 pass so no reload is needed", () => {
     const orders = [{ id: "F01", request: "3号桌牛肉面" }];
     const next = transitionLunchLesson(stateWithDrafts(), {

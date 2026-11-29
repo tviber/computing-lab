@@ -9,7 +9,7 @@
  */
 
 import { Button } from "@ui-sdk/solid/button";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { Disclosure } from "../../../shared/ui/Disclosure";
 import { SegmentedPicker } from "../../../shared/ui/SegmentedPicker";
 import {
@@ -32,6 +32,7 @@ import {
 } from "../domain/compensate.ts";
 import type { CompensateDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
+import type { RushReport } from "../domain/rushGame.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { runCompensateTable } from "./pyodideRunner.ts";
 
@@ -46,11 +47,6 @@ export const COMPENSATE_STARTER = `def compensate(urgent, overtime, delivered, p
 
 /** The same fixed run everyone pays for — mirrors the judge. */
 const lateOrders = compensateLateOrders();
-const best = bestCompensation(lateOrders);
-const noCompBill = evaluateCompensation(
-  lateOrders,
-  new Array<number>(COMPENSATE_TABLE_SIZE).fill(0),
-);
 
 const RISK_ROWS = REVIEW_RISK_TIERS.flatMap((tier) =>
   (["normal", "urgent"] as const).map((kind) => ({
@@ -105,14 +101,18 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
     return result;
   });
   const bill = createMemo(() => evaluateCompensation(props.orders, table()));
+  const baseline = createMemo(() =>
+    evaluateCompensation(props.orders, new Array<number>(COMPENSATE_TABLE_SIZE).fill(0)),
+  );
+  const untouched = () => Math.max(0, props.orders.length - samples().length);
 
   return (
     <section class="lunch-tryout">
       <p class="eyebrow">先手动试一次</p>
       <h2>这三张单，你会怎么补？</h2>
       <p>
-        先改下面三张典型问题单，另外 8
-        张按不补偿算。每次切换都会重算整张账单，并告诉你相对不补偿的变化。
+        先改下面三张典型问题单，另外 {untouched()} 张按不补偿算。每次切换都会重算整张账单，
+        并告诉你相对不补偿的变化。
       </p>
       <div class="lunch-tryout-list">
         <For each={samples()}>
@@ -157,7 +157,7 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
       <div aria-label="试算账单" class="lunch-stat-row">
         <span>
           <b>{reviewsText(bill().badReviewPoints)}</b>
-          整张账单预计差评（另 8 张不补偿）
+          整张账单预计差评（另 {untouched()} 张不补偿）
         </span>
         <span>
           <b>{bill().spend}</b>
@@ -166,15 +166,15 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
         <Show when={Object.values(choices()).some((value) => value > 0)}>
           <span>
             <b>
-              {reviewDeltaText(bill().badReviewPoints, noCompBill.badReviewPoints)}，
-              {spendDeltaText(bill().spend, noCompBill.spend)}
+              {reviewDeltaText(bill().badReviewPoints, baseline().badReviewPoints)}，
+              {spendDeltaText(bill().spend, baseline().spend)}
             </b>
             相对全不补偿
           </span>
         </Show>
       </div>
       <p class="lunch-note">
-        全不补偿的账单：预计差评 {reviewsText(noCompBill.badReviewPoints)} 单，花费 0 元。
+        全不补偿的账单：预计差评 {reviewsText(baseline().badReviewPoints)} 单，花费 0 元。
       </p>
       <div class="submit-row">
         <Button class="button button-secondary" onClick={() => setChoices({})} type="button">
@@ -191,6 +191,8 @@ export function CompensatePanel(props: {
   submitting: boolean;
   result: LunchTestSummary | null;
   submitted: boolean;
+  orders?: readonly CompensateLateOrder[];
+  runReport?: RushReport | null;
   onChange: (draft: CompensateDraft) => void;
   onSubmit: () => void;
 }) {
@@ -201,6 +203,16 @@ export function CompensatePanel(props: {
 
   const source = () => (props.draft.code.trim() ? props.draft.code : COMPENSATE_STARTER);
   const ready = () => props.draft.compensate !== null;
+  const latestOrders = () => props.orders ?? lateOrders;
+  const usingRun = () => (props.orders?.length ?? 0) > 0;
+  const orders = () => (usingRun() ? latestOrders() : lateOrders);
+  const best = createMemo(() => bestCompensation(orders()));
+  createEffect(
+    () => props.orders,
+    (current) => {
+      if (current !== undefined) setLocal(null);
+    },
+  );
 
   const judged = () => (props.result?.kind === "compensate" ? props.result : null);
   const shown = createMemo(() => {
@@ -209,8 +221,8 @@ export function CompensatePanel(props: {
       return {
         badReviewPoints: l.badReviewPoints,
         spend: l.spend,
-        bestReviewPoints: best.badReviewPoints,
-        bestSpend: best.spend,
+        bestReviewPoints: best().badReviewPoints,
+        bestSpend: best().spend,
         orders: l.orders,
       };
     }
@@ -231,7 +243,7 @@ export function CompensatePanel(props: {
         setTableErrors(checked.errors);
         return;
       }
-      setLocal(evaluateCompensation(lateOrders, checked.table));
+      setLocal(evaluateCompensation(orders(), checked.table));
       props.onChange({ code, compensate: checked.table });
     } catch (err) {
       setError(friendlyRunError(err instanceof Error ? err.message : String(err)));
@@ -243,9 +255,32 @@ export function CompensatePanel(props: {
   return (
     <section class="lunch-challenge">
       <p>
-        排法不能再改，只能补偿。先在下面试算三张典型单，再写函数处理全部 {lateOrders.length}{" "}
-        张问题单。
+        排法不能再改，只能补偿。
+        {usingRun()
+          ? `下面这 ${orders().length} 张问题单来自刚刚跑完的晚市结算。`
+          : `先在下面试算三张典型单，再写函数处理全部 ${orders().length} 张问题单。`}
       </p>
+      <Show when={props.runReport}>
+        {(report) => (
+          <div class="lunch-stat-row" role="status">
+            <span>
+              <b>{report().onTime}</b>准时
+            </span>
+            <span>
+              <b>{report().late}</b>晚送
+            </span>
+            <span>
+              <b>{report().lost}</b>离席
+            </span>
+            <span>
+              <b>{report().mistakes}</b>错单
+            </span>
+          </div>
+        )}
+      </Show>
+      <Show when={props.runReport && !usingRun()}>
+        <p class="lunch-note">这一轮没有留下超时或漏单；下面用课程基准晚市继续练习补偿规则。</p>
+      </Show>
       <div class="lunch-params">
         <ul>
           <li>
@@ -292,9 +327,9 @@ export function CompensatePanel(props: {
         </div>
       </Disclosure>
 
-      <TryoutBoard orders={lateOrders} />
+      <TryoutBoard orders={orders()} />
 
-      <Disclosure class="lunch-reference" summary={`看这 ${lateOrders.length} 张问题单`}>
+      <Disclosure class="lunch-reference" summary={`看这 ${orders().length} 张问题单`}>
         <p class="lunch-note">这是 compensate 会收到的参数，一张单一行。</p>
         <div class="lunch-table-wrap">
           <table class="lunch-orders-table">
@@ -309,7 +344,7 @@ export function CompensatePanel(props: {
               </tr>
             </thead>
             <tbody>
-              <For each={lateOrders}>
+              <For each={orders()}>
                 {(order) => (
                   <tr>
                     <td>

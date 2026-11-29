@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openMemoryDb, newId } from "../../db/client.ts";
-import { getOrCreateProject } from "../pipeline.ts";
+import { getOrCreateProject, saveStageDraft } from "../pipeline.ts";
 import { judgeLunchShiftSubmission } from "./judge.ts";
 import {
   priorityIndex,
@@ -11,6 +11,16 @@ import {
   compensateIndex,
 } from "../../../src/features/lunch-shift/domain/compensate.ts";
 import { INTAKE_SCENARIO } from "../../../src/features/lunch-shift/domain/scenarios.ts";
+import {
+  advanceRush,
+  automateRush,
+  createRushState,
+  createRushStateFromOrders,
+  RUSH_DURATION,
+  type RushAction,
+} from "../../../src/features/lunch-shift/domain/rushGame.ts";
+import { compensateLateOrdersFromRush } from "../../../src/features/lunch-shift/domain/compensate.ts";
+import { rushSeedsFromResolvedOrders } from "../../../src/features/lunch-shift/domain/rushScenario.ts";
 import { FINAL_PUBLIC_ORDERS, FINAL_SCENARIO } from "./hiddenSet.ts";
 
 const LAB_ID = "lunch-shift";
@@ -46,6 +56,37 @@ function tableFor(fn: (urgent: boolean, wait: number, cook: number) => number): 
 
 const BOOST10 = tableFor((u, w) => (u ? 1 : 0) + (w >= 10 ? 1 : 0));
 
+function passingManualActions() {
+  let state = createRushState();
+  const actions: ({ at: number } & Exclude<RushAction, { type: "step" }>)[] = [];
+  const act = (action: Exclude<RushAction, { type: "step" }>) => {
+    const before = state;
+    const next = advanceRush(state, action);
+    if (next === state) return;
+    actions.push({ ...action, at: before.tick });
+    state = next;
+  };
+  while (state.tick < RUSH_DURATION) {
+    for (const ticket of state.tickets.filter(
+      (item) => item.arrival <= state.tick && item.status === "incoming",
+    )) {
+      act({ type: "intake", id: ticket.id });
+    }
+    for (const station of [0, 1] as const) {
+      const busy = state.tickets.some(
+        (item) =>
+          (item.status === "cooking" || item.status === "rework") && item.station === station,
+      );
+      const queued = state.tickets.find((item) => item.status === "queued");
+      if (!busy && queued) act({ type: "cook", id: queued.id, station });
+    }
+    const ready = state.tickets.find((item) => item.status === "ready");
+    if (ready) act({ type: "serve", id: ready.id });
+    state = advanceRush(state, { type: "step" });
+  }
+  return actions;
+}
+
 describe("lunch-shift judge", () => {
   /** AI-intake rows over the practice set: `wrong` rows model an AI miss
    *  the function didn't flag; `confirmIds` get confirmed. */
@@ -59,6 +100,27 @@ describe("lunch-shift judge", () => {
     }));
   }
   const intakeDraft = (results: unknown) => ({ confirmCode: "x", results });
+
+  it("stage 1 replays the submitted manual timeline instead of trusting a summary", () => {
+    const { db, project } = setupProject();
+    const outcome = judgeLunchShiftSubmission(db, project, 1, {
+      actions: passingManualActions(),
+    });
+    expect("error" in outcome).toBe(false);
+    if ("error" in outcome) return;
+    expect(outcome.passed).toBe(true);
+    expect(outcome.testSummary.kind).toBe("manual");
+    if (outcome.testSummary.kind !== "manual") return;
+    expect(outcome.testSummary.onTime).toBeGreaterThanOrEqual(6);
+    expect(outcome.testSummary.delivered + outcome.testSummary.lost).toBe(
+      outcome.testSummary.total,
+    );
+
+    const empty = judgeLunchShiftSubmission(db, project, 1, { actions: [] });
+    expect("error" in empty).toBe(false);
+    if ("error" in empty) return;
+    expect(empty.passed).toBe(false);
+  });
 
   it("stage 2 passes only when the confirmed misses cover every AI error", () => {
     const { db, project } = setupProject([1]);
@@ -426,5 +488,52 @@ describe("lunch-shift judge", () => {
     expect(aware.testSummary.spend).toBe(70);
     expect(aware.testSummary.bestReviewPoints).toBe(379);
     expect(aware.testSummary.bestSpend).toBe(70);
+  });
+
+  it("stage 5 grades the saved stage-4 full-auto run when one exists", () => {
+    const { db, project } = setupProject([1, 2, 3]);
+    const allIds = FINAL_SCENARIO.orders.map((order) => order.id);
+    const stageFour = aiDraft(
+      aiResults(allIds, []),
+      new Array<number>(PRIORITY_TABLE_SIZE).fill(0),
+    );
+    saveStageDraft(db, project, 4, stageFour);
+    const withStageFour = getOrCreateProject(db, project.userId, project.classId, LAB_ID);
+
+    const expectedRun = (() => {
+      const seeds = rushSeedsFromResolvedOrders(
+        FINAL_SCENARIO.orders.map((order) => ({
+          id: order.id,
+          request: order.request,
+          trueDish: order.expected!.item,
+          urgent: order.expected!.urgent,
+        })),
+        aiResults(allIds, []),
+      );
+      let state = createRushStateFromOrders(seeds);
+      for (let tick = 0; tick < RUSH_DURATION; tick++) {
+        state = automateRush(
+          state,
+          { intake: "auto", kitchen: "priority", delivery: "auto" },
+          new Array<number>(PRIORITY_TABLE_SIZE).fill(0),
+        );
+        state = advanceRush(state, { type: "step" });
+      }
+      return compensateLateOrdersFromRush(state);
+    })();
+    expect(expectedRun.length).toBeGreaterThan(0);
+
+    const outcome = judgeLunchShiftSubmission(db, withStageFour, 5, {
+      code: "x",
+      compensate: compensateTableFor(() => 0),
+    });
+    expect("error" in outcome).toBe(false);
+    if ("error" in outcome || outcome.testSummary.kind !== "compensate") return;
+    expect(outcome.testSummary.orders?.map((order) => order.id)).toEqual(
+      expectedRun.map((order) => order.id),
+    );
+    expect(outcome.testSummary.orders?.map((order) => order.overtime)).toEqual(
+      expectedRun.map((order) => order.overtime),
+    );
   });
 });

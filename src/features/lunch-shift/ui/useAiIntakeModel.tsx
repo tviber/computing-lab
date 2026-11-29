@@ -10,8 +10,8 @@ import { embedTexts, loadEmbedder, type EmbedInfo, type EmbedProgress } from "./
 import { runNeedConfirm } from "./pyodideRunner.ts";
 
 export const NEED_CONFIRM_STARTER = `def need_confirm(similarity, margin):
-    # 先看 AI 裸跑的散点图，再决定哪些单需要请顾客确认。
-    # 返回 True 会让接单台停 1 拍。
+    # similarity 是最高匹配条；margin 是第一、二名的差距。
+    # 返回 True 会请顾客再说一遍，接单台停 1 拍。
     return False
 `;
 

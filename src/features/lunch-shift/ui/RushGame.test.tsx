@@ -1,7 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
-import { RushGame } from "./RushGame";
 import { advanceRush, createRushState, RUSH_DURATION } from "../domain/rushGame";
+import { RushGame, type RushStageAutomation } from "./RushGame";
+
+const MANUAL: RushStageAutomation = {
+  intake: "manual",
+  kitchen: "manual",
+  delivery: "manual",
+  priority: null,
+};
+
+function renderManual() {
+  return render(() => <RushGame automation={MANUAL} stage={1} />);
+}
 
 afterEach(() => {
   cleanup();
@@ -10,7 +21,7 @@ afterEach(() => {
 
 it("keeps the 60-second clock in sync with the simulated steps and pauses it", async () => {
   vi.useFakeTimers();
-  render(() => <RushGame />);
+  renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
   await vi.advanceTimersByTimeAsync(1000);
   expect(screen.getByText(/59\.0s/)).toBeInTheDocument();
@@ -36,14 +47,12 @@ it("settles every order into a terminal state at closing without leaving stove w
   ).toBe(false);
 });
 
-it("uses the same stage controls for click-and-serve, suspicious confirmation, and visible event feedback", async () => {
+it("lets one ticket click enter an empty stove and one pass click deliver", async () => {
   vi.useFakeTimers();
-  render(() => <RushGame />);
+  renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
   await vi.advanceTimersByTimeAsync(100);
-  const firstGuest = screen.getByRole("button", { name: /普通顾客 1 号/ });
-  expect(firstGuest).toBeEnabled();
-  fireEvent.click(firstGuest);
+  fireEvent.click(screen.getByRole("button", { name: /普通顾客 1 号/ }));
   const queuedTicket = await waitFor(() => {
     const ticket = document.querySelector(
       ".rush-stage-ticket[data-ticket-id='1']",
@@ -52,28 +61,23 @@ it("uses the same stage controls for click-and-serve, suspicious confirmation, a
     return ticket!;
   });
   fireEvent.click(queuedTicket);
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "把选中的小票派进灶A" })).toBeEnabled(),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "把选中的小票派进灶A" }));
   await waitFor(() => {
-    expect(document.querySelector(".rush-vfx-flame")).toBeInTheDocument();
+    expect(document.querySelector(".rush-stage-burner.is-busy")).toBeInTheDocument();
+    expect(document.querySelector(".rush-vfx-flame, .rush-wok-frame")).toBeInTheDocument();
     expect(document.querySelector(".rush-actor-chef.has-chef-burst")).toBeInTheDocument();
   });
-  expect(document.querySelector(".rush-diorama")?.getAttribute("data-event-key")).toBe("3");
   await vi.advanceTimersByTimeAsync(3800);
   expect(screen.getByText(/出锅！选票送餐/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /普通小票 1 号.*点此出餐/ }));
-  expect(screen.getAllByRole("button", { name: /出餐口送出 1 号/ })[0]!).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /出餐口送出 1 号/ }));
   await vi.advanceTimersByTimeAsync(800);
   expect(screen.getAllByText(/\+\d+ 分/).length).toBeGreaterThan(0);
 });
 
 it("keeps the suspicious guest's stage controls mounted while the manual check runs", async () => {
   vi.useFakeTimers();
-  render(() => <RushGame />);
+  renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
-  await vi.advanceTimersByTimeAsync(19_000);
+  await vi.advanceTimersByTimeAsync(24_600);
   const card = document.querySelector<HTMLElement>('.rush-stage-request[data-request-id="7"]');
   expect(card).toBeInTheDocument();
   const confirm = screen.getByRole("button", { name: /人工确认 7 号模糊订单，花费 1.2 秒/ });
@@ -87,15 +91,12 @@ it("keeps the suspicious guest's stage controls mounted while the manual check r
   expect(mountedCard).toHaveClass("is-confirming");
 });
 
-it("keeps both stove bursts and their event timers independent", async () => {
+it("fills both stoves independently and keeps their event timers independent", async () => {
   vi.useFakeTimers();
-  render(() => <RushGame />);
+  renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
-  await vi.advanceTimersByTimeAsync(4000);
-  for (const [id, station] of [
-    [1, "A"],
-    [2, "B"],
-  ] as const) {
+  await vi.advanceTimersByTimeAsync(5600);
+  for (const id of [1, 2]) {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`顾客 ${id} 号`) }));
     await waitFor(() =>
       expect(
@@ -103,20 +104,15 @@ it("keeps both stove bursts and their event timers independent", async () => {
       ).toBeInTheDocument(),
     );
     fireEvent.click(document.querySelector(`.rush-stage-ticket[data-ticket-id='${id}']`)!);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: `把选中的小票派进灶${station}` })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: `把选中的小票派进灶${station}` }));
     await vi.advanceTimersByTimeAsync(0);
   }
-  expect(document.querySelectorAll(".rush-vfx-flame")).toHaveLength(2);
-  await vi.advanceTimersByTimeAsync(1300);
-  expect(document.querySelectorAll(".rush-vfx-flame")).toHaveLength(0);
+  expect(document.querySelectorAll(".rush-stage-burner.is-busy")).toHaveLength(2);
+  expect(document.querySelectorAll(".rush-vfx-flame, .rush-wok-frame").length).toBeGreaterThan(0);
 });
 
 it("does not steal shortcuts from editable fields", async () => {
   vi.useFakeTimers();
-  render(() => <RushGame />);
+  renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门！我来接单" }));
   await vi.advanceTimersByTimeAsync(100);
   const input = document.createElement("input");

@@ -6,7 +6,6 @@ import {
   type SaveStatusByStage,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
-import { TABLES } from "../domain/contracts.ts";
 import { MAX_CODE_CHARS } from "../domain/priority.ts";
 import type {
   AiDraft,
@@ -16,11 +15,11 @@ import type {
   LunchJudgeResult,
   LunchProjectExtras,
   LunchTestSummary,
+  ManualShiftAction,
+  ManualShiftDraft,
   QueueDraft,
-  TrainingDraft,
 } from "../domain/protocol.ts";
 import { sanitizeAiResults } from "../domain/aiIntake.ts";
-import { TRAINING_REQUEST, TRAINING_TICKET } from "../domain/scenarios.ts";
 import {
   getLunchStage,
   LUNCH_STAGES,
@@ -43,7 +42,6 @@ export type LunchLessonState = {
   draftRevisions: Record<number, number>;
   judgeOutcome: LunchJudgeResult | null;
   runSummaries: LunchProjectExtras["runSummaries"];
-  training: LunchProjectExtras["training"];
   aiOrders: LunchProjectExtras["aiOrders"];
   saveStatusByStage: SaveStatusByStage;
   unresolvedSyncConflicts: SyncConflictByStage;
@@ -58,13 +56,12 @@ export type LunchLessonAction =
       drafts: Record<number, LunchDraft>;
       draftRevisions?: Record<number, number>;
       runSummaries?: LunchProjectExtras["runSummaries"];
-      training?: LunchProjectExtras["training"];
       aiOrders?: LunchProjectExtras["aiOrders"];
       freeNavigation?: boolean;
       isReset?: boolean;
     }
   | { type: "select-stage"; stageIndex: number }
-  | { type: "update-training"; draft: TrainingDraft }
+  | { type: "update-manual"; draft: ManualShiftDraft }
   | { type: "update-intake"; draft: AiIntakeDraft }
   | { type: "update-queue"; draft: QueueDraft }
   | { type: "update-final"; draft: AiDraft }
@@ -91,8 +88,8 @@ export function isStageUnlocked(state: LunchLessonState, stageIndex: number): bo
   );
 }
 
-export function emptyTrainingDraft(): TrainingDraft {
-  return { step: "record", ticket: null, kitchenChoice: null, deliveredTable: null };
+export function emptyManualDraft(): ManualShiftDraft {
+  return { actions: [] };
 }
 
 export function emptyAiIntakeDraft(): AiIntakeDraft {
@@ -114,7 +111,7 @@ function codeOf(raw: unknown): string {
 export function draftOf(state: LunchLessonState, stageIndex = state.stageIndex): LunchDraft {
   const stored = state.drafts[stageIndex];
   if (stored !== undefined) return stored;
-  if (stageIndex === 1) return emptyTrainingDraft();
+  if (stageIndex === 1) return emptyManualDraft();
   if (stageIndex === 2) return emptyAiIntakeDraft();
   if (stageIndex === 3) return emptyQueueDraft();
   if (stageIndex === 5) return emptyCompensateDraft();
@@ -128,40 +125,42 @@ export function draftOf(state: LunchLessonState, stageIndex = state.stageIndex):
   };
 }
 
-function isTicketShape(value: unknown): value is TrainingDraft["ticket"] {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const t = value as Record<string, unknown>;
-  return (
-    typeof t.item === "string" &&
-    typeof t.note === "string" &&
-    typeof t.table === "string" &&
-    typeof t.urgent === "boolean"
-  );
-}
-
-export function sanitizeTrainingDraft(raw: unknown): TrainingDraft {
-  const draft = emptyTrainingDraft();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
+function sanitizeManualAction(raw: unknown): ManualShiftAction | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
   if (
-    record.step === "record" ||
-    record.step === "cook" ||
-    record.step === "deliver" ||
-    record.step === "done"
+    typeof record.at !== "number" ||
+    !Number.isInteger(record.at) ||
+    record.at < 0 ||
+    record.at > 600 ||
+    typeof record.id !== "number" ||
+    !Number.isInteger(record.id) ||
+    record.id < 1 ||
+    record.id > 20
   ) {
-    draft.step = record.step;
+    return null;
   }
-  if (isTicketShape(record.ticket)) draft.ticket = record.ticket;
-  if (record.kitchenChoice === "urgent" || record.kitchenChoice === "normal") {
-    draft.kitchenChoice = record.kitchenChoice;
+  if (record.type === "cook") {
+    if (record.station !== 0 && record.station !== 1) return null;
+    return { at: record.at, type: "cook", id: record.id, station: record.station };
   }
-  if (
-    typeof record.deliveredTable === "string" &&
-    (TABLES as readonly string[]).includes(record.deliveredTable)
-  ) {
-    draft.deliveredTable = record.deliveredTable;
+  if (record.type === "intake" || record.type === "confirm" || record.type === "serve") {
+    return { at: record.at, type: record.type, id: record.id };
   }
-  return draft;
+  return null;
+}
+
+export function sanitizeManualDraft(raw: unknown): ManualShiftDraft {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return emptyManualDraft();
+  const record = raw as Record<string, unknown>;
+  if (!Array.isArray(record.actions)) return emptyManualDraft();
+  return {
+    actions: record.actions
+      .slice(0, 400)
+      .map(sanitizeManualAction)
+      .filter((action): action is ManualShiftAction => action !== null)
+      .sort((left, right) => left.at - right.at),
+  };
 }
 
 export function sanitizeAiIntakeDraft(raw: unknown): AiIntakeDraft {
@@ -207,7 +206,7 @@ export function sanitizeCompensateDraft(raw: unknown): CompensateDraft {
 }
 
 export function sanitizeLunchDraft(stageIndex: number, raw: unknown): LunchDraft {
-  if (stageIndex === 1) return sanitizeTrainingDraft(raw);
+  if (stageIndex === 1) return sanitizeManualDraft(raw);
   if (stageIndex === 2) return sanitizeAiIntakeDraft(raw);
   if (stageIndex === 3) return sanitizeQueueDraft(raw);
   if (stageIndex === 5) return sanitizeCompensateDraft(raw);
@@ -236,8 +235,7 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
     conflictedLocalDrafts: {},
     draftRevisions: {},
     judgeOutcome: null,
-    runSummaries: { intake: null, queue: null, final: null, compensate: null },
-    training: { request: TRAINING_REQUEST, ticket: TRAINING_TICKET },
+    runSummaries: { manual: null, intake: null, queue: null, final: null, compensate: null },
     aiOrders: null,
     saveStatusByStage: {},
     unresolvedSyncConflicts: {},
@@ -248,6 +246,7 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
 const SUMMARY_KEY_BY_KIND: Partial<
   Record<LunchTestSummary["kind"], keyof LunchProjectExtras["runSummaries"]>
 > = {
+  manual: "manual",
   "ai-intake": "intake",
   queue: "queue",
   final: "final",
@@ -293,13 +292,14 @@ export function transitionLunchLesson(
         unresolvedSyncConflicts: {},
         judgeOutcome: null,
         message: action.isReset ? null : state.message,
-        runSummaries: action.runSummaries ?? {
+        runSummaries: {
+          manual: null,
           intake: null,
           queue: null,
           final: null,
           compensate: null,
+          ...(action.runSummaries ?? {}),
         },
-        training: action.training ?? { request: TRAINING_REQUEST, ticket: TRAINING_TICKET },
         aiOrders: action.aiOrders ?? null,
       };
     }
@@ -309,7 +309,7 @@ export function transitionLunchLesson(
       return { ...state, stageIndex: action.stageIndex, judgeOutcome: null };
     }
 
-    case "update-training":
+    case "update-manual":
       return state.stageIndex === 1 ? withDraft(state, action.draft) : state;
     case "update-intake":
       return state.stageIndex === 2 ? withDraft(state, action.draft) : state;

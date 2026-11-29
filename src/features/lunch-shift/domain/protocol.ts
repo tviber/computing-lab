@@ -13,16 +13,22 @@ import type { LabProjectPayload } from "../../../shared/lab/contracts.ts";
 import type { AiResultRow } from "./aiIntake.ts";
 import type { RunSummary, Ticket } from "./contracts.ts";
 
-/** Stage 1 draft: the guided three-station walkthrough of one order. */
-export type TrainingDraft = {
-  step: "record" | "cook" | "deliver" | "done";
-  ticket: { item: string; note: string; table: string; urgent: boolean } | null;
-  kitchenChoice: "urgent" | "normal" | null;
-  deliveredTable: string | null;
-};
+/** One manual decision in the opening shift, stamped with its simulation tick. */
+export type ManualShiftAction =
+  | { at: number; type: "intake"; id: number }
+  | { at: number; type: "confirm"; id: number }
+  | { at: number; type: "cook"; id: number; station: 0 | 1 }
+  | { at: number; type: "serve"; id: number };
 
 /**
- * Stage 2 智能接单练习 draft: the need_confirm code plus the normalized
+ * Stage 1 draft: the replayable decision timeline from one completed manual
+ * rush. The server replays the same deterministic domain state machine, so a
+ * summary alone cannot claim a better result than the player earned.
+ */
+export type ManualShiftDraft = { actions: ManualShiftAction[] };
+
+/**
+ * Stage 2 AI 接单台 draft: the need_confirm code plus the normalized
  * results the browser computed (AI ticket + confirm verdict per order)
  * on the 12 practice requests — expected tickets are public here.
  */
@@ -38,7 +44,7 @@ export type QueueDraft = {
 };
 
 /**
- * Stage 4 综合挑战 draft: the same need_confirm artefact as stage 2,
+ * Stage 4 全自动晚高峰 draft: the same need_confirm artefact as stage 2,
  * now aimed at the hidden order set, plus the carried-over queue
  * artefact — confirmed tickets join the same queue simulation.
  */
@@ -47,7 +53,7 @@ export type AiDraft = AiIntakeDraft & {
   priority: number[] | null;
 };
 
-/** Stage 5 附加挑战 draft: compensate code plus its 3844-cell result table. */
+/** Stage 5 补偿超时单 draft: compensate code plus its 3844-cell result table. */
 export type CompensateDraft = {
   code: string;
   compensate: number[] | null;
@@ -67,7 +73,7 @@ export type CompensateOrderRow = {
   cost: number;
 };
 
-export type LunchDraft = TrainingDraft | AiIntakeDraft | QueueDraft | AiDraft | CompensateDraft;
+export type LunchDraft = ManualShiftDraft | AiIntakeDraft | QueueDraft | AiDraft | CompensateDraft;
 
 /** Stage 2 feedback: practice orders, so wording and expected tickets
  *  are shown — the student needs them to tune need_confirm. */
@@ -98,7 +104,17 @@ export type AiOrderResult = {
 };
 
 export type LunchTestSummary =
-  | { kind: "training"; differences?: string[] }
+  | {
+      kind: "manual";
+      delivered: number;
+      onTime: number;
+      late: number;
+      lost: number;
+      mistakes: number;
+      bestCombo: number;
+      score: number;
+      total: number;
+    }
   | {
       kind: "ai-intake";
       correct: number;
@@ -166,16 +182,15 @@ export type LunchJudgeResult = {
   aiOrders: { id: string; request: string }[] | null;
 };
 
-/** Extra fields merged into GET /project: latest recorded summary per
- *  graded stage, plus this student's training order (deterministic). */
+/** Extra fields merged into GET /project: latest recorded summary per graded stage. */
 export type LunchProjectExtras = {
   runSummaries: {
+    manual: LunchTestSummary | null;
     intake: LunchTestSummary | null;
     queue: LunchTestSummary | null;
     final: LunchTestSummary | null;
     compensate: LunchTestSummary | null;
   };
-  training: { request: string; ticket: Ticket };
   /**
    * Stage-4 order requests for the browser's AI intake — ids and
    * wording only, no expected tickets. Null until the stage unlocks:

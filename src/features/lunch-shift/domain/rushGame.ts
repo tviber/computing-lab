@@ -1,14 +1,19 @@
 import { DISHES } from "./contracts";
+import { priorityValue } from "./priority";
 
 /** One step is 100 ms. The rush is a 60-second, three-act round. */
 export const RUSH_DURATION = 600;
-export const WARMUP_END = 150;
+export const WARMUP_END = 200;
 export const PEAK_END = 440;
 export const COOKING_STATIONS = 2;
 export const RUSH_TICK_MS = 100;
 export const CONFIRM_TICKS = 12;
 export const DELIVERY_TICKS = 8;
 export const LATE_DELIVERY_POINTS = 60;
+export const NORMAL_PATIENCE_TICKS = 230;
+export const URGENT_PATIENCE_TICKS = 160;
+/** Keep each customer's three AI match bars on stage long enough to read. */
+export const AI_INTAKE_READ_TICKS = 18;
 
 export type RushTicketStatus =
   | "incoming"
@@ -20,21 +25,32 @@ export type RushTicketStatus =
   | "delivering"
   | "served"
   | "lost";
+
+export type RushMatchScore = { dish: string; score: number };
+
 export type RushTicket = {
   id: number;
+  orderId: string;
   dish: string;
+  trueDish: string;
+  predictedDish: string;
+  matchScores: readonly RushMatchScore[];
+  similarity: number;
+  margin: number;
+  needsConfirm: boolean;
   request: string;
   arrival: number;
   urgent: boolean;
   cook: number;
   suspicious: boolean;
-  trueDish: string;
   status: RushTicketStatus;
   finish: number | null;
   station: 0 | 1 | null;
   onTime: boolean;
+  deliveredAt: number | null;
   score: number;
 };
+
 export type RushEvent = {
   eventId: number;
   ticketId: number;
@@ -57,6 +73,7 @@ export type RushEvent = {
   urgent?: boolean;
   onTime?: boolean;
 };
+
 export type RushState = {
   tick: number;
   tickets: RushTicket[];
@@ -67,6 +84,7 @@ export type RushState = {
   events: RushEvent[];
   eventId: number;
 };
+
 export type RushAction =
   | { type: "step" }
   | { type: "intake"; id: number }
@@ -74,68 +92,135 @@ export type RushAction =
   | { type: "cook"; id: number; station: 0 | 1 }
   | { type: "serve"; id: number };
 
+export type RushOrderSeed = {
+  id: string;
+  request: string;
+  trueDish: string;
+  predictedDish?: string;
+  arrival: number;
+  urgent: boolean;
+  cook?: number;
+  matchScores?: readonly RushMatchScore[];
+  similarity?: number;
+  margin?: number;
+  needsConfirm?: boolean;
+};
+
+export type RushAutomation = {
+  intake: "manual" | "auto";
+  kitchen: "manual" | "priority";
+  delivery: "manual" | "auto";
+};
+
+export type RushReport = {
+  delivered: number;
+  onTime: number;
+  late: number;
+  lost: number;
+  mistakes: number;
+  bestCombo: number;
+  score: number;
+  terminal: boolean;
+  total: number;
+};
+
 const generatedDish = (id: number) => DISHES[(id * 7 + Math.floor(id / 3)) % DISHES.length]!;
 const menuHint = (dish: string) =>
   ({ 鸡腿饭: "一份鸡腿饭", 蛋炒饭: "一份蛋炒饭", 牛肉面: "一碗牛肉面" })[dish] ?? dish;
 
-function makeTicket(id: number, arrival: number, urgent: boolean, suspicious = false): RushTicket {
-  const trueDish = generatedDish(id);
-  const deceptive = suspicious && id !== 12;
-  const dish = deceptive ? DISHES[(DISHES.indexOf(trueDish) + 1) % DISHES.length]! : trueDish;
+function cookTicksFor(dish: string): number {
+  return dish === "牛肉面" ? 66 : dish === "鸡腿饭" ? 49 : 36;
+}
+
+function defaultMatchScores(dish: string): RushMatchScore[] {
+  return DISHES.map((candidate) => ({
+    dish: candidate,
+    score: candidate === dish ? 1 : candidate === DISHES[0] ? 0.24 : 0.16,
+  }));
+}
+
+function makeTicket(seed: RushOrderSeed, index: number): RushTicket {
+  const predictedDish = seed.predictedDish ?? seed.trueDish;
   return {
-    id,
-    dish,
-    trueDish,
-    arrival,
-    urgent,
-    suspicious,
-    request: suspicious
-      ? `呃…可能是${menuHint(dish)}，也可能是另一道？`
-      : `${urgent ? "加急！" : "老板，"}${menuHint(trueDish)}${urgent ? "！" : "，谢谢。"}`,
-    cook: trueDish === "牛肉面" ? 66 : trueDish === "鸡腿饭" ? 49 : 36,
+    id: index + 1,
+    orderId: seed.id,
+    dish: predictedDish,
+    trueDish: seed.trueDish,
+    predictedDish,
+    matchScores: seed.matchScores ?? defaultMatchScores(predictedDish),
+    similarity: seed.similarity ?? 1,
+    margin: seed.margin ?? 0.8,
+    needsConfirm: seed.needsConfirm ?? false,
+    arrival: seed.arrival,
+    urgent: seed.urgent,
+    suspicious: seed.needsConfirm ?? false,
+    request: seed.request,
+    cook: seed.cook ?? cookTicksFor(seed.trueDish),
     status: "incoming",
     finish: null,
     station: null,
     onTime: false,
+    deliveredAt: null,
     score: 0,
   };
 }
 
-export function createRushState(): RushState {
-  const arrivals: Array<[number, boolean, boolean?]> = [
-    [0, false],
-    [38, true],
-    [82, false],
-    [124, false],
-    [160, true],
-    [168, false],
-    [188, true, true],
-    [214, false],
-    [228, false],
-    [246, true],
-    [264, false],
-    [280, true, true],
-    [300, false],
-    [316, true],
-    [334, false],
-    [350, true],
-    [368, false, true],
-    [386, true],
-    [410, false],
-    [432, true],
-  ];
+export function createRushStateFromOrders(seeds: readonly RushOrderSeed[]): RushState {
   return {
     tick: 0,
     mistakes: 0,
     combo: 0,
     bestCombo: 0,
     score: 0,
-    events: [{ eventId: 1, ticketId: 1, tick: 0, type: "arrive" }],
-    eventId: 1,
-    tickets: arrivals.map(([arrival, urgent, suspicious], index) =>
-      makeTicket(index + 1, arrival, urgent, suspicious),
-    ),
+    events: [],
+    eventId: 0,
+    tickets: seeds.map(makeTicket),
   };
+}
+
+export function createRushState(): RushState {
+  /* A deliberately gentle opening: four orders in the first 20 seconds. */
+  const arrivals: Array<[number, boolean, boolean?]> = [
+    [0, false],
+    [55, false],
+    [120, true],
+    [185, false],
+    [205, true],
+    [225, false],
+    [245, true, true],
+    [265, false],
+    [280, false],
+    [295, true],
+    [310, false],
+    [325, true, true],
+    [340, false],
+    [355, true],
+    [370, false],
+    [385, true],
+    [400, false, true],
+    [415, true],
+    [430, false],
+    [445, true],
+  ];
+  const seeds = arrivals.map(([arrival, urgent, suspicious], index) => {
+    const trueDish = generatedDish(index + 1);
+    const deceptive =
+      suspicious && index + 1 !== 12
+        ? DISHES[(DISHES.indexOf(trueDish) + 1) % DISHES.length]!
+        : trueDish;
+    return {
+      id: `M${String(index + 1).padStart(2, "0")}`,
+      request: suspicious
+        ? `呃…可能是${menuHint(deceptive)}，也可能是另一道？`
+        : `${urgent ? "加急！" : "老板，"}${menuHint(trueDish)}${urgent ? "！" : "，谢谢。"}`,
+      trueDish,
+      predictedDish: deceptive,
+      arrival,
+      urgent,
+      needsConfirm: Boolean(suspicious),
+    } satisfies RushOrderSeed;
+  });
+  return createRushStateFromOrders(seeds);
 }
 
 export function rushPhase(tick: number): "warmup" | "peak" | "sprint" | "close" {
@@ -145,13 +230,13 @@ export function rushPhase(tick: number): "warmup" | "peak" | "sprint" | "close" 
   return "close";
 }
 
+export function rushDeadline(ticket: RushTicket): number {
+  return ticket.arrival + (ticket.urgent ? URGENT_PATIENCE_TICKS : NORMAL_PATIENCE_TICKS);
+}
+
 export function rushPatience(ticket: RushTicket, tick: number): number {
   const budget = rushDeadline(ticket) - ticket.arrival;
   return Math.max(0, Math.min(1, 1 - (tick - ticket.arrival) / budget));
-}
-
-export function rushDeadline(ticket: RushTicket): number {
-  return ticket.arrival + (ticket.urgent ? 108 : 166);
 }
 
 export function rushSecondsLeft(ticket: RushTicket, tick: number): number {
@@ -188,7 +273,7 @@ function event(
         urgent: ticket?.urgent,
         ...detail,
       },
-    ].slice(-24),
+    ].slice(-80),
   };
 }
 
@@ -238,6 +323,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
           ...ticket,
           status: "queued",
           suspicious: false,
+          needsConfirm: false,
           dish: ticket.trueDish,
           finish: null,
         };
@@ -282,6 +368,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
           finish: null,
           onTime,
           station: null,
+          deliveredAt: tick,
           score: ticket.score + earned,
         };
         next = {
@@ -293,8 +380,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
         eventType = "served";
         detail = { points: earned, combo, onTime };
       }
-      // Complete a delivery due exactly at closing before settling every other
-      // unfinished order. No live station or ready plate survives the round.
+      /* Settle every unfinished order at closing; no plate survives the shift. */
       if (tick === RUSH_DURATION && !["served", "lost"].includes(changed.status)) {
         changed = { ...changed, status: "lost", finish: null, station: null };
         eventType = "lost";
@@ -333,7 +419,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
   if (
     action.type === "confirm" &&
     (target.status === "incoming" || target.status === "queued") &&
-    target.suspicious
+    (target.suspicious || target.needsConfirm)
   ) {
     if (state.tickets.some((ticket) => ticket.status === "confirming")) return state;
     return updateTicket(
@@ -362,7 +448,6 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
       target.id,
       {
         status: "cooking",
-        dish: target.suspicious ? target.dish : target.trueDish,
         finish: state.tick + target.cook,
         station: action.station,
       },
@@ -382,41 +467,110 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
   return state;
 }
 
-/** A deterministic queue policy that balances deadlines and long station times. */
-export function autoRushStep(state: RushState): RushState {
+/**
+ * The stage compresses the 60-second round into the stage-3 table input:
+ * two ticks are one "wait" unit, and long dishes use the `cook=3` column.
+ */
+export function rushPriorityValue(
+  priority: readonly number[] | null | undefined,
+  ticket: RushTicket,
+  tick: number,
+): number {
+  if (!priority) return 0;
+  const wait = Math.min(30, Math.max(0, Math.floor((tick - ticket.arrival) / 2)));
+  const cook = ticket.cook >= 50 ? 3 : 1;
+  return priorityValue(priority, ticket.urgent, wait, cook);
+}
+
+function freeStation(next: RushState): 0 | 1 | undefined {
+  return ([0, 1] as const).find(
+    (slot) =>
+      !next.tickets.some(
+        (ticket) =>
+          (ticket.status === "cooking" || ticket.status === "rework") && ticket.station === slot,
+      ),
+  );
+}
+
+function highestPriority(next: RushState, priority: readonly number[] | null): RushTicket | null {
+  const queued = next.tickets
+    .filter((ticket) => ticket.status === "queued")
+    .sort(
+      (a, b) =>
+        rushPriorityValue(priority, b, next.tick) - rushPriorityValue(priority, a, next.tick) ||
+        a.arrival - b.arrival ||
+        a.id - b.id,
+    );
+  return queued[0] ?? null;
+}
+
+/**
+ * Applies one tick's automatic decisions. The caller still advances the
+ * clock; capacity, confirmation and runner limits remain in advanceRush.
+ */
+export function automateRush(
+  state: RushState,
+  automation: RushAutomation,
+  priority: readonly number[] | null = null,
+): RushState {
   let next = state;
-  for (const ticket of next.tickets) {
-    if (ticket.status === "incoming" && ticket.arrival <= next.tick) {
-      next = advanceRush(next, { type: ticket.suspicious ? "confirm" : "intake", id: ticket.id });
+
+  if (automation.intake === "auto") {
+    for (const ticket of state.tickets) {
+      if (next.tickets.some((item) => item.status === "confirming")) break;
+      if (ticket.status === "incoming" && ticket.arrival + AI_INTAKE_READ_TICKS <= next.tick) {
+        next = advanceRush(next, {
+          type: ticket.needsConfirm ? "confirm" : "intake",
+          id: ticket.id,
+        });
+      }
     }
   }
-  for (let index = 0; index < COOKING_STATIONS; index++) {
-    if (
+
+  if (automation.kitchen === "priority") {
+    while (
       next.tickets.filter((ticket) => ticket.status === "cooking" || ticket.status === "rework")
-        .length >= COOKING_STATIONS
-    )
-      break;
-    const cook = next.tickets
-      .filter((ticket) => ticket.status === "queued")
-      .filter((ticket) => rushDeadline(ticket) - next.tick > ticket.cook + DELIVERY_TICKS)
-      .sort((a, b) => {
-        return rushDeadline(a) + a.cook * 0.4 - rushDeadline(b) - b.cook * 0.4;
-      })[0];
-    if (cook) {
-      const station = ([0, 1] as const).find(
-        (slot) =>
-          !next.tickets.some(
-            (ticket) =>
-              (ticket.status === "cooking" || ticket.status === "rework") &&
-              ticket.station === slot,
-          ),
-      );
-      if (station !== undefined) next = advanceRush(next, { type: "cook", id: cook.id, station });
+        .length < COOKING_STATIONS
+    ) {
+      const station = freeStation(next);
+      const ticket = highestPriority(next, priority);
+      if (station === undefined || ticket === null) break;
+      next = advanceRush(next, { type: "cook", id: ticket.id, station });
     }
   }
-  const serve = next.tickets
-    .filter((ticket) => ticket.status === "ready")
-    .sort((a, b) => rushDeadline(a) - rushDeadline(b))[0];
-  if (serve) next = advanceRush(next, { type: "serve", id: serve.id });
-  return advanceRush(next, { type: "step" });
+
+  if (automation.delivery === "auto") {
+    const ready = next.tickets
+      .filter((ticket) => ticket.status === "ready")
+      .sort((a, b) => rushDeadline(a) - rushDeadline(b) || a.id - b.id)[0];
+    if (ready) next = advanceRush(next, { type: "serve", id: ready.id });
+  }
+
+  return next;
+}
+
+export function rushReport(state: RushState): RushReport {
+  const delivered = state.tickets.filter((ticket) => ticket.status === "served");
+  const onTime = delivered.filter((ticket) => ticket.onTime).length;
+  return {
+    delivered: delivered.length,
+    onTime,
+    late: delivered.length - onTime,
+    lost: state.tickets.filter((ticket) => ticket.status === "lost").length,
+    mistakes: state.mistakes,
+    bestCombo: state.bestCombo,
+    score: state.score,
+    terminal: state.tick >= RUSH_DURATION,
+    total: state.tickets.length,
+  };
+}
+
+/** The original one-call automation used by previews and tests. */
+export function autoRushStep(state: RushState): RushState {
+  const automated = automateRush(state, {
+    intake: "auto",
+    kitchen: "priority",
+    delivery: "auto",
+  });
+  return advanceRush(automated, { type: "step" });
 }

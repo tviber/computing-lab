@@ -17,6 +17,7 @@
  */
 
 import type { CompensateOrderRow } from "./protocol.ts";
+import { rushDeadline, type RushState } from "./rushGame.ts";
 import { RUSH_SCENARIO } from "./scenarios.ts";
 import { simulate } from "./simulator.ts";
 
@@ -177,6 +178,32 @@ export function compensateLateOrders(): CompensateLateOrder[] {
       });
   }
   return cachedLate;
+}
+
+/**
+ * The stage-5 hand-off: turn the just-finished dinner rush into the same
+ * argument rows `compensate()` receives. Late delivered orders carry their
+ * real overtime; orders that never left the pass are marked undelivered.
+ */
+export function compensateLateOrdersFromRush(state: RushState): CompensateLateOrder[] {
+  return state.tickets.flatMap((ticket) => {
+    const delivered = ticket.status === "served";
+    if (delivered && ticket.onTime) return [];
+    if (!delivered && ticket.status !== "lost") return [];
+    const deadline = rushDeadline(ticket);
+    const overtime = delivered
+      ? Math.min(30, Math.max(0, (ticket.deliveredAt ?? deadline) - deadline))
+      : 0;
+    return [
+      {
+        id: ticket.orderId,
+        urgent: ticket.urgent,
+        delivered,
+        overtime,
+        price: MENU_PRICES[ticket.trueDish] ?? FALLBACK_PRICE,
+      },
+    ];
+  });
 }
 
 export type CompensateBill = {

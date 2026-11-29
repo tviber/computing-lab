@@ -10,14 +10,14 @@ import {
 } from "../../src/features/lunch-shift/domain/stages.ts";
 import { FINAL_PUBLIC_ORDERS } from "../judge/lunch-shift/hiddenSet.ts";
 import { sanitizeLunchDraft } from "../../src/features/lunch-shift/lesson/state.ts";
-import { trainingOrderFor } from "../../src/features/lunch-shift/domain/scenarios.ts";
 import { SlidingWindowLimiter } from "../auth/rateLimit.ts";
 import { parseJsonColumn } from "../db/client.ts";
 import { judgeLunchShiftSubmission } from "../judge/lunch-shift/judge.ts";
 import { saveStageDraft } from "../judge/pipeline.ts";
 import { labRoutes } from "./labRoutes.ts";
 
-const SUMMARY_STAGES: Record<number, "intake" | "queue" | "final" | "compensate"> = {
+const SUMMARY_STAGES: Record<number, "manual" | "intake" | "queue" | "final" | "compensate"> = {
+  1: "manual",
   2: "intake",
   3: "queue",
   4: "final",
@@ -28,6 +28,7 @@ function latestRunSummaries(
   db: import("node:sqlite").DatabaseSync,
   projectId: string,
 ): {
+  manual: LunchTestSummary | null;
   intake: LunchTestSummary | null;
   queue: LunchTestSummary | null;
   final: LunchTestSummary | null;
@@ -37,16 +38,17 @@ function latestRunSummaries(
     .prepare(
       `SELECT stage_index AS stageIndex, test_summary AS testSummary
        FROM submissions
-       WHERE project_id = ? AND lab_id = 'lunch-shift' AND stage_index IN (2, 3, 4, 5)
+       WHERE project_id = ? AND lab_id = 'lunch-shift' AND stage_index IN (1, 2, 3, 4, 5)
        ORDER BY submitted_at DESC`,
     )
     .all(projectId) as { stageIndex: number; testSummary: string }[];
   const found: {
+    manual: LunchTestSummary | null;
     intake: LunchTestSummary | null;
     queue: LunchTestSummary | null;
     final: LunchTestSummary | null;
     compensate: LunchTestSummary | null;
-  } = { intake: null, queue: null, final: null, compensate: null };
+  } = { manual: null, intake: null, queue: null, final: null, compensate: null };
   for (const row of rows) {
     const key = SUMMARY_STAGES[row.stageIndex];
     if (key && found[key] === null) {
@@ -64,7 +66,6 @@ export function lunchShiftRoutes() {
     stageAffectedByReset: lunchStageAffectedByReset,
     projectExtras: (db, project, { staff }) => ({
       runSummaries: latestRunSummaries(db, project.id),
-      training: trainingOrderFor(project.userId),
       aiOrders: staff || lunchStageUnlocked(project.passedStages, 4) ? FINAL_PUBLIC_ORDERS : null,
     }),
     saveDraft: (

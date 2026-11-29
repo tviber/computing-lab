@@ -492,10 +492,6 @@
 .rush-stage-ticket.is-ready > span {
   color: #603714;
 }
-.rush-risk-mark {
-  color: #874f19 !important;
-  font-weight: 800;
-}
 .rush-stove-hotspots {
   position: absolute;
   z-index: 1;
@@ -842,136 +838,6 @@
 .rush-stage-scene.has-chef-burst > .rush-actor-chef:not(.has-chef-burst) {
   visibility: hidden;
 }
-.rush-stage-controls {
-  margin: 0 16px;
-  color: #765a3f;
-  border: 1px solid #d8e2e8;
-  border-radius: 9px;
-  background: #f6f9fb;
-}
-.rush-stage-controls > summary {
-  min-height: 42px;
-  padding: 12px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 800;
-}
-.rush-aux-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 9px;
-  padding: 0 9px 9px;
-}
-.rush-stage-zone {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-  max-height: 220px;
-  padding: 8px;
-  overflow: auto;
-  background: #fffaf0;
-  border: 1px solid #d8e2e8;
-  border-radius: 9px;
-}
-.rush-zone-title {
-  color: #765a3f;
-  font-size: 10px;
-  font-weight: 850;
-}
-.rush-order {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px;
-  padding: 4px;
-  background: #fffaf0;
-  border: 1px solid #d7c09c;
-  border-radius: 9px;
-}
-.rush-order.is-selected {
-  border-color: #dc9630;
-  box-shadow:
-    0 0 0 2px #f5c55c,
-    0 5px 14px #73451f22;
-}
-.rush-order.is-urgent {
-  border-color: #e08d53;
-}
-.rush-order.is-suspicious {
-  outline: 2px dashed #dca339;
-  outline-offset: 1px;
-}
-.rush-order-main {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 5px 7px;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.rush-order-label {
-  color: #966b3c;
-  font-size: 9px;
-  font-weight: 800;
-}
-.rush-order-main strong {
-  font-size: 12px;
-  line-height: 1.3;
-}
-.rush-order-status {
-  color: #715b48;
-  font-size: 9px;
-}
-.rush-order-patience {
-  display: block;
-  width: 100%;
-  height: 3px;
-  margin-top: 2px;
-  overflow: hidden;
-  background: #e8dcc9;
-  border-radius: 9px;
-}
-.rush-order-patience i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #86a14c, #dbac3e, #ce4730);
-}
-.rush-order.is-critical {
-  color: #692822;
-  background: #ffe7d9;
-}
-.rush-confirm {
-  min-height: 38px;
-  padding: 5px 8px;
-  color: #784617;
-  background: #ffebbd;
-  border: 1px solid #d9a64c;
-  border-radius: 7px;
-  font-size: 10px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.rush-aux-stations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.rush-aux-stations button {
-  min-height: 36px;
-  padding: 4px 8px;
-  color: #614632;
-  background: #fff7e8;
-  border: 1px solid #d6b985;
-  border-radius: 8px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.rush-aux-stations button:disabled,
 .rush-stage-request button:disabled,
 .rush-stage-ticket:disabled,
 .rush-stage-burner:disabled,
@@ -1042,14 +908,7 @@
   color: #75634e;
   font-size: 12px;
 }
-.rush-empty {
-  margin: 0;
-  padding: 12px 4px;
-  color: #75634e;
-  font-size: 12px;
-}
-.rush-game button:focus-visible,
-.rush-stage-controls > summary:focus-visible {
+.rush-game button:focus-visible {
   outline: 3px solid #b66324;
   outline-offset: 2px;
 }
@@ -1384,16 +1243,8 @@
     padding: 2px 5px;
     font-size: 8px;
   }
-  .rush-event-vfx--serve .rush-vfx-plate,
-  .rush-event-vfx--served .rush-vfx-plate {
+  .rush-event-vfx--serve .rush-vfx-plate {
     width: 24%;
-  }
-  .rush-stage-controls {
-    margin-inline: 10px;
-  }
-  .rush-aux-grid {
-    grid-template-columns: 1fr;
-    padding: 0 7px 7px;
   }
   .rush-controls {
     padding: 10px 12px 0;
@@ -1414,9 +1265,7 @@
   .rush-stage-ticket,
   .rush-stage-burner,
   .rush-stage-confirm,
-  .rush-pass-send,
-  .rush-order-main,
-  .rush-confirm {
+  .rush-pass-send {
     min-height: 44px;
   }
   .rush-stage-request > button:first-child {

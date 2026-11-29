@@ -1,20 +1,68 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
+import type { ManualShiftAction } from "../domain/protocol.ts";
 import {
   advanceRush,
-  autoRushStep,
+  automateRush,
   createRushState,
+  createRushStateFromOrders,
   RUSH_DURATION,
   RUSH_TICK_MS,
-  rushPatience,
   rushActionableTickets,
   rushPhase,
+  rushReport,
   type RushAction,
+  type RushAutomation,
   type RushEvent,
-  type RushTicket,
+  type RushOrderSeed,
+  type RushReport,
+  type RushState,
 } from "../domain/rushGame";
 import { RushDiorama } from "./RushDiorama";
 import "./rushGame.css";
+import "./rushStageChrome.css";
+
+const STAGE_COPY = {
+  1: {
+    eyebrow: "第 1 关 · 纯手动",
+    title: "小满餐馆 · 午市开火",
+    blurb: "一位前台、两口灶、一个跑堂。先轻松跑熟接单、下锅、送餐。",
+    start: "开门！我来接单",
+    paused: "本关没有代码，也没有选择题。点顾客接单，点小票直接下锅，成品从出餐口送走。",
+  },
+  2: {
+    eyebrow: "第 2 关 · AI 接单台",
+    title: "小满餐馆 · AI 接单台试营业",
+    blurb: "先看三道菜匹配条，再用 need_confirm 接管前台；厨房仍由你掌勺。",
+    start: "开门，让 AI 接单",
+    paused: "每位顾客会停留一会儿，先看清 similarity 与 margin 再开门。",
+  },
+  3: {
+    eyebrow: "第 3 关 · 自动排单机",
+    title: "小满餐馆 · 自动排单接管灶台",
+    blurb: "前台 AI 自动运转，你的 priority 决定下一张票进哪口灶。",
+    start: "开门，让 priority 排单",
+    paused: "观察每一拍哪张票先下锅；成品仍由你从出餐口送走。",
+  },
+  4: {
+    eyebrow: "第 4 关 · 全自动",
+    title: "小满餐馆 · 晚餐高峰自动运转",
+    blurb: "接单、排单、出餐全部交给你的规则。开店后只需观察、倍速和复盘。",
+    start: "开店，全自动运行",
+    paused: "全自动模式无需点击。用 1x / 2x、暂停和事件气泡定位翻车原因。",
+  },
+  5: {
+    eyebrow: "第 5 关 · 打烊复盘",
+    title: "小满餐馆 · 打烊后的补偿台",
+    blurb: "自动晚市结束后，按实际超时与漏单设计补偿规则。",
+    start: "重放晚市并结算",
+    paused: "舞台保留这一轮的实际结果；右侧补偿规则直接对应真实超时单。",
+  },
+} as const;
+
+export type RushStageAutomation = RushAutomation & {
+  priority: readonly number[] | null;
+};
 
 function useRushSound() {
   let audio: AudioContext | undefined;
@@ -63,7 +111,7 @@ function useRushSound() {
         oscillator.start(now);
         oscillator.stop(now + duration);
       } catch {
-        // Audio is optional; game state and visible feedback remain authoritative.
+        // Audio is optional; visible game state remains authoritative.
       }
     },
     dispose() {
@@ -85,26 +133,39 @@ function findLiveEvent(events: RushEvent[], id: number) {
   return [...events].reverse().find((event) => event.ticketId === id);
 }
 
-export function RushGame() {
+function actionAllowed(action: RushAction, automation: RushStageAutomation) {
+  if (action.type === "step") return false;
+  if (automation.intake === "auto" && (action.type === "intake" || action.type === "confirm"))
+    return false;
+  if (automation.kitchen !== "manual" && action.type === "cook") return false;
+  if (automation.delivery === "auto" && action.type === "serve") return false;
+  return true;
+}
+
+export function RushGame(props: {
+  stage: 1 | 2 | 3 | 4 | 5;
+  automation: RushStageAutomation;
+  seeds?: readonly RushOrderSeed[];
+  ready?: boolean;
+  waitingNote?: string;
+  onRunComplete?: (actions: ManualShiftAction[], report: RushReport, state: RushState) => void;
+}) {
+  const copy = () => STAGE_COPY[props.stage];
   const [state, setState] = createSignal(createRushState());
   const [playing, setPlaying] = createSignal(false);
   const [started, setStarted] = createSignal(false);
-  const [automatic, setAutomatic] = createSignal(false);
   const [selected, setSelected] = createSignal<number | null>(null);
-  const [note, setNote] = createSignal("直接点顾客接单，再把小票派进空灶。");
+  const [note, setNote] = createSignal<string>(copy().paused);
   const [juice, setJuice] = createSignal<RushEvent[]>([]);
   const [hitstop, setHitstop] = createSignal(false);
-  const [rushResult, setRushResult] = createSignal<{
-    score: number;
-    onTime: number;
-    late: number;
-    lost: number;
-    mistakes: number;
-    bestCombo: number;
-  } | null>(null);
+  const [speed, setSpeed] = createSignal<1 | 2>(1);
+  const [actions, setActions] = createSignal<ManualShiftAction[]>([]);
+  const [completed, setCompleted] = createSignal(false);
+  const [rushResult, setRushResult] = createSignal<RushReport | null>(null);
   const juiceTimers = new Map<number, number>();
   let hitstopTimer: number | undefined;
   const sound = useRushSound();
+
   const ended = () => state().tick >= RUSH_DURATION;
   const served = () =>
     state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length;
@@ -125,6 +186,9 @@ export function RushGame() {
   const visibleControls = createMemo(() =>
     rushActionableTickets(state()).map((ticket) => ticket.id),
   );
+  const ready = () => props.ready ?? true;
+  const automatic = () => props.stage === 4 || props.stage === 5;
+  const manualKitchen = () => !automatic() && props.automation.kitchen === "manual";
 
   const flashEvents = (gameEvents: RushEvent[]) => {
     const visibleEvents = gameEvents.filter((gameEvent) =>
@@ -163,28 +227,63 @@ export function RushGame() {
   onCleanup(clearJuice);
   onCleanup(sound.dispose);
 
-  const start = (auto = false) => {
+  const newState = () =>
+    props.seeds && props.seeds.length > 0
+      ? createRushStateFromOrders(props.seeds)
+      : createRushState();
+
+  const settle = (finalState: RushState) => {
+    if (completed()) return;
+    setCompleted(true);
+    setPlaying(false);
+    const report = rushReport(finalState);
+    setRushResult(report);
+    props.onRunComplete?.(actions(), report, finalState);
+    setNote(
+      `打烊！准时 ${report.onTime} 单 · 晚送 ${report.late} 单 · 离席 ${report.lost} 位 · 错单 ${report.mistakes} · 最长连击 ×${report.bestCombo}。`,
+    );
+  };
+
+  const start = () => {
+    if (!ready() || (props.stage === 5 && !props.ready)) {
+      setNote(props.waitingNote ?? "先在右侧把规则运行一次，再接上舞台。");
+      return;
+    }
     clearJuice();
-    setState(createRushState());
+    setState(newState());
+    setActions([]);
     setStarted(true);
-    setAutomatic(auto);
     setSelected(null);
     setPlaying(true);
+    setCompleted(false);
     setRushResult(null);
+    setSpeed(1);
     setNote(
-      auto
-        ? "自动排单机开始营业；观察它怎么在加急单、长菜和容量间取舍。"
-        : "直接点顾客气泡接单 → 点一张小票 → 点空灶下锅。",
+      props.stage === 1
+        ? "点顾客接单；点厨房小票会直接送进空灶，成品从出餐口一键送出。"
+        : props.stage === 2
+          ? "AI 正在前台比对三道菜；厨房仍由你掌勺。"
+          : props.stage === 3
+            ? "priority 每拍自动挑票下锅；你负责把成品送走。"
+            : "全自动营业中；不需要点击，观察规则如何扛过高峰。",
     );
   };
 
   createEffect(
-    () => playing(),
-    (isPlaying) => {
-      if (!isPlaying) return;
+    () => [playing(), speed(), props.automation, props.seeds, props.stage] as const,
+    () => {
+      if (!playing()) return;
       const timer = window.setInterval(() => {
         const before = state();
-        const after = automatic() ? autoRushStep(before) : advanceRush(before, { type: "step" });
+        let working = before;
+        if (
+          props.automation.intake !== "manual" ||
+          props.automation.kitchen !== "manual" ||
+          props.automation.delivery !== "manual"
+        ) {
+          working = automateRush(before, props.automation, props.automation.priority);
+        }
+        const after = advanceRush(working, { type: "step" });
         const added = after.events.filter((event) => event.eventId > before.eventId);
         flashEvents(added);
         for (const gameEvent of added) {
@@ -208,31 +307,16 @@ export function RushGame() {
         if (rushPhase(before.tick) !== rushPhase(after.tick)) {
           setNote(
             rushPhase(after.tick) === "warmup"
-              ? "开场热身：熟悉两口灶，优先接走加急小票。"
+              ? "开场热身：熟悉两口灶，先把前几单轻松送走。"
               : rushPhase(after.tick) === "peak"
-                ? "午高峰到了！先核实模糊单，别让长菜堵住唯一空灶。"
+                ? "高峰到了！注意力放到最等不起的那张票。"
                 : "最后冲刺：不再进新客，清空厨房，把熟客送走！",
           );
           sound.play("phase");
         }
         setState(after);
-        if (after.tick >= RUSH_DURATION) {
-          setPlaying(false);
-          setRushResult({
-            score: after.score,
-            onTime: after.tickets.filter((ticket) => ticket.status === "served" && ticket.onTime)
-              .length,
-            late: after.tickets.filter((ticket) => ticket.status === "served" && !ticket.onTime)
-              .length,
-            lost: after.tickets.filter((ticket) => ticket.status === "lost").length,
-            mistakes: after.mistakes,
-            bestCombo: after.bestCombo,
-          });
-          setNote(
-            `打烊！${after.score} 分 · 准时 ${after.tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length} · 晚送 ${after.tickets.filter((ticket) => ticket.status === "served" && !ticket.onTime).length} · 离席 ${after.tickets.filter((ticket) => ticket.status === "lost").length} · 最长连击 ${after.bestCombo}。`,
-          );
-        }
-      }, RUSH_TICK_MS);
+        if (after.tick >= RUSH_DURATION) settle(after);
+      }, RUSH_TICK_MS / speed());
       return () => window.clearInterval(timer);
     },
   );
@@ -245,16 +329,24 @@ export function RushGame() {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   });
 
+  const record = (action: RushAction) => {
+    if (action.type === "step") return;
+    const at = state().tick;
+    setActions((current) => [...current, { ...action, at } as ManualShiftAction]);
+  };
+
   const act = (action: RushAction) => {
-    if (!playing() || automatic()) return;
+    if (!playing() || ended() || !actionAllowed(action, props.automation)) return;
     const before = state();
     const after = advanceRush(before, action);
     if (after === before) {
       if (action.type === "cook") setNote("这口灶还没空，先派到另一口，或等锅里的菜出锅。");
       else if (action.type === "serve") setNote("跑堂还在送餐，等他回到出餐口再端下一盘。");
       else if (action.type === "confirm") setNote("确认台正处理另一张小票，等前台空下来再核实。");
+      else setNote("这一单现在还不能接，先看看顾客是否已经到店。");
       return;
     }
+    record(action);
     setState(after);
     const event =
       action.type === "intake" || action.type === "confirm"
@@ -268,18 +360,33 @@ export function RushGame() {
       setNote(
         action.type === "confirm"
           ? "前台人工确认中……1.2 秒后进厨房。"
-          : "小票接好了！选票再派灶，黄色可疑单可以先确认。",
+          : "小票接好了！点小票可直接送进空灶。",
       );
       sound.play(action.type === "confirm" ? "confirm" : "intake");
     } else if (action.type === "cook") {
-      setSelected(action.id);
+      setSelected(null);
       setNote("滋啦！两口灶并行，别忘了盯着出餐口。");
       sound.play("cook");
     } else if (action.type === "serve") {
-      setSelected(action.id);
+      setSelected(null);
       setNote("跑堂出发！准时送达会给连击与加急奖励。");
       sound.play("serve");
     }
+  };
+
+  const onSelect = (id: number) => {
+    const ticket = state().tickets.find((item) => item.id === id);
+    if (!ticket) return;
+    if (ticket.status === "ready") {
+      act({ type: "serve", id });
+      return;
+    }
+    if (ticket.status === "queued" && manualKitchen() && freeStations().length > 0) {
+      const station = freeStations()[0] as 0 | 1;
+      act({ type: "cook", id, station });
+      return;
+    }
+    setSelected(id);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -314,7 +421,7 @@ export function RushGame() {
     if (!ticket) return;
     if ((key === "q" || key === "w") && ticket.status === "queued") {
       const station = key === "q" ? 0 : 1;
-      if (freeStations().includes(station as 0 | 1))
+      if (freeStations().includes(station))
         act({ type: "cook", id: ticket.id, station: station as 0 | 1 });
     } else if (key === "c" && ["incoming", "queued"].includes(ticket.status)) {
       act({ type: "confirm", id: ticket.id });
@@ -328,27 +435,38 @@ export function RushGame() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const ticketName = (ticket: RushTicket) =>
-    `${ticket.urgent ? "⚡加急" : "普通"} ${ticket.id}号 · ${ticket.dish}`;
-  const ticketAction = (ticket: RushTicket) => {
-    if (ticket.status === "incoming") act({ type: "intake", id: ticket.id });
-    else if (ticket.status === "queued") setSelected(ticket.id);
-    else if (ticket.status === "ready") act({ type: "serve", id: ticket.id });
-  };
   const settlementCounts = () => ({
     served: state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length,
     delivered: state().tickets.filter((ticket) => ticket.status === "served").length,
     late: state().tickets.filter((ticket) => ticket.status === "served" && !ticket.onTime).length,
     lost: state().tickets.filter((ticket) => ticket.status === "lost").length,
   });
+  const progressLabel = () =>
+    phase() === "warmup"
+      ? "01 / 热身"
+      : phase() === "peak"
+        ? "02 / 午高峰"
+        : phase() === "sprint"
+          ? "03 / 最后冲刺"
+          : "打烊";
+  const stageHint = () =>
+    props.stage === 1
+      ? "点顾客 → 点小票直达空灶 → 点大片出餐口"
+      : props.stage === 2
+        ? "AI 看三道菜：最高条 similarity，第一二名差距 margin"
+        : props.stage === 3
+          ? "priority 自动排单，你负责出餐"
+          : props.stage === 4
+            ? "全自动运行 · 可暂停/倍速/复盘"
+            : "按真实超时单设计补偿";
 
   return (
-    <section aria-label="午高峰生存挑战" class={`rush-game${hitstop() ? " is-hitstop" : ""}`}>
+    <section aria-label="午高峰生存挑战" class={`rush-game rush-game--stage-${props.stage}`}>
       <header class="rush-header">
-        <div>
-          <p class="eyebrow">一分钟街机挑战</p>
-          <h2>小满餐馆 · 午市开火</h2>
-          <p>一位前台、两口灶、一个跑堂。看清小票，先送对的人。</p>
+        <div class="rush-header-copy">
+          <p class="eyebrow">{copy().eyebrow}</p>
+          <h2>{copy().title}</h2>
+          <p>{copy().blurb}</p>
         </div>
         <div class="rush-score" aria-label="本局计分">
           <strong>{(((RUSH_DURATION - state().tick) * RUSH_TICK_MS) / 1000).toFixed(1)}s</strong>
@@ -361,183 +479,26 @@ export function RushGame() {
         </div>
       </header>
       <div class={`rush-phase rush-phase--${phase()}`} aria-live="off">
-        <span>
-          {phase() === "warmup"
-            ? "01 / 热身"
-            : phase() === "peak"
-              ? "02 / 午高峰"
-              : phase() === "sprint"
-                ? "03 / 最后冲刺"
-                : "打烊"}
-        </span>
+        <span>{progressLabel()}</span>
         <i style={{ transform: `scaleX(${state().tick / RUSH_DURATION})` }} />
-        <span>
-          {phase() === "warmup"
-            ? "熟悉两口灶"
-            : phase() === "peak"
-              ? "新客连批到店"
-              : phase() === "sprint"
-                ? "进客停止 · 清台"
-                : "本局结算"}
-        </span>
+        <span>{stageHint()}</span>
       </div>
       <RushDiorama
         automatic={automatic}
+        automation={props.automation}
         playing={playing}
         started={started}
         state={state}
         onAction={act}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={onSelect}
         eventPulse={juice}
         hitstop={hitstop}
       />
-      <details class="rush-stage-controls">
-        <summary>辅助操作与订单列表 · 鼠标、触屏或键盘也可直接玩舞台</summary>
-        <div class="rush-aux-grid">
-          <div class="rush-stage-zone">
-            <span class="rush-zone-title">顾客与厨房小票</span>
-            <For each={visibleControls()}>
-              {(ticketId) => {
-                const ticket = () => state().tickets.find((item) => item.id === ticketId)!;
-                return (
-                  <div
-                    class={`rush-order rush-order--${ticket().status}${ticket().urgent ? " is-urgent" : ""}${ticket().suspicious ? " is-suspicious" : ""}${selected() === ticketId ? " is-selected" : ""}`}
-                    data-ticket-id={ticketId}
-                  >
-                    <button
-                      class="rush-order-main"
-                      aria-pressed={selected() === ticketId ? "true" : "false"}
-                      disabled={
-                        !playing() ||
-                        automatic() ||
-                        !["incoming", "queued", "ready"].includes(ticket().status)
-                      }
-                      onClick={() => ticketAction(ticket())}
-                      type="button"
-                    >
-                      <span class="rush-order-label">
-                        {ticket().urgent ? "⚡ 加急" : "小票"} · {ticket().id} 号
-                      </span>
-                      <strong>
-                        {ticket().status === "incoming"
-                          ? `「${ticket().request}」`
-                          : ticketName(ticket())}
-                      </strong>
-                      <span class="rush-order-status">
-                        {ticket().status === "incoming"
-                          ? "点我接单"
-                          : ticket().status === "queued"
-                            ? "选中后派灶"
-                            : ticket().status === "ready"
-                              ? "出锅 · 点我送餐"
-                              : `人工确认中 · ${Math.max(0, (ticket().finish! - state().tick) / 10).toFixed(1)}s`}
-                      </span>
-                      <span class="rush-order-patience">
-                        <i
-                          style={{
-                            width: `${rushPatience(ticket(), state().tick) * 100}%`,
-                          }}
-                        />
-                      </span>
-                    </button>
-                    <Show
-                      when={ticket().suspicious && ["incoming", "queued"].includes(ticket().status)}
-                    >
-                      <Button
-                        class="rush-confirm"
-                        disabled={!playing() || automatic()}
-                        onClick={() => act({ type: "confirm", id: ticketId })}
-                        type="button"
-                      >
-                        C 确认 1.2 秒
-                      </Button>
-                    </Show>
-                    <Show when={ticket().status === "queued"}>
-                      <div class="rush-aux-stations">
-                        <For each={[0, 1] as const}>
-                          {(station) => (
-                            <Button
-                              disabled={
-                                !playing() || automatic() || !freeStations().includes(station)
-                              }
-                              onClick={() => act({ type: "cook", id: ticketId, station })}
-                              type="button"
-                            >
-                              派灶 {station === 0 ? "A" : "B"}
-                            </Button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-                );
-              }}
-            </For>
-            <Show when={visibleControls().length === 0}>
-              <p class="rush-empty">台面已清空，目光转去厨房。</p>
-            </Show>
-          </div>
-          <div class="rush-stage-zone">
-            <span class="rush-zone-title">灶台与出餐口</span>
-            <div class="rush-aux-stations">
-              <For each={[0, 1] as const}>
-                {(station) => {
-                  const ticket = () =>
-                    active().find(
-                      (item) =>
-                        ["cooking", "rework"].includes(item.status) && item.station === station,
-                    );
-                  const focused = () =>
-                    state().tickets.find(
-                      (item) => item.id === selected() && item.status === "queued",
-                    );
-                  return (
-                    <Button
-                      disabled={!playing() || automatic() || Boolean(ticket()) || !focused()}
-                      onClick={() => focused() && act({ type: "cook", id: focused()!.id, station })}
-                      type="button"
-                    >
-                      灶 {station === 0 ? "A" : "B"} ·{" "}
-                      {ticket()
-                        ? ticket()!.status === "rework"
-                          ? "返工中"
-                          : ticket()!.dish
-                        : "空闲"}
-                    </Button>
-                  );
-                }}
-              </For>
-            </div>
-            <Show when={active().some((ticket) => ticket.status === "ready")}>
-              <For each={active().filter((ticket) => ticket.status === "ready")}>
-                {(ticket) => (
-                  <Button
-                    disabled={
-                      !playing() ||
-                      automatic() ||
-                      active().some((item) => item.status === "delivering")
-                    }
-                    onClick={() => act({ type: "serve", id: ticket.id })}
-                    type="button"
-                  >
-                    出餐口送出 {ticket.id} 号
-                  </Button>
-                )}
-              </For>
-            </Show>
-            <Show
-              when={!active().some((ticket) => ["ready", "delivering"].includes(ticket.status))}
-            >
-              <p class="rush-empty">空盘位，准备接下一份。</p>
-            </Show>
-          </div>
-        </div>
-      </details>
       <div class="rush-controls">
         <Show when={!started()}>
-          <Button class="button button-primary" onClick={() => start()} type="button">
-            开门！我来接单
+          <Button class="button button-primary" disabled={!ready()} onClick={start} type="button">
+            {ready() ? copy().start : "等待规则接入…"}
           </Button>
         </Show>
         <Show when={started() && !ended()}>
@@ -549,14 +510,27 @@ export function RushGame() {
             {playing() ? "暂停营业" : "继续营业"}
           </Button>
         </Show>
-        <Show when={ended()}>
-          <Button class="button button-primary" onClick={() => start()} type="button">
-            再开一局
-          </Button>
+        <Show when={started() && automatic() && !ended()}>
+          <span class="rush-speed" aria-label="播放倍速">
+            <button
+              aria-pressed={speed() === 1 ? "true" : "false"}
+              onClick={() => setSpeed(1)}
+              type="button"
+            >
+              1x
+            </button>
+            <button
+              aria-pressed={speed() === 2 ? "true" : "false"}
+              onClick={() => setSpeed(2)}
+              type="button"
+            >
+              2x
+            </button>
+          </span>
         </Show>
-        <Show when={started()}>
-          <Button class="button button-secondary" onClick={() => start(true)} type="button">
-            自动排单机对照
+        <Show when={ended()}>
+          <Button class="button button-primary" onClick={start} type="button">
+            再开一局
           </Button>
         </Show>
         <Button
@@ -568,12 +542,17 @@ export function RushGame() {
           {sound.muted() ? "开启音效" : "静音"}
         </Button>
         <span class="rush-key-guide">
-          <kbd>P</kbd> 暂停 <kbd>1–6</kbd> 选票 <kbd>Q/W</kbd> 派灶 <kbd>C</kbd> 确认{" "}
-          <kbd>空格</kbd> 送餐
+          <Show when={!automatic()}>
+            <kbd>P</kbd> 暂停 <kbd>1–6</kbd> 选票 <kbd>Q/W</kbd> 派灶 <kbd>C</kbd> 确认{" "}
+            <kbd>空格</kbd> 送餐
+          </Show>
+          <Show when={automatic()}>
+            <kbd>P</kbd> 暂停 · 全自动模式无需手动操作
+          </Show>
         </span>
       </div>
       <p class="rush-announcer" aria-live="polite">
-        {started() ? note() : "点顾客直接接单，选中厨房小票后点空灶派单，成品从出餐口直接送走。"}
+        {!ready() ? (props.waitingNote ?? copy().paused) : started() ? note() : copy().paused}
       </p>
       <Show when={ended()}>
         <div class="rush-settlement" role="status">
@@ -586,13 +565,17 @@ export function RushGame() {
             {rushResult()?.bestCombo ?? state().bestCombo}
           </span>
           <p>
-            {state().mistakes
-              ? "模糊小票没核实，返工吃掉了灶台容量；试试先用系统规则把高风险单挑出来。"
-              : settlementCounts().served >= 12 && settlementCounts().lost <= 3
-                ? "漂亮地扛住了午市！回到实验里，把这套急单优先级和容量规则写进系统。"
-                : settlementCounts().delivered >= 5
-                  ? "送走了一批客人，但还有订单被高峰压住；回到实验里优化 intake 和 priority 规则。"
-                  : "午高峰把厨房压住了。试着先接加急单、让两口灶并行，再把成品及时送出。"}
+            {props.stage === 1
+              ? settlementCounts().served >= 6
+                ? "你已经亲手跑完一轮午市。右侧提交这一轮，接着让 AI 接管前台。"
+                : "先熟悉节奏：点顾客接单，再点小票让空灶直接开火，成品从出餐口送出。"
+              : props.stage === 2
+                ? "看看 AI 接单台有没有漏掉“谁都不像”或“第一二名贴很近”的单。"
+                : props.stage === 3
+                  ? "回看哪一拍本该先做另一张票，再调整 priority。"
+                  : props.stage === 4
+                    ? "全自动系统已经跑完。回看气泡里的失误点，改代码后可立即重跑。"
+                    : "这轮真实的超时与漏单，就是右侧补偿规则要处理的对象。"}
           </p>
           <span class="rush-settlement-audit">
             终态订单{" "}
@@ -602,7 +585,11 @@ export function RushGame() {
         </div>
       </Show>
       <p class="rush-footnote">
-        教学提示：识别模型能看懂顾客说什么；排单规则还要同时考虑加急期限、烹饪时长和瓶颈容量。
+        {props.stage === 1
+          ? "提示：前 20 秒只有少量顾客；点小票会直接进入空灶。"
+          : props.stage === 4
+            ? "Human Resource Machine 模式：规则跑起来后，你只观察、复盘、回去改代码。"
+            : "同一座餐馆，自动化模块逐关接管；规则越完整，你手动点击的次数越少。"}
       </p>
     </section>
   );
