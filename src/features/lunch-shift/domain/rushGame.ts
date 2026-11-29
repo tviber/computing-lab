@@ -1,5 +1,5 @@
-import { DISHES } from "./contracts";
-import { priorityValue } from "./priority";
+import { DISHES } from "./contracts.ts";
+import { priorityValue } from "./priority.ts";
 
 /** One step is 100 ms. The rush is a 60-second, three-act round. */
 export const RUSH_DURATION = 600;

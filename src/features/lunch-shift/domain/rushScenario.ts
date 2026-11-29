@@ -1,8 +1,8 @@
-import { DISHES } from "./contracts";
-import type { AiResultRow } from "./aiIntake";
-import type { LunchRushOrder } from "./protocol";
-import type { RushMatchScore, RushOrderSeed } from "./rushGame";
-import { INTAKE_FIXTURES, QUEUE_FIXTURES, type FixtureOrder } from "./scenarios";
+import { DISHES } from "./contracts.ts";
+import type { AiResultRow } from "./aiIntake.ts";
+import type { LunchRushOrder } from "./protocol.ts";
+import type { RushMatchScore, RushOrderSeed } from "./rushGame.ts";
+import { INTAKE_FIXTURES, QUEUE_FIXTURES, type FixtureOrder } from "./scenarios.ts";
 
 export type RushIntakeObservation = {
   predictedDish: string;

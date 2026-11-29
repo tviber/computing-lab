@@ -11,17 +11,17 @@ import {
   rushPatience,
   rushPriorityValue,
   rushReport,
-} from "./rushGame";
-import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority";
-import { replayRushRun, type TimedRushAction } from "./rushRun";
+} from "./rushGame.ts";
+import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority.ts";
+import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
 import {
   finalRushSeeds,
   finalRushSeedsFromResults,
   intakeRushSeeds,
   intakeRushSeedsFromResults,
   queueRushSeeds,
-} from "./rushScenario";
-import { compensateLateOrdersFromRush } from "./compensate";
+} from "./rushScenario.ts";
+import { compensateLateOrdersFromRush } from "./compensate.ts";
 
 describe("manual lunch rush", () => {
   it("requires a completed cook before serving", () => {
