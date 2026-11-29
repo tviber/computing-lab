@@ -32,6 +32,11 @@ export function priorityValue(
 /** Code snapshot bound for teacher review — same policy as other labs. */
 export const MAX_CODE_CHARS = 8000;
 
+export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
+    # 加急加 1 分；wait 过 10 再加 1 分
+    return (1 if urgent else 0) + (1 if wait >= 10 else 0)
+`;
+
 /**
  * Validate a submitted/restored priority table: exactly 124 finite numbers.
  * Anything else is rejected whole — a partial table would silently reorder
@@ -41,13 +46,16 @@ export function checkPriorityTable(raw: unknown): { table: number[] | null; erro
   if (!Array.isArray(raw) || raw.length !== PRIORITY_TABLE_SIZE) {
     return {
       table: null,
-      errors: ["还没有运行 priority。请先运行一次，等函数返回 124 个值。"],
+      errors: ["先跑一次 priority。它要给每种排队情况打分。"],
     };
   }
   const table: number[] = [];
   for (const [index, value] of raw.entries()) {
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      return { table: null, errors: [`priority 返回的第 ${index + 1} 个值不是有限数字。`] };
+      return {
+        table: null,
+        errors: [`priority 的第 ${index + 1} 个值没有返回数字。看看是不是有分支漏了 return。`],
+      };
     }
     table.push(value);
   }

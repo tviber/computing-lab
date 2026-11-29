@@ -43,13 +43,13 @@ export const labMetadata = {
   },
   "lunch-shift": {
     title: "设计餐馆系统",
-    description:
-      "在小餐馆里接单、判断 AI 什么时候该再问一句、给厨房排单，最后用有限的预算补偿超时顾客。",
+    description: "两口灶、一个跑堂。你负责接单和分灶，再排先后，写规则让整家店自己跑起来。",
     category: "information-systems",
   },
   "stats-foundations": {
     title: "统计基础",
-    description: "拟合奶茶销量、核对天气预报、估计硬币正面概率，最后用 Sigmoid 预测测验结果。",
+    description:
+      "先拟合奶茶销量，接着核对天气预报，再估计硬币正面概率，最后用 Sigmoid 预测测验结果。",
     category: "artificial-intelligence",
   },
   "logistic-regression": {

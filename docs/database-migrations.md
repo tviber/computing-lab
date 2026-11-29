@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v22**.
+  **v1 through v23**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,7 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v22 path intact.
+upgrade.** The current policy keeps every v1-v23 path intact.
 
 ## Layout
 

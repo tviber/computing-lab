@@ -28,6 +28,7 @@ function read(storage: Storage, labId: LabId): LocalProject {
     throw new LabRuntimeError("invalid-local-project", "本地进度格式无效。");
   }
   return {
+    ...(labId === "lunch-shift" ? { lunchRulesVersion: 1 } : {}),
     userId: LOCAL_LEARNER_ID,
     labId,
     currentStage: 1,

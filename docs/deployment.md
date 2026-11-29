@@ -12,10 +12,22 @@ bun run build
 SPA history fallback：`/labs/*` 等页面地址回退到 `/index.html`，`assets/` 和 `vendor/`
 中的文件按原路径提供。子路径部署在构建时设置 `VITE_BASE_PATH=/your-path/`。
 
-不要遗漏 `public/vendor` 中的 Pyodide、ONNX 与 BGE 模型资源。`postinstall` 从固定依赖
-同步 Pyodide，BGE 权重由仓库携带，`bun run sync:embed` 可校验它们。
-首次加载 AI 模型体积较大，静态托管需允许相应文件大小与 WASM MIME 类型。
+不要遗漏 `public/vendor` 中的 Pyodide 运行时。`postinstall` 从固定依赖同步这些文件，
+静态托管需提供正确的 WASM MIME 类型。餐馆规则在本地 Python 中运行，无需下载 AI 模型。
 浏览器会本地保存进度，服务商不需要配置 `/api` 重写或会话 Cookie。
+
+### Vercel staging 预览与生产发布
+
+使用 `main` 作为 Vercel Production Branch，`staging` 作为预发布分支。保持 Vercel
+项目的构建命令为 `bun run build`、输出目录为 `dist`，并保留仓库中的 `vercel.json`
+SPA 回退规则。推送到 `staging` 会生成 Preview Deployment；将经过验证的 `staging`
+合并到 `main` 后，Vercel 才会更新生产域名。不要把 `build:classroom` 设置为 Vercel
+构建命令。
+
+GitHub Actions 会在推送到 `main` 或 `staging` 及 Pull Request 时运行 CI。日常改动先
+进入 `staging` 并检查预览部署，再通过 PR 合并到 `main`；生产热修复合并后也应同步回
+`staging`，避免两条分支长期分叉。静态版进度保存在访问者自己的浏览器中，与课堂版
+SQLite 账号数据相互独立。
 
 ## 校内课堂与服务端自托管（按需启用）
 

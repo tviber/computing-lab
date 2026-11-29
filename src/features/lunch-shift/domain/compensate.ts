@@ -17,6 +17,7 @@
  */
 
 import type { CompensateOrderRow } from "./protocol.ts";
+import { rushDeadline, type RushState } from "./rushGame.ts";
 import { RUSH_SCENARIO } from "./scenarios.ts";
 import { simulate } from "./simulator.ts";
 
@@ -47,21 +48,23 @@ export function checkCompensateTable(raw: unknown): {
   if (raw === null || raw === undefined) {
     return {
       table: null,
-      errors: [`还没有运行 compensate。请先运行一次，等函数返回 ${COMPENSATE_TABLE_SIZE} 个值。`],
+      errors: ["先跑一次 compensate。它要给每种情况选补偿方式。"],
     };
   }
   if (!Array.isArray(raw) || raw.length !== COMPENSATE_TABLE_SIZE) {
     return {
       table: null,
       errors: [
-        `compensate 返回的值不够长：应是 ${COMPENSATE_TABLE_SIZE} 个值（2 种是否加急 × 31 种超时 × 2 种是否送到 × 31 种金额）。`,
+        `compensate 没有把所有情况算完。它要覆盖“加急/普通 × 超时 0～30 拍 × 送到/没送到 × 原价 0～30 元”，一共 ${COMPENSATE_TABLE_SIZE} 种情况。`,
       ],
     };
   }
   const errors: string[] = [];
   const table = raw.map((value, index) => {
     if (value === 0 || value === 1 || value === 2) return value;
-    errors.push(`第 ${index + 1} 个值是 ${String(value)}，只能返回 0、1 或 2。`);
+    errors.push(
+      `compensate 处理第 ${index + 1} 种情况时返回了 ${String(value)}。这里只能返回 0、1 或 2，分别是不补、送小食、退款。`,
+    );
     return 0;
   });
   return { table: errors.length ? null : table, errors };
@@ -177,6 +180,32 @@ export function compensateLateOrders(): CompensateLateOrder[] {
       });
   }
   return cachedLate;
+}
+
+/**
+ * The stage-5 hand-off: turn the just-finished dinner rush into the same
+ * argument rows `compensate()` receives. Late delivered orders carry their
+ * real overtime; orders that never left the pass are marked undelivered.
+ */
+export function compensateLateOrdersFromRush(state: RushState): CompensateLateOrder[] {
+  return state.tickets.flatMap((ticket) => {
+    const delivered = ticket.status === "served";
+    if (delivered && ticket.onTime) return [];
+    if (!delivered && ticket.status !== "lost") return [];
+    const deadline = rushDeadline(ticket);
+    const overtime = delivered
+      ? Math.min(30, Math.max(0, (ticket.deliveredAt ?? deadline) - deadline))
+      : 0;
+    return [
+      {
+        id: ticket.orderId,
+        urgent: ticket.urgent,
+        delivered,
+        overtime,
+        price: MENU_PRICES[ticket.trueDish] ?? FALLBACK_PRICE,
+      },
+    ];
+  });
 }
 
 export type CompensateBill = {

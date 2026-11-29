@@ -32,7 +32,7 @@ import {
 import { publicGalleryFor as quantGallery } from "../../features/color-quantization/domain/fixtures";
 import { evaluateLunchShiftSubmission } from "../../features/lunch-shift/lesson/judge";
 import { sanitizeLunchDraft } from "../../features/lunch-shift/lesson/state";
-import { INTAKE_SCENARIO, trainingOrderFor } from "../../features/lunch-shift/domain/scenarios";
+import { DINNER_SCENARIO } from "../../features/lunch-shift/domain/dinnerScenario";
 import {
   LUNCH_STAGES,
   lunchStageAffectedByReset,
@@ -64,6 +64,7 @@ export type LocalProject = JudgeProject & {
   runSummaries: Record<string, unknown>;
   trainedSettings?: TrainingSettings;
   fullAdderGuideAcknowledged?: boolean;
+  lunchRulesVersion?: number;
 };
 
 type Result = { passed: boolean; [key: string]: unknown };
@@ -205,16 +206,28 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   },
   "lunch-shift": {
     stages: LUNCH_STAGES,
-    summaryKeys: { 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
+    onLoad: (project) => {
+      // Versioned independently from storage so even pass-only legacy progress is reset.
+      if (project.lunchRulesVersion === 1) return;
+      project.lunchRulesVersion = 1;
+      const queue = project.drafts["3"];
+      project.drafts = queue ? { "3": queue } : {};
+      project.draftRevisions = {};
+      project.passedStages = [];
+      project.currentStage = 1;
+      project.runSummaries = {};
+      project.projectGeneration++;
+      return ["餐馆已升级为快慢灶分流：旧午市记录已重置，排单代码已保留。"];
+    },
+    summaryKeys: { 1: "manual", 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
     sanitize: (stage, body) => sanitizeLunchDraft(stage, body.draft),
     evaluate: (project, stage, body) =>
-      verdict(evaluateLunchShiftSubmission(project, stage, body.draft, INTAKE_SCENARIO)),
+      verdict(evaluateLunchShiftSubmission(project, stage, body.draft, DINNER_SCENARIO)),
     next: nextLunchStage,
     affected: lunchStageAffectedByReset,
     extras: (project) => ({
-      training: trainingOrderFor(project.userId),
       aiOrders: lunchStageUnlocked(project.passedStages, 4)
-        ? INTAKE_SCENARIO.orders.map(({ id, request }) => ({ id, request }))
+        ? DINNER_SCENARIO.orders.map(({ id, request }) => ({ id, request }))
         : null,
     }),
   },

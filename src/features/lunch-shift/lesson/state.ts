@@ -1,4 +1,4 @@
-import type { SaveStatus } from "../../../shared/lab/contracts";
+import type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
   markSaveStatus,
   markSyncConflict,
@@ -6,21 +6,20 @@ import {
   type SaveStatusByStage,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
-import { TABLES } from "../domain/contracts.ts";
 import { MAX_CODE_CHARS } from "../domain/priority.ts";
 import type {
-  AiDraft,
-  AiIntakeDraft,
+  FullAutoDraft,
+  StoveDraft,
   CompensateDraft,
   LunchDraft,
   LunchJudgeResult,
   LunchProjectExtras,
   LunchTestSummary,
+  ManualShiftAction,
+  ManualShiftDraft,
   QueueDraft,
-  TrainingDraft,
 } from "../domain/protocol.ts";
-import { sanitizeAiResults } from "../domain/aiIntake.ts";
-import { TRAINING_REQUEST, TRAINING_TICKET } from "../domain/scenarios.ts";
+import { checkStoveTable } from "../domain/stove.ts";
 import {
   getLunchStage,
   LUNCH_STAGES,
@@ -30,6 +29,7 @@ import {
 } from "../domain/stages.ts";
 import { checkCompensateTable } from "../domain/compensate.ts";
 import { sanitizePriorityTable } from "../domain/priority.ts";
+import { MANUAL_RUSH_DURATION } from "../domain/rushGame.ts";
 
 export type { SaveStatus };
 
@@ -43,7 +43,6 @@ export type LunchLessonState = {
   draftRevisions: Record<number, number>;
   judgeOutcome: LunchJudgeResult | null;
   runSummaries: LunchProjectExtras["runSummaries"];
-  training: LunchProjectExtras["training"];
   aiOrders: LunchProjectExtras["aiOrders"];
   saveStatusByStage: SaveStatusByStage;
   unresolvedSyncConflicts: SyncConflictByStage;
@@ -57,17 +56,16 @@ export type LunchLessonAction =
       passedStages: number[];
       drafts: Record<number, LunchDraft>;
       draftRevisions?: Record<number, number>;
-      runSummaries?: LunchProjectExtras["runSummaries"];
-      training?: LunchProjectExtras["training"];
+      runSummaries?: Partial<LunchProjectExtras["runSummaries"]>;
       aiOrders?: LunchProjectExtras["aiOrders"];
       freeNavigation?: boolean;
       isReset?: boolean;
     }
   | { type: "select-stage"; stageIndex: number }
-  | { type: "update-training"; draft: TrainingDraft }
-  | { type: "update-intake"; draft: AiIntakeDraft }
+  | { type: "update-manual"; draft: ManualShiftDraft }
+  | { type: "update-intake"; draft: StoveDraft }
   | { type: "update-queue"; draft: QueueDraft }
-  | { type: "update-final"; draft: AiDraft }
+  | { type: "update-final"; draft: FullAutoDraft }
   | { type: "update-compensate"; draft: CompensateDraft }
   | { type: "judge-result"; outcome: LunchJudgeResult }
   | { type: "mark-saving"; stageIndex: number }
@@ -91,20 +89,20 @@ export function isStageUnlocked(state: LunchLessonState, stageIndex: number): bo
   );
 }
 
-export function emptyTrainingDraft(): TrainingDraft {
-  return { step: "record", ticket: null, kitchenChoice: null, deliveredTable: null };
+export function emptyManualDraft(): ManualShiftDraft {
+  return { actions: [] };
 }
 
-export function emptyAiIntakeDraft(): AiIntakeDraft {
-  return { confirmCode: "", results: null };
+export function emptyStoveDraft(): StoveDraft {
+  return { code: "", assignment: null };
 }
 
 export function emptyQueueDraft(): QueueDraft {
   return { code: "", priority: null };
 }
 
-export function emptyAiDraft(): AiDraft {
-  return { confirmCode: "", results: null, queueCode: "", priority: null };
+export function emptyFullAutoDraft(): FullAutoDraft {
+  return { assignCode: "", assignment: null, queueCode: "", priority: null };
 }
 
 function codeOf(raw: unknown): string {
@@ -114,62 +112,65 @@ function codeOf(raw: unknown): string {
 export function draftOf(state: LunchLessonState, stageIndex = state.stageIndex): LunchDraft {
   const stored = state.drafts[stageIndex];
   if (stored !== undefined) return stored;
-  if (stageIndex === 1) return emptyTrainingDraft();
-  if (stageIndex === 2) return emptyAiIntakeDraft();
+  if (stageIndex === 1) return emptyManualDraft();
+  if (stageIndex === 2) return emptyStoveDraft();
   if (stageIndex === 3) return emptyQueueDraft();
   if (stageIndex === 5) return emptyCompensateDraft();
-  const intake = sanitizeLunchDraft(2, state.drafts[2] ?? {}) as AiIntakeDraft;
+  const intake = sanitizeLunchDraft(2, state.drafts[2] ?? {}) as StoveDraft;
   const queue = sanitizeLunchDraft(3, state.drafts[3] ?? {}) as QueueDraft;
   return {
-    ...emptyAiDraft(),
-    confirmCode: intake.confirmCode,
+    ...emptyFullAutoDraft(),
+    assignCode: intake.code,
+    assignment: intake.assignment,
     queueCode: queue.code,
     priority: queue.priority,
   };
 }
 
-function isTicketShape(value: unknown): value is TrainingDraft["ticket"] {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const t = value as Record<string, unknown>;
-  return (
-    typeof t.item === "string" &&
-    typeof t.note === "string" &&
-    typeof t.table === "string" &&
-    typeof t.urgent === "boolean"
-  );
-}
-
-export function sanitizeTrainingDraft(raw: unknown): TrainingDraft {
-  const draft = emptyTrainingDraft();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
+function sanitizeManualAction(raw: unknown): ManualShiftAction | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
   if (
-    record.step === "record" ||
-    record.step === "cook" ||
-    record.step === "deliver" ||
-    record.step === "done"
+    typeof record.at !== "number" ||
+    !Number.isInteger(record.at) ||
+    record.at < 0 ||
+    record.at > MANUAL_RUSH_DURATION ||
+    typeof record.id !== "number" ||
+    !Number.isInteger(record.id) ||
+    record.id < 1 ||
+    record.id > 20
   ) {
-    draft.step = record.step;
+    return null;
   }
-  if (isTicketShape(record.ticket)) draft.ticket = record.ticket;
-  if (record.kitchenChoice === "urgent" || record.kitchenChoice === "normal") {
-    draft.kitchenChoice = record.kitchenChoice;
+  if (record.type === "cook") {
+    if (record.station !== 0 && record.station !== 1) return null;
+    return { at: record.at, type: "cook", id: record.id, station: record.station };
   }
-  if (
-    typeof record.deliveredTable === "string" &&
-    (TABLES as readonly string[]).includes(record.deliveredTable)
-  ) {
-    draft.deliveredTable = record.deliveredTable;
+  if (record.type === "serve") {
+    return { at: record.at, type: record.type, id: record.id };
   }
-  return draft;
+  return null;
 }
 
-export function sanitizeAiIntakeDraft(raw: unknown): AiIntakeDraft {
-  const draft = emptyAiIntakeDraft();
+export function sanitizeManualDraft(raw: unknown): ManualShiftDraft {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return emptyManualDraft();
+  const record = raw as Record<string, unknown>;
+  if (!Array.isArray(record.actions)) return emptyManualDraft();
+  return {
+    actions: record.actions
+      .slice(0, 400)
+      .map(sanitizeManualAction)
+      .filter((action): action is ManualShiftAction => action !== null)
+      .sort((left, right) => left.at - right.at),
+  };
+}
+
+export function sanitizeStoveDraft(raw: unknown): StoveDraft {
+  const draft = emptyStoveDraft();
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
   const record = raw as Record<string, unknown>;
-  draft.confirmCode = codeOf(record.confirmCode);
-  draft.results = sanitizeAiResults(record.results);
+  draft.code = codeOf(record.code);
+  draft.assignment = checkStoveTable(record.assignment).table;
   return draft;
 }
 
@@ -182,12 +183,12 @@ export function sanitizeQueueDraft(raw: unknown): QueueDraft {
   return draft;
 }
 
-export function sanitizeAiDraft(raw: unknown): AiDraft {
-  const draft = emptyAiDraft();
+export function sanitizeFullAutoDraft(raw: unknown): FullAutoDraft {
+  const draft = emptyFullAutoDraft();
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
   const record = raw as Record<string, unknown>;
-  draft.confirmCode = codeOf(record.confirmCode);
-  draft.results = sanitizeAiResults(record.results);
+  draft.assignCode = codeOf(record.assignCode);
+  draft.assignment = checkStoveTable(record.assignment).table;
   draft.queueCode = codeOf(record.queueCode);
   draft.priority = sanitizePriorityTable(record.priority);
   return draft;
@@ -207,11 +208,11 @@ export function sanitizeCompensateDraft(raw: unknown): CompensateDraft {
 }
 
 export function sanitizeLunchDraft(stageIndex: number, raw: unknown): LunchDraft {
-  if (stageIndex === 1) return sanitizeTrainingDraft(raw);
-  if (stageIndex === 2) return sanitizeAiIntakeDraft(raw);
+  if (stageIndex === 1) return sanitizeManualDraft(raw);
+  if (stageIndex === 2) return sanitizeStoveDraft(raw);
   if (stageIndex === 3) return sanitizeQueueDraft(raw);
   if (stageIndex === 5) return sanitizeCompensateDraft(raw);
-  return sanitizeAiDraft(raw);
+  return sanitizeFullAutoDraft(raw);
 }
 
 function withDraft(state: LunchLessonState, draft: LunchDraft): LunchLessonState {
@@ -226,6 +227,33 @@ function withDraft(state: LunchLessonState, draft: LunchDraft): LunchLessonState
   };
 }
 
+/** Editing an upstream rule refreshes the combined restaurant, including stale compiled tables. */
+function withUpstreamRule(
+  state: LunchLessonState,
+  draft: StoveDraft | QueueDraft,
+): LunchLessonState {
+  const final = sanitizeFullAutoDraft(draftOf(state, 4));
+  const next = withDraft(state, draft);
+  const combined =
+    state.stageIndex === 2
+      ? {
+          ...final,
+          assignCode: sanitizeStoveDraft(draft).code,
+          assignment: sanitizeStoveDraft(draft).assignment,
+        }
+      : {
+          ...final,
+          queueCode: sanitizeQueueDraft(draft).code,
+          priority: sanitizeQueueDraft(draft).priority,
+        };
+  return {
+    ...next,
+    drafts: { ...next.drafts, 4: combined },
+    saveStatusByStage: markSaveStatus(next.saveStatusByStage, 4, "dirty"),
+    runSummaries: { ...next.runSummaries, final: null, compensate: null },
+  };
+}
+
 export function createLunchLessonState(stageIndex = 1, freeNavigation = false): LunchLessonState {
   return {
     stageIndex,
@@ -236,8 +264,7 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
     conflictedLocalDrafts: {},
     draftRevisions: {},
     judgeOutcome: null,
-    runSummaries: { intake: null, queue: null, final: null, compensate: null },
-    training: { request: TRAINING_REQUEST, ticket: TRAINING_TICKET },
+    runSummaries: { manual: null, intake: null, queue: null, final: null, compensate: null },
     aiOrders: null,
     saveStatusByStage: {},
     unresolvedSyncConflicts: {},
@@ -248,7 +275,8 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
 const SUMMARY_KEY_BY_KIND: Partial<
   Record<LunchTestSummary["kind"], keyof LunchProjectExtras["runSummaries"]>
 > = {
-  "ai-intake": "intake",
+  manual: "manual",
+  stove: "intake",
   queue: "queue",
   final: "final",
   compensate: "compensate",
@@ -293,13 +321,14 @@ export function transitionLunchLesson(
         unresolvedSyncConflicts: {},
         judgeOutcome: null,
         message: action.isReset ? null : state.message,
-        runSummaries: action.runSummaries ?? {
+        runSummaries: {
+          manual: null,
           intake: null,
           queue: null,
           final: null,
           compensate: null,
+          ...(action.runSummaries ?? {}),
         },
-        training: action.training ?? { request: TRAINING_REQUEST, ticket: TRAINING_TICKET },
         aiOrders: action.aiOrders ?? null,
       };
     }
@@ -309,12 +338,12 @@ export function transitionLunchLesson(
       return { ...state, stageIndex: action.stageIndex, judgeOutcome: null };
     }
 
-    case "update-training":
+    case "update-manual":
       return state.stageIndex === 1 ? withDraft(state, action.draft) : state;
     case "update-intake":
-      return state.stageIndex === 2 ? withDraft(state, action.draft) : state;
+      return state.stageIndex === 2 ? withUpstreamRule(state, action.draft) : state;
     case "update-queue":
-      return state.stageIndex === 3 ? withDraft(state, action.draft) : state;
+      return state.stageIndex === 3 ? withUpstreamRule(state, action.draft) : state;
     case "update-final":
       return state.stageIndex === 4 ? withDraft(state, action.draft) : state;
     case "update-compensate":
