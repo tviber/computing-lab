@@ -1,429 +1,197 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceRush,
-  AI_INTAKE_READ_TICKS,
-  autoRushStep,
   automateRush,
   createRushState,
   createRushStateFromOrders,
+  DELIVERY_TICKS,
   RUSH_DURATION,
   rushActionableTickets,
   rushPatience,
-  rushPriorityValue,
   rushReport,
-} from "./rushGame.ts";
-import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority.ts";
-import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
-import {
-  finalRushSeeds,
-  finalRushSeedsFromResults,
-  intakeRushSeeds,
-  intakeRushSeedsFromResults,
-  queueRushSeeds,
-} from "./rushScenario.ts";
-import { compensateLateOrdersFromRush } from "./compensate.ts";
+  type RushState,
+} from "./rushGame";
+import { replayRushRun, type TimedRushAction } from "./rushRun";
+import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario";
+import { referenceStoveTable } from "./stove";
+import { compensateLateOrdersFromRush } from "./compensate";
 
-describe("manual lunch rush", () => {
-  it("requires a completed cook before serving", () => {
+function until(state: RushState, tick: number): RushState {
+  while (state.tick < tick) state = advanceRush(state, { type: "step" });
+  return state;
+}
+describe("manual scheduling shift", () => {
+  it("automatically queues arrivals; each manual action cooks or delivers", () => {
     let state = createRushState();
-    state = advanceRush(state, { type: "intake", id: 1 });
+    expect(state.tickets[0].status).toBe("queued");
+    expect(state.tickets[1].status).toBe("incoming");
+    expect(advanceRush(state, { type: "serve", id: 1 })).toBe(state);
     state = advanceRush(state, { type: "cook", id: 1, station: 0 });
-    expect(state.tickets[0].status).toBe("cooking");
-    for (let i = 0; i < 36; i++) state = advanceRush(state, { type: "step" });
+    state = until(state, 35);
     expect(state.tickets[0].status).toBe("ready");
     state = advanceRush(state, { type: "serve", id: 1 });
-    for (let i = 0; i < 8; i++) state = advanceRush(state, { type: "step" });
+    state = until(state, 43);
     expect(state.tickets[0]).toMatchObject({ status: "served", onTime: true });
-    expect(state.score).toBeGreaterThan(0);
+    state = until(state, 60);
+    expect(state.tickets[1].status).toBe("queued");
   });
-
-  it("opens gently: four orders in the first 20 seconds and none of them leave", () => {
-    let state = createRushState();
-    expect(state.tickets.filter((ticket) => ticket.arrival <= 200)).toHaveLength(4);
-    for (let tick = 0; tick < 200; tick++) state = advanceRush(state, { type: "step" });
-    const firstFour = state.tickets.slice(0, 4);
-    expect(firstFour.every((ticket) => ticket.status !== "lost")).toBe(true);
-    expect(firstFour.every((ticket) => rushPatience(ticket, 199) > 0.1)).toBe(true);
-  });
-
-  it("ramps arrivals gradually after the gentle opening", () => {
-    const arrivals = createRushState().tickets.map((ticket) => ticket.arrival);
-    const gaps = arrivals.slice(1).map((arrival, index) => arrival - arrivals[index]!);
-    expect(arrivals.slice(0, 4)).toEqual([0, 55, 120, 185]);
-    expect(gaps.slice(3).every((gap, index) => index === 0 || gap <= gaps[index - 1]!)).toBe(true);
-    expect(gaps[3]).toBe(25);
-    expect(gaps.at(-1)).toBe(10);
-  });
-
-  it("settles every order at closing and stops the clock", () => {
-    let state = createRushState();
-    for (let i = 0; i < RUSH_DURATION; i++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets.every((ticket) => ["served", "lost"].includes(ticket.status))).toBe(true);
-    expect(advanceRush(state, { type: "step" })).toBe(state);
-    expect(rushReport(state)).toMatchObject({ terminal: true, total: 20 });
+  it("has 13 orders, four gentle opening orders, and genuinely different cook times", () => {
+    const state = createRushState();
+    expect(state.tickets).toHaveLength(13);
+    expect(state.tickets.filter((ticket) => ticket.arrival < 200)).toHaveLength(4);
+    expect(new Set(state.tickets.map((ticket) => ticket.cook))).toEqual(new Set([35, 50, 75]));
+    expect(
+      until(state, 200)
+        .tickets.slice(0, 4)
+        .every((ticket) => ticket.status !== "lost"),
+    ).toBe(true);
     expect(rushPatience(state.tickets[0], -1)).toBe(1);
   });
-
-  it("lets automation rescue real orders without bypassing station capacity", () => {
+  it("exposes two avoidable slow-stove traps and awards three stars for saving them", () => {
+    const baseline = simulateRush(practiceRushSeeds());
+    const reserved = simulateRush(practiceRushSeeds(), referenceStoveTable());
+    expect(baseline.report).toMatchObject({ onTime: 11, urgentOnTime: 1, stars: 2 });
+    expect(baseline.report.strategyNotes.join(" ")).toContain("22.5 秒");
+    expect(baseline.report.strategyNotes.join(" ")).toContain("37.5 秒");
+    expect(reserved.report).toMatchObject({ onTime: 13, urgentOnTime: 3, stars: 3, bestCombo: 13 });
+    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 2 次慢菜堵灶。");
+  });
+  it("makes serving order matter when the final two plates finish together", () => {
     let state = createRushState();
-    for (let i = 0; i < RUSH_DURATION; i++) {
-      state = autoRushStep(state);
+    while (state.tick < 560) {
+      state = automateRush(
+        state,
+        { intake: "auto", kitchen: "priority", delivery: "auto" },
+        null,
+        referenceStoveTable(),
+      );
+      state = advanceRush(state, { type: "step" });
+    }
+    expect(
+      state.tickets.filter((ticket) => ticket.status === "ready").map((ticket) => ticket.id),
+    ).toEqual([12, 13]);
+    expect(rushActionableTickets(state)[0].id).toBe(13);
+    function deliver(first: number, second: number) {
+      let next = advanceRush(state, { type: "serve", id: first });
+      expect(advanceRush(next, { type: "serve", id: second })).toBe(next);
+      next = until(next, next.tick + DELIVERY_TICKS);
+      next = advanceRush(next, { type: "serve", id: second });
+      return until(next, next.tick + DELIVERY_TICKS);
+    }
+    expect(deliver(13, 12).tickets[12].onTime).toBe(true);
+    expect(deliver(12, 13).tickets[12].onTime).toBe(false);
+    expect(deliver(12, 13).combo).toBe(0);
+  });
+  it("settles everything at closing, caps capacity, and distinguishes no-pass from one-star", () => {
+    let state = createRushState();
+    while (state.tick < RUSH_DURATION) {
+      state = automateRush(state, { intake: "auto", kitchen: "priority", delivery: "auto" });
       expect(
-        state.tickets.filter((ticket) => ticket.status === "cooking" || ticket.status === "rework")
-          .length,
+        state.tickets.filter((ticket) => ticket.status === "cooking").length,
       ).toBeLessThanOrEqual(2);
       expect(
         state.tickets.filter((ticket) => ticket.status === "delivering").length,
       ).toBeLessThanOrEqual(1);
-    }
-    expect(rushReport(state).onTime).toBeGreaterThanOrEqual(16);
-  });
-
-  it("confirms an ambiguous order, then cooks the corrected dish", () => {
-    let state = createRushState();
-    const suspicious = state.tickets.find((ticket) => ticket.needsConfirm)!;
-    for (let tick = 0; tick < suspicious.arrival; tick++) {
       state = advanceRush(state, { type: "step" });
     }
-    state = advanceRush(state, { type: "confirm", id: suspicious.id });
-    expect(state.tickets.find((ticket) => ticket.id === suspicious.id)?.status).toBe("confirming");
-    expect(state.events.at(-1)).toMatchObject({ type: "confirm", ticketId: suspicious.id });
-    for (let tick = 0; tick < 12; tick++) state = advanceRush(state, { type: "step" });
-    const confirmed = state.tickets.find((ticket) => ticket.id === suspicious.id)!;
-    expect(confirmed).toMatchObject({ status: "queued", dish: confirmed.trueDish });
-  });
-
-  it("carries an unconfirmed AI prediction into the pan and reworks a wrong dish", () => {
-    let state = createRushStateFromOrders([
-      {
-        id: "P01",
-        request: "2号桌鸡腿饭",
-        trueDish: "鸡腿饭",
-        predictedDish: "蛋炒饭",
-        arrival: 0,
-        urgent: false,
-      },
-    ]);
-    state = advanceRush(state, { type: "intake", id: 1 });
-    state = advanceRush(state, { type: "cook", id: 1, station: 0 });
-    expect(state.tickets[0].dish).toBe("蛋炒饭");
-    for (let tick = 0; tick < 49; tick++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets[0].status).toBe("rework");
-    expect(state.mistakes).toBe(1);
-    for (let tick = 0; tick < 49; tick++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets[0]).toMatchObject({ status: "ready", dish: "鸡腿饭" });
-  });
-
-  it("keeps simultaneous stove events, station identity, and delivery outcomes observable", () => {
-    let state = createRushState();
-    state = {
+    expect(advanceRush(state, { type: "step" })).toBe(state);
+    expect(state.tickets.every((ticket) => ["served", "lost"].includes(ticket.status))).toBe(true);
+    const abandoned = until(createRushState(), RUSH_DURATION);
+    expect(rushReport(abandoned).stars).toBe(0);
+    const partial = {
       ...state,
       tickets: state.tickets.map((ticket) =>
-        ticket.id <= 2
-          ? {
-              ...ticket,
-              arrival: 0,
-              cook: 36,
-              urgent: false,
-              needsConfirm: false,
-              suspicious: false,
-              dish: ticket.trueDish,
-              predictedDish: ticket.trueDish,
-            }
-          : ticket,
+        ticket.id === 13 ? { ...ticket, status: "lost" as const, onTime: false } : ticket,
       ),
     };
-    for (const id of [1, 2]) state = advanceRush(state, { type: "intake", id });
-    state = advanceRush(state, { type: "cook", id: 1, station: 0 });
-    state = advanceRush(state, { type: "cook", id: 2, station: 1 });
-    expect(state.events.filter((item) => item.type === "cook").slice(-2)).toMatchObject([
-      { ticketId: 1, station: 0 },
-      { ticketId: 2, station: 1 },
+    expect(rushReport(partial).stars).toBe(1);
+  });
+  it("clamps externally controlled timings at the domain boundary", () => {
+    const state = createRushStateFromOrders([
+      {
+        id: "x",
+        request: "x",
+        trueDish: "蛋炒饭",
+        arrival: -100,
+        cook: Number.NaN,
+        patience: 0,
+        urgent: false,
+      },
     ]);
-    for (let tick = 0; tick < 36; tick++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets.filter((ticket) => ticket.status === "ready")).toHaveLength(2);
-    expect(rushActionableTickets(state).filter((ticket) => ticket.status === "ready")).toHaveLength(
-      2,
-    );
-    state = advanceRush(state, { type: "serve", id: 1 });
-    expect(advanceRush(state, { type: "serve", id: 2 })).toBe(state);
-    for (let tick = 0; tick < 8; tick++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets.find((ticket) => ticket.id === 1)?.status).toBe("served");
+    expect(state.tickets[0]).toMatchObject({ arrival: 0, cook: 35, patience: 1, status: "queued" });
   });
 });
 
-function priorityTable(minUrgent: number): number[] {
-  const table = new Array<number>(PRIORITY_TABLE_SIZE).fill(0);
-  for (const urgent of [false, true]) {
-    for (let wait = 0; wait <= 30; wait++) {
-      for (const cook of [1, 3] as const) {
-        table[priorityIndex(urgent, wait, cook)] =
-          (urgent ? minUrgent : 0) + wait * 0.01 + (cook === 3 ? 0.001 : 0);
-      }
-    }
-  }
-  return table;
-}
-
-describe("automation", () => {
-  it("fills both stoves with the highest priority ticket and respects capacity", () => {
+describe("assignment automation", () => {
+  it("continues past a waiting slow ticket so a later urgent ticket reaches B", () => {
     let state = createRushStateFromOrders([
-      {
-        id: "Q01",
-        request: "normal",
-        trueDish: "蛋炒饭",
-        arrival: 0,
-        urgent: false,
-      },
-      {
-        id: "Q02",
-        request: "urgent",
-        trueDish: "牛肉面",
-        arrival: 0,
-        urgent: true,
-      },
-      {
-        id: "Q03",
-        request: "normal 2",
-        trueDish: "鸡腿饭",
-        arrival: 0,
-        urgent: false,
-      },
+      { id: "n1", request: "n1", trueDish: "牛肉面", arrival: 0, urgent: false },
+      { id: "n2", request: "n2", trueDish: "牛肉面", arrival: 0, urgent: false },
+      { id: "u", request: "u", trueDish: "蛋炒饭", arrival: 15, urgent: true },
     ]);
-    for (const id of [1, 2, 3]) state = advanceRush(state, { type: "intake", id });
-    const table = priorityTable(100);
     state = automateRush(
       state,
-      { intake: "manual", kitchen: "priority", delivery: "manual" },
-      table,
+      { intake: "auto", kitchen: "priority", delivery: "manual" },
+      null,
+      referenceStoveTable(),
     );
-    expect(state.tickets.filter((ticket) => ticket.status === "cooking")).toHaveLength(2);
-    expect(state.tickets.find((ticket) => ticket.id === 2)?.status).toBe("cooking");
-    expect(rushPriorityValue(table, state.tickets[1]!, 0)).toBeGreaterThan(
-      rushPriorityValue(table, state.tickets[0]!, 0),
+    expect(state.tickets[1].status).toBe("queued");
+    expect(state.events.at(-1)).toMatchObject({ type: "reserve", station: 1 });
+    state = until(state, 15);
+    state = automateRush(
+      state,
+      { intake: "auto", kitchen: "priority", delivery: "manual" },
+      null,
+      referenceStoveTable(),
     );
+    expect(state.tickets[2]).toMatchObject({ status: "cooking", station: 1, bypassedSlow: true });
   });
-
-  it("automatically asks for confirmation before queueing an uncertain ticket", () => {
-    let state = createRushStateFromOrders([
-      {
-        id: "P06",
-        request: "想快一点但不想加钱",
-        trueDish: "鸡腿饭",
-        predictedDish: "蛋炒饭",
-        arrival: 0,
-        urgent: false,
-        needsConfirm: true,
-        similarity: 0.54,
-        margin: 0.02,
-      },
-    ]);
-    for (let tick = 0; tick < AI_INTAKE_READ_TICKS - 1; tick++) {
-      state = advanceRush(state, { type: "step" });
-      state = automateRush(state, { intake: "auto", kitchen: "manual", delivery: "manual" });
-    }
-    expect(state.tickets[0].status).toBe("incoming");
-    for (let tick = 0; tick < AI_INTAKE_READ_TICKS; tick++) {
-      state = advanceRush(state, { type: "step" });
-    }
-    state = automateRush(state, { intake: "auto", kitchen: "manual", delivery: "manual" });
-    expect(state.tickets[0]).toMatchObject({ status: "confirming", needsConfirm: true });
-    for (let tick = 0; tick < 12; tick++) state = advanceRush(state, { type: "step" });
-    expect(state.tickets[0]).toMatchObject({ status: "queued", dish: "鸡腿饭" });
+  it("a rule selecting an occupied stove neither overwrites the dish nor loops", () => {
+    const seeds = practiceRushSeeds()
+      .slice(4, 7)
+      .map((seed) => ({ ...seed, arrival: 0 }));
+    const state = automateRush(
+      createRushStateFromOrders(seeds),
+      { intake: "auto", kitchen: "priority", delivery: "auto" },
+      null,
+      new Array(24).fill("A"),
+    );
+    expect(state.tickets.filter((ticket) => ticket.status === "cooking")).toHaveLength(1);
   });
 });
 
-describe("replay", () => {
-  it("reconstructs a manual round from sorted tick-stamped actions", () => {
+describe("replay and final scenarios", () => {
+  it("reconstructs the manual outcome from sorted timestamped actions", () => {
     const actions: TimedRushAction[] = [
-      { at: 36, type: "serve", id: 1 },
-      { at: 0, type: "intake", id: 1 },
+      { at: 35, type: "serve", id: 1 },
       { at: 0, type: "cook", id: 1, station: 0 },
     ];
     const { state, report } = replayRushRun(actions);
     expect(state.tick).toBe(RUSH_DURATION);
-    expect(state.tickets[0].status).toBe("served");
-    expect(report.delivered).toBe(1);
-    expect(report.terminal).toBe(true);
+    expect(report).toMatchObject({ delivered: 1, terminal: true });
+    expect(() => replayRushRun([{ at: Number.NaN, type: "serve", id: 999 }])).not.toThrow();
   });
-
-  it("ignores malformed timing instead of throwing", () => {
-    const actions = [
-      { at: Number.NaN, type: "serve", id: 999 },
-      { at: -20, type: "intake", id: 1 },
-    ] as TimedRushAction[];
-    expect(() => replayRushRun(actions)).not.toThrow();
-  });
-});
-
-describe("rush scenarios", () => {
-  it("maps the public practice sets to stable stage orders", () => {
-    expect(intakeRushSeeds()).toHaveLength(12);
-    expect(intakeRushSeeds()[0]).toMatchObject({ id: "P01", arrival: 0, cook: 49 });
-    expect(queueRushSeeds().map((order) => order.id)).toContain("Q12");
-    expect(queueRushSeeds().every((order) => order.needsConfirm === false)).toBe(true);
-  });
-
-  it("uses the AI observation for the predicted dish and confidence numbers", () => {
-    const seeds = intakeRushSeeds(
-      new Map([
-        [
-          "P06",
-          {
-            predictedDish: "蛋炒饭",
-            matchScores: [
-              { dish: "蛋炒饭", score: 0.56 },
-              { dish: "鸡腿饭", score: 0.54 },
-              { dish: "牛肉面", score: 0.2 },
-            ],
-            similarity: 0.56,
-            margin: 0.02,
-            needsConfirm: true,
-          },
-        ],
-      ]),
-    );
-    expect(seeds[5]).toMatchObject({
-      id: "P06",
-      predictedDish: "蛋炒饭",
-      similarity: 0.56,
-      margin: 0.02,
-      needsConfirm: true,
-    });
-  });
-
-  it("applies model observations to the final public order set", () => {
-    const seeds = finalRushSeeds(
-      [
-        { id: "F01", request: "6号桌蛋炒饭，不要香菜", trueDish: "蛋炒饭", urgent: false },
-        { id: "F02", request: "2号桌鸡腿饭，加急", trueDish: "鸡腿饭", urgent: true },
-      ],
-      new Map([
-        [
-          "F01",
-          {
-            predictedDish: "牛肉面",
-            matchScores: [
-              { dish: "牛肉面", score: 0.58 },
-              { dish: "蛋炒饭", score: 0.55 },
-              { dish: "鸡腿饭", score: 0.2 },
-            ],
-            similarity: 0.58,
-            margin: 0.03,
-            needsConfirm: true,
-          },
-        ],
-      ]),
-    );
-    expect(seeds[0]).toMatchObject({
-      id: "F01",
-      trueDish: "蛋炒饭",
-      predictedDish: "牛肉面",
-      similarity: 0.58,
-      margin: 0.03,
-      needsConfirm: true,
-    });
-    expect(seeds[1]).toMatchObject({ id: "F02", predictedDish: "鸡腿饭", urgent: true });
-  });
-
-  it("carries the stage-2 confirmations into the stage-3 front desk", () => {
-    const seeds = intakeRushSeedsFromResults([
-      {
-        id: "P06",
-        ticket: { item: "蛋炒饭", note: "加蛋", table: "7", urgent: false },
-        confirmed: true,
-      },
-      {
-        id: "P10",
-        ticket: { item: "牛肉面", note: "少辣", table: "6", urgent: false },
-        confirmed: false,
-      },
-    ]);
-    expect(seeds[5]).toMatchObject({
-      id: "P06",
-      predictedDish: "蛋炒饭",
-      needsConfirm: true,
-      similarity: 0.58,
-      margin: 0.04,
-    });
-    expect(seeds[9]).toMatchObject({
-      id: "P10",
-      predictedDish: "牛肉面",
-      needsConfirm: false,
-      similarity: 1,
-    });
-  });
-
-  it("reopens stage 5 from the persisted stage-4 intake rows", () => {
-    const seeds = finalRushSeedsFromResults(
-      [{ id: "F01", request: "6号桌蛋炒饭，加急", trueDish: "蛋炒饭", urgent: true }],
-      [
-        {
-          id: "F01",
-          ticket: { item: "牛肉面", note: "无备注", table: "6", urgent: true },
-          confirmed: true,
-        },
-      ],
-    );
-    expect(seeds[0]).toMatchObject({
-      id: "F01",
-      trueDish: "蛋炒饭",
-      predictedDish: "牛肉面",
-      needsConfirm: true,
-      urgent: true,
-    });
-  });
-
-  it("uses the stage-4 dish and urgency metadata instead of guessing from wording", () => {
+  it("uses deterministic wording and gives urgent slow dishes enough time to cook", () => {
     const seeds = finalRushSeeds([
-      {
-        id: "F01",
-        request: "老样子，别写菜名，慢慢来。",
-        trueDish: "蛋炒饭",
-        urgent: false,
-      },
-      {
-        id: "F07",
-        request: "照旧，不赶时间。",
-        trueDish: "牛肉面",
-        urgent: true,
-      },
+      { id: "F1", request: "牛肉面，加急" },
+      { id: "F2", request: "炒饭，不赶时间，慢慢做" },
     ]);
-    expect(seeds.map(({ trueDish, urgent, cook }) => ({ trueDish, urgent, cook }))).toEqual([
-      { trueDish: "蛋炒饭", urgent: false, cook: 36 },
-      { trueDish: "牛肉面", urgent: true, cook: 66 },
-    ]);
+    expect(seeds[0]).toMatchObject({ trueDish: "牛肉面", urgent: true, patience: 110 });
+    expect(seeds[1]).toMatchObject({ trueDish: "蛋炒饭", urgent: false });
+    expect(simulateRush(seeds, referenceStoveTable()).report.onTime).toBe(2);
   });
-
-  it("turns the finished rush into compensation rows with real overtime", () => {
+  it("derives compensation from actual deadlines and delivered timestamps", () => {
     let state = createRushStateFromOrders([
-      {
-        id: "T01",
-        request: "urgent late",
-        trueDish: "鸡腿饭",
-        arrival: 0,
-        urgent: true,
-      },
-      {
-        id: "T02",
-        request: "never delivered",
-        trueDish: "蛋炒饭",
-        arrival: 0,
-        urgent: false,
-      },
+      { id: "late", request: "urgent", trueDish: "鸡腿饭", arrival: 0, urgent: true },
+      { id: "lost", request: "normal", trueDish: "蛋炒饭", arrival: 0, urgent: false },
     ]);
-    state = advanceRush(state, { type: "intake", id: 1 });
     state = advanceRush(state, { type: "cook", id: 1, station: 0 });
-    for (let tick = 0; tick < 155; tick++) state = advanceRush(state, { type: "step" });
+    state = until(state, 65);
     state = advanceRush(state, { type: "serve", id: 1 });
-    for (let tick = 0; tick < 8; tick++) state = advanceRush(state, { type: "step" });
-    for (let tick = state.tick; tick < RUSH_DURATION; tick++) {
-      state = advanceRush(state, { type: "step" });
-    }
-
+    state = until(state, RUSH_DURATION);
     expect(compensateLateOrdersFromRush(state)).toEqual([
-      { id: "T01", urgent: true, delivered: true, overtime: 3, price: 16 },
-      { id: "T02", urgent: false, delivered: false, overtime: 0, price: 12 },
+      { id: "late", urgent: true, delivered: true, overtime: 3, price: 16 },
+      { id: "lost", urgent: false, delivered: false, overtime: 0, price: 12 },
     ]);
   });
 });

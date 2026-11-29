@@ -1,19 +1,5 @@
-/**
- * Public scenario data: the guided-training order, round tuning, and the
- * three practice sets. The FINAL fixture list is deliberately NOT here —
- * it lives in server/judge/lunch-shift/hiddenSet.ts so the graded orders
- * stay server-only.
- *
- * Order-set properties (locked by engine.test.ts):
- *  - INTAKE set: the AI model misses P10 outright — 「辣子照旧」 →
- *    少辣 (true 无备注 — “照旧” refers to the customer's usual, which
- *    the AI cannot know, so it should ask rather than guess; catchable
- *    by low similarity). P06 「想快一点但不想加钱」 stays 普通 but with
- *    a near-zero margin, so its urgency answer can flip on the next
- *    phrasing and the margin signal still asks for a confirmation.
- *  - QUEUE set (小票已录对): FIFO 8/12 on-time, urgent-first 11/12, and
- *    urgent + wait-boost reaches 12/12 for every threshold T in 8..16.
- *  - RUSH set: an optional denser 20-order round for fast finishers.
+/** Discrete queue-probe fixtures for the priority and compensation reference exercises.
+ * Continuous service uses rushScenario.ts and dinnerScenario.ts.
  */
 
 import type { Scenario, Ticket } from "./contracts.ts";
@@ -73,94 +59,6 @@ export function trainingOrderFor(seed: string): TrainingOrder {
     ticket: { item: item.item, note: item.note, table, urgent: false },
   };
 }
-
-/**
- * Stage 2 智能接单·练习 — 12 orders the local AI reads. The restaurant
- * sells a paid 加急 option, so urgency is phrased as paying for speed
- * (要加急 / 付费加急 / 走加急通道…). Two orders exercise the two
- * confidence signals: P06 wants speed without paying and sits on a
- * near-zero urgency margin (the value may flip, so margin should ask),
- * while P10 orders the spice "as usual" (辣子照旧 → reads 少辣,
- * similarity ≈0.57 — "usual" depends on history the AI doesn't have;
- * only the similarity signal flags it). An honest need_confirm sends
- * both back to the customer.
- */
-export const INTAKE_FIXTURES: FixtureOrder[] = [
-  {
-    request: "麻烦送到 3 号桌，一份鸡腿饭，不要香菜。我赶时间，这单要加急。",
-    expected: { item: "鸡腿饭", note: "不要香菜", table: "3", urgent: true },
-    cookTicks: 1,
-    arrivalTick: 1,
-  },
-  {
-    request: "5号桌要牛肉面，少辣；我不赶时间，正常做就好。",
-    expected: { item: "牛肉面", note: "少辣", table: "5", urgent: false },
-    cookTicks: 3,
-    arrivalTick: 2,
-  },
-  {
-    request: "请给 6 号桌做炒饭，加蛋，这单付费加急。",
-    expected: { item: "蛋炒饭", note: "加蛋", table: "6", urgent: true },
-    cookTicks: 1,
-    arrivalTick: 4,
-  },
-  {
-    request: "4号桌，鸡腿饭，不放香菜。我加钱加急。",
-    expected: { item: "鸡腿饭", note: "不要香菜", table: "4", urgent: true },
-    cookTicks: 1,
-    arrivalTick: 5,
-  },
-  {
-    request: "送到8号桌：牛肉面，少辣，不急着吃。",
-    expected: { item: "牛肉面", note: "少辣", table: "8", urgent: false },
-    cookTicks: 3,
-    arrivalTick: 6,
-  },
-  {
-    request: "7号桌来份鸡腿饭，加蛋，想快一点但不想加钱。",
-    expected: { item: "鸡腿饭", note: "加蛋", table: "7", urgent: false },
-    cookTicks: 1,
-    arrivalTick: 7,
-  },
-  {
-    request: "1号桌蛋炒饭，不要香菜，平常速度就行。",
-    expected: { item: "蛋炒饭", note: "不要香菜", table: "1", urgent: false },
-    cookTicks: 1,
-    arrivalTick: 9,
-  },
-  {
-    request: "请把牛肉面送去2号桌，别太辣，我急着开会，走加急通道。",
-    expected: { item: "牛肉面", note: "少辣", table: "2", urgent: true },
-    cookTicks: 3,
-    arrivalTick: 10,
-  },
-  {
-    request: "3号桌鸡腿饭，不要香菜，不用加急，慢慢做。",
-    expected: { item: "鸡腿饭", note: "不要香菜", table: "3", urgent: false },
-    cookTicks: 1,
-    arrivalTick: 11,
-  },
-  {
-    request: "6号桌牛肉面，辣子照旧，不用赶时间。",
-    expected: { item: "牛肉面", note: "无备注", table: "6", urgent: false },
-    cookTicks: 3,
-    arrivalTick: 12,
-  },
-  {
-    request: "2号桌来一份蛋炒饭，加蛋，这单付费加快。",
-    expected: { item: "蛋炒饭", note: "加蛋", table: "2", urgent: true },
-    cookTicks: 1,
-    arrivalTick: 14,
-  },
-  {
-    request: "4号桌鸡腿饭，不要香菜，这单加急。",
-    expected: { item: "鸡腿饭", note: "不要香菜", table: "4", urgent: true },
-    cookTicks: 1,
-    arrivalTick: 15,
-  },
-];
-
-export const INTAKE_SCENARIO = buildScenario("P", INTAKE_FIXTURES);
 
 export type TriageDecision = "direct" | "ask";
 

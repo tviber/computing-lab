@@ -160,6 +160,11 @@
 }
 
 @media (max-width: 640px) {
+  .rush-game .rush-header-copy > p:not(.eyebrow),
+  .rush-game .rush-footnote {
+    display: none;
+  }
+
   .rush-game .rush-score {
     min-width: 120px;
   }
@@ -169,7 +174,7 @@
   }
 
   .rush-game .rush-diorama {
-    min-height: 220px;
+    min-height: 120px;
   }
 
   .rush-game .rush-controls {
@@ -183,5 +188,12 @@
 
   .rush-game .rush-announcer {
     margin-inline: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .rush-game .rush-controls .button,
+  .rush-speed button {
+    min-height: 44px;
   }
 }

@@ -1,39 +1,29 @@
-import { checkAiResults } from "../domain/aiIntake.ts";
+import { baselineStoveTable, checkStoveTable } from "../domain/stove.ts";
 import {
   bestCompensation,
   checkCompensateTable,
   COMPENSATE_PASS_REVIEWS,
   COMPENSATE_PASS_SPEND,
-  compensateLateOrders,
   compensateLateOrdersFromRush,
   evaluateCompensation,
 } from "../domain/compensate.ts";
-import { sameTicket, type Scenario, type Ticket } from "../domain/contracts.ts";
+import { type Scenario } from "../domain/contracts.ts";
 import { checkPriorityTable } from "../domain/priority.ts";
 import type { LunchJudgeResult, LunchTestSummary } from "../domain/protocol.ts";
 import { pickProbe, QUEUE_PROBES } from "../domain/queueProbes.ts";
-import { INTAKE_SCENARIO, QUEUE_SCENARIO } from "../domain/scenarios.ts";
-import {
-  advanceRush,
-  automateRush,
-  createRushStateFromOrders,
-  RUSH_DURATION,
-} from "../domain/rushGame.ts";
+import { QUEUE_SCENARIO } from "../domain/scenarios.ts";
 import { replayRushRun } from "../domain/rushRun.ts";
-import { rushSeedsFromResolvedOrders } from "../domain/rushScenario.ts";
+import { finalRushSeeds, practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
 import { simulate } from "../domain/simulator.ts";
 import {
-  AI_CONFIRM_BUDGET,
-  AI_PASS_CORRECT,
-  AI_SERVED_MIN,
   getLunchStage,
   lunchStageUnlocked,
   MANUAL_PASS_ON_TIME,
   QUEUE_PASS,
 } from "../domain/stages.ts";
 import {
-  sanitizeAiDraft,
-  sanitizeAiIntakeDraft,
+  sanitizeFullAutoDraft,
+  sanitizeStoveDraft,
   sanitizeCompensateDraft,
   sanitizeManualDraft,
   sanitizeQueueDraft,
@@ -42,35 +32,13 @@ import {
 import { gateStage, type JudgeProject } from "../../../shared/lab/judging.ts";
 
 function stageFiveProblemOrders(project: JudgeProject<unknown>, finalScenario: Scenario) {
-  const raw = project.drafts["4"];
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return compensateLateOrders();
-  const stageFour = raw as { results?: unknown; priority?: unknown };
-  const { results, errors: resultErrors } = checkAiResults(stageFour.results, finalScenario.orders);
-  const { table, errors: priorityErrors } = checkPriorityTable(stageFour.priority);
-  if (resultErrors.length > 0 || priorityErrors.length > 0 || results === null || table === null) {
-    return compensateLateOrders();
-  }
-  const resolved = finalScenario.orders.flatMap((order) =>
-    order.expected
-      ? [
-          {
-            id: order.id,
-            request: order.request,
-            trueDish: order.expected.item,
-            urgent: order.expected.urgent,
-          },
-        ]
-      : [],
+  const draft = sanitizeFullAutoDraft(project.drafts["4"]);
+  const run = simulateRush(
+    finalRushSeeds(finalScenario.orders),
+    draft.assignment ?? baselineStoveTable(),
+    draft.priority,
   );
-  if (resolved.length !== finalScenario.orders.length) return compensateLateOrders();
-
-  let state = createRushStateFromOrders(rushSeedsFromResolvedOrders(resolved, results));
-  for (let tick = 0; tick < RUSH_DURATION; tick++) {
-    state = automateRush(state, { intake: "auto", kitchen: "priority", delivery: "auto" }, table);
-    state = advanceRush(state, { type: "step" });
-  }
-  const actual = compensateLateOrdersFromRush(state);
-  return actual.length > 0 ? actual : compensateLateOrders();
+  return compensateLateOrdersFromRush(run.state);
 }
 
 export function evaluateLunchShiftSubmission(
@@ -102,36 +70,22 @@ export function evaluateLunchShiftSubmission(
     total = run.report.total;
     testSummary = { kind: "manual", ...run.report };
   } else if (stageIndex === 2) {
-    const draft = sanitizeAiIntakeDraft(rawDraft);
+    const draft = sanitizeStoveDraft(rawDraft);
     snapshot = draft;
-    const { results, errors: resultErrors } = checkAiResults(
-      (rawDraft as { results?: unknown } | null)?.results,
-      INTAKE_SCENARIO.orders,
-    );
-
-    if (resultErrors.length > 0 || results === null) {
-      return { error: "missing-run", status: 400 };
-    }
-
-    const orders = INTAKE_SCENARIO.orders.map((order) => {
-      const row = results.find((entry) => entry.id === order.id)!;
-      const correct = row.confirmed || sameTicket(row.ticket, order.expected!);
-      return {
-        id: order.id,
-        request: order.request,
-        correct,
-        confirmed: row.confirmed,
-        rescued: row.confirmed && !sameTicket(row.ticket, order.expected!),
-        produced: row.confirmed ? order.expected! : row.ticket,
-        expected: order.expected!,
-      };
-    });
-    const correct = orders.filter((order) => order.correct).length;
-    const confirmed = orders.filter((order) => order.confirmed).length;
-    score = correct;
-    total = orders.length;
-    passed = correct === orders.length && confirmed <= AI_CONFIRM_BUDGET;
-    testSummary = { kind: "ai-intake", correct, total, confirmed, orders };
+    if (draft.assignment === null) return { error: "missing-run", status: 400 };
+    const seeds = practiceRushSeeds();
+    const { report } = simulateRush(seeds, draft.assignment, null);
+    const baseline = simulateRush(seeds, baselineStoveTable(), null).report;
+    score = report.onTime;
+    total = report.total;
+    passed = report.onTime >= total - 1 && report.urgentOnTime === report.urgentTotal;
+    testSummary = {
+      kind: "stove",
+      report,
+      baseline,
+      savedUrgent: report.urgentOnTime - baseline.urgentOnTime,
+      total,
+    };
   } else if (stageIndex === 3) {
     const draft = sanitizeQueueDraft(rawDraft);
     snapshot = draft;
@@ -198,68 +152,36 @@ export function evaluateLunchShiftSubmission(
       };
     }
   } else {
-    const draft = sanitizeAiDraft(rawDraft);
+    const draft = sanitizeFullAutoDraft(rawDraft);
     snapshot = draft;
-    const raw = rawDraft as {
-      results?: unknown;
-      priority?: unknown;
-    } | null;
-    const { results, errors: resultErrors } = checkAiResults(raw?.results, finalScenario.orders);
-    const { table, errors: priorityErrors } = checkPriorityTable(raw?.priority);
-
+    const { table: assignment, errors: assignmentErrors } = checkStoveTable(draft.assignment);
+    const { table: priority, errors: priorityErrors } = checkPriorityTable(draft.priority);
     if (
-      resultErrors.length > 0 ||
+      assignmentErrors.length > 0 ||
       priorityErrors.length > 0 ||
-      results === null ||
-      table === null
+      assignment === null ||
+      priority === null
     ) {
       return { error: "missing-run", status: 400 };
     }
-    const scenario: Scenario = finalScenario;
-
-    const tickets = new Map<string, Ticket>();
-    const confirmStalls = new Set<string>();
-    for (const order of scenario.orders) {
-      const row = results.find((entry) => entry.id === order.id)!;
-      tickets.set(order.id, row.confirmed ? order.expected! : row.ticket);
-      if (row.confirmed) confirmStalls.add(order.id);
-    }
-    const run = simulate(scenario, { tickets, confirmStalls, priority: table }).result;
-
-    const served = run.orders.filter((order) => order.correct === true && order.onTime).length;
-    const confirmed = confirmStalls.size;
-    score = run.correct + served;
-    total = scenario.orders.length * 2;
-    passed =
-      run.correct >= AI_PASS_CORRECT && confirmed <= AI_CONFIRM_BUDGET && served >= AI_SERVED_MIN;
-
+    const seeds = finalRushSeeds(finalScenario.orders);
+    const { state, report } = simulateRush(seeds, assignment, priority);
+    const baseline = simulateRush(seeds, baselineStoveTable(), null).report;
+    score = report.onTime;
+    total = report.total;
+    passed = report.onTime >= total - 1 && report.urgentOnTime === report.urgentTotal;
     testSummary = {
       kind: "final",
-      correct: run.correct,
-      served,
-      total: scenario.orders.length,
-      confirmed,
-      orders: run.orders.map((order) => ({
-        id: order.id,
-        correct: order.correct === true,
-        confirmed: confirmStalls.has(order.id),
-        rescued:
-          confirmStalls.has(order.id) &&
-          order.expected !== undefined &&
-          !sameTicket(results.find((entry) => entry.id === order.id)?.ticket, order.expected),
-        delivered: order.delivered,
-        wait: order.wait,
-        onTime: order.correct === true && order.onTime,
+      report,
+      baseline,
+      served: report.onTime,
+      total,
+      orders: state.tickets.map((ticket) => ({
+        id: ticket.orderId,
+        delivered: ticket.status === "served",
+        wait: ticket.deliveredAt === null ? undefined : ticket.deliveredAt - ticket.arrival,
+        onTime: ticket.onTime,
       })),
-      run: (() => {
-        const orders = run.orders.map((order) => {
-          const copy = { ...order };
-          delete copy.expected;
-          delete copy.request;
-          return copy;
-        });
-        return { ...run, orders };
-      })(),
     };
   }
 

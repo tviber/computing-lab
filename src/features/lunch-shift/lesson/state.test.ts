@@ -21,7 +21,7 @@ function stateWithDrafts(overrides: Partial<LunchLessonState> = {}): LunchLesson
     ...createLunchLessonState(3),
     passedStages: [1, 2],
     drafts: {
-      2: { confirmCode: "return similarity < 0.75", results: [] },
+      2: { code: "return A", assignment: Array(24).fill("wait") },
       3: { code: "def priority(u, w, c): return u", priority: PRIORITY_TABLE },
     },
     ...overrides,
@@ -44,11 +44,11 @@ function outcome(partial: Partial<LunchJudgeResult>): LunchJudgeResult {
 }
 
 describe("draftOf stage-4 seeding", () => {
-  it("carries confirmCode from stage 2 and queue code+table from stage 3", () => {
+  it("carries assignCode from stage 2 and queue code+table from stage 3", () => {
     const draft = draftOf(stateWithDrafts(), 4);
     expect(draft).toEqual({
-      confirmCode: "return similarity < 0.75",
-      results: null,
+      assignCode: "return A",
+      assignment: Array(24).fill("wait"),
       queueCode: "def priority(u, w, c): return u",
       priority: PRIORITY_TABLE,
     });
@@ -56,7 +56,46 @@ describe("draftOf stage-4 seeding", () => {
 
   it("returns an empty combined draft when earlier stages have no drafts", () => {
     const draft = draftOf(createLunchLessonState(4), 4);
-    expect(draft).toEqual({ confirmCode: "", results: null, queueCode: "", priority: null });
+    expect(draft).toEqual({ assignCode: "", assignment: null, queueCode: "", priority: null });
+  });
+});
+
+describe("upstream rules refresh dinner", () => {
+  it("updates only the edited rule, marks dinner dirty and invalidates its stale compilation", () => {
+    const initial = stateWithDrafts({
+      stageIndex: 2,
+      drafts: {
+        2: { code: "old stove", assignment: Array(24).fill("A") },
+        3: { code: "priority", priority: PRIORITY_TABLE },
+        4: {
+          assignCode: "dinner override",
+          assignment: Array(24).fill("B"),
+          queueCode: "dinner priority",
+          priority: PRIORITY_TABLE,
+        },
+      },
+    });
+    const edited = transitionLunchLesson(initial, {
+      type: "update-intake",
+      draft: { code: "new stove", assignment: null },
+    });
+    expect(draftOf(edited, 4)).toEqual({
+      assignCode: "new stove",
+      assignment: null,
+      queueCode: "dinner priority",
+      priority: PRIORITY_TABLE,
+    });
+    expect(edited.saveStatusByStage[4]).toBe("dirty");
+    const queueEdited = transitionLunchLesson(
+      { ...edited, stageIndex: 3 },
+      { type: "update-queue", draft: { code: "new priority", priority: null } },
+    );
+    expect(draftOf(queueEdited, 4)).toEqual({
+      assignCode: "new stove",
+      assignment: null,
+      queueCode: "new priority",
+      priority: null,
+    });
   });
 });
 
@@ -66,16 +105,16 @@ describe("manual stage draft", () => {
       type: "update-manual",
       draft: {
         actions: [
-          { at: 30, type: "intake", id: 2 },
+          { at: 30, type: "serve", id: 2 },
           { at: 30, type: "cook", id: 2, station: 1 },
-          { at: -1, type: "intake", id: 1 },
+          { at: -1, type: "serve", id: 1 },
           { at: 10, type: "cook", id: 3, station: 4 as 0 | 1 },
         ],
       },
     });
     expect(draftOf(state, 1)).toEqual({
       actions: [
-        { at: 30, type: "intake", id: 2 },
+        { at: 30, type: "serve", id: 2 },
         { at: 30, type: "cook", id: 2, station: 1 },
       ],
     });
@@ -99,9 +138,14 @@ describe("judge-result", () => {
           mistakes: 0,
           bestCombo: 5,
           score: 1000,
-          total: 20,
+          total: 13,
+          terminal: true,
+          stars: 1,
+          urgentOnTime: 2,
+          urgentTotal: 3,
+          strategyNotes: [],
         },
-      } as LunchLessonState["runSummaries"],
+      },
     });
     expect(next.runSummaries).toEqual({
       manual: expect.objectContaining({ kind: "manual", onTime: 7 }),
@@ -113,7 +157,7 @@ describe("judge-result", () => {
   });
 
   it("ships stage-4 orders with a stage-3 pass so no reload is needed", () => {
-    const orders = [{ id: "F01", request: "3号桌牛肉面", trueDish: "牛肉面", urgent: false }];
+    const orders = [{ id: "F01", request: "3号桌牛肉面" }];
     const next = transitionLunchLesson(stateWithDrafts(), {
       type: "judge-result",
       outcome: outcome({
@@ -152,8 +196,8 @@ describe("judge-result", () => {
       type: "load-project",
       currentStage: 1,
       passedStages: [],
-      drafts: { 2: { confirmCode: "return True", results: [] } },
-      aiOrders: [{ id: "F01", request: "牛肉面", trueDish: "牛肉面", urgent: false }],
+      drafts: { 2: { code: "return A", assignment: null } },
+      aiOrders: [{ id: "F01", request: "牛肉面" }],
       freeNavigation: true,
     });
     staff = transitionLunchLesson(staff, { type: "select-stage", stageIndex: 5 });
@@ -164,13 +208,13 @@ describe("judge-result", () => {
       currentStage: 1,
       passedStages: [],
       drafts: {},
-      aiOrders: [{ id: "F01", request: "牛肉面", trueDish: "牛肉面", urgent: false }],
+      aiOrders: [{ id: "F01", request: "牛肉面" }],
       freeNavigation: true,
       isReset: true,
     });
     expect(reset.stageIndex).toBe(1);
     expect(reset.freeNavigation).toBe(true);
-    expect(draftOf(reset, 2)).toEqual({ confirmCode: "", results: null });
+    expect(draftOf(reset, 2)).toEqual({ code: "", assignment: null });
     expect(reset.judgeOutcome).toBeNull();
   });
 });

@@ -1,12 +1,4 @@
-/**
- * Stage 5 · 附加挑战: the 晚高峰 set replayed first-come-first-served left
- * 11 orders late or undelivered — the only lever left is
- * compensate(urgent, overtime, delivered, price). Scoring is grounded in
- * the displayed bad-review table: expected bad reviews ≤ 4.0 AND spend
- * ≤ 70 元 to pass. A refund costs the order's own price (half when it
- * arrived late, full when it never did), so the cheap-looking choice is
- * not always the cheap one.
- */
+/** Stage 5 compensates the actual late or lost orders from the saved dinner run. */
 
 import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
@@ -204,8 +196,8 @@ export function CompensatePanel(props: {
   const source = () => (props.draft.code.trim() ? props.draft.code : COMPENSATE_STARTER);
   const ready = () => props.draft.compensate !== null;
   const latestOrders = () => props.orders ?? lateOrders;
-  const usingRun = () => (props.orders?.length ?? 0) > 0;
-  const orders = () => (usingRun() ? latestOrders() : lateOrders);
+  const usingRun = () => props.orders !== undefined;
+  const orders = latestOrders;
   const best = createMemo(() => bestCompensation(orders()));
   createEffect(
     () => props.orders,
@@ -278,8 +270,10 @@ export function CompensatePanel(props: {
           </div>
         )}
       </Show>
-      <Show when={props.runReport && !usingRun()}>
-        <p class="lunch-note">这一轮没有留下超时或漏单；下面用课程基准晚市继续练习补偿规则。</p>
+      <Show when={usingRun() && orders().length === 0}>
+        <p class="lunch-note">
+          这一轮没有留下超时或漏单，补偿账单为 0。你的自动化规则已经把问题解决在出餐前。
+        </p>
       </Show>
       <div class="lunch-params">
         <ul>
