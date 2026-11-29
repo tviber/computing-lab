@@ -1,5 +1,5 @@
-import { priorityValue } from "./priority";
-import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove";
+import { priorityValue } from "./priority.ts";
+import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
 /** A deterministic 60-second shift. One tick is 100 ms. */
 export const RUSH_DURATION = 600;

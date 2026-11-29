@@ -1,4 +1,4 @@
-import { DISHES } from "./contracts";
+import { DISHES } from "./contracts.ts";
 import {
   advanceRush,
   automateRush,
@@ -10,8 +10,8 @@ import {
   type RushOrderSeed,
   type RushReport,
   type RushState,
-} from "./rushGame";
-import type { StoveChoice } from "./stove";
+} from "./rushGame.ts";
+import type { StoveChoice } from "./stove.ts";
 
 /** Stage 2/3 repeats the exact scheduling dilemmas the player just experienced. */
 export function practiceRushSeeds(): RushOrderSeed[] {

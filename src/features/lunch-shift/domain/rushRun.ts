@@ -6,7 +6,7 @@ import {
   type RushAction,
   type RushReport,
   type RushState,
-} from "./rushGame";
+} from "./rushGame.ts";
 
 export type TimedRushAction = { at: number } & Exclude<RushAction, { type: "step" }>;
 
