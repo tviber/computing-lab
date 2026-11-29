@@ -33,7 +33,7 @@ export function priorityValue(
 export const MAX_CODE_CHARS = 8000;
 
 export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
-    # 加急加 1 分；等待进度过 10 格再加 1 分
+    # 加急加 1 分；wait 过 10 再加 1 分
     return (1 if urgent else 0) + (1 if wait >= 10 else 0)
 `;
 
@@ -46,7 +46,7 @@ export function checkPriorityTable(raw: unknown): { table: number[] | null; erro
   if (!Array.isArray(raw) || raw.length !== PRIORITY_TABLE_SIZE) {
     return {
       table: null,
-      errors: ["先运行一次 priority。它要给每种排队情况都打一个分数。"],
+      errors: ["先跑一次 priority。它要给每种排队情况打分。"],
     };
   }
   const table: number[] = [];
@@ -54,9 +54,7 @@ export function checkPriorityTable(raw: unknown): { table: number[] | null; erro
     if (typeof value !== "number" || !Number.isFinite(value)) {
       return {
         table: null,
-        errors: [
-          `priority 的第 ${index + 1} 个值（第 ${index + 1} 种情况）没有返回数字。检查一下是不是有的分支没有 return。`,
-        ],
+        errors: [`priority 的第 ${index + 1} 个值没有返回数字。看看是不是有分支漏了 return。`],
       };
     }
     table.push(value);

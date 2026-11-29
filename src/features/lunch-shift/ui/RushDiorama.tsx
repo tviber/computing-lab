@@ -30,9 +30,9 @@ function eventTextFor(pulse: RushEvent) {
     return pulse.onTime
       ? `+${pulse.points ?? 0} 分 · 连击 ×${pulse.combo ?? 0}${pulse.urgent ? " · 加急准时" : ""}`
       : `晚送 +${pulse.points ?? 0} 分 · 连击中断`;
-  if (type === "ready") return "出锅了！点小票送餐";
-  if (type === "lost") return "等太久了，顾客离席";
-  if (type === "cook") return "下锅了！";
+  if (type === "ready") return "菜好了，点小票送餐";
+  if (type === "lost") return "等太久，客人走了";
+  if (type === "cook") return "下锅了";
   if (type === "serve") return "跑堂送餐中";
   if (type === "reserve") return "B 灶先留着，给后面的快菜";
   if (type === "arrive") return "新订单来了";
@@ -238,7 +238,7 @@ export function RushDiorama(props: {
               {ticket().urgent ? "⚡ 加急 " : ""}
               {ticket().dish}
             </strong>
-            <span>要煮 {ticket().cook / 10}s · 先看预告，再决定要不要留灶</span>
+            <span>要煮 {ticket().cook / 10} 秒。先看预告，再决定留不留灶。</span>
           </div>
         )}
       </Show>
@@ -277,8 +277,8 @@ export function RushDiorama(props: {
                   <small>
                     {ticket().status === "ready"
                       ? runnerBusy()
-                        ? "◷ 成品等跑堂回位"
-                        : "✦ 成品好了 · 点我送出"
+                        ? "◷ 菜好了，等跑堂回来"
+                        : "✦ 菜好了 · 点我送出"
                       : `${ticket().urgent ? "⚡ 加急" : "厨房小票"} · ${ticket().id}号`}
                   </small>
                   <strong>{ticket().dish}</strong>
@@ -383,7 +383,7 @@ export function RushDiorama(props: {
         </Show>
         <Show when={customerMotion() === "upset"}>
           <span class="rush-customer-bubble is-upset" aria-hidden="true">
-            <b>等太久了！</b>
+            <b>等太久了</b>
             <span>我先走了</span>
           </span>
         </Show>
@@ -490,11 +490,7 @@ export function RushDiorama(props: {
       >
         <span>③ 出餐口</span>
         <strong>
-          {readyPass()
-            ? `热餐待送 · ${readyPass()!.id}号`
-            : runnerBusy()
-              ? "跑堂送餐中"
-              : "等待成品"}
+          {readyPass() ? `菜好了 · ${readyPass()!.id}号` : runnerBusy() ? "跑堂送餐中" : "还没出菜"}
         </strong>
         <Show when={readyPass()}>
           {(ticket) => (

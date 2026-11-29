@@ -385,23 +385,21 @@ export function rushReport(state: RushState): RushReport {
   const saved = urgent.filter((ticket) => ticket.bypassedSlow && ticket.onTime).length;
   const blocked = urgent.filter((ticket) => ticket.blockedAtArrival !== null && !ticket.onTime);
   const strategyNotes: string[] = [];
-  if (saved > 0) strategyNotes.push(`你主动让加急单插队，避免了 ${saved} 次慢菜堵灶。`);
+  if (saved > 0) strategyNotes.push(`你让加急单先下锅，躲过了 ${saved} 次慢菜堵灶。`);
   for (const ticket of blocked)
     strategyNotes.push(
-      `第 ${(ticket.blockedAtArrival! / 10).toFixed(1)} 秒两口灶都被牛肉面占满，${ticket.orderId} 加急单因此超时。`,
+      `第 ${(ticket.blockedAtArrival! / 10).toFixed(1)} 秒，两口灶都被牛肉面占着，${ticket.orderId} 加急单没赶上。`,
     );
   const readyLate = delivered.filter(
     (ticket) => !ticket.onTime && ticket.blockedAtArrival === null,
   );
   if (readyLate.length > 0)
-    strategyNotes.push(
-      `${readyLate.length} 盘菜送晚了：跑堂一次只能送一盘，先照顾剩余耐心最少的桌。`,
-    );
+    strategyNotes.push(`${readyLate.length} 盘菜送晚了。跑堂一次只能端一盘，先送快等不及的那桌。`);
   if (strategyNotes.length === 0)
     strategyNotes.push(
       onTime > 0
-        ? `这轮准时送达 ${onTime} 单；观察下一波到达预告，把 B 灶留给快菜与加急单。`
-        : "顾客到店会自动出票。选择小票和灶台，出锅后优先送最等不起的桌。",
+        ? `这轮准时送到 ${onTime} 单。下一波来之前，先想好把哪口灶留给快菜和加急单。`
+        : "客人来了会出票。先点小票和灶，出锅后先送最等不起的那桌。",
     );
   const stars: RushReport["stars"] =
     !terminal || onTime < MANUAL_PASS_ON_TIME

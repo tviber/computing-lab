@@ -8,12 +8,11 @@
 
 export function friendlyRunError(raw: string): string {
   const syntax = /SyntaxError:.*line (\d+)/.exec(raw);
-  if (syntax) return `第 ${syntax[1]} 行附近写错了。检查这一行的括号、引号和冒号。（${raw}）`;
+  if (syntax) return `第 ${syntax[1]} 行附近有语法错误。看看括号、引号、冒号有没有漏。（${raw}）`;
   const name = /NameError: name '(\w+)' is not defined/.exec(raw);
-  if (name) return `${name[1]} 还没定义。检查拼写，或者是不是先用后定义了。（${raw}）`;
+  if (name) return `${name[1]} 还没定义。检查拼写，或者把定义放到前面。（${raw}）`;
   if (/IndentationError/.test(raw)) return `缩进不对。同一层代码前面的空格要一样。（${raw}）`;
-  if (/TypeError/.test(raw))
-    return `这一行拿错了值的类型。检查是不是把文字当成数字用了。（${raw}）`;
+  if (/TypeError/.test(raw)) return `这一行的类型用错了。比如把文字当数字算了。（${raw}）`;
   return raw;
 }
 
