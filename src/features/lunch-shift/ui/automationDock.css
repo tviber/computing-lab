@@ -50,6 +50,116 @@
   font-weight: 680;
 }
 
+.lunch-dock-goal {
+  margin: 0;
+  padding: 9px 11px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.lunch-dock-quickref {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--border);
+}
+
+.lunch-dock-quickref > div,
+.lunch-dock-quickref > li,
+.lunch-dock-quickref tr {
+  display: grid;
+  grid-template-columns: minmax(108px, 0.7fr) minmax(0, 1.3fr);
+  gap: var(--space-2);
+  align-items: center;
+  padding: 6px 9px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.lunch-dock-quickref > li {
+  list-style: none;
+}
+
+.lunch-dock-quickref table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.lunch-dock-quickref th,
+.lunch-dock-quickref td {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lunch-dock-quickref th {
+  color: var(--primary);
+  font-weight: 680;
+}
+
+.lunch-dock-quickref code,
+.lunch-dock-returnref code,
+.lunch-dock-example code {
+  padding: 0 4px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: var(--radius-mini);
+  font-size: 11px;
+}
+
+.lunch-dock-quickref dl {
+  display: grid;
+  grid-template-columns: minmax(108px, 0.7fr) minmax(0, 1.3fr);
+  gap: 1px var(--space-2);
+  margin: 0;
+  padding: 7px 9px;
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.lunch-dock-quickref dt {
+  color: var(--primary);
+  font-weight: 680;
+}
+
+.lunch-dock-quickref dd {
+  margin: 0;
+  color: var(--secondary);
+}
+
+.lunch-dock-returnref,
+.lunch-dock-example {
+  margin: 0;
+  padding: 7px 9px;
+  color: var(--secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lunch-dock-returnref b,
+.lunch-dock-example b {
+  color: var(--primary);
+}
+
+.lunch-dock-example {
+  border-style: dashed;
+}
+
 .lunch-dock-actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,16 +1,17 @@
-import { priorityValue } from "./priority.ts";
-import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
+import { priorityValue } from "./priority";
+import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove";
 
-/** A deterministic 60-second shift. One tick is 100 ms. */
+/** One tick is 100 ms. Stage 1 runs longer than the automation stages. */
 export const RUSH_DURATION = 600;
+export const MANUAL_RUSH_DURATION = 800;
 export const WARMUP_END = 200;
 export const PEAK_END = 440;
 export const COOKING_STATIONS = 2;
 export const RUSH_TICK_MS = 100;
 export const DELIVERY_TICKS = 8;
 export const LATE_DELIVERY_POINTS = 60;
-export const NORMAL_PATIENCE_TICKS = 230;
-export const URGENT_PATIENCE_TICKS = 70;
+export const NORMAL_PATIENCE_TICKS = 340;
+export const URGENT_PATIENCE_TICKS = 180;
 export type RushTicketStatus =
   "incoming" | "queued" | "cooking" | "ready" | "delivering" | "served" | "lost";
 export type RushTicket = {
@@ -46,6 +47,8 @@ export type RushEvent = {
 };
 export type RushState = {
   tick: number;
+  /** This round's length in ticks, so manual and automated shifts can differ. */
+  duration: number;
   tickets: RushTicket[];
   mistakes: number;
   combo: number;
@@ -89,10 +92,10 @@ function safeNumber(value: number, fallback: number, min: number, max: number): 
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.trunc(value))) : fallback;
 }
 export function rushCookTicks(dish: string): number {
-  return dish === "牛肉面" ? 75 : dish === "鸡腿饭" ? 50 : 35;
+  return dish === "牛肉面" ? 80 : dish === "鸡腿饭" ? 50 : 30;
 }
-function makeTicket(seed: RushOrderSeed, index: number): RushTicket {
-  const arrival = safeNumber(seed.arrival, 0, 0, RUSH_DURATION - 1);
+function makeTicket(seed: RushOrderSeed, index: number, duration: number): RushTicket {
+  const arrival = safeNumber(seed.arrival, 0, 0, duration - 1);
   return {
     id: index + 1,
     orderId: seed.id,
@@ -101,12 +104,12 @@ function makeTicket(seed: RushOrderSeed, index: number): RushTicket {
     request: seed.request,
     arrival,
     urgent: Boolean(seed.urgent),
-    cook: safeNumber(seed.cook ?? rushCookTicks(seed.trueDish), 35, 1, RUSH_DURATION),
+    cook: safeNumber(seed.cook ?? rushCookTicks(seed.trueDish), 30, 1, duration),
     patience: safeNumber(
       seed.patience ?? (seed.urgent ? URGENT_PATIENCE_TICKS : NORMAL_PATIENCE_TICKS),
       NORMAL_PATIENCE_TICKS,
       1,
-      RUSH_DURATION,
+      duration,
     ),
     status: arrival === 0 ? "queued" : "incoming",
     finish: null,
@@ -118,54 +121,60 @@ function makeTicket(seed: RushOrderSeed, index: number): RushTicket {
     bypassedSlow: false,
   };
 }
-export function createRushStateFromOrders(seeds: readonly RushOrderSeed[]): RushState {
+export function createRushStateFromOrders(
+  seeds: readonly RushOrderSeed[],
+  duration: number = RUSH_DURATION,
+): RushState {
+  const safeDuration = safeNumber(duration, RUSH_DURATION, 1, MANUAL_RUSH_DURATION);
   return {
     tick: 0,
+    duration: safeDuration,
     mistakes: 0,
     combo: 0,
     bestCombo: 0,
     score: 0,
     events: [],
     eventId: 0,
-    tickets: seeds.map(makeTicket),
+    tickets: seeds.map((seed, index) => makeTicket(seed, index, safeDuration)),
   };
 }
-/** Two deliberately telegraphed double-noodle traps, separated by a recovery period. */
+/** A gentle opening, then two deliberately telegraphed double-noodle decisions. */
 export function manualRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
-    [60, "鸡腿饭", false],
-    [125, "蛋炒饭", false],
+    [90, "鸡腿饭", false],
     [180, "蛋炒饭", false],
-    [210, "牛肉面", false],
-    [210, "牛肉面", false],
-    [225, "蛋炒饭", true],
-    [360, "牛肉面", false],
-    [360, "牛肉面", false],
-    [375, "蛋炒饭", true],
-    [455, "蛋炒饭", false],
-    [510, "鸡腿饭", false],
-    [525, "蛋炒饭", true],
+    [300, "蛋炒饭", false],
+    [330, "牛肉面", false],
+    [338, "牛肉面", false],
+    [350, "蛋炒饭", true],
+    [470, "蛋炒饭", false],
+    [520, "鸡腿饭", false],
+    [590, "牛肉面", false],
+    [598, "牛肉面", false],
+    [610, "蛋炒饭", true],
+    [700, "鸡腿饭", false],
   ];
   return waves.map(([arrival, trueDish, urgent], index) => ({
     id: `M${String(index + 1).padStart(2, "0")}`,
     arrival,
     trueDish,
     urgent,
-    // Both dishes finish at 56 s: serving the urgent plate second misses its deadline.
-    patience: index === 12 ? 50 : undefined,
     request: `${index + 1}号桌${trueDish}${urgent ? "，加急！" : "，正常做。"}`,
   }));
 }
-export function createRushState(): RushState {
-  return createRushStateFromOrders(manualRushSeeds());
+export function createRushState(duration: number = MANUAL_RUSH_DURATION): RushState {
+  return createRushStateFromOrders(manualRushSeeds(), duration);
 }
-export function rushPhase(tick: number): "warmup" | "peak" | "sprint" | "close" {
+export function rushPhase(
+  tick: number,
+  duration: number = RUSH_DURATION,
+): "warmup" | "peak" | "sprint" | "close" {
   return tick < WARMUP_END
     ? "warmup"
     : tick < PEAK_END
       ? "peak"
-      : tick < RUSH_DURATION
+      : tick < duration
         ? "sprint"
         : "close";
 }
@@ -218,7 +227,7 @@ function replace(state: RushState, ticket: RushTicket): RushState {
   };
 }
 export function advanceRush(state: RushState, action: RushAction): RushState {
-  if (state.tick >= RUSH_DURATION) return state;
+  if (state.tick >= state.duration) return state;
   if (action.type === "step") {
     const tick = state.tick + 1;
     let next = { ...state, tick };
@@ -264,7 +273,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
         };
         next = emit(next, ticket, "served", { points: earned, combo, onTime });
       }
-      if (tick === RUSH_DURATION && ticket.status !== "served" && ticket.status !== "lost") {
+      if (tick === state.duration && ticket.status !== "served" && ticket.status !== "lost") {
         ticket = { ...ticket, status: "lost", finish: null, station: null };
         next = emit({ ...next, combo: 0 }, ticket, "lost");
       }
@@ -374,7 +383,7 @@ export function rushReport(state: RushState): RushReport {
   const urgent = state.tickets.filter((ticket) => ticket.urgent);
   const urgentOnTime = urgent.filter((ticket) => ticket.onTime).length;
   const lost = state.tickets.filter((ticket) => ticket.status === "lost").length;
-  const terminal = state.tick >= RUSH_DURATION;
+  const terminal = state.tick >= state.duration;
   const saved = urgent.filter((ticket) => ticket.bypassedSlow && ticket.onTime).length;
   const blocked = urgent.filter((ticket) => ticket.blockedAtArrival !== null && !ticket.onTime);
   const strategyNotes: string[] = [];
@@ -401,7 +410,7 @@ export function rushReport(state: RushState): RushReport {
       ? 0
       : lost > 0
         ? 1
-        : urgentOnTime === urgent.length && state.bestCombo >= 8
+        : urgentOnTime === urgent.length && state.bestCombo >= 8 && saved > 0
           ? 3
           : 2;
   return {

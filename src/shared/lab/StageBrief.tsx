@@ -16,6 +16,8 @@ export type StageBriefProps = {
   /** Lab-specific material shown after the hint / takeaway. */
   footer?: JSX.Element;
   taskTitle?: string;
+  judgeNoteTitle?: string;
+  takeawayTitle?: string;
   class?: string;
 };
 
@@ -30,14 +32,24 @@ export function StageBrief(props: StageBriefProps) {
       <Show when={props.mission}>{(mission) => <p>{mission()}</p>}</Show>
       <Show when={props.description}>{(description) => <p>{description()}</p>}</Show>
       {props.children}
-      <Show when={props.judgeNote}>{(note) => <p class="submit-note">判题方式：{note()}</p>}</Show>
+      <Show when={props.judgeNote}>
+        {(note) => (
+          <p class="submit-note">
+            {props.judgeNoteTitle ?? "过关条件"}：{note()}
+          </p>
+        )}
+      </Show>
       <Show when={!props.passed && props.hints && props.hints.length > 0}>
         <div class="stage-brief-hints">
           <For each={props.hints}>{(hint) => <HintDisclosure>{hint}</HintDisclosure>}</For>
         </div>
       </Show>
       <Show when={props.passed && props.takeaway}>
-        {(takeaway) => <p class="stage-takeaway">本关收获：{takeaway()}</p>}
+        {(takeaway) => (
+          <p class="stage-takeaway">
+            {props.takeawayTitle ?? "本关收获"}：{takeaway()}
+          </p>
+        )}
       </Show>
       {props.footer}
     </section>

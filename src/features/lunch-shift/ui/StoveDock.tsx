@@ -34,7 +34,7 @@ export function StoveDock(props: {
       const punct = describeFullWidthPunctuation(code);
       if (punct) throw new Error(punct);
       const check = checkStoveTable(await runStoveTable(code));
-      if (!check.table) throw new Error(check.errors[0] ?? "分灶表不完整。");
+      if (!check.table) throw new Error(check.errors[0] ?? "分灶规则还没算完。");
       props.onChange({ code, assignment: check.table });
     } catch (runError) {
       setError(friendlyRunError(runError instanceof Error ? runError.message : String(runError)));
@@ -46,21 +46,58 @@ export function StoveDock(props: {
     <section class="lunch-dock" aria-label="快慢灶分流规则">
       <header class="lunch-dock-head">
         <div>
-          <p class="eyebrow">第 2 关 · 自动分灶机</p>
-          <h2>给加急快菜留一口灶</h2>
+          <p class="eyebrow">第 2 关 · 给每张单选灶</p>
+          <h2>先救快菜，再管慢菜</h2>
         </div>
         <span class={`lunch-dock-state${props.draft.assignment ? " is-ready" : ""}`}>
-          {props.draft.assignment ? "已接入舞台" : "可预览默认规则"}
+          {props.draft.assignment ? "规则已生效" : "先用默认规则"}
         </span>
       </header>
-      <p class="lunch-dock-copy">
-        两碗牛肉面先到，把两口灶占满，后到的加急炒饭就来不及了。A 是普通灶，B 是快道灶。
-        <code>assign_stove</code> 返回 <code>"A"</code>、<code>"B"</code> 或 <code>"wait"</code>。
-        等待的慢单会留在队列，后面的快单仍能尝试分灶，这就是避免队头阻塞。
+      <p class="lunch-dock-copy lunch-dock-goal">
+        别让煮 8 秒的牛肉面把两口灶全堵死——把 B 灶留给加急单或快菜！
       </p>
-      <p class="lunch-dock-copy">
-        cook 是烹煮时长档位：3 / 5 / 8（舞台实际约 3.5 / 5 / 7.5 秒）。灶空闲时对应参数为
-        True。本关你仍负责先给哪桌送餐。
+      <table class="lunch-dock-quickref">
+        <thead>
+          <tr>
+            <th>函数会收到</th>
+            <th>意思</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>urgent</code>
+            </td>
+            <td>是不是加急单（True / False）</td>
+          </tr>
+          <tr>
+            <td>
+              <code>cook</code>
+            </td>
+            <td>这道菜要煮几秒（炒饭 3 / 鸡腿饭 5 / 牛肉面 8）</td>
+          </tr>
+          <tr>
+            <td>
+              <code>stove_a_free</code>
+            </td>
+            <td>普通灶 A 现在空着吗（True / False）</td>
+          </tr>
+          <tr>
+            <td>
+              <code>stove_b_free</code>
+            </td>
+            <td>快道灶 B 现在空着吗（True / False）</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="lunch-dock-copy lunch-dock-returnref">
+        <strong>返回哪种：</strong>
+        <code>"A"</code> 进普通灶；<code>"B"</code> 进快道灶；<code>"wait"</code>{" "}
+        先别下锅，把空灶留给后面的加急单或快菜。
+      </p>
+      <p class="lunch-dock-copy lunch-dock-example">
+        举个例子：普通牛肉面来了，A 灶忙、B 灶空。返回 <code>"wait"</code>，先把 B
+        留给马上要来的加急炒饭。
       </p>
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
@@ -75,7 +112,7 @@ export function StoveDock(props: {
           onClick={() => void run()}
           type="button"
         >
-          {running() ? "运行分灶中…" : "运行并同步到舞台"}
+          {running() ? "正在运行…" : "运行这版规则"}
         </Button>
         <Button
           class="button button-primary"
@@ -83,7 +120,7 @@ export function StoveDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "判定中…" : "提交这版分灶规则"}
+          {props.submitting ? "正在检查…" : "保存并检查"}
         </Button>
       </div>
       <Show when={error()}>
@@ -95,8 +132,8 @@ export function StoveDock(props: {
       </Show>
       <p class="lunch-dock-note" role="status">
         {props.draft.assignment
-          ? "规则已接入舞台，重新开店即可观察。"
-          : "未修改 starter 时可直接开店看堵灶；修改后请运行同步。"}
+          ? "这版规则已经生效。重新开门就能用上。"
+          : "还没运行。舞台会先用默认规则：哪口灶空着就放哪口。"}
       </p>
       <Show when={comparison()}>
         {(value) => (
@@ -105,24 +142,24 @@ export function StoveDock(props: {
               <strong>
                 {value().report.urgentOnTime} / {value().report.urgentTotal}
               </strong>
-              你的规则 · 加急准时
+              你的规则：加急单准时
             </span>
             <span>
               <strong>
                 {value().baseline.urgentOnTime} / {value().baseline.urgentTotal}
               </strong>
-              无分流 · 加急准时
+              默认规则：加急单准时
             </span>
             <span>
               <strong>{value().report.urgentOnTime - value().baseline.urgentOnTime}</strong>
-              多救下的加急单
+              多救回几张加急单
             </span>
-            <p>同样自动送餐的对照回放，隔离分灶规则的效果。实际舞台仍由你送餐。</p>
+            <p>两组都用自动送餐，只比较分灶规则不同。舞台上的送餐仍由你点。</p>
           </div>
         )}
       </Show>
       <Show when={props.result?.kind === "stove"}>
-        <p class="lunch-feedback success">这版分灶规则的回放结果已记录。</p>
+        <p class="lunch-feedback success">这版已经记录，可以提交检查了。</p>
       </Show>
     </section>
   );

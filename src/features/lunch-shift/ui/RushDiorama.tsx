@@ -3,7 +3,6 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import {
   DELIVERY_TICKS,
-  RUSH_DURATION,
   rushActionableTickets,
   rushDeadline,
   rushPatience,
@@ -32,12 +31,12 @@ function eventTextFor(pulse: RushEvent) {
     return pulse.onTime
       ? `+${pulse.points ?? 0} 分 · 连击 ×${pulse.combo ?? 0}${pulse.urgent ? " · 加急准时" : ""}`
       : `晚送 +${pulse.points ?? 0} 分 · 连击中断`;
-  if (type === "ready") return "出锅！选票送餐";
-  if (type === "lost") return "超时离席 · 这一单没赶上";
-  if (type === "cook") return "滋啦！猛火开锅";
-  if (type === "serve") return "餐盘出发！";
-  if (type === "reserve") return "预留快道，不让慢菜占坑！";
-  if (type === "arrive") return "新小票已到！";
+  if (type === "ready") return "出锅了！点小票送餐";
+  if (type === "lost") return "等太久了，顾客离席";
+  if (type === "cook") return "下锅了！";
+  if (type === "serve") return "跑堂送餐中";
+  if (type === "reserve") return "B 灶先留着，给后面的快菜";
+  if (type === "arrive") return "新订单来了";
   return "";
 }
 
@@ -196,15 +195,15 @@ export function RushDiorama(props: {
     const mode = props.automation;
     if (!mode) return null;
     if (mode.intake === "auto" && mode.kitchen === "priority" && mode.delivery === "auto")
-      return "全自动营业";
-    if (mode.kitchen === "priority") return "自动分灶 · 手动送餐";
+      return "整店自动营业";
+    if (mode.kitchen === "priority") return "规则选灶 · 你来送餐";
     return null;
   };
 
   return (
     <div
       class={`rush-diorama is-ready${props.playing() ? " is-playing" : ""}${props.hitstop() ? " is-hitstop" : ""}${events().some((pulse) => pulse.type === "lost") ? " has-error-event" : ""}${props.automation ? " is-automated" : ""}`}
-      aria-label="餐馆午高峰舞台"
+      aria-label="餐馆营业舞台"
       data-tick={state().tick}
       data-event-key={events().at(-1)?.eventId ?? 0}
       role="group"
@@ -216,20 +215,25 @@ export function RushDiorama(props: {
       <Show when={automationLabel()}>
         {(label) => (
           <span class="rush-automation-chip" aria-hidden="true">
-            <b>系统</b>
+            <b>现在</b>
             {label()}
           </span>
         )}
       </Show>
       <div class="rush-diorama-counts" aria-hidden="true">
-        <span>待排 {activityCount(["queued"])}</span>
-        <span>厨房 {activityCount(["cooking"])}</span>
-        <span>出餐 {activityCount(["ready", "delivering"])}</span>
+        <span>待做 {activityCount(["queued"])}</span>
+        <span>锅里 {activityCount(["cooking"])}</span>
+        <span>待送 {activityCount(["ready", "delivering"])}</span>
+      </div>
+      <div class="rush-zone-tags" aria-hidden="true">
+        <span data-zone="kitchen">厨房 · 双灶</span>
+        <span data-zone="pass">出餐口 · 跑堂</span>
+        <span data-zone="dining">顾客桌</span>
       </div>
 
       <Show when={nextWave()}>
         {(ticket) => (
-          <div class="rush-wave-preview" aria-label="下一波预告">
+          <div class="rush-wave-preview" aria-label="下一张小票">
             <small>
               下一单 · {Math.max(0, (ticket().arrival - state().tick) / 10).toFixed(1)}s 后
             </small>
@@ -237,7 +241,7 @@ export function RushDiorama(props: {
               {ticket().urgent ? "⚡ 加急 " : ""}
               {ticket().dish}
             </strong>
-            <span>{ticket().cook / 10}s 炉时 · 先看预告，再决定是否留灶</span>
+            <span>要煮 {ticket().cook / 10}s · 先看预告，再决定要不要留灶</span>
           </div>
         )}
       </Show>
@@ -258,7 +262,7 @@ export function RushDiorama(props: {
               >
                 <button
                   aria-pressed={selected() ? "true" : "false"}
-                  aria-label={`${ticket().urgent ? "加急" : "普通"}小票 ${ticket().id} 号 ${ticket().dish}，${ticket().status === "ready" ? (runnerBusy() ? "成品待跑堂回位" : "点此出餐") : `${ticket().cook / 10} 秒炉时，${rushSecondsLeft(ticket(), state().tick).toFixed(0)} 秒离席`}`}
+                  aria-label={`${ticket().urgent ? "加急" : "普通"}小票 ${ticket().id} 号 ${ticket().dish}，${ticket().status === "ready" ? (runnerBusy() ? "成品待跑堂回位" : "点此出餐") : `要煮 ${ticket().cook / 10} 秒，还有 ${rushSecondsLeft(ticket(), state().tick).toFixed(0)} 秒离席`}`}
                   data-ticket-id={ticket().id}
                   class={`rush-stage-ticket${ticket().urgent ? " is-urgent" : ""}${rushSecondsLeft(ticket(), state().tick) <= 4.5 ? " is-critical" : ""}${ticket().status === "ready" ? " is-ready" : ""}${selected() ? " is-selected" : ""}`}
                   disabled={
@@ -280,7 +284,7 @@ export function RushDiorama(props: {
                     {ticket().status === "ready"
                       ? runnerBusy()
                         ? "◷ 成品等跑堂回位"
-                        : "✦ 成品小票 · 点我送出"
+                        : "✦ 成品好了 · 点我送出"
                       : `${ticket().urgent ? "⚡ 加急" : "厨房小票"} · ${ticket().id}号`}
                   </small>
                   <strong>{ticket().dish}</strong>
@@ -288,8 +292,8 @@ export function RushDiorama(props: {
                     {ticket().status === "ready"
                       ? rushSecondsLeft(ticket(), state().tick) > 0
                         ? `${ticket().id}号桌 · 还剩 ${rushSecondsLeft(ticket(), state().tick).toFixed(1)}s`
-                        : "晚送仍得 +60 分"
-                      : `${ticket().cook / 10}s 炉时 · ${rushSecondsLeft(ticket(), state().tick).toFixed(1)}s 离席`}
+                        : "晚送也有 +60 分"
+                      : `要煮 ${ticket().cook / 10}s · ${rushSecondsLeft(ticket(), state().tick).toFixed(1)}s 离席`}
                   </span>
                 </button>
               </div>
@@ -346,7 +350,7 @@ export function RushDiorama(props: {
             preserveAspectRatio="none"
             viewBox="0 0 1000 520"
           >
-            <path d="M 766 397 C 700 432 606 445 518 427 S 428 404 365 424" />
+            <path d="M 712 410 C 760 432 806 392 848 344" />
           </svg>
         </Show>
         <ActorRig
@@ -354,7 +358,7 @@ export function RushDiorama(props: {
           motion={runnerBusy() ? "running" : "idle"}
           reducedMotion={reducedMotion()}
           role="runner"
-          style={`--runner-left:${(63 - runnerTravel() * 36).toFixed(1)}%`}
+          style={`--runner-left:${(71 + runnerTravel() * 11).toFixed(1)}%;--runner-bottom:${(14 + runnerTravel() * 17).toFixed(1)}%`}
           tick={state().tick}
         />
         <Show when={lastServe()}>
@@ -453,7 +457,7 @@ export function RushDiorama(props: {
                     }
                     type="button"
                   >
-                    <span>{station === 0 ? "A · 普通灶" : "B · 快道/预留灶"}</span>
+                    <span>{station === 0 ? "A · 普通灶" : "B · ⚡快道灶"}</span>
                     <strong>
                       {ticket()
                         ? `${ticket()!.id}号 · ${(Math.max(0, ticket()!.finish! - state().tick) / 10).toFixed(1)}s`
@@ -554,9 +558,9 @@ export function RushDiorama(props: {
           </div>
         )}
       </For>
-      <Show when={state().tick >= RUSH_DURATION}>
+      <Show when={state().tick >= state().duration}>
         <div class="rush-settlement-toast" data-toast-key="settled">
-          <strong>午市收档 · {state().score} 分</strong>
+          <strong>午市结束 · {state().score} 分</strong>
           <span>
             准时{" "}
             {state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length}{" "}
@@ -570,7 +574,7 @@ export function RushDiorama(props: {
         </div>
       </Show>
       <div class="sr-only" aria-live="polite">
-        {state().tick >= RUSH_DURATION
+        {state().tick >= state().duration
           ? `午市收档，总分 ${state().score} 分，准时 ${state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length} 单。`
           : announcement()}
       </div>

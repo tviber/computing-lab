@@ -10,10 +10,10 @@ import { runPriorityTable } from "./pyodideRunner.ts";
 import "./automationDock.css";
 
 export const QUEUE_STARTER = `def priority(urgent, wait, cook):
-    # 返回的数越大越先做；一样大就先来先做
-    # urgent: 是不是加急单（True / False）
-    # wait: 已经等了几拍（0～30）
-    # cook: 做完要几拍（1 或 3）
+    # 返回一个分数：分数越高越先做；同分就按先来后到
+    # urgent：是不是加急单（True / False）
+    # wait：已经等了几拍（0～30）
+    # cook：练习里只分短菜 1、长菜 3
     score = 0
     if urgent:
         score = 0      # 加急单该给多少分？
@@ -41,9 +41,7 @@ export function PriorityDock(props: {
   const [tableErrors, setTableErrors] = createSignal<string[]>([]);
   const [probes, setProbes] = createSignal<ProbeRow[] | null>(null);
   const [prepared, setPrepared] = createSignal(false);
-  const [note, setNote] = createSignal(
-    "运行后，舞台上的两口灶会按这版 priority 的返回值挑下一位。",
-  );
+  const [note, setNote] = createSignal("运行后，灶一空，舞台就会按这版分数挑下一张。");
 
   const source = () => (props.draft.code.trim() ? props.draft.code : QUEUE_STARTER);
   const judged = () => (props.result?.kind === "queue" ? props.result : null);
@@ -77,7 +75,7 @@ export function PriorityDock(props: {
       });
       setProbes(rows);
       setPrepared(true);
-      setNote("排单规则已接入舞台：对比两口灶每次先挑谁。");
+      setNote("这版规则已生效。看看灶一空时先挑谁。");
       props.onChange(draft);
       props.onPrepared?.({ draft, table });
     } catch (runError) {
@@ -88,32 +86,63 @@ export function PriorityDock(props: {
   };
 
   return (
-    <section class="lunch-dock" aria-label="自动排单规则">
+    <section class="lunch-dock" aria-label="排单规则">
       <header class="lunch-dock-head">
         <div>
-          <p class="eyebrow">第 3 关 · 自动排单机</p>
-          <h2>让规则接管两口灶</h2>
+          <p class="eyebrow">第 3 关 · 先做谁</p>
+          <h2>让最等不起的先下锅</h2>
         </div>
         <span class={`lunch-dock-state${prepared() ? " is-ready" : ""}`}>
-          {prepared() ? "已接入舞台" : "等待运行"}
+          {prepared() ? "规则已生效" : "还没运行"}
         </span>
       </header>
 
-      <p class="lunch-dock-copy">
-        继续沿用第 2 关的 <code>assign_stove</code> 分流。每次有灶空出来，舞台都会调用一次{" "}
-        <code>priority(urgent, wait, cook)</code>。
-        返回值最大的小票先下锅；一样大时仍按先来后到。舞台把等待时间压到 0～30 的刻度，长菜映射为{" "}
-        <code>cook=3</code>。
+      <p class="lunch-dock-copy lunch-dock-goal">
+        灶一空，就看哪张小票分数最高。分数越高，越先下锅。
+      </p>
+      <table class="lunch-dock-quickref">
+        <thead>
+          <tr>
+            <th>函数会收到</th>
+            <th>意思</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>urgent</code>
+            </td>
+            <td>是不是加急单（True / False）</td>
+          </tr>
+          <tr>
+            <td>
+              <code>wait</code>
+            </td>
+            <td>已经等了几拍（1 拍 = 0.1 秒；0～30）</td>
+          </tr>
+          <tr>
+            <td>
+              <code>cook</code>
+            </td>
+            <td>练习里只分短菜 1、长菜 3（不是秒数）</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="lunch-dock-copy lunch-dock-returnref">
+        <strong>返回一个分数：</strong>分数越高越先做；同分就按先来后到。
+      </p>
+      <p class="lunch-dock-copy lunch-dock-example">
+        举个例子：普通单等了 14 拍，只剩 4 拍；加急单刚到，还有 9 拍。先做普通单。
       </p>
 
-      <p class="eyebrow">你写的排单规则</p>
+      <p class="eyebrow">你的 priority 函数</p>
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
         onChange={(code) => {
           setPrepared(false);
           setProbes(null);
-          setNote("规则已修改，重新运行后舞台会换用新的排单。");
+          setNote("规则改过了，重新运行才会生效。");
           props.onChange({ code, priority: null });
         }}
         value={source()}
@@ -126,7 +155,7 @@ export function PriorityDock(props: {
           onClick={() => void run()}
           type="button"
         >
-          {running() ? "运行排单中…" : "运行并同步到舞台"}
+          {running() ? "正在运行…" : "运行这版规则"}
         </Button>
         <Button
           class="button button-primary"
@@ -134,9 +163,9 @@ export function PriorityDock(props: {
           onClick={() => props.onSubmit()}
           type="button"
         >
-          {props.submitting ? "判定中…" : "提交这版排单规则"}
+          {props.submitting ? "正在检查…" : "保存并检查"}
         </Button>
-        <span class="lunch-dock-note">过关线：12 个排队瞬间至少答对 {QUEUE_PASS} 个。</span>
+        <span class="lunch-dock-note">12 个排队小场景，选对 {QUEUE_PASS} 个就过关。</span>
       </div>
 
       <Show when={error()}>
@@ -161,21 +190,25 @@ export function PriorityDock(props: {
             <strong>
               {correctCount()} / {QUEUE_PROBES.length}
             </strong>
-            排队瞬间
+            排队小场景答对
           </span>
           <span>
-            <strong>{props.passed ? "已过关" : "未过关"}</strong>
-            记录成绩
+            <strong>{props.passed ? "已过关" : "还没过关"}</strong>
+            成绩
           </span>
         </div>
         <details class="lunch-dock-details">
-          <summary>查看 12 个排队瞬间</summary>
+          <summary>看看这 12 个排队小场景</summary>
           <ul>
             <For each={shownProbes() ?? []}>
               {(probe) => (
                 <li class={probe.passed ? "is-pass" : "is-fail"}>
                   <span>{probe.title}</span>
-                  <b>{probe.passed ? "选对" : `选 ${probe.picked + 1}，应 ${probe.answer + 1}`}</b>
+                  <b>
+                    {probe.passed
+                      ? "选对"
+                      : `你选第 ${probe.picked + 1} 张，正确是第 ${probe.answer + 1} 张`}
+                  </b>
                 </li>
               )}
             </For>

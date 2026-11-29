@@ -33,9 +33,9 @@ export function FullAutoDock(props: {
         describeFullWidthPunctuation(assignCode) ?? describeFullWidthPunctuation(queueCode);
       if (punct) throw new Error(punct);
       const assignment = checkStoveTable(await runStoveTable(assignCode));
-      if (!assignment.table) throw new Error(assignment.errors[0] ?? "分灶表不完整。");
+      if (!assignment.table) throw new Error(assignment.errors[0] ?? "分灶规则还没算完。");
       const priority = checkPriorityTable(await runPriorityTable(queueCode));
-      if (!priority.table) throw new Error(priority.errors[0] ?? "priority 表不完整。");
+      if (!priority.table) throw new Error(priority.errors[0] ?? "排单规则还没算完。");
       props.onChange({
         assignCode,
         assignment: assignment.table,
@@ -49,28 +49,28 @@ export function FullAutoDock(props: {
     }
   };
   return (
-    <section class="lunch-dock" aria-label="全自动餐馆系统">
+    <section class="lunch-dock" aria-label="整店自动规则">
       <header class="lunch-dock-head">
         <div>
-          <p class="eyebrow">第 4 关 · 全自动</p>
-          <h2>把两个函数同时挂上去</h2>
+          <p class="eyebrow">第 4 关 · 整店自动跑</p>
+          <h2>两条规则一起值晚班</h2>
         </div>
         <span class={`lunch-dock-state${ready() ? " is-ready" : ""}`}>
-          {ready() ? "系统已挂载" : "可预览默认规则"}
+          {ready() ? "两条规则都已生效" : "先用默认规则"}
         </span>
       </header>
-      <p class="lunch-dock-copy">
-        <code>priority</code> 决定先看谁，<code>assign_stove</code> 决定去哪口灶；返回 wait
-        的单继续排队，不挡住后面的快菜。跑堂自动按剩余耐心送餐。开店后只需观察、暂停、倍速和复盘。
+      <p class="lunch-dock-copy lunch-dock-goal">
+        <code>assign_stove</code> 决定去哪口灶，<code>priority</code> 决定谁先做。返回 wait
+        的单先留在队里，把灶让给更急的单；跑堂会自动送餐。你只管开店、暂停和看结果。
       </p>
-      <p class="eyebrow">快慢灶分流规则</p>
+      <p class="eyebrow">1. 分灶规则：每张单去哪口灶</p>
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
         value={assignSource()}
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
-      <p class="eyebrow">厨房排单规则</p>
+      <p class="eyebrow">2. 排单规则：谁先下锅</p>
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
@@ -84,7 +84,7 @@ export function FullAutoDock(props: {
           onClick={() => void run()}
           type="button"
         >
-          {running() ? "挂载系统中…" : "运行并挂载到舞台"}
+          {running() ? "正在运行…" : "运行这两条规则"}
         </Button>
         <Button
           class="button button-primary"
@@ -92,7 +92,7 @@ export function FullAutoDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "判定中…" : "提交全自动系统"}
+          {props.submitting ? "正在检查…" : "保存并检查"}
         </Button>
       </div>
       <Show when={error()}>
@@ -104,8 +104,8 @@ export function FullAutoDock(props: {
       </Show>
       <p class="lunch-dock-note" role="status">
         {ready()
-          ? "系统已挂载，重新开店即可观察本版规则。"
-          : "未修改的 starter 可直接预览。修改函数后，请运行并挂载。"}
+          ? "两条规则都已生效。重新开门就会用这一版。"
+          : "默认规则可以直接预览；改完函数，记得点“运行这两条规则”。"}
       </p>
       <Show when={result()}>
         {(summary) => (
@@ -114,7 +114,7 @@ export function FullAutoDock(props: {
               <strong>
                 {summary().served} / {summary().total}
               </strong>
-              准时送达
+              准时送到
             </span>
           </div>
         )}

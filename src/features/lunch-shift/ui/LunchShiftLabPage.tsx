@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
@@ -62,6 +62,9 @@ export function LunchShiftLabPage() {
   const [manualReport, setManualReport] = createSignal<RushReport | null>(null);
   const [stageFiveOrders, setStageFiveOrders] = createSignal<CompensateLateOrder[] | null>(null);
   const [stageFiveReport, setStageFiveReport] = createSignal<RushReport | null>(null);
+  const [dockHighlight, setDockHighlight] = createSignal(false);
+  let dockHighlightTimer: number | undefined;
+  onCleanup(() => window.clearTimeout(dockHighlightTimer));
 
   const stage = createMemo(() => stageOf(state()));
   const stageIndex = () => (stage()?.index ?? 1) as 1 | 2 | 3 | 4 | 5;
@@ -186,7 +189,22 @@ export function LunchShiftLabPage() {
       (stageIndex() !== 3 || priorityReady(queueDraft().code, queueDraft().priority))
     );
   };
-  const waitingNote = () => "规则已修改，请先运行同步，让舞台使用这版代码。";
+  const waitingNote = () => "规则刚改过。先点“运行这版规则”，再开门。";
+  const focusRules = () => {
+    setDockCollapsed(false);
+    setDockHighlight(true);
+    window.clearTimeout(dockHighlightTimer);
+    dockHighlightTimer = window.setTimeout(() => setDockHighlight(false), 2200);
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(".lunch-stage-dock-scroll")
+        ?.scrollTo({ top: 0, behavior: "smooth" });
+      document.querySelector<HTMLElement>(".lunch-dock")?.scrollIntoView({
+        block: "center",
+        behavior: "smooth",
+      });
+    });
+  };
 
   const finalReplay = createMemo(() =>
     simulateRush(finalRushSeeds(finalOrders()), finalDraft().assignment, finalDraft().priority),
@@ -252,7 +270,7 @@ export function LunchShiftLabPage() {
                               onSelect={() => dispatch({ type: "select-stage", stageIndex: 5 })}
                               optional
                               passed={passedStages().includes(5)}
-                              title="补偿超时单"
+                              title="补偿问题单"
                               unlocked={isStageUnlocked(state(), 5)}
                             />
                           </li>
@@ -277,6 +295,8 @@ export function LunchShiftLabPage() {
                 <RushGame
                   automation={stageAutomation()}
                   onRunComplete={onRunComplete}
+                  onRequestRules={focusRules}
+                  passed={passedStages().includes(stageIndex())}
                   ready={stageReady()}
                   seeds={stageSeeds()}
                   stage={stageIndex()}
@@ -284,18 +304,21 @@ export function LunchShiftLabPage() {
                 />
               </section>
 
-              <aside aria-label="规则与复盘" class="lunch-stage-dock">
+              <aside
+                aria-label="规则和结果"
+                class={`lunch-stage-dock${dockHighlight() ? " is-highlighted" : ""}`}
+              >
                 <header class="lunch-stage-dock-head">
                   <div>
                     <strong>{stage()?.title ?? "餐馆系统"}</strong>
-                    <p>舞台固定在上方/左侧；这里只滚动当前关卡的工具。</p>
+                    <p>左边是正在营业的餐馆；这里看怎么做、结果怎样。游戏里 1 拍 = 0.1 秒。</p>
                   </div>
                   <button
                     class="lunch-stage-dock-toggle"
                     onClick={() => setDockCollapsed(true)}
                     type="button"
                   >
-                    收起代码 · 专注舞台
+                    收起右侧 · 专注舞台
                   </button>
                 </header>
                 <div class="lunch-stage-dock-scroll">
@@ -304,10 +327,13 @@ export function LunchShiftLabPage() {
                       {(current) => (
                         <StageBrief
                           hints={current().hints ?? []}
+                          judgeNoteTitle="怎样算过关"
                           judgeNote={current().judgeNote}
                           passed={passedStages().includes(current().index)}
+                          takeawayTitle="玩完记住"
                           takeaway={current().takeaway}
                           task={current().task}
+                          taskTitle="这一关怎么玩"
                         />
                       )}
                     </Show>
@@ -333,9 +359,9 @@ export function LunchShiftLabPage() {
                     </Show>
 
                     <Show when={project.projectLoaded && stageIndex() === 1}>
-                      <section class="lunch-manual-dock" aria-label="手动午市复盘">
+                      <section class="lunch-manual-dock" aria-label="手动午市提交">
                         <p>
-                          这一关不需要写代码。开店后来客自动出票，亲手安排灶台与送餐顺序；跑完一分钟，提交这一轮的真实决策时间线。
+                          这一关不用写代码。点小票下锅，菜熟后点小票送餐；把这一轮午市跑完，再提交。
                         </p>
                         <div class="lunch-stage-dock-actions">
                           <Button
@@ -346,9 +372,9 @@ export function LunchShiftLabPage() {
                             onClick={() => void submitJudge(1, manualDraft())}
                             type="button"
                           >
-                            {submitting() ? "判定中…" : "提交这一轮午市"}
+                            {submitting() ? "正在记录…" : "提交这一轮午市"}
                           </Button>
-                          <span class="lunch-dock-note">过关线：完整打烊，准时送达至少 6 单。</span>
+                          <span class="lunch-dock-note">过关：跑完整轮，准时送到至少 6 单。</span>
                         </div>
                         <Show when={manualReport()}>
                           {(report) => (
@@ -370,7 +396,7 @@ export function LunchShiftLabPage() {
                         </Show>
                         <Show when={outcomeForStage(1)?.testSummary.kind === "manual"}>
                           <p class="lunch-feedback success">
-                            这一轮已经记录。下一关会让自动分灶机预留快道，你继续负责送餐。
+                            这一轮已记录。下一关给 B 灶写规则，让它先照顾加急单和快菜。
                           </p>
                         </Show>
                       </section>
@@ -410,7 +436,7 @@ export function LunchShiftLabPage() {
                     <Show when={project.projectLoaded && stageIndex() === 5}>
                       <Show when={!compensationReady()}>
                         <p class="lunch-dock-note">
-                          晚高峰规则已更新，请先回第 4 关运行并保存，再按同一轮结果补偿。
+                          先回第 4 关运行并保存这一版规则。这里只能用同一轮晚市的结果来算。
                         </p>
                       </Show>
                       <Show when={compensationReady()}>
@@ -436,7 +462,7 @@ export function LunchShiftLabPage() {
                   onClick={() => setDockCollapsed(false)}
                   type="button"
                 >
-                  展开规则面板
+                  展开右侧面板
                 </button>
               </Show>
             </main>

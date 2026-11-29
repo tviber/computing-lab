@@ -41,13 +41,18 @@ export function checkPriorityTable(raw: unknown): { table: number[] | null; erro
   if (!Array.isArray(raw) || raw.length !== PRIORITY_TABLE_SIZE) {
     return {
       table: null,
-      errors: ["还没有运行 priority。请先运行一次，等函数返回 124 个值。"],
+      errors: ["先运行一次 priority。它要给每种排队情况都打一个分数。"],
     };
   }
   const table: number[] = [];
   for (const [index, value] of raw.entries()) {
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      return { table: null, errors: [`priority 返回的第 ${index + 1} 个值不是有限数字。`] };
+      return {
+        table: null,
+        errors: [
+          `priority 的第 ${index + 1} 个值（第 ${index + 1} 种情况）没有返回数字。检查一下是不是有的分支没有 return。`,
+        ],
+      };
     }
     table.push(value);
   }

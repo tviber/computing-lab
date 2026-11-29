@@ -42,12 +42,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("keeps the 60-second clock in sync and pauses without stealing editable shortcuts", async () => {
+it("keeps the 80-second clock in sync and pauses without stealing editable shortcuts", async () => {
   vi.useFakeTimers();
   renderManual();
-  fireEvent.click(screen.getByRole("button", { name: "开门！我来排班" }));
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/59\.0s/)).toBeInTheDocument();
+  expect(screen.getByText(/79\.0s/)).toBeInTheDocument();
   const input = document.createElement("input");
   document.body.append(input);
   fireEvent.keyDown(input, { key: "p" });
@@ -55,13 +55,13 @@ it("keeps the 60-second clock in sync and pauses without stealing editable short
   input.remove();
   fireEvent.click(screen.getByRole("button", { name: "暂停营业" }));
   await vi.advanceTimersByTimeAsync(5000);
-  expect(screen.getByText(/59\.0s/)).toBeInTheDocument();
+  expect(screen.getByText(/79\.0s/)).toBeInTheDocument();
 });
 
 it("automatically creates tickets and lets the player explicitly choose either stove", async () => {
   vi.useFakeTimers();
   renderManual();
-  fireEvent.click(screen.getByRole("button", { name: "开门！我来排班" }));
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
   await vi.advanceTimersByTimeAsync(100);
   expect(screen.queryByRole("button", { name: /点击接单/ })).not.toBeInTheDocument();
   fireEvent.click(ticket(1));
@@ -76,14 +76,14 @@ it("automatically creates tickets and lets the player explicitly choose either s
 it("shows which ready table is urgent and enforces one plate per runner", async () => {
   vi.useFakeTimers();
   renderManual([
-    { id: "normal", request: "炒饭", trueDish: "蛋炒饭", arrival: 0, urgent: false, cook: 35 },
-    { id: "urgent", request: "加急炒饭", trueDish: "蛋炒饭", arrival: 0, urgent: true, cook: 35 },
+    { id: "normal", request: "炒饭", trueDish: "蛋炒饭", arrival: 0, urgent: false, cook: 30 },
+    { id: "urgent", request: "加急炒饭", trueDish: "蛋炒饭", arrival: 0, urgent: true, cook: 30 },
   ]);
-  fireEvent.click(screen.getByRole("button", { name: "开门！我来排班" }));
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
   await vi.advanceTimersByTimeAsync(0);
   await cook(1, "A");
   await cook(2, "B");
-  await vi.advanceTimersByTimeAsync(3500);
+  await vi.advanceTimersByTimeAsync(3000);
   expect(screen.getByRole("button", { name: /出餐口送出 2 号/ })).toBeEnabled();
   fireEvent.click(ticket(2));
   await vi.advanceTimersByTimeAsync(0);
@@ -108,9 +108,11 @@ it("automatically reserves B for fast orders and explains the decision on stage"
       stage={2}
     />
   ));
-  fireEvent.click(screen.getByRole("button", { name: "开门，让分灶机上岗" }));
+  fireEvent.click(screen.getByRole("button", { name: "写我的分灶规则" }));
+  await vi.advanceTimersByTimeAsync(0);
+  fireEvent.click(screen.getByRole("button", { name: "用这版规则开门" }));
   await vi.advanceTimersByTimeAsync(100);
-  expect(screen.getAllByText("预留快道，不让慢菜占坑！").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("B 灶先留着，给后面的快菜").length).toBeGreaterThan(0);
   expect(document.querySelectorAll(".rush-stage-burner.is-busy")).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1500);
   expect(screen.getByRole("button", { name: "灶B正在制作蛋炒饭" })).toBeInTheDocument();
@@ -120,18 +122,57 @@ it("runs full auto at 2x, supports keyboard pause, and reports stars with a conc
   vi.useFakeTimers();
   const complete = vi.fn();
   render(() => <RushGame automation={AUTOMATIC} onRunComplete={complete} stage={4} />);
-  fireEvent.click(screen.getByRole("button", { name: "开店，全自动运行" }));
+  fireEvent.click(screen.getByRole("button", { name: "开始这一关" }));
   await vi.advanceTimersByTimeAsync(0);
   fireEvent.click(screen.getByRole("button", { name: "2x" }));
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/58\.0s/)).toBeInTheDocument();
+  expect(screen.getByText(/78\.0s/)).toBeInTheDocument();
   fireEvent.keyDown(window, { key: "p" });
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/58\.0s/)).toBeInTheDocument();
+  expect(screen.getByText(/78\.0s/)).toBeInTheDocument();
   fireEvent.keyDown(window, { key: "p" });
-  await vi.advanceTimersByTimeAsync(29_000);
+  await vi.advanceTimersByTimeAsync(39_000);
   expect(complete).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText(/星评价/)).toBeInTheDocument();
   expect(complete.mock.calls[0]![1].strategyNotes.length).toBeGreaterThan(0);
-  expect(screen.getByText(/终态订单 13 \/ 13/)).toBeInTheDocument();
+  expect(screen.getByText(/已结束订单 13 \/ 13/)).toBeInTheDocument();
+});
+
+it("opens a stage intro, starts from the card, and removes the first-order guide after one delivery", async () => {
+  vi.useFakeTimers();
+  renderManual();
+  expect(screen.getByRole("dialog")).toHaveTextContent("牛肉面要煮 8 秒");
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("点这里下锅！")).toBeInTheDocument();
+  expect(document.querySelector(".rush-stage-frame.is-guide-ticket")).toBeInTheDocument();
+
+  await cook(1, "A");
+  expect(screen.queryByText("点这里下锅！")).not.toBeInTheDocument();
+  expect(document.querySelector(".rush-stage-frame.is-guide-ticket")).not.toBeInTheDocument();
+
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(screen.getByText("点这里端给顾客！")).toBeInTheDocument();
+  expect(document.querySelector(".rush-stage-frame.is-guide-serve")).toBeInTheDocument();
+  fireEvent.click(ticket(1));
+  await vi.advanceTimersByTimeAsync(800);
+  expect(screen.queryByText("点这里端给顾客！")).not.toBeInTheDocument();
+});
+
+it("reopens the rule card, pauses the round, and lets the player resume", async () => {
+  vi.useFakeTimers();
+  renderManual();
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
+  await vi.advanceTimersByTimeAsync(1000);
+  fireEvent.click(screen.getByRole("button", { name: "规则卡" }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.getByRole("dialog")).toHaveTextContent("先点小票，再点灶");
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(screen.getByText(/79\.0s/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "继续本关" }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(screen.getByText(/78\.0s/)).toBeInTheDocument();
 });

@@ -65,6 +65,22 @@
   box-shadow: var(--shadow-sm);
 }
 
+.lunch-stage-dock.is-highlighted {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    var(--shadow-sm);
+  animation: lunch-dock-highlight 0.7s ease-in-out 2 alternate;
+}
+
+@keyframes lunch-dock-highlight {
+  to {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent),
+      0 12px 30px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+
 .lunch-stage-dock-head {
   display: flex;
   flex: 0 0 auto;

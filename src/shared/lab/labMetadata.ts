@@ -43,8 +43,7 @@ export const labMetadata = {
   },
   "lunch-shift": {
     title: "设计餐馆系统",
-    description:
-      "在小餐馆里接单、判断 AI 什么时候该再问一句、给厨房排单，最后用有限的预算补偿超时顾客。",
+    description: "在两口灶的小餐馆里接单、给厨房排单、看图写分灶规则，最后用限定预算处理超时顾客。",
     category: "information-systems",
   },
   "stats-foundations": {

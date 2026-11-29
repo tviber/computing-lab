@@ -29,6 +29,7 @@ import {
 } from "../domain/stages.ts";
 import { checkCompensateTable } from "../domain/compensate.ts";
 import { sanitizePriorityTable } from "../domain/priority.ts";
+import { MANUAL_RUSH_DURATION } from "../domain/rushGame.ts";
 
 export type { SaveStatus };
 
@@ -133,7 +134,7 @@ function sanitizeManualAction(raw: unknown): ManualShiftAction | null {
     typeof record.at !== "number" ||
     !Number.isInteger(record.at) ||
     record.at < 0 ||
-    record.at > 600 ||
+    record.at > MANUAL_RUSH_DURATION ||
     typeof record.id !== "number" ||
     !Number.isInteger(record.id) ||
     record.id < 1 ||

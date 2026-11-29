@@ -397,13 +397,14 @@ describe("browser lab host", () => {
     for (const urgent of [false, true])
       for (let wait = 0; wait <= 30; wait++)
         for (const cook of [1, 3])
-          priority[priorityIndex(urgent, wait, cook)] = wait - (urgent ? 9 : 18);
+          priority[priorityIndex(urgent, wait, cook)] = (urgent ? 1 : 0) + (wait >= 10 ? 1 : 0);
     const assignment = referenceStoveTable();
     const drafts = [
       { actions: manualRunActions() },
       { code: "def assign_stove(u,c,a,b): return A", assignment },
       {
-        priorityCode: "def priority(urgent, wait, cook): return wait - (9 if urgent else 18)",
+        priorityCode:
+          "def priority(urgent, wait, cook): return (1 if urgent else 0) + (1 if wait >= 10 else 0)",
         priority,
       },
       { assignment, priority },
