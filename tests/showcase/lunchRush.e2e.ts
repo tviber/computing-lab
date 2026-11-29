@@ -161,10 +161,10 @@ test("stage 1 teaches the first order and rewards leaving B free for the urgent 
   await expect(page.locator(".rush-settlement")).toBeVisible();
   await expect(page.getByLabel("3 星评价")).toBeVisible();
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 2 / 2");
-  await expect(page.locator(".rush-settlement")).toContainText("避免了 1 次慢菜堵灶");
+  await expect(page.locator(".rush-settlement")).toContainText("躲过了 1 次慢菜堵灶");
   await expect(page.locator(".rush-settlement")).toContainText("已结束订单 8 / 8");
   await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
-  await expect(page.getByText(/这一轮已记录/)).toBeVisible();
+  await expect(page.getByText(/成绩记下了/)).toBeVisible();
   await page.locator(".rush-settlement").getByRole("button", { name: "下一关" }).click();
   await expect(page.locator(".rush-game--stage-2")).toBeVisible();
 });
@@ -178,9 +178,7 @@ test("stage 1 failed submission never shows the green success banner", async ({ 
   for (let tick = 0; tick < 400; tick++) await page.clock.runFor(100);
   await expect(page.locator(".rush-settlement")).toBeVisible();
   await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
-  await expect(
-    page.getByText("这一轮还没过关：8 单里准时送到至少 5 单。再开一轮试试。"),
-  ).toBeVisible();
+  await expect(page.getByText("这轮没过：8 单里至少要有 5 单准时。再开一局。")).toBeVisible();
   await expect(page.locator(".lunch-feedback.success")).toHaveCount(0);
 });
 
@@ -190,7 +188,7 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLunchStage(page, 2);
-  await expect(page.locator(".rush-intro-card")).toContainText("有空灶就放");
+  await expect(page.locator(".rush-intro-card")).toContainText("哪口空就放哪口");
   await expect(page.locator(".rush-intro-card")).toContainText("B 灶 · ⚡快道");
   await expect(page.getByRole("button", { name: "看默认规则怎么堵灶" })).toBeVisible();
   await expect(page.getByRole("button", { name: "写我的分灶规则" })).toBeVisible();
@@ -201,7 +199,9 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   await editCode(page, "assign_stove 函数代码", STOVE_CODE);
   await expect(page.getByRole("button", { name: "先运行规则" })).toBeDisabled();
   await page.getByRole("button", { name: "运行这版规则" }).click();
-  await expect(page.getByText("规则已生效", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("这版规则能用了", { exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.getByText("多救回几张加急单")).toContainText("2");
   await pauseClock(page);
   await page.getByRole("button", { name: "用这版规则开门" }).click();
@@ -218,12 +218,14 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 3 / 3");
   await expect(page.locator(".rush-settlement")).toContainText("准时 9 单");
   await page.locator(".lunch-stage-dock").getByRole("button", { name: "提交判题" }).click();
-  await expect(page.getByText("规则已记录。提交后会用隐藏订单检查。")).toBeVisible();
+  await expect(
+    page.getByText("规则记下了。提交后会拿一套没给你看过的订单再跑一遍。"),
+  ).toBeVisible();
 });
 
 test("stage 3 can preview unchanged starter rules immediately", async ({ page }) => {
   await openLunchStage(page, 3);
-  await expect(page.locator(".rush-intro-pipeline")).toContainText("这一关你来写");
+  await expect(page.locator(".rush-intro-pipeline")).toContainText("你来写");
   await expect(page.getByRole("button", { name: "开始这一关" })).toBeEnabled();
 });
 
@@ -233,20 +235,20 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLunchStage(page, 4);
-  await expect(page.locator(".rush-intro-pipeline")).toContainText("这一关开始自动");
-  await expect(page.getByText("不会写？先看一种能过关的答案")).toBeVisible();
+  await expect(page.locator(".rush-intro-pipeline")).toContainText("也交给规则");
+  await expect(page.getByText("写不出来？先试这一版")).toBeVisible();
   await expect(page.getByText(/这里的 cook 是秒数/)).toBeVisible();
-  await expect(page.getByText(/只分短菜 1 \/ 长菜 3/)).toBeVisible();
+  await expect(page.getByText(/这里的 cook 只用来分长短/)).toBeVisible();
   await expect(page.getByRole("button", { name: "开始这一关" })).toBeEnabled();
   await page.getByRole("button", { name: "填入这版答案" }).click();
   await expect(page.getByRole("textbox", { name: "assign_stove 函数代码" })).toContainText(
-    /快菜、加急优先走 B/,
+    /快菜、加急先走 B/,
   );
   await expect(page.getByRole("textbox", { name: "priority 函数代码" })).toContainText(
     /wait >= 10/,
   );
   await page.getByRole("button", { name: "运行这两条规则" }).click();
-  await expect(page.getByText("两条规则都已生效", { exact: true })).toBeVisible({
+  await expect(page.getByText("两条规则都能用了", { exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await pauseClock(page);
@@ -262,7 +264,7 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   expect((await stageTick(page)) - paused).toBeGreaterThanOrEqual(30);
   for (let index = 0; index < 9; index++) await page.clock.runFor(5_000);
   await expect(page.locator(".rush-settlement")).toContainText("已结束订单 10 / 10");
-  await expect(page.locator(".rush-settlement")).toContainText("这一轮跑完了");
+  await expect(page.locator(".rush-settlement")).toContainText("这轮跑完了");
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 6 / 6");
   await expect(page.locator(".rush-score")).toContainText("准时 9");
   await page.screenshot({ path: "test-results/lunch-auto-settlement.png" });

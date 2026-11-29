@@ -47,20 +47,20 @@ export function StoveDock(props: {
       <header class="lunch-dock-head">
         <div>
           <p class="eyebrow">第 2 关 · 给每张单选灶</p>
-          <h2>先救快菜，再管慢菜</h2>
+          <h2>B 灶先留给快单</h2>
         </div>
         <span class={`lunch-dock-state${props.draft.assignment ? " is-ready" : ""}`}>
-          {props.draft.assignment ? "规则已生效" : "先用默认规则"}
+          {props.draft.assignment ? "这版规则能用了" : "先用默认规则跑"}
         </span>
       </header>
       <p class="lunch-dock-copy lunch-dock-goal">
-        别让煮 8 秒的牛肉面把两口灶全堵死——把 B 灶留给加急单或快菜！
+        牛肉面要煮 8 秒。别让两碗面把 A、B 都占住，B 要留给加急单和蛋炒饭。
       </p>
       <table class="lunch-dock-quickref">
         <thead>
           <tr>
-            <th>函数会收到</th>
-            <th>意思</th>
+            <th>参数</th>
+            <th>它是什么</th>
           </tr>
         </thead>
         <tbody>
@@ -68,35 +68,35 @@ export function StoveDock(props: {
             <td>
               <code>urgent</code>
             </td>
-            <td>是不是加急单（True / False）</td>
+            <td>True 是加急，False 是普通</td>
           </tr>
           <tr>
             <td>
               <code>cook</code>
             </td>
-            <td>这道菜要煮几秒（炒饭 3 / 鸡腿饭 5 / 牛肉面 8）</td>
+            <td>还要煮几秒：蛋炒饭 3、鸡腿饭 5、牛肉面 8</td>
           </tr>
           <tr>
             <td>
               <code>stove_a_free</code>
             </td>
-            <td>普通灶 A 现在空着吗（True / False）</td>
+            <td>A 灶空着吗：True 空着，False 在用</td>
           </tr>
           <tr>
             <td>
               <code>stove_b_free</code>
             </td>
-            <td>快道灶 B 现在空着吗（True / False）</td>
+            <td>B 灶空着吗：True 空着，False 在用</td>
           </tr>
         </tbody>
       </table>
       <p class="lunch-dock-copy lunch-dock-returnref">
-        <strong>返回哪种：</strong>
-        <code>"A"</code> 进普通灶；<code>"B"</code> 进快道灶；<code>"wait"</code>{" "}
-        先别下锅，把空灶留给后面的加急单或快菜。
+        <strong>返回什么：</strong>
+        <code>"A"</code> 进 A 灶；<code>"B"</code> 进 B 灶；<code>"wait"</code>{" "}
+        先别下锅，把灶留给后面的急单或快菜。
       </p>
       <p class="lunch-dock-copy lunch-dock-example">
-        举个例子：普通牛肉面来了，A 灶忙、B 灶空。返回 <code>"wait"</code>，先把 B
+        比如，普通牛肉面来了，A 正忙、B 空着。返回 <code>"wait"</code>，把 B
         留给马上要来的加急炒饭。
       </p>
       <CodeEditor
@@ -132,8 +132,8 @@ export function StoveDock(props: {
       </Show>
       <p class="lunch-dock-note" role="status">
         {props.draft.assignment
-          ? "这版规则已经生效。重新开门就能用上。"
-          : "还没运行。舞台会先用默认规则：哪口灶空着就放哪口。"}
+          ? "这版规则能用了。重新开门就会按它走。"
+          : "还没跑这版规则。舞台先按默认来：哪口空就放哪口。"}
       </p>
       <Show when={comparison()}>
         {(value) => (
@@ -154,12 +154,12 @@ export function StoveDock(props: {
               <strong>{value().report.urgentOnTime - value().baseline.urgentOnTime}</strong>
               多救回几张加急单
             </span>
-            <p>两组都用自动送餐，只比较分灶规则不同。舞台上的送餐仍由你点。</p>
+            <p>两边都让跑堂自动送，只比分灶。舞台上的菜还是你点着送。</p>
           </div>
         )}
       </Show>
       <Show when={props.result?.kind === "stove"}>
-        <p class="lunch-feedback success">规则已记录。提交后会用隐藏订单检查。</p>
+        <p class="lunch-feedback success">规则记下了。提交后会拿一套没给你看过的订单再跑一遍。</p>
       </Show>
     </section>
   );

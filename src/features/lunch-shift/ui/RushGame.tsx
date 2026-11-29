@@ -37,37 +37,37 @@ const STAGE_COPY = {
   1: {
     eyebrow: "第 1 关 · 你来当班",
     title: "小满餐馆 · 午市开火",
-    blurb: "两口灶、一个跑堂。每张小票都要你决定去哪口灶，菜熟了还要你安排送餐。",
+    blurb: "今天你掌勺。哪张单进哪口灶、哪盘先送，都由你点。",
     start: "开门营业",
-    paused: "点小票，再点 A 或 B 灶。菜熟后点小票送餐；一次只能送一盘。",
+    paused: "先点小票，再点 A 或 B 灶。出锅后点小票，跑堂就会端走；一次只能端一盘。",
   },
   2: {
     eyebrow: "第 2 关 · 自动选灶",
     title: "小满餐馆 · 快慢灶分流",
-    blurb: "这次由你的 assign_stove 决定每张单去哪口灶。B 留给加急单和快菜，你继续负责送餐。",
+    blurb: "这回 assign_stove 来选灶：B 留给加急单和快菜。你只管送餐。",
     start: "用这版规则开门",
-    paused: "看看这版规则会不会让慢菜占满两口灶。出锅后，先送哪桌由你决定。",
+    paused: "开门看看这版规则会不会把灶堵死。出锅以后，先送哪桌还是你说了算。",
   },
   3: {
     eyebrow: "第 3 关 · 自动排单",
     title: "小满餐馆 · 先做谁，规则说了算",
-    blurb: "priority 给每张单打分，分数最高的先下锅；你继续负责送餐。",
+    blurb: "priority 给每张单打分，分高的先下锅。你接着送餐。",
     start: "按这版顺序开门",
-    paused: "盯住灶一空时哪张小票先下锅；成品仍由你从出餐口送走。",
+    paused: "盯着灶一空时哪张小票先下锅。菜好了，还是你从出餐口端走。",
   },
   4: {
     eyebrow: "第 4 关 · 整店自动",
     title: "小满餐馆 · 晚高峰自动营业",
-    blurb: "分灶、排单、送餐都由规则完成。开店后，看它怎么撑过晚高峰。",
+    blurb: "分灶、排单、送餐全交给规则。你开门，看它能不能撑住晚高峰。",
     start: "开始晚高峰",
-    paused: "整店已经自动运行，不用点票。用暂停和倍速看清哪一单出了问题。",
+    paused: "店已经自己跑起来了，不用点票。用暂停和 2 倍速看哪一单出事。",
   },
   5: {
     eyebrow: "第 5 关 · 打烊算账",
     title: "小满餐馆 · 给问题单补偿",
-    blurb: "晚市已经结束。根据真正超时或没送到的单，决定怎么补偿顾客。",
+    blurb: "晚市收摊。刚才晚送和没送到的单，现在由你来补。",
     start: "回看晚市并算账",
-    paused: "舞台上还是刚才那一轮；右边会逐张处理真正出问题的订单。",
+    paused: "舞台停在刚才那一轮。右边一张张处理出问题的单。",
   },
 } as const;
 
@@ -294,14 +294,14 @@ export function RushGame(props: {
     setSpeed(1);
     setNote(
       options.baseline
-        ? "这次先用默认规则：哪口灶空着就放哪口。两碗面一到，看看加急单会怎样。"
+        ? "先按默认规则跑：哪口空就放哪口。两碗面一到，看加急单怎么被卡住。"
         : props.stage === 1
-          ? "先看下一张小票。点小票，再点 A 或 B 灶；菜熟后点小票送餐。"
+          ? "下一张小票快来了。点小票，再点 A 或 B 灶；出锅后点小票送餐。"
           : props.stage === 2
-            ? "你的分灶规则正在选灶；选最急的成品送出，跑堂一次只能端一盘。"
+            ? "assign_stove 正在选灶。菜好了你来送，跑堂一次只能端一盘。"
             : props.stage === 3
-              ? "灶一空，你的 priority 分数就会挑下一张；你负责把成品送走。"
-              : "整店正在自动营业；不用点击，看看这套规则能撑多久。",
+              ? "灶一空，priority 分高的先下锅。你负责把菜送走。"
+              : "整店自己跑。不用点票，看这套规则能撑多久。",
     );
   };
 
@@ -340,10 +340,10 @@ export function RushGame(props: {
         if (rushPhase(before.tick, before.duration) !== rushPhase(after.tick, after.duration)) {
           setNote(
             rushPhase(after.tick, after.duration) === "warmup"
-              ? "开场热身：熟悉两口灶，先把前几单轻松送走。"
+              ? "刚开门，客人不多。先把前几单顺出去。"
               : rushPhase(after.tick, after.duration) === "peak"
-                ? "高峰到了！注意力放到最等不起的那张票。"
-                : "最后冲刺：收尾波次还有客人，留意预告与出餐顺序。",
+                ? "高峰来了。先看最等不起的那张票。"
+                : "最后一波。盯着下一单预告，别把出餐顺序弄反。",
           );
           sound.play("phase");
         }
@@ -373,7 +373,7 @@ export function RushGame(props: {
     const before = state();
     const after = advanceRush(before, action);
     if (after === before) {
-      if (action.type === "cook") setNote("这口灶还没空，先派到另一口，或等锅里的菜出锅。");
+      if (action.type === "cook") setNote("这口灶还占着。换一口，或等锅里的菜先出来。");
       else if (action.type === "serve") setNote("跑堂还在送餐，等他回到出餐口再端下一盘。");
       return;
     }
@@ -383,11 +383,11 @@ export function RushGame(props: {
     if (event) flashEvents([event]);
     if (action.type === "cook") {
       setSelected(null);
-      setNote("下锅了！两锅可以同时做，别忘了盯着出餐口。");
+      setNote("下锅了。两口灶能同时开火，别忘了看出餐口。");
       sound.play("cook");
     } else if (action.type === "serve") {
       setSelected(null);
-      setNote("跑堂出发！准时送到会增加连击，加急单还有额外奖励。");
+      setNote("跑堂出发了。准时送到能续连击，加急单分更多。");
       sound.play("serve");
     }
   };
@@ -609,15 +609,15 @@ export function RushGame(props: {
           <p>
             {props.stage === 1
               ? settlementCounts().served >= MANUAL_PASS_ON_TIME
-                ? "这轮你已经亲手跑完了。提交后会按你刚才的点击再跑一遍，用来记录成绩。"
-                : "再看下一张小票：慢菜先到时，可以先留一口灶，等加急快菜先下锅。"
+                ? "这轮跑完了。提交后，会照你刚才的点击再跑一遍，记下成绩。"
+                : "还差一点。慢菜先来时，可以先留一口灶，等快菜或加急单先下锅。"
               : props.stage === 2
-                ? "看看右边：同样的订单，默认规则救回几张加急单？你的规则又救回几张？"
+                ? "看右边：同一批单，默认规则救回几单加急？你的规则又救回几单？"
                 : props.stage === 3
-                  ? "哪一单选错了，就展开右边的排队小场景看看，再调整 priority。"
+                  ? "哪一单选错了，就展开右边的场景看一眼，再改 priority。"
                   : props.stage === 4
-                    ? "这一轮跑完了。哪张单出了问题，就点舞台上的气泡回看；改完规则可以马上再跑。"
-                    : "这些就是刚才晚市里真正出问题的订单，右边会逐张算补偿。"}
+                    ? "这轮跑完了。哪张单出事，就点舞台上的气泡回看。改完规则可以再跑。"
+                    : "这些就是刚才真出问题的单。右边一张张算补偿。"}
           </p>
           <span class="rush-settlement-audit">
             已结束订单{" "}
@@ -652,10 +652,10 @@ export function RushGame(props: {
       </Show>
       <p class="rush-footnote">
         {props.stage === 1
-          ? `1 星：准时至少 ${MANUAL_PASS_ON_TIME} 单 · 2 星：没人离席 · 3 星：加急全准时 + 连续准时 ≥ 8 单 + 至少让过一次灶`
+          ? `过关：8 张单里准时送到 ${MANUAL_PASS_ON_TIME} 张。3 星要加急一张不晚、8 张连着准时，还得让过一次灶。`
           : props.stage === 4
-            ? "这一关不用点票。规则开始跑之后，你负责看、暂停和改代码。"
-            : "每一关都会多自动一步。先看舞台发生了什么，再去右边改规则。"}
+            ? "这关不用点票。开门后，你只负责看、暂停、改代码。"
+            : "每关都会多自动一步。先看舞台出了什么事，再回右边改规则。"}
       </p>
     </section>
   );

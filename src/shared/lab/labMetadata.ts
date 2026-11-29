@@ -43,7 +43,7 @@ export const labMetadata = {
   },
   "lunch-shift": {
     title: "设计餐馆系统",
-    description: "在两口灶的小餐馆里接单、给厨房排单、看图写分灶规则，最后用限定预算处理超时顾客。",
+    description: "两口灶、一个跑堂。你来接单、分灶、排先后，再写规则让整家店自己跑起来。",
     category: "information-systems",
   },
   "stats-foundations": {

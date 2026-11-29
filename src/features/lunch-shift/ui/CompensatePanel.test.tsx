@@ -57,7 +57,7 @@ it("uses the just-finished rush as the compensation context", () => {
       submitting={false}
     />
   ));
-  expect(screen.getByText(/下面这 2 张，是刚才晚市里真正超时或没送到的订单/)).toBeInTheDocument();
+  expect(screen.getByText(/下面 2 张，是刚才晚市里真晚送或没送到的单/)).toBeInTheDocument();
   expect(screen.getByText("7")).toBeInTheDocument();
   expect(screen.getAllByText("M01").length).toBeGreaterThan(0);
   expect(screen.getAllByText("M02").length).toBeGreaterThan(0);
@@ -75,6 +75,6 @@ it("preserves an empty real dinner bill instead of replacing it with fixed bad o
       submitting={false}
     />
   ));
-  expect(screen.getByText(/这一轮没有超时或漏单，所以不用补偿/)).toBeInTheDocument();
+  expect(screen.getByText(/这轮没有晚送，也没有漏单，不用补偿/)).toBeInTheDocument();
   expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
 });

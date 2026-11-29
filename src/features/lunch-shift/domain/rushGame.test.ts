@@ -63,7 +63,7 @@ describe("manual scheduling shift", () => {
     expect(baseline.report).toMatchObject({ onTime: 8, urgentOnTime: 1, stars: 1 });
     expect(baseline.report.strategyNotes.join(" ")).toContain("30.6 秒");
     expect(reserved.report).toMatchObject({ onTime: 9, urgentOnTime: 3, stars: 1 });
-    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 2 次慢菜堵灶。");
+    expect(reserved.report.strategyNotes).toContain("你让加急单先下锅，躲过了 2 次慢菜堵灶。");
   });
   it("serves one ready plate at a time even when two stoves finish together", () => {
     let state = createRushStateFromOrders([

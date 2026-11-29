@@ -100,12 +100,9 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
 
   return (
     <section class="lunch-tryout">
-      <p class="eyebrow">先手动试三张</p>
+      <p class="eyebrow">先拿三张练手</p>
       <h2>这三张单，你会怎么补？</h2>
-      <p>
-        先给下面三张典型问题单选补偿；剩下 {untouched()}{" "}
-        张暂时按“不补偿”算。每次切换都会重新算总数。
-      </p>
+      <p>先给下面三张单各选一个补偿。剩下 {untouched()} 张先按不补偿算，选一次，总数就重算一次。</p>
       <div class="lunch-tryout-list">
         <For each={samples()}>
           {(order) => {
@@ -166,9 +163,9 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
         </Show>
       </div>
       <p class="lunch-note">
-        如果这些单都不补：预计差评 {reviewsText(baseline().badReviewPoints)} 单，花费 0 元。
+        全都不补的话：预计差评 {reviewsText(baseline().badReviewPoints)} 单，花费 0 元。
       </p>
-      <p class="lunch-note">差评数按概率折算，所以会出现小数。</p>
+      <p class="lunch-note">差评是概率，算出来会有小数。</p>
       <div class="submit-row">
         <Button class="button button-secondary" onClick={() => setChoices({})} type="button">
           把试算清空
@@ -248,10 +245,10 @@ export function CompensatePanel(props: {
   return (
     <section class="lunch-challenge">
       <p>
-        这轮排单已经定下，不能再改，只能处理已经出问题的订单。
+        这轮的排单已经定了，改不了。现在只能处理已经出问题的单。
         {usingRun()
-          ? `下面这 ${orders().length} 张，是刚才晚市里真正超时或没送到的订单。`
-          : `先在下面试算三张典型单，再写函数处理全部 ${orders().length} 张订单。`}
+          ? `下面 ${orders().length} 张，是刚才晚市里真晚送或没送到的单。`
+          : `先拿三张单试算，再写函数处理全部 ${orders().length} 张。`}
       </p>
       <Show when={props.runReport}>
         {(report) => (
@@ -273,7 +270,7 @@ export function CompensatePanel(props: {
       </Show>
       <Show when={usingRun() && orders().length === 0}>
         <p class="lunch-note">
-          这一轮没有超时或漏单，所以不用补偿。你的规则已经在出餐前把问题解决了。
+          这轮没有晚送，也没有漏单，不用补偿。你的规则在出餐前就把问题挡住了。
         </p>
       </Show>
       <div class="lunch-params">
@@ -290,8 +287,9 @@ export function CompensatePanel(props: {
             。
           </li>
           <li>
-            过关：预计差评 ≤ {reviewsText(COMPENSATE_PASS_REVIEWS)} 单，花费 ≤{" "}
-            {COMPENSATE_PASS_SPEND} 元。没送到的单 overtime 可能是 0，先看 delivered 是不是 False。
+            过关线：预计差评不超过 {reviewsText(COMPENSATE_PASS_REVIEWS)} 单，补偿不超过{" "}
+            {COMPENSATE_PASS_SPEND} 元。没送到的单 overtime 也可能是 0，先看 delivered 是不是
+            False。
           </li>
         </ul>
       </div>
@@ -325,7 +323,7 @@ export function CompensatePanel(props: {
       <TryoutBoard orders={orders()} />
 
       <Disclosure class="lunch-reference" summary="查看全部问题单">
-        <p class="lunch-note">函数每处理一张单，就会收到这几个值。</p>
+        <p class="lunch-note">每处理一张单，函数都会拿到这几个值。</p>
         <div class="lunch-table-wrap">
           <table class="lunch-orders-table">
             <thead>
@@ -386,7 +384,7 @@ export function CompensatePanel(props: {
           {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
         <Show when={!ready()}>
-          <span class="submit-note">还没运行。先点“用这版规则算账”。</span>
+          <span class="submit-note">还没算。先点【用这版规则算账】。</span>
         </Show>
       </div>
 
@@ -425,7 +423,7 @@ export function CompensatePanel(props: {
                 </span>
               </Show>
             </div>
-            <p class="lunch-note">差评数按概率折算，所以会出现小数。</p>
+            <p class="lunch-note">差评是概率，算出来会有小数。</p>
             <p
               class={
                 s().badReviewPoints <= COMPENSATE_PASS_REVIEWS && s().spend <= COMPENSATE_PASS_SPEND
@@ -434,7 +432,7 @@ export function CompensatePanel(props: {
               }
             >
               {s().badReviewPoints <= COMPENSATE_PASS_REVIEWS && s().spend <= COMPENSATE_PASS_SPEND
-                ? "差评没超 4 单，花费没超 70 元，这一版能过关。"
+                ? "这版能过：差评没超过 4 单，花费也没超过 70 元。"
                 : [
                     s().badReviewPoints <= COMPENSATE_PASS_REVIEWS
                       ? ""

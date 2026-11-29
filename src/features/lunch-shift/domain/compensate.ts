@@ -48,7 +48,7 @@ export function checkCompensateTable(raw: unknown): {
   if (raw === null || raw === undefined) {
     return {
       table: null,
-      errors: ["先运行一次 compensate。它要为每种情况选出补偿方式。"],
+      errors: ["先跑一次 compensate。它要给每种情况选补偿方式。"],
     };
   }
   if (!Array.isArray(raw) || raw.length !== COMPENSATE_TABLE_SIZE) {
@@ -63,7 +63,7 @@ export function checkCompensateTable(raw: unknown): {
   const table = raw.map((value, index) => {
     if (value === 0 || value === 1 || value === 2) return value;
     errors.push(
-      `第 ${index + 1} 种情况返回了 ${String(value)}，只能返回 0、1 或 2（分别是不补、送小食、退款）。`,
+      `compensate 处理第 ${index + 1} 种情况时返回了 ${String(value)}。这里只能返回 0、1 或 2，分别是不补、送小食、退款。`,
     );
     return 0;
   });

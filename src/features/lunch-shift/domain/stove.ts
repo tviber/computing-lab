@@ -14,8 +14,8 @@ export const STOVE_INPUTS: readonly StoveInput[] = [false, true].flatMap((urgent
   ),
 );
 export const STOVE_STARTER_CODE = `def assign_stove(urgent, cook, stove_a_free, stove_b_free):
-    # cook 是这道菜要煮几秒：蛋炒饭 3、鸡腿饭 5、牛肉面 8
-    # 先试试：哪口灶空着就放哪口，看看加急单为什么会被堵住
+    # cook 是菜要煮几秒：蛋炒饭 3、鸡腿饭 5、牛肉面 8
+    # 先试试：哪口空就放哪口，看看加急单怎么被堵住
     if stove_a_free:
         return "A"
     if stove_b_free:
@@ -23,7 +23,7 @@ export const STOVE_STARTER_CODE = `def assign_stove(urgent, cook, stove_a_free, 
     return "wait"
 `;
 export const STOVE_REFERENCE_CODE = `def assign_stove(urgent, cook, stove_a_free, stove_b_free):
-    # 快菜、加急优先走 B；普通牛肉面和鸡腿饭只走 A
+    # 快菜、加急先走 B；普通牛肉面和鸡腿饭只走 A
     if urgent or cook <= 3:
         if stove_b_free:
             return "B"
@@ -51,7 +51,7 @@ export function checkStoveTable(raw: unknown): { table: StoveChoice[] | null; er
   if (!Array.isArray(raw) || raw.length !== STOVE_INPUTS.length) {
     return {
       table: null,
-      errors: ["先运行一次 assign_stove。它会用 24 种情况检查你的分灶规则。"],
+      errors: ["先跑一次 assign_stove。它会检查 24 种情况。"],
     };
   }
   const table: StoveChoice[] = [];
@@ -60,7 +60,7 @@ export function checkStoveTable(raw: unknown): { table: StoveChoice[] | null; er
       return {
         table: null,
         errors: [
-          `assign_stove 的第 ${index + 1} 种情况返回了 ${String(value)}，只能返回 "A"、"B" 或 "wait"。`,
+          `assign_stove 处理第 ${index + 1} 种情况时返回了 ${String(value)}。这里只能返回 "A"、"B" 或 "wait"。`,
         ],
       };
     }

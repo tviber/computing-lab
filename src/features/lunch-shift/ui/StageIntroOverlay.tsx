@@ -6,11 +6,11 @@ export type StageIntroAction = "start" | "preview" | "rules" | "resume" | "skip"
 type PipelineState = "auto" | "new" | "manual" | "done" | "now-auto";
 
 const PIPELINE_STATE_LABEL: Record<PipelineState, string> = {
-  auto: "已自动",
-  new: "这一关你来写",
-  manual: "你来做",
-  done: "已完成",
-  "now-auto": "这一关开始自动",
+  auto: "规则在做",
+  new: "你来写",
+  manual: "你来点",
+  done: "做完了",
+  "now-auto": "也交给规则",
 };
 
 const PIPELINES: Record<3 | 4 | 5, readonly { label: string; state: PipelineState }[]> = {
@@ -33,11 +33,11 @@ const PIPELINES: Record<3 | 4 | 5, readonly { label: string; state: PipelineStat
 };
 
 const STAGE_GOALS: Record<1 | 2 | 3 | 4 | 5, string> = {
-  1: "先点小票，再点灶；菜熟了再点它送餐。先把手感找回来！",
-  2: "别让煮 8 秒的牛肉面把两口灶全堵死——把 B 灶留给急单或快菜！",
-  3: "这一关你写分数：谁最等不起，谁先下锅。",
-  4: "分灶、排单、送餐都由规则完成。你负责看它怎么撑过晚高峰。",
-  5: "晚市结束，按真正出问题的订单补偿：少差评，也别超预算。",
+  1: "先点小票，再点灶。菜熟了，再点小票让跑堂端走。",
+  2: "牛肉面要煮 8 秒。两口灶都塞给它，急单就没路了。",
+  3: "这一关你排先后：谁最等不起，谁先下锅。",
+  4: "分灶、排单、送餐都交给规则。你开门，看它怎么扛。",
+  5: "晚市收摊，给出问题的客人一个交代。少差评，也别超预算。",
 };
 
 function StageOneCard() {
@@ -57,11 +57,11 @@ function StageOneCard() {
             🍽️
           </span>
           <span class="rush-intro-step-number">②</span>
-          <strong>菜熟了点盘，端给顾客</strong>
-          <small>跑堂一次只能送一盘，先送最等不起的。</small>
+          <strong>菜熟了，点小票送餐</strong>
+          <small>跑堂一次只能端一盘。先送快等不及的那桌。</small>
         </div>
       </div>
-      <p class="rush-intro-tip">牛肉面要煮 8 秒，别把两口灶全堵死！</p>
+      <p class="rush-intro-tip">牛肉面要煮 8 秒，别让两碗面把 A、B 都占住。</p>
       <div class="rush-intro-recipes" aria-label="出餐时间速查">
         <span>🍚 蛋炒饭 3 秒</span>
         <span>🍗 鸡腿饭 5 秒</span>
@@ -75,7 +75,7 @@ function StageTwoComic() {
   return (
     <div class="rush-comic" aria-label="堵灶与分灶对比">
       <div class="rush-comic-panel is-bad">
-        <span class="rush-comic-kicker">默认规则：有空灶就放</span>
+        <span class="rush-comic-kicker">默认规则：哪口空就放哪口</span>
         <div class="rush-comic-orders">
           <span>🍜 牛肉面 8s</span>
           <span>🍜 牛肉面 8s</span>
@@ -84,16 +84,16 @@ function StageTwoComic() {
           <span>A 被占住</span>
           <span>B 也被占住</span>
         </div>
-        <p class="rush-comic-result">⚡ 加急炒饭没灶可用，等到顾客离席</p>
+        <p class="rush-comic-result">⚡ 加急炒饭没灶可用，等到客人走了</p>
       </div>
       <div class="rush-comic-panel is-good">
-        <span class="rush-comic-kicker">你的规则：把 B 留出来</span>
+        <span class="rush-comic-kicker">你的规则：B 只给快单</span>
         <div class="rush-comic-badge">B 灶 · ⚡快道</div>
         <div class="rush-comic-move">
           <span>🍜 普通牛肉面</span>
           <b>先等一等 → "wait"</b>
         </div>
-        <p class="rush-comic-result">B 留着，加急炒饭进锅，准时送到</p>
+        <p class="rush-comic-result">B 空着，加急炒饭下锅，准时送到</p>
       </div>
     </div>
   );
@@ -186,10 +186,10 @@ export function StageIntroOverlay(props: {
         </div>
         <p class="rush-intro-footnote">
           {props.stage === 4
-            ? "不会写也没关系：右边有“一种能过关的答案”，可以直接填入。"
+            ? "写不出来就点右边【填入这版答案】，先跑通，再慢慢改。"
             : props.stage === 2
-              ? "先看看问题，再去右边写你的规则。"
-              : "随时点舞台左下角的【规则卡】重新打开。"}
+              ? "先看堵在哪儿，再回右边写规则。"
+              : "想看这页，随时点舞台左下角的【规则卡】。"}
         </p>
       </div>
     </div>

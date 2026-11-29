@@ -65,36 +65,36 @@ export function FullAutoDock(props: {
           <h2>两条规则一起值晚班</h2>
         </div>
         <span class={`lunch-dock-state${ready() ? " is-ready" : ""}`}>
-          {ready() ? "两条规则都已生效" : "先用默认规则"}
+          {ready() ? "两条规则都能用了" : "先用默认规则跑"}
         </span>
       </header>
       <p class="lunch-dock-copy lunch-dock-goal">
-        <code>assign_stove</code> 决定去哪口灶，<code>priority</code> 决定谁先做。返回 wait
-        的单先留在队里，把灶让给更急的单；跑堂会自动送餐。你只管开店、暂停和看结果。
+        <code>assign_stove</code> 管去哪口灶，<code>priority</code> 管谁先下锅。返回 wait
+        的单先等着，把灶让给更急的。跑堂自己送，你负责开门、暂停、看结果。
       </p>
       <section class="lunch-answer-card" aria-label="一种过关答案">
         <div class="lunch-answer-head">
           <div>
-            <strong>不会写？先看一种能过关的答案</strong>
-            <span>填入后点“运行这两条规则”，再提交。</span>
+            <strong>写不出来？先试这一版</strong>
+            <span>点【填入这版答案】，跑一遍，再提交。</span>
           </div>
           <Button class="button button-secondary" onClick={fillReference} type="button">
             填入这版答案
           </Button>
         </div>
         <p>
-          分灶：加急和 3 秒快菜优先走 B；普通牛肉面和鸡腿饭只走 A，A 忙就先
-          <code>wait</code>。排单：加急加 1 分，等待进度过 10 格再加 1 分。
+          分灶：加急单、蛋炒饭先走 B；普通牛肉面、鸡腿饭只走 A，A 忙就
+          <code>wait</code>。排单：加急加 1 分，wait 过 10 再加 1 分。
         </p>
         <details>
-          <summary>展开两段完整代码</summary>
+          <summary>看两段完整代码</summary>
           <p>分灶规则</p>
           <pre>{STOVE_REFERENCE_CODE}</pre>
           <p>排单规则</p>
           <pre>{PRIORITY_REFERENCE_CODE}</pre>
         </details>
       </section>
-      <p class="eyebrow">1. 分灶规则：每张单去哪口灶</p>
+      <p class="eyebrow">1. 先分灶：每张单去哪口灶</p>
       <p class="lunch-dock-note">
         这里的 <code>cook</code> 是秒数：蛋炒饭 3、鸡腿饭 5、牛肉面 8。
       </p>
@@ -104,10 +104,11 @@ export function FullAutoDock(props: {
         value={assignSource()}
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
-      <p class="eyebrow">2. 排单规则：谁先下锅</p>
+      <p class="eyebrow">2. 再排单：谁先下锅</p>
       <p class="lunch-dock-note">
-        这里的 <code>cook</code> 只分短菜 1 / 长菜 3，不是秒数；<code>wait</code> 是 0–30
-        的等待进度，0 是刚到，30 是快超时。可以只用 <code>urgent</code> 和 <code>wait</code>。
+        这里的 <code>cook</code> 只用来分长短：1 是短菜，3 是长菜，不是秒数。
+        <code>wait</code> 是 0–30，0 是刚到，30 是快超时。可以只用 <code>urgent</code> 和{" "}
+        <code>wait</code>。
       </p>
       <CodeEditor
         ariaLabel="priority 函数代码"
@@ -142,8 +143,8 @@ export function FullAutoDock(props: {
       </Show>
       <p class="lunch-dock-note" role="status">
         {ready()
-          ? "两条规则都已生效。重新开门就会用这一版。"
-          : "默认规则可以直接预览；改完函数，记得点“运行这两条规则”。"}
+          ? "两条规则都能用了。重新开门就用这一版。"
+          : "先用默认规则也能开门。改完代码，记得点【运行这两条规则】。"}
       </p>
       <Show when={result()}>
         {(summary) => (
