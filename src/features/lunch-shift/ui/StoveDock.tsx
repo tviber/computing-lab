@@ -120,7 +120,7 @@ export function StoveDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "正在提交…" : "提交规则"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
       </div>
       <Show when={error()}>

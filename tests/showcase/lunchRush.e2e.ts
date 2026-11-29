@@ -74,7 +74,7 @@ async function sendReady(page: Page) {
   if (await ready.count()) await ready.click();
 }
 
-test("stage 1 rewards deliberate stove reservation and urgent delivery with three stars", async ({
+test("stage 1 teaches the first order and rewards leaving B free for the urgent wave", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -83,26 +83,14 @@ test("stage 1 rewards deliberate stove reservation and urgent delivery with thre
   await expect(page.locator(".rush-intro-card")).toContainText("牛肉面要煮 8 秒");
   await expect(page.locator(".rush-intro-card")).toContainText("蛋炒饭 3 秒");
   await expect(page.locator(".rush-intro-card")).toContainText("鸡腿饭 5 秒");
+  await expect(page.locator(".stage-brief-hints")).toHaveCount(0);
   await pauseClock(page);
   await page.getByRole("button", { name: "开门营业" }).click();
   await expect(page.locator(".rush-intro-overlay")).toHaveCount(0);
   await expect(page.getByText("点这里下锅！")).toBeVisible();
   await expect(page.locator(".rush-stage-frame.is-guide-ticket")).toBeVisible();
-  await expect(page.getByText(/80\.0s/)).toBeVisible();
-
-  // The first 25 seconds are intentionally calm: three tickets, no pressure.
-  for (let index = 0; index < 250; index++) await page.clock.runFor(100);
-  await expect(page.locator(".rush-stage-ticket")).toHaveCount(3);
-  await expect(page.locator(".rush-diorama")).toHaveAttribute("data-tick", "250");
-  await expect(page.getByText(/55\.0s/)).toBeVisible();
-  await expect(page.getByText(/离席 0/)).toBeVisible();
-  await expect(page.getByText("点这里下锅！")).toBeVisible();
-  const openingIds = await page
-    .locator(".rush-stage-ticket")
-    .evaluateAll((elements) =>
-      elements.map((element) => Number((element as HTMLElement).dataset.ticketId)),
-    );
-  expect(openingIds.sort((a, b) => a - b)).toEqual([1, 2, 3]);
+  await expect(page.locator(".rush-key-guide")).toHaveCount(0);
+  await expect(page.getByText(/40\.0s/)).toBeVisible();
 
   // First-order guide: ticket -> stove, then ready plate -> serve.
   await page.locator('[data-ticket-id="1"].rush-stage-ticket').click();
@@ -114,7 +102,7 @@ test("stage 1 rewards deliberate stove reservation and urgent delivery with thre
   for (let index = 0; index < 8; index++) await page.clock.runFor(100);
   await expect(page.getByText("点这里端给顾客！")).toHaveCount(0);
 
-  for (let tick = 288; tick < 800; tick++) {
+  for (let tick = 38; tick < 400; tick++) {
     await sendReady(page);
     const tickets = await page
       .locator(".rush-stage-ticket:not(.is-ready)")
@@ -148,7 +136,12 @@ test("stage 1 rewards deliberate stove reservation and urgent delivery with thre
       await page.locator(`[data-ticket-id="${ticket.id}"].rush-stage-ticket`).click();
       await stoves.nth(station).click();
     }
-    if (tick === 370) {
+    if (tick === 160) {
+      await expect(page.locator(".rush-diorama")).toHaveAttribute("data-tick", "160");
+      await expect(page.getByText(/24\.0s/)).toBeVisible();
+      await expect(page.getByText(/离席 0/)).toBeVisible();
+    }
+    if (tick === 230) {
       await expect(page.locator(".rush-stage-burner").nth(0)).toHaveAttribute(
         "aria-label",
         /牛肉面/,
@@ -159,14 +152,34 @@ test("stage 1 rewards deliberate stove reservation and urgent delivery with thre
       );
       await page.screenshot({ path: "test-results/lunch-manual-strategy.png" });
     }
+    if (tick === 250) {
+      await expect(page.getByText(/15\.0s/)).toBeVisible();
+      await expect(page.getByText(/离席 0/)).toBeVisible();
+    }
     await page.clock.runFor(100);
   }
   await expect(page.locator(".rush-settlement")).toBeVisible();
   await expect(page.getByLabel("3 星评价")).toBeVisible();
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 2 / 2");
-  await expect(page.locator(".rush-settlement")).toContainText("避免了 2 次慢菜堵灶");
-  await page.getByRole("button", { name: "提交这一轮午市" }).click();
+  await expect(page.locator(".rush-settlement")).toContainText("避免了 1 次慢菜堵灶");
+  await expect(page.locator(".rush-settlement")).toContainText("已结束订单 8 / 8");
+  await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
   await expect(page.getByText(/这一轮已记录/)).toBeVisible();
+  await page.locator(".rush-settlement").getByRole("button", { name: "下一关" }).click();
+  await expect(page.locator(".rush-game--stage-2")).toBeVisible();
+});
+
+test("stage 1 failed submission never shows the green success banner", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLunchStage(page, 1);
+  await pauseClock(page);
+  await page.getByRole("button", { name: "开门营业" }).click();
+  for (let tick = 0; tick < 400; tick++) await page.clock.runFor(100);
+  await expect(page.locator(".rush-settlement")).toBeVisible();
+  await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
+  await expect(page.getByText("这一轮还没过关：准时送到至少 6 单。再开一轮试试。")).toBeVisible();
+  await expect(page.locator(".lunch-feedback.success")).toHaveCount(0);
 });
 
 test("stage 2 previews the starter then runs Python assignment, reserves B and saves urgent orders", async ({
@@ -202,7 +215,7 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   }
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 3 / 3");
   await expect(page.locator(".rush-settlement")).toContainText("准时 9 单");
-  await page.getByRole("button", { name: "提交规则" }).click();
+  await page.locator(".lunch-stage-dock").getByRole("button", { name: "提交判题" }).click();
   await expect(page.getByText("规则已记录。提交后会用隐藏订单检查。")).toBeVisible();
 });
 
@@ -220,6 +233,8 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   await openLunchStage(page, 4);
   await expect(page.locator(".rush-intro-pipeline")).toContainText("这一关开始自动");
   await expect(page.getByText("不会写？先看一种能过关的答案")).toBeVisible();
+  await expect(page.getByText(/这里的 cook 是秒数/)).toBeVisible();
+  await expect(page.getByText(/只分短菜 1 \/ 长菜 3/)).toBeVisible();
   await expect(page.getByRole("button", { name: "开始这一关" })).toBeEnabled();
   await page.getByRole("button", { name: "填入这版答案" }).click();
   await expect(page.getByRole("textbox", { name: "assign_stove 函数代码" })).toContainText(
@@ -249,7 +264,7 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 6 / 6");
   await expect(page.locator(".rush-score")).toContainText("准时 9");
   await page.screenshot({ path: "test-results/lunch-auto-settlement.png" });
-  await page.getByRole("button", { name: "提交规则" }).click();
+  await page.locator(".lunch-stage-dock").getByRole("button", { name: "提交判题" }).click();
   await expect(page.locator(".lunch-dock-metrics")).toContainText("9 / 10");
 });
 

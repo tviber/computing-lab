@@ -383,7 +383,7 @@ export function CompensatePanel(props: {
           onClick={() => props.onSubmit()}
           type="button"
         >
-          {props.submitting ? "正在提交…" : "提交补偿方案"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
         <Show when={!ready()}>
           <span class="submit-note">还没运行。先点“用这版规则算账”。</span>

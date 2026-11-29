@@ -150,8 +150,11 @@ export function RushGame(props: {
   ready?: boolean;
   waitingNote?: string;
   passed?: boolean;
+  submitting?: boolean;
   onRequestRules?: () => void;
   onRunComplete?: (actions: ManualShiftAction[], report: RushReport, state: RushState) => void;
+  onSubmit?: () => void;
+  onNextStage?: () => void;
 }) {
   const copy = () => STAGE_COPY[props.stage];
   const [state, setState] = createSignal(
@@ -620,6 +623,30 @@ export function RushGame(props: {
             {state().tickets.filter((ticket) => ["served", "lost"].includes(ticket.status)).length}{" "}
             / {state().tickets.length}
           </span>
+          <Show when={props.onSubmit}>
+            <div class="rush-settlement-actions">
+              <Button
+                class="button button-primary"
+                disabled={props.submitting}
+                onClick={() => props.onSubmit?.()}
+                type="button"
+              >
+                {props.submitting ? "正在提交…" : props.stage === 1 ? "提交本关" : "提交判题"}
+              </Button>
+              <Show when={props.passed && props.onNextStage}>
+                <Button
+                  class="button button-secondary"
+                  onClick={() => props.onNextStage?.()}
+                  type="button"
+                >
+                  下一关
+                </Button>
+              </Show>
+              <Show when={props.passed}>
+                <span class="rush-settlement-next">本关已通过</span>
+              </Show>
+            </div>
+          </Show>
         </div>
       </Show>
       <p class="rush-footnote">

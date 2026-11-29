@@ -33,7 +33,7 @@ export function priorityValue(
 export const MAX_CODE_CHARS = 8000;
 
 export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
-    # 加急加 1 分；等满 10 拍（1 秒）再加 1 分
+    # 加急加 1 分；等待进度过 10 格再加 1 分
     return (1 if urgent else 0) + (1 if wait >= 10 else 0)
 `;
 

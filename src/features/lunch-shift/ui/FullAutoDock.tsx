@@ -84,7 +84,7 @@ export function FullAutoDock(props: {
         </div>
         <p>
           分灶：加急和 3 秒快菜优先走 B；普通牛肉面和鸡腿饭只走 A，A 忙就先
-          <code>wait</code>。排单：加急加 1 分，等满 10 拍再加 1 分。
+          <code>wait</code>。排单：加急加 1 分，等待进度过 10 格再加 1 分。
         </p>
         <details>
           <summary>展开两段完整代码</summary>
@@ -95,6 +95,9 @@ export function FullAutoDock(props: {
         </details>
       </section>
       <p class="eyebrow">1. 分灶规则：每张单去哪口灶</p>
+      <p class="lunch-dock-note">
+        这里的 <code>cook</code> 是秒数：蛋炒饭 3、鸡腿饭 5、牛肉面 8。
+      </p>
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
@@ -102,6 +105,10 @@ export function FullAutoDock(props: {
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
       <p class="eyebrow">2. 排单规则：谁先下锅</p>
+      <p class="lunch-dock-note">
+        这里的 <code>cook</code> 只分短菜 1 / 长菜 3，不是秒数；<code>wait</code> 是 0–30
+        的等待进度，0 是刚到，30 是快超时。可以只用 <code>urgent</code> 和 <code>wait</code>。
+      </p>
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
@@ -123,7 +130,7 @@ export function FullAutoDock(props: {
           onClick={props.onSubmit}
           type="button"
         >
-          {props.submitting ? "正在提交…" : "提交规则"}
+          {props.submitting ? "正在提交…" : "提交判题"}
         </Button>
       </div>
       <Show when={error()}>

@@ -1,9 +1,9 @@
 import { priorityValue } from "./priority.ts";
 import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
-/** One tick is 100 ms. Automation shifts run 40 seconds; the manual tutorial is longer. */
+/** One tick is 100 ms. Every shift runs 40 seconds. */
 export const RUSH_DURATION = 400;
-export const MANUAL_RUSH_DURATION = 800;
+export const MANUAL_RUSH_DURATION = 400;
 export const COOKING_STATIONS = 2;
 export const RUSH_TICK_MS = 100;
 export const DELIVERY_TICKS = 8;
@@ -136,22 +136,17 @@ export function createRushStateFromOrders(
     tickets: seeds.map((seed, index) => makeTicket(seed, index, safeDuration)),
   };
 }
-/** A gentle opening, then two deliberately telegraphed double-noodle decisions. */
+/** A calm opening, one telegraphed double-noodle decision, then a small final wave. */
 export function manualRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
-    [90, "鸡腿饭", false],
-    [180, "蛋炒饭", false],
-    [300, "蛋炒饭", false],
-    [330, "牛肉面", false],
-    [338, "牛肉面", false],
-    [350, "蛋炒饭", true],
-    [470, "蛋炒饭", false],
-    [520, "鸡腿饭", false],
-    [590, "牛肉面", false],
-    [598, "牛肉面", false],
-    [610, "蛋炒饭", true],
-    [700, "鸡腿饭", false],
+    [80, "鸡腿饭", false],
+    [160, "蛋炒饭", false],
+    [200, "牛肉面", false],
+    [210, "牛肉面", false],
+    [225, "蛋炒饭", true],
+    [320, "鸡腿饭", false],
+    [345, "蛋炒饭", true],
   ];
   return waves.map(([arrival, trueDish, urgent], index) => ({
     id: `M${String(index + 1).padStart(2, "0")}`,
@@ -317,14 +312,16 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
   }
   return state;
 }
-/** Stage 3's existing 124-cell priority vocabulary uses short/long categories. */
+/** Map real elapsed time to a 0-30 patience progress: 0 just arrived, 30 due.
+ *  The priority table still uses short/long cook buckets (1/3), not seconds. */
 export function rushPriorityValue(
   priority: readonly number[] | null | undefined,
   ticket: RushTicket,
   tick: number,
 ): number {
   if (!priority) return 0;
-  const wait = Math.min(30, Math.max(0, Math.floor((tick - ticket.arrival) / 2)));
+  const progress = (tick - ticket.arrival) / Math.max(1, ticket.patience);
+  const wait = Math.min(30, Math.max(0, Math.floor(progress * 30)));
   return priorityValue(priority, ticket.urgent, wait, ticket.cook >= 50 ? 3 : 1);
 }
 export function automateRush(
