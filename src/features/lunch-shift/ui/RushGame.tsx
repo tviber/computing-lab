@@ -25,6 +25,7 @@ import {
   type RushReport,
   type RushState,
 } from "../domain/rushGame";
+import { MANUAL_PASS_ON_TIME } from "../domain/stages";
 import { baselineStoveTable, type StoveChoice } from "../domain/stove";
 import { RushDiorama } from "./RushDiorama";
 import { StageIntroOverlay, type StageIntroAction } from "./StageIntroOverlay";
@@ -607,7 +608,7 @@ export function RushGame(props: {
           </span>
           <p>
             {props.stage === 1
-              ? settlementCounts().served >= 6
+              ? settlementCounts().served >= MANUAL_PASS_ON_TIME
                 ? "这轮你已经亲手跑完了。提交后会按你刚才的点击再跑一遍，用来记录成绩。"
                 : "再看下一张小票：慢菜先到时，可以先留一口灶，等加急快菜先下锅。"
               : props.stage === 2
@@ -651,7 +652,7 @@ export function RushGame(props: {
       </Show>
       <p class="rush-footnote">
         {props.stage === 1
-          ? "1 星：准时至少 6 单 · 2 星：没人离席 · 3 星：加急全准时 + 连续准时 ≥ 8 单 + 至少让过一次灶"
+          ? `1 星：准时至少 ${MANUAL_PASS_ON_TIME} 单 · 2 星：没人离席 · 3 星：加急全准时 + 连续准时 ≥ 8 单 + 至少让过一次灶`
           : props.stage === 4
             ? "这一关不用点票。规则开始跑之后，你负责看、暂停和改代码。"
             : "每一关都会多自动一步。先看舞台发生了什么，再去右边改规则。"}

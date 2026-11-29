@@ -1,4 +1,5 @@
 import { priorityValue } from "./priority.ts";
+import { MANUAL_PASS_ON_TIME } from "./stages.ts";
 import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
 /** One tick is 100 ms. Every shift runs 40 seconds. */
@@ -403,7 +404,7 @@ export function rushReport(state: RushState): RushReport {
         : "顾客到店会自动出票。选择小票和灶台，出锅后优先送最等不起的桌。",
     );
   const stars: RushReport["stars"] =
-    !terminal || onTime < 6
+    !terminal || onTime < MANUAL_PASS_ON_TIME
       ? 0
       : lost > 0
         ? 1
