@@ -51,7 +51,7 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     index: 4,
     id: "dinner-rush",
     title: "晚高峰全自动",
-    task: "两条规则一起上晚班。assign_stove 分灶，priority 排先后，跑堂自己送。你开门、暂停，看哪一步卡住。",
+    task: "两条规则一起上晚班：assign_stove 分灶，priority 排先后，跑堂自己送。暂停时检查哪一步卡住。",
     judgeNote:
       "加急单一张不能晚，普通单最多晚 1 张。过了以后，还会用“完全不把 B 留出来”的版本再跑一遍，看你多救了几单。",
     takeaway: "全自动也得盯着。分灶、排单、送餐哪一步只顾自己，晚高峰都会堵。",
