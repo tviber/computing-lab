@@ -225,24 +225,6 @@
 .rush-pass-send:active {
   transform: scale(0.97);
 }
-.rush-ticket-shortcut {
-  position: absolute;
-  z-index: 3;
-  top: -5px;
-  left: -5px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  color: #fff9e8;
-  background: #4c3120;
-  border: 1px solid #ffe3a2;
-  border-radius: 50%;
-  box-shadow: 0 2px 5px #2b190d77;
-  font:
-    800 10px/1 ui-monospace,
-    monospace;
-}
 .rush-stage-ticket-wrap {
   position: relative;
   display: grid;
@@ -264,16 +246,6 @@
   width: 100%;
 }
 
-.rush-stage-ticket .rush-ticket-shortcut {
-  position: relative;
-  top: auto;
-  left: auto;
-  width: 16px;
-  height: 16px;
-  margin: 0 0 1px;
-  font-size: 9px;
-  box-shadow: none;
-}
 .rush-ticket-rack {
   position: absolute;
   z-index: 12;
@@ -717,22 +689,6 @@
 }
 .rush-controls .button {
   min-height: 38px;
-}
-.rush-key-guide {
-  width: 100%;
-  margin: 2px 0;
-  color: #806b55;
-  font-size: 10px;
-}
-.rush-key-guide kbd {
-  padding: 1px 4px;
-  color: #735234;
-  font:
-    700 9px ui-monospace,
-    monospace;
-  background: #f3e5c9;
-  border: 1px solid #d9c4a1;
-  border-radius: 4px;
 }
 .rush-announcer {
   min-height: 2.5em;

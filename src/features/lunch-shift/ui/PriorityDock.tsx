@@ -163,7 +163,7 @@ export function PriorityDock(props: {
           onClick={() => props.onSubmit()}
           type="button"
         >
-          {props.submitting ? "正在检查…" : "保存并检查"}
+          {props.submitting ? "正在提交…" : "提交规则"}
         </Button>
         <span class="lunch-dock-note">12 个排队小场景，选对 {QUEUE_PASS} 个就过关。</span>
       </div>

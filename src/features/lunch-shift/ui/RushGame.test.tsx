@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
+import { DINNER_SCENARIO } from "../domain/dinnerScenario";
 import type { RushOrderSeed } from "../domain/rushGame";
+import { finalRushSeeds } from "../domain/rushScenario";
 import { referenceStoveTable } from "../domain/stove";
 import { RushGame, type RushStageAutomation } from "./RushGame";
 
@@ -42,17 +44,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("keeps the 80-second clock in sync and pauses without stealing editable shortcuts", async () => {
+it("keeps the 80-second clock in sync and pauses with the button", async () => {
   vi.useFakeTimers();
   renderManual();
   fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
   await vi.advanceTimersByTimeAsync(1000);
   expect(screen.getByText(/79\.0s/)).toBeInTheDocument();
-  const input = document.createElement("input");
-  document.body.append(input);
-  fireEvent.keyDown(input, { key: "p" });
-  expect(screen.getByRole("button", { name: "暂停营业" })).toBeInTheDocument();
-  input.remove();
   fireEvent.click(screen.getByRole("button", { name: "暂停营业" }));
   await vi.advanceTimersByTimeAsync(5000);
   expect(screen.getByText(/79\.0s/)).toBeInTheDocument();
@@ -118,24 +115,31 @@ it("automatically reserves B for fast orders and explains the decision on stage"
   expect(screen.getByRole("button", { name: "灶B正在制作蛋炒饭" })).toBeInTheDocument();
 });
 
-it("runs full auto at 2x, supports keyboard pause, and reports stars with a concrete recap", async () => {
+it("runs the 40-second full-auto shift at 2x and reports a concrete recap", async () => {
   vi.useFakeTimers();
   const complete = vi.fn();
-  render(() => <RushGame automation={AUTOMATIC} onRunComplete={complete} stage={4} />);
+  render(() => (
+    <RushGame
+      automation={AUTOMATIC}
+      onRunComplete={complete}
+      seeds={finalRushSeeds(DINNER_SCENARIO.orders)}
+      stage={4}
+    />
+  ));
   fireEvent.click(screen.getByRole("button", { name: "开始这一关" }));
   await vi.advanceTimersByTimeAsync(0);
   fireEvent.click(screen.getByRole("button", { name: "2x" }));
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/78\.0s/)).toBeInTheDocument();
-  fireEvent.keyDown(window, { key: "p" });
+  expect(screen.getByText(/38\.0s/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "暂停营业" }));
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/78\.0s/)).toBeInTheDocument();
-  fireEvent.keyDown(window, { key: "p" });
-  await vi.advanceTimersByTimeAsync(39_000);
+  expect(screen.getByText(/38\.0s/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "继续营业" }));
+  await vi.advanceTimersByTimeAsync(20_000);
   expect(complete).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText(/星评价/)).toBeInTheDocument();
   expect(complete.mock.calls[0]![1].strategyNotes.length).toBeGreaterThan(0);
-  expect(screen.getByText(/已结束订单 13 \/ 13/)).toBeInTheDocument();
+  expect(screen.getByText(/已结束订单 10 \/ 10/)).toBeInTheDocument();
 });
 
 it("opens a stage intro, starts from the card, and removes the first-order guide after one delivery", async () => {

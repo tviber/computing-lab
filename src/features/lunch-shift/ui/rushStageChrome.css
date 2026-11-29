@@ -66,11 +66,6 @@
   min-height: 34px;
 }
 
-.rush-game .rush-key-guide {
-  margin-left: auto;
-  font-size: 10px;
-}
-
 .rush-speed {
   display: inline-flex;
   gap: 3px;
@@ -180,10 +175,6 @@
   .rush-game .rush-controls {
     gap: 5px;
     padding: 6px 8px 0;
-  }
-
-  .rush-game .rush-key-guide {
-    display: none;
   }
 
   .rush-game .rush-announcer {

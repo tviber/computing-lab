@@ -23,7 +23,7 @@ export const STOVE_STARTER_CODE = `def assign_stove(urgent, cook, stove_a_free, 
     return "wait"
 `;
 export const STOVE_REFERENCE_CODE = `def assign_stove(urgent, cook, stove_a_free, stove_b_free):
-    # 快菜、加急优先走 B；普通慢菜只用 A
+    # 快菜、加急优先走 B；普通牛肉面和鸡腿饭只走 A
     if urgent or cook <= 3:
         if stove_b_free:
             return "B"

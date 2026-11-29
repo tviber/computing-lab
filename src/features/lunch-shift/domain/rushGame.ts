@@ -1,11 +1,9 @@
 import { priorityValue } from "./priority.ts";
 import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
-/** One tick is 100 ms. Stage 1 runs longer than the automation stages. */
-export const RUSH_DURATION = 600;
+/** One tick is 100 ms. Automation shifts run 40 seconds; the manual tutorial is longer. */
+export const RUSH_DURATION = 400;
 export const MANUAL_RUSH_DURATION = 800;
-export const WARMUP_END = 200;
-export const PEAK_END = 440;
 export const COOKING_STATIONS = 2;
 export const RUSH_TICK_MS = 100;
 export const DELIVERY_TICKS = 8;
@@ -170,9 +168,11 @@ export function rushPhase(
   tick: number,
   duration: number = RUSH_DURATION,
 ): "warmup" | "peak" | "sprint" | "close" {
-  return tick < WARMUP_END
+  const warmupEnd = Math.round(duration * 0.25);
+  const peakEnd = Math.round(duration * 0.75);
+  return tick < warmupEnd
     ? "warmup"
-    : tick < PEAK_END
+    : tick < peakEnd
       ? "peak"
       : tick < duration
         ? "sprint"

@@ -65,9 +65,6 @@ const STOVE_CODE = `def assign_stove(urgent, cook, stove_a_free, stove_b_free):
         return "A"
     return "wait"
 `;
-const PRIORITY_CODE = `def priority(urgent, wait, cook):
-    return (1 if urgent else 0) + (1 if wait >= 10 else 0)
-`;
 async function editCode(page: Page, label: string, code: string) {
   const editor = page.getByRole("textbox", { name: label });
   await editor.fill(code);
@@ -190,13 +187,13 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   await expect(page.getByRole("button", { name: "先运行规则" })).toBeDisabled();
   await page.getByRole("button", { name: "运行这版规则" }).click();
   await expect(page.getByText("规则已生效", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("多救回几张加急单")).toContainText("1");
+  await expect(page.getByText("多救回几张加急单")).toContainText("2");
   await pauseClock(page);
   await page.getByRole("button", { name: "用这版规则开门" }).click();
-  for (let tick = 0; tick < 600; tick++) {
+  for (let tick = 0; tick < 400; tick++) {
     await sendReady(page);
     await page.clock.runFor(100);
-    if (tick === 268) {
+    if (tick === 293) {
       await expect(page.locator(".rush-stage-toast--reserve")).toContainText(
         "B 灶先留着，给后面的快菜",
       );
@@ -204,9 +201,9 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
     }
   }
   await expect(page.locator(".rush-settlement")).toContainText("加急准时 3 / 3");
-  await expect(page.locator(".rush-settlement")).toContainText("准时 14 单");
-  await page.getByRole("button", { name: "保存并检查" }).click();
-  await expect(page.getByText("这版已经记录，可以提交检查了。")).toBeVisible();
+  await expect(page.locator(".rush-settlement")).toContainText("准时 9 单");
+  await page.getByRole("button", { name: "提交规则" }).click();
+  await expect(page.getByText("规则已记录。提交后会用隐藏订单检查。")).toBeVisible();
 });
 
 test("stage 3 can preview unchanged starter rules immediately", async ({ page }) => {
@@ -222,9 +219,15 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLunchStage(page, 4);
   await expect(page.locator(".rush-intro-pipeline")).toContainText("这一关开始自动");
+  await expect(page.getByText("不会写？先看一种能过关的答案")).toBeVisible();
   await expect(page.getByRole("button", { name: "开始这一关" })).toBeEnabled();
-  await editCode(page, "assign_stove 函数代码", STOVE_CODE);
-  await editCode(page, "priority 函数代码", PRIORITY_CODE);
+  await page.getByRole("button", { name: "填入这版答案" }).click();
+  await expect(page.getByRole("textbox", { name: "assign_stove 函数代码" })).toContainText(
+    /快菜、加急优先走 B/,
+  );
+  await expect(page.getByRole("textbox", { name: "priority 函数代码" })).toContainText(
+    /wait >= 10/,
+  );
   await page.getByRole("button", { name: "运行这两条规则" }).click();
   await expect(page.getByText("两条规则都已生效", { exact: true })).toBeVisible({
     timeout: 60_000,
@@ -241,12 +244,13 @@ test("stage 4 mounts both Python rules and finishes automatically with pause and
   await page.clock.runFor(2_000);
   expect((await stageTick(page)) - paused).toBeGreaterThanOrEqual(30);
   for (let index = 0; index < 9; index++) await page.clock.runFor(5_000);
-  await expect(page.locator(".rush-settlement")).toContainText("已结束订单 12 / 12");
+  await expect(page.locator(".rush-settlement")).toContainText("已结束订单 10 / 10");
   await expect(page.locator(".rush-settlement")).toContainText("这一轮跑完了");
-  await expect(page.locator(".rush-score")).toContainText("准时 12");
+  await expect(page.locator(".rush-settlement")).toContainText("加急准时 6 / 6");
+  await expect(page.locator(".rush-score")).toContainText("准时 9");
   await page.screenshot({ path: "test-results/lunch-auto-settlement.png" });
-  await page.getByRole("button", { name: "保存并检查" }).click();
-  await expect(page.locator(".lunch-dock-metrics")).toContainText("12 / 12");
+  await page.getByRole("button", { name: "提交规则" }).click();
+  await expect(page.locator(".lunch-dock-metrics")).toContainText("9 / 10");
 });
 
 test("desktop keeps the stage in the viewport while the dock scrolls; narrow pages do not overflow", async ({

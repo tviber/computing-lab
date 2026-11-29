@@ -54,13 +54,13 @@ describe("manual scheduling shift", () => {
     ).toBe(true);
     expect(rushPatience(state.tickets[0], -1)).toBe(1);
   });
-  it("exposes two avoidable slow-stove traps and awards three stars for saving them", () => {
+  it("reserves B for urgent fast orders in the 40-second practice wave", () => {
     const baseline = simulateRush(practiceRushSeeds());
     const reserved = simulateRush(practiceRushSeeds(), referenceStoveTable());
-    expect(baseline.report).toMatchObject({ onTime: 13, urgentOnTime: 2, stars: 2 });
-    expect(baseline.report.strategyNotes.join(" ")).toContain("30.0 秒");
-    expect(reserved.report).toMatchObject({ onTime: 14, urgentOnTime: 3, stars: 3, bestCombo: 14 });
-    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 3 次慢菜堵灶。");
+    expect(baseline.report).toMatchObject({ onTime: 8, urgentOnTime: 1, stars: 1 });
+    expect(baseline.report.strategyNotes.join(" ")).toContain("30.6 秒");
+    expect(reserved.report).toMatchObject({ onTime: 9, urgentOnTime: 3, stars: 1 });
+    expect(reserved.report.strategyNotes).toContain("你主动让加急单插队，避免了 2 次慢菜堵灶。");
   });
   it("serves one ready plate at a time even when two stoves finish together", () => {
     let state = createRushStateFromOrders([
