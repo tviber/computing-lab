@@ -13,7 +13,6 @@ import {
 import {
   advanceRush,
   createRushState,
-  RUSH_DURATION,
   type RushAction,
 } from "../../../src/features/lunch-shift/domain/rushGame.ts";
 import {
@@ -54,7 +53,7 @@ function manualActions() {
     if (next !== state) actions.push({ ...action, at: state.tick });
     state = next;
   };
-  while (state.tick < RUSH_DURATION) {
+  while (state.tick < state.duration) {
     for (const station of [0, 1] as const) {
       const queued = state.tickets.find((ticket) => ticket.status === "queued");
       if (queued) act({ type: "cook", id: queued.id, station });

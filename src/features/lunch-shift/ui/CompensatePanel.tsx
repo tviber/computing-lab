@@ -100,11 +100,11 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
 
   return (
     <section class="lunch-tryout">
-      <p class="eyebrow">先手动试一次</p>
+      <p class="eyebrow">先手动试三张</p>
       <h2>这三张单，你会怎么补？</h2>
       <p>
-        先改下面三张典型问题单，另外 {untouched()} 张按不补偿算。每次切换都会重算整张账单，
-        并告诉你相对不补偿的变化。
+        先给下面三张典型问题单选补偿；剩下 {untouched()}{" "}
+        张暂时按“不补偿”算。每次切换都会重新算总数。
       </p>
       <div class="lunch-tryout-list">
         <For each={samples()}>
@@ -146,14 +146,14 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
           }}
         </For>
       </div>
-      <div aria-label="试算账单" class="lunch-stat-row">
+      <div aria-label="试算结果" class="lunch-stat-row">
         <span>
           <b>{reviewsText(bill().badReviewPoints)}</b>
-          整张账单预计差评（另 {untouched()} 张不补偿）
+          预计差评（其余 {untouched()} 张按不补偿算）
         </span>
         <span>
           <b>{bill().spend}</b>
-          整张账单补偿花费（元）
+          补偿花费（元）
         </span>
         <Show when={Object.values(choices()).some((value) => value > 0)}>
           <span>
@@ -161,18 +161,19 @@ function TryoutBoard(props: { orders: readonly CompensateLateOrder[] }) {
               {reviewDeltaText(bill().badReviewPoints, baseline().badReviewPoints)}，
               {spendDeltaText(bill().spend, baseline().spend)}
             </b>
-            相对全不补偿
+            和不补偿相比
           </span>
         </Show>
       </div>
       <p class="lunch-note">
-        全不补偿的账单：预计差评 {reviewsText(baseline().badReviewPoints)} 单，花费 0 元。
+        如果这些单都不补：预计差评 {reviewsText(baseline().badReviewPoints)} 单，花费 0 元。
       </p>
+      <p class="lunch-note">差评数按概率折算，所以会出现小数。</p>
       <div class="submit-row">
         <Button class="button button-secondary" onClick={() => setChoices({})} type="button">
           把试算清空
         </Button>
-        <span class="submit-note">试算不会计分，只帮你看清每一档补偿的代价。</span>
+        <span class="submit-note">这里只是试算，不会提交。</span>
       </div>
     </section>
   );
@@ -247,10 +248,10 @@ export function CompensatePanel(props: {
   return (
     <section class="lunch-challenge">
       <p>
-        排法不能再改，只能补偿。
+        这轮排单已经定下，不能再改，只能处理已经出问题的订单。
         {usingRun()
-          ? `下面这 ${orders().length} 张问题单来自刚刚跑完的晚市结算。`
-          : `先在下面试算三张典型单，再写函数处理全部 ${orders().length} 张问题单。`}
+          ? `下面这 ${orders().length} 张，是刚才晚市里真正超时或没送到的订单。`
+          : `先在下面试算三张典型单，再写函数处理全部 ${orders().length} 张订单。`}
       </p>
       <Show when={props.runReport}>
         {(report) => (
@@ -272,31 +273,31 @@ export function CompensatePanel(props: {
       </Show>
       <Show when={usingRun() && orders().length === 0}>
         <p class="lunch-note">
-          这一轮没有留下超时或漏单，补偿账单为 0。你的自动化规则已经把问题解决在出餐前。
+          这一轮没有超时或漏单，所以不用补偿。你的规则已经在出餐前把问题解决了。
         </p>
       </Show>
       <div class="lunch-params">
         <ul>
           <li>
-            <code>compensate(urgent, overtime, delivered, price)</code>：返回 0 不补偿，1 送小食（
-            {COMPENSATE_SNACK_COST} 元），2 退款。
+            <code>compensate(urgent, overtime, delivered, price)</code> 每张单返回一个数：0 不补，1
+            送小食（{COMPENSATE_SNACK_COST} 元），2 退款。
           </li>
           <li>
-            送到的退款退一半，没送到全退。菜单价：
+            送到了但超时，退款只退一半；没送到就全退。菜单价：
             {Object.entries(MENU_PRICES)
               .map(([dish, price]) => `${dish} ${price} 元`)
               .join("，")}
             。
           </li>
           <li>
-            过关线：预计差评 ≤ {reviewsText(COMPENSATE_PASS_REVIEWS)} 单，花费 ≤{" "}
-            {COMPENSATE_PASS_SPEND} 元。没送到的单 overtime 可能是 0，判断时优先看 delivered。
+            过关：预计差评 ≤ {reviewsText(COMPENSATE_PASS_REVIEWS)} 单，花费 ≤{" "}
+            {COMPENSATE_PASS_SPEND} 元。没送到的单 overtime 可能是 0，先看 delivered 是不是 False。
           </li>
         </ul>
       </div>
 
-      <Disclosure class="lunch-reference" summary="店里的历史差评率">
-        <p class="lunch-note">同样的等待和补偿，加急顾客给出差评的概率更高。</p>
+      <Disclosure class="lunch-reference" summary="哪种情况最容易吃差评">
+        <p class="lunch-note">同样的等待和补偿，加急顾客更容易给差评。</p>
         <div class="lunch-table-wrap">
           <table class="lunch-orders-table">
             <thead>
@@ -323,17 +324,17 @@ export function CompensatePanel(props: {
 
       <TryoutBoard orders={orders()} />
 
-      <Disclosure class="lunch-reference" summary={`看这 ${orders().length} 张问题单`}>
-        <p class="lunch-note">这是 compensate 会收到的参数，一张单一行。</p>
+      <Disclosure class="lunch-reference" summary="查看全部问题单">
+        <p class="lunch-note">函数每处理一张单，就会收到这几个值。</p>
         <div class="lunch-table-wrap">
           <table class="lunch-orders-table">
             <thead>
               <tr>
                 <th>订单</th>
-                <th>urgent</th>
-                <th>delivered</th>
-                <th>overtime</th>
-                <th>price</th>
+                <th>加急？</th>
+                <th>送到了？</th>
+                <th>超时几拍</th>
+                <th>原价</th>
                 <th>遭遇</th>
               </tr>
             </thead>
@@ -344,8 +345,8 @@ export function CompensatePanel(props: {
                     <td>
                       <b>{order.id}</b>
                     </td>
-                    <td>{order.urgent ? "True" : "False"}</td>
-                    <td>{order.delivered ? "True" : "False"}</td>
+                    <td>{order.urgent ? "True · 加急" : "False · 普通"}</td>
+                    <td>{order.delivered ? "True · 送到了" : "False · 没送到"}</td>
                     <td>{order.overtime}</td>
                     <td>{order.price}</td>
                     <td>{order.delivered ? `送到了，超时 ${order.overtime} 拍` : "没送到"}</td>
@@ -374,7 +375,7 @@ export function CompensatePanel(props: {
           onClick={() => void run()}
           type="button"
         >
-          {running() ? "运行中…" : "用这版补偿规则算一遍"}
+          {running() ? "正在算…" : "用这版规则算账"}
         </Button>
         <Button
           class="button button-primary"
@@ -382,10 +383,10 @@ export function CompensatePanel(props: {
           onClick={() => props.onSubmit()}
           type="button"
         >
-          {props.submitting ? "判定中…" : "提交选做挑战"}
+          {props.submitting ? "正在检查…" : "保存并检查"}
         </Button>
         <Show when={!ready()}>
-          <span class="submit-note">还没有运行 compensate，请先算一遍。</span>
+          <span class="submit-note">还没运行。先点“用这版规则算账”。</span>
         </Show>
       </div>
 
@@ -405,7 +406,7 @@ export function CompensatePanel(props: {
       <Show when={shown()}>
         {(s) => (
           <section class="lunch-result" role="status">
-            <p class="eyebrow">账单</p>
+            <p class="eyebrow">补偿结果</p>
             <div class="lunch-stat-row">
               <span>
                 <b>{reviewsText(s().badReviewPoints)}</b>
@@ -420,10 +421,11 @@ export function CompensatePanel(props: {
                   <b>
                     {reviewsText(s().bestReviewPoints)} / {s().bestSpend} 元
                   </b>
-                  过关后的最优参考
+                  参考答案（过关后显示）
                 </span>
               </Show>
             </div>
+            <p class="lunch-note">差评数按概率折算，所以会出现小数。</p>
             <p
               class={
                 s().badReviewPoints <= COMPENSATE_PASS_REVIEWS && s().spend <= COMPENSATE_PASS_SPEND
@@ -432,14 +434,14 @@ export function CompensatePanel(props: {
               }
             >
               {s().badReviewPoints <= COMPENSATE_PASS_REVIEWS && s().spend <= COMPENSATE_PASS_SPEND
-                ? "预计差评和花费都在线内，这一版能过关。"
+                ? "差评没超 4 单，花费没超 70 元，这一版能过关。"
                 : [
                     s().badReviewPoints <= COMPENSATE_PASS_REVIEWS
                       ? ""
-                      : `预计差评 ${reviewsText(s().badReviewPoints)} 单，超过了 ${reviewsText(COMPENSATE_PASS_REVIEWS)} 单的上限`,
+                      : `预计差评 ${reviewsText(s().badReviewPoints)} 单，超过 ${reviewsText(COMPENSATE_PASS_REVIEWS)} 单上限`,
                     s().spend <= COMPENSATE_PASS_SPEND
                       ? ""
-                      : `补偿花费 ${s().spend} 元，超过了 ${COMPENSATE_PASS_SPEND} 元的预算`,
+                      : `补偿花费 ${s().spend} 元，超过 ${COMPENSATE_PASS_SPEND} 元预算`,
                   ]
                     .filter(Boolean)
                     .join("；") + "。"}
@@ -451,8 +453,8 @@ export function CompensatePanel(props: {
                     <th>订单</th>
                     <th>类型</th>
                     <th>遭遇</th>
-                    <th>金额</th>
-                    <th>补偿</th>
+                    <th>原价</th>
+                    <th>怎么补</th>
                     <th>差评率</th>
                     <th>花费</th>
                   </tr>

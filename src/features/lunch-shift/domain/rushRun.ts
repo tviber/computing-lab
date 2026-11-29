@@ -1,7 +1,7 @@
 import {
   advanceRush,
   createRushState,
-  RUSH_DURATION,
+  MANUAL_RUSH_DURATION,
   rushReport,
   type RushAction,
   type RushReport,
@@ -12,7 +12,7 @@ export type TimedRushAction = { at: number } & Exclude<RushAction, { type: "step
 
 function safeTick(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(RUSH_DURATION, Math.trunc(value)));
+  return Math.max(0, Math.min(MANUAL_RUSH_DURATION, Math.trunc(value)));
 }
 
 function sortActions(actions: readonly TimedRushAction[]): TimedRushAction[] {
@@ -32,7 +32,7 @@ export function replayRush(actions: readonly TimedRushAction[]): RushState {
   let index = 0;
   let guard = 0;
 
-  while (state.tick < RUSH_DURATION && guard < RUSH_DURATION * 4) {
+  while (state.tick < state.duration && guard < state.duration * 4) {
     guard++;
     const next = ordered[index];
     if (next && next.at <= state.tick) {

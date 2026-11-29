@@ -30,6 +30,23 @@ All animation indices are derived from the domain `state.tick`; pausing the
 simulation pauses every asset. `prefers-reduced-motion` freezes the frame
 cycle and removes non-essential CSS motion.
 
+## Stage Zones
+
+The stage is split into three non-overlapping horizontal zones so the runner
+can never be mistaken for a front-desk clerk standing on stove B:
+
+- Kitchen: stoves sit at `left: 35%`, `top: 40%`, `width: 32%`; the chef is
+  drawn behind the stoves at `left: 42%`, `bottom: 44%`.
+- Pass: the pass target is at `left: 55%`, `bottom: 12%`, `width: 16%`; the
+  runner idles just to its right at `left: 71%`, `bottom: 14%`.
+- Dining: the customer starts at `left: 85%`, `bottom: 31%`; the runner only
+  travels right/up from the pass toward this table while delivering.
+
+Zone labels at the bottom of the stage name the three areas. They are
+decorative (`aria-hidden`) and hidden when the stage is narrower than 680px.
+When replacing the room image or actor frames, keep these anchors aligned
+with the visible counter, stove, pass, and table positions.
+
 ## Replacement Contract
 
 - Keep the transparent square canvas and a common foot anchor for every

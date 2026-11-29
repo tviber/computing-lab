@@ -15,7 +15,6 @@ import {
   automateRush,
   createRushState,
   createRushStateFromOrders,
-  RUSH_DURATION,
   RUSH_TICK_MS,
   rushActionableTickets,
   rushPhase,
@@ -27,46 +26,48 @@ import {
   type RushReport,
   type RushState,
 } from "../domain/rushGame";
-import type { StoveChoice } from "../domain/stove";
+import { baselineStoveTable, type StoveChoice } from "../domain/stove";
 import { RushDiorama } from "./RushDiorama";
+import { StageIntroOverlay, type StageIntroAction } from "./StageIntroOverlay";
 import "./rushGame.css";
 import "./rushStageChrome.css";
+import "./stageIntro.css";
 
 const STAGE_COPY = {
   1: {
-    eyebrow: "第 1 关 · 纯手动",
+    eyebrow: "第 1 关 · 你来当班",
     title: "小满餐馆 · 午市开火",
-    blurb: "两口灶、一个跑堂。慢菜先到时，给即将到来的加急快菜留条路。",
-    start: "开门！我来排班",
-    paused: "顾客到店自动出票。选小票，再选 A/B 灶；两盘同时出锅时，先送最等不起的那桌。",
+    blurb: "两口灶、一个跑堂。每张小票都要你决定去哪口灶，菜熟了还要你安排送餐。",
+    start: "开门营业",
+    paused: "点小票，再点 A 或 B 灶。菜熟后点小票送餐；一次只能送一盘。",
   },
   2: {
-    eyebrow: "第 2 关 · 自动分灶机",
+    eyebrow: "第 2 关 · 自动选灶",
     title: "小满餐馆 · 快慢灶分流",
-    blurb: "assign_stove 把慢菜派往普通灶，给加急快菜留出 B 灶；你负责送餐。",
-    start: "开门，让分灶机上岗",
-    paused: "先用当前规则开门预览：慢菜会不会占满两口灶？出锅后由你选择先送哪桌。",
+    blurb: "这次由你的 assign_stove 决定每张单去哪口灶。B 留给加急单和快菜，你继续负责送餐。",
+    start: "用这版规则开门",
+    paused: "看看这版规则会不会让慢菜占满两口灶。出锅后，先送哪桌由你决定。",
   },
   3: {
-    eyebrow: "第 3 关 · 自动排单机",
-    title: "小满餐馆 · 自动排单接管灶台",
-    blurb: "priority 决定先看哪张票，assign_stove 决定它能用哪口灶。",
-    start: "开门，让 priority 排单",
-    paused: "观察每一拍哪张票先下锅；成品仍由你从出餐口送走。",
+    eyebrow: "第 3 关 · 自动排单",
+    title: "小满餐馆 · 先做谁，规则说了算",
+    blurb: "priority 给每张单打分，分数最高的先下锅；你继续负责送餐。",
+    start: "按这版顺序开门",
+    paused: "盯住灶一空时哪张小票先下锅；成品仍由你从出餐口送走。",
   },
   4: {
-    eyebrow: "第 4 关 · 全自动",
-    title: "小满餐馆 · 晚餐高峰自动运转",
-    blurb: "接单、排单、出餐全部交给你的规则。开店后只需观察、倍速和复盘。",
-    start: "开店，全自动运行",
-    paused: "全自动模式无需点击。用 1x / 2x、暂停和事件气泡定位翻车原因。",
+    eyebrow: "第 4 关 · 整店自动",
+    title: "小满餐馆 · 晚高峰自动营业",
+    blurb: "分灶、排单、送餐都由规则完成。开店后，看它怎么撑过晚高峰。",
+    start: "开始晚高峰",
+    paused: "整店已经自动运行，不用点票。用暂停和倍速看清哪一单出了问题。",
   },
   5: {
-    eyebrow: "第 5 关 · 打烊复盘",
-    title: "小满餐馆 · 打烊后的补偿台",
-    blurb: "自动晚市结束后，按实际超时与漏单设计补偿规则。",
-    start: "重放晚市并结算",
-    paused: "舞台保留这一轮的实际结果；右侧补偿规则直接对应真实超时单。",
+    eyebrow: "第 5 关 · 打烊算账",
+    title: "小满餐馆 · 给问题单补偿",
+    blurb: "晚市已经结束。根据真正超时或没送到的单，决定怎么补偿顾客。",
+    start: "回看晚市并算账",
+    paused: "舞台上还是刚才那一轮；右边会逐张处理真正出问题的订单。",
   },
 } as const;
 
@@ -149,6 +150,8 @@ export function RushGame(props: {
   seeds?: readonly RushOrderSeed[];
   ready?: boolean;
   waitingNote?: string;
+  passed?: boolean;
+  onRequestRules?: () => void;
   onRunComplete?: (actions: ManualShiftAction[], report: RushReport, state: RushState) => void;
 }) {
   const copy = () => STAGE_COPY[props.stage];
@@ -165,11 +168,14 @@ export function RushGame(props: {
   const [actions, setActions] = createSignal<ManualShiftAction[]>([]);
   const [completed, setCompleted] = createSignal(false);
   const [rushResult, setRushResult] = createSignal<RushReport | null>(null);
+  const [introOpen, setIntroOpen] = createSignal(true);
+  const [guideArmed, setGuideArmed] = createSignal(false);
+  const [useBaselineDemo, setUseBaselineDemo] = createSignal(false);
   const juiceTimers = new Map<number, number>();
   let hitstopTimer: number | undefined;
   const sound = useRushSound();
 
-  const ended = () => state().tick >= RUSH_DURATION;
+  const ended = () => state().tick >= state().duration;
   const served = () =>
     state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length;
   const lost = () => state().tickets.filter((ticket) => ticket.status === "lost").length;
@@ -183,12 +189,25 @@ export function RushGame(props: {
       (station) =>
         !active().some((ticket) => ticket.status === "cooking" && ticket.station === station),
     );
-  const phase = () => rushPhase(state().tick);
+  const phase = () => rushPhase(state().tick, state().duration);
   const visibleControls = createMemo(() =>
     rushActionableTickets(state()).map((ticket) => ticket.id),
   );
   const ready = () => props.ready ?? true;
   const automatic = () => props.stage === 4 || props.stage === 5;
+  const automation = (): RushStageAutomation =>
+    useBaselineDemo() && props.stage === 2
+      ? { ...props.automation, kitchen: "priority", assignment: baselineStoveTable() }
+      : props.automation;
+  const firstTicket = () => state().tickets[0];
+  const guideStep = (): "ticket" | "serve" | null => {
+    if (props.stage !== 1 || !guideArmed() || !started() || introOpen()) return null;
+    const ticket = firstTicket();
+    if (!ticket || ticket.status === "served" || ticket.status === "lost") return null;
+    if (ticket.status === "ready") return "serve";
+    if (ticket.status === "queued") return "ticket";
+    return null;
+  };
 
   const flashEvents = (gameEvents: RushEvent[]) => {
     const visibleEvents = gameEvents.filter((gameEvent) =>
@@ -233,9 +252,12 @@ export function RushGame(props: {
     }),
   );
   let previousRunSignature = untrack(runSignature);
+  let previousStage = untrack(() => props.stage);
   createEffect(runSignature, (signature) => {
     if (signature === previousRunSignature) return;
     previousRunSignature = signature;
+    const stageChanged = previousStage !== untrack(() => props.stage);
+    previousStage = untrack(() => props.stage);
     clearJuice();
     setPlaying(false);
     setStarted(false);
@@ -246,6 +268,9 @@ export function RushGame(props: {
     setSpeed(1);
     setState(untrack(newState));
     setNote(untrack(copy).paused);
+    setGuideArmed(false);
+    setUseBaselineDemo(false);
+    if (stageChanged) setIntroOpen(true);
   });
 
   const settle = (finalState: RushState) => {
@@ -260,48 +285,53 @@ export function RushGame(props: {
     );
   };
 
-  const start = () => {
-    if (!ready() || (props.stage === 5 && !props.ready)) {
-      setNote(props.waitingNote ?? "先在右侧把规则运行一次，再接上舞台。");
+  const start = (options: { force?: boolean; baseline?: boolean } = {}) => {
+    if (!options.force && !ready()) {
+      setNote(props.waitingNote ?? "先点“运行这版规则”，再开门。");
       return;
     }
     clearJuice();
+    setUseBaselineDemo(Boolean(options.baseline && props.stage === 2));
     setState(newState());
     setActions([]);
     setStarted(true);
+    setIntroOpen(false);
+    setGuideArmed(props.stage === 1);
     setSelected(null);
     setPlaying(true);
     setCompleted(false);
     setRushResult(null);
     setSpeed(1);
     setNote(
-      props.stage === 1
-        ? "看下一波预告，选票再派 A/B 灶；给加急快菜留条路。"
-        : props.stage === 2
-          ? "分灶机正在执行 assign_stove；选最急的成品送出，跑堂一次只能端一盘。"
-          : props.stage === 3
-            ? "priority 每拍自动挑票下锅；你负责把成品送走。"
-            : "全自动营业中；不需要点击，观察规则如何扛过高峰。",
+      options.baseline
+        ? "这次先用默认规则：哪口灶空着就放哪口。两碗面一到，看看加急单会怎样。"
+        : props.stage === 1
+          ? "先看下一张小票。点小票，再点 A 或 B 灶；菜熟后点小票送餐。"
+          : props.stage === 2
+            ? "你的分灶规则正在选灶；选最急的成品送出，跑堂一次只能端一盘。"
+            : props.stage === 3
+              ? "灶一空，你的 priority 分数就会挑下一张；你负责把成品送走。"
+              : "整店正在自动营业；不用点击，看看这套规则能撑多久。",
     );
   };
 
   createEffect(
-    () => [playing(), speed(), props.automation, props.seeds, props.stage] as const,
+    () => [playing(), speed(), automation(), props.seeds, props.stage] as const,
     ([isPlaying, currentSpeed]) => {
       if (!isPlaying) return;
       const timer = window.setInterval(() => {
         const before = state();
         let working = before;
         if (
-          props.automation.intake !== "manual" ||
-          props.automation.kitchen !== "manual" ||
-          props.automation.delivery !== "manual"
+          automation().intake !== "manual" ||
+          automation().kitchen !== "manual" ||
+          automation().delivery !== "manual"
         ) {
           working = automateRush(
             before,
-            props.automation,
-            props.automation.priority,
-            props.automation.assignment,
+            automation(),
+            automation().priority,
+            automation().assignment,
           );
         }
         const after = advanceRush(working, { type: "step" });
@@ -317,18 +347,18 @@ export function RushGame(props: {
           if (["lost", "served", "cook", "ready"].includes(gameEvent.type))
             sound.play(gameEvent.type);
         }
-        if (rushPhase(before.tick) !== rushPhase(after.tick)) {
+        if (rushPhase(before.tick, before.duration) !== rushPhase(after.tick, after.duration)) {
           setNote(
-            rushPhase(after.tick) === "warmup"
+            rushPhase(after.tick, after.duration) === "warmup"
               ? "开场热身：熟悉两口灶，先把前几单轻松送走。"
-              : rushPhase(after.tick) === "peak"
+              : rushPhase(after.tick, after.duration) === "peak"
                 ? "高峰到了！注意力放到最等不起的那张票。"
                 : "最后冲刺：收尾波次还有客人，留意预告与出餐顺序。",
           );
           sound.play("phase");
         }
         setState(after);
-        if (after.tick >= RUSH_DURATION) settle(after);
+        if (after.tick >= after.duration) settle(after);
       }, RUSH_TICK_MS / currentSpeed);
       return () => window.clearInterval(timer);
     },
@@ -349,7 +379,7 @@ export function RushGame(props: {
   };
 
   const act = (action: RushAction) => {
-    if (!playing() || ended() || !actionAllowed(action, props.automation)) return;
+    if (!playing() || ended() || !actionAllowed(action, automation())) return;
     const before = state();
     const after = advanceRush(before, action);
     if (after === before) {
@@ -363,11 +393,11 @@ export function RushGame(props: {
     if (event) flashEvents([event]);
     if (action.type === "cook") {
       setSelected(null);
-      setNote("滋啦！两口灶并行，别忘了盯着出餐口。");
+      setNote("下锅了！两锅可以同时做，别忘了盯着出餐口。");
       sound.play("cook");
     } else if (action.type === "serve") {
       setSelected(null);
-      setNote("跑堂出发！准时送达会给连击与加急奖励。");
+      setNote("跑堂出发！准时送到会增加连击，加急单还有额外奖励。");
       sound.play("serve");
     }
   };
@@ -426,6 +456,53 @@ export function RushGame(props: {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
+  createEffect(
+    () => [guideArmed(), firstTicket()?.status] as const,
+    ([armed, status]) => {
+      if (armed && (status === "served" || status === "lost")) setGuideArmed(false);
+    },
+  );
+
+  const openIntro = () => {
+    setPlaying(false);
+    setIntroOpen(true);
+    setGuideArmed(false);
+  };
+  const openRules = () => {
+    setIntroOpen(false);
+    setGuideArmed(false);
+    setUseBaselineDemo(false);
+    props.onRequestRules?.();
+  };
+  const handleIntroAction = (action: StageIntroAction) => {
+    if (action === "rules") {
+      openRules();
+      return;
+    }
+    if (action === "resume") {
+      setIntroOpen(false);
+      setGuideArmed(props.stage === 1);
+      setPlaying(true);
+      return;
+    }
+    if (action === "skip") {
+      setIntroOpen(false);
+      setGuideArmed(false);
+      if (ready()) start({ force: true });
+      else openRules();
+      return;
+    }
+    if (action === "preview") {
+      start({ force: true, baseline: true });
+      return;
+    }
+    if (!ready()) {
+      openRules();
+      return;
+    }
+    start();
+  };
+
   const settlementCounts = () => ({
     served: state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length,
     delivered: state().tickets.filter((ticket) => ticket.status === "served").length,
@@ -442,25 +519,25 @@ export function RushGame(props: {
           : "打烊";
   const stageHint = () =>
     props.stage === 1
-      ? "自动出票 → 选票派灶 → 先送最急一桌"
+      ? "点小票 → 点灶下锅 → 菜熟后点小票送餐"
       : props.stage === 2
-        ? "A 普通灶 · B 快道灶 · 慢菜可以 wait"
+        ? "A 普通灶 · B 快道灶 · 慢菜可以先等"
         : props.stage === 3
-          ? "priority 自动排单，你负责出餐"
+          ? "规则自动选票，你负责送餐"
           : props.stage === 4
-            ? "全自动运行 · 可暂停/倍速/复盘"
-            : "按真实超时单设计补偿";
+            ? "整店自动运行 · 可暂停 · 可 2 倍速"
+            : "按真正出问题的订单算补偿";
 
   return (
-    <section aria-label="午高峰生存挑战" class={`rush-game rush-game--stage-${props.stage}`}>
+    <section aria-label="餐馆营业挑战" class={`rush-game rush-game--stage-${props.stage}`}>
       <header class="rush-header">
         <div class="rush-header-copy">
           <p class="eyebrow">{copy().eyebrow}</p>
           <h2>{copy().title}</h2>
           <p>{copy().blurb}</p>
         </div>
-        <div class="rush-score" aria-label="本局计分">
-          <strong>{(((RUSH_DURATION - state().tick) * RUSH_TICK_MS) / 1000).toFixed(1)}s</strong>
+        <div class="rush-score" aria-label="这一轮成绩">
+          <strong>{(((state().duration - state().tick) * RUSH_TICK_MS) / 1000).toFixed(1)}s</strong>
           <span>
             {state().score.toLocaleString()} 分 · 连击 ×{state().combo}
           </span>
@@ -471,25 +548,53 @@ export function RushGame(props: {
       </header>
       <div class={`rush-phase rush-phase--${phase()}`} aria-live="off">
         <span>{progressLabel()}</span>
-        <i style={{ transform: `scaleX(${state().tick / RUSH_DURATION})` }} />
+        <i style={{ transform: `scaleX(${state().tick / state().duration})` }} />
         <span>{stageHint()}</span>
       </div>
-      <RushDiorama
-        automatic={automatic}
-        automation={props.automation}
-        playing={playing}
-        started={started}
-        state={state}
-        onAction={act}
-        selected={selected}
-        onSelect={onSelect}
-        eventPulse={juice}
-        hitstop={hitstop}
-      />
+      <div
+        class={`rush-stage-frame${guideStep() === "ticket" ? " is-guide-ticket" : ""}${guideStep() === "serve" ? " is-guide-serve" : ""}`}
+      >
+        <RushDiorama
+          automatic={automatic}
+          automation={automation()}
+          playing={playing}
+          started={started}
+          state={state}
+          onAction={act}
+          selected={selected}
+          onSelect={onSelect}
+          eventPulse={juice}
+          hitstop={hitstop}
+        />
+        <button class="rush-rulebook-button" onClick={openIntro} type="button">
+          规则卡
+        </button>
+        <Show when={guideStep()}>
+          {(step) => (
+            <div class="rush-guide-bubble" role="status">
+              {step() === "ticket" ? "点这里下锅！" : "点这里端给顾客！"}
+            </div>
+          )}
+        </Show>
+        <Show when={introOpen()}>
+          <StageIntroOverlay
+            ended={ended()}
+            onAction={handleIntroAction}
+            passed={props.passed ?? false}
+            stage={props.stage}
+            started={started()}
+          />
+        </Show>
+      </div>
       <div class="rush-controls">
-        <Show when={!started()}>
-          <Button class="button button-primary" disabled={!ready()} onClick={start} type="button">
-            {ready() ? copy().start : "等待规则接入…"}
+        <Show when={!started() && !introOpen()}>
+          <Button
+            class="button button-primary"
+            disabled={!ready()}
+            onClick={() => start()}
+            type="button"
+          >
+            {ready() ? copy().start : "先运行规则"}
           </Button>
         </Show>
         <Show when={started() && !ended()}>
@@ -520,7 +625,7 @@ export function RushGame(props: {
           </span>
         </Show>
         <Show when={ended()}>
-          <Button class="button button-primary" onClick={start} type="button">
+          <Button class="button button-primary" onClick={() => start()} type="button">
             再开一局
           </Button>
         </Show>
@@ -537,12 +642,16 @@ export function RushGame(props: {
             <kbd>P</kbd> 暂停 <kbd>1–6</kbd> 选票 <kbd>Q/W</kbd> 派灶 <kbd>空格</kbd> 送餐
           </Show>
           <Show when={automatic()}>
-            <kbd>P</kbd> 暂停 · 全自动模式无需手动操作
+            <kbd>P</kbd> 暂停 · 整店自动运行，不用手动点票
           </Show>
         </span>
       </div>
       <p class="rush-announcer" aria-live="polite">
-        {!ready() ? (props.waitingNote ?? copy().paused) : started() ? note() : copy().paused}
+        {!ready() && !started()
+          ? (props.waitingNote ?? copy().paused)
+          : started()
+            ? note()
+            : copy().paused}
       </p>
       <Show when={ended()}>
         <div class="rush-settlement" role="status">
@@ -562,18 +671,18 @@ export function RushGame(props: {
           <p>
             {props.stage === 1
               ? settlementCounts().served >= 6
-                ? "你已经亲手跑完一轮午市。提交后安装自动分灶机，把预留快道的策略写成规则。"
-                : "看下一波预告：两碗慢菜先到，也可以暂留一口灶，等加急快菜先下锅。"
+                ? "这轮你已经亲手跑完了。提交后会按你刚才的点击再跑一遍，用来记录成绩。"
+                : "再看下一张小票：慢菜先到时，可以先留一口灶，等加急快菜先下锅。"
               : props.stage === 2
-                ? "查看右侧与无分流基线的对比：你的快道规则救下了几张加急单？"
+                ? "看看右边：同样的订单，默认规则救回几张加急单？你的规则又救回几张？"
                 : props.stage === 3
-                  ? "回看哪一拍本该先做另一张票，再调整 priority。"
+                  ? "哪一单选错了，就展开右边的排队小场景看看，再调整 priority。"
                   : props.stage === 4
-                    ? "全自动系统已经跑完。回看气泡里的失误点，改代码后可立即重跑。"
-                    : "这轮真实的超时与漏单，就是右侧补偿规则要处理的对象。"}
+                    ? "这一轮跑完了。哪张单出了问题，就点舞台上的气泡回看；改完规则可以马上再跑。"
+                    : "这些就是刚才晚市里真正出问题的订单，右边会逐张算补偿。"}
           </p>
           <span class="rush-settlement-audit">
-            终态订单{" "}
+            已结束订单{" "}
             {state().tickets.filter((ticket) => ["served", "lost"].includes(ticket.status)).length}{" "}
             / {state().tickets.length}
           </span>
@@ -581,10 +690,10 @@ export function RushGame(props: {
       </Show>
       <p class="rush-footnote">
         {props.stage === 1
-          ? "一星：准时至少 6 单；二星：0 离席；三星：全加急准时且连击 ≥ 8。"
+          ? "1 星：准时至少 6 单 · 2 星：没人离席 · 3 星：加急全准时 + 连续准时 ≥ 8 单 + 至少让过一次灶"
           : props.stage === 4
-            ? "Human Resource Machine 模式：规则跑起来后，你只观察、复盘、回去改代码。"
-            : "同一座餐馆，自动化模块逐关接管；规则越完整，你手动点击的次数越少。"}
+            ? "这一关不用点票。规则开始跑之后，你负责看、暂停和改代码。"
+            : "每一关都会多自动一步。先看舞台发生了什么，再去右边改规则。"}
       </p>
     </section>
   );
