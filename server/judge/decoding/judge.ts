@@ -1,7 +1,7 @@
 import { evaluateDecodingSubmission } from "../../../src/features/decoding/lesson/judge.ts";
 /**
  * Decoding judge. The student submits data — the decoded artifact plus
- * concept answers and a code snapshot — never executable code. The server
+ * optional controls and a code snapshot — never executable code. The server
  * re-derives this student's payload from (userId, labId, stageIndex), runs
  * the same reference decode the browser was told about only through its
  * payload, and compares. Details name the first mismatching position only:
@@ -22,17 +22,17 @@ import {
   type ProjectRow,
 } from "../pipeline.ts";
 
-/**
- * Concept prompts are re-checked server-side — the client only sends picks.
- * Each prompt becomes its own part so a wrong pick lands in the verdict list
- * (and teacher snapshot) instead of an opaque 400; details name the prompt,
- * never the correct option.
- */
+/** Persist only the artifact adjudication; controls remain a teacher snapshot. */
 export function judgeDecodingSubmission(
   db: DatabaseSync,
   project: ProjectRow<DecodingDraft>,
   stageIndex: number,
-  body: { artifact?: unknown; code?: unknown; conceptAnswers?: Record<string, number> },
+  body: {
+    artifact?: unknown;
+    code?: unknown;
+    controls?: unknown;
+    conceptAnswers?: Record<string, number>;
+  },
   options?: { bypassLock?: boolean },
 ): DecodingJudgeResult | LabJudgeError {
   const evaluation = evaluateDecodingSubmission(project, stageIndex, body, options);

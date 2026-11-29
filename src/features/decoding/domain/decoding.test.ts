@@ -10,6 +10,7 @@ import {
 } from "./bmp.ts";
 import { bitsToByte, byteToBits, bytesToBitGroups, decodeText, encodeText } from "./encoding.ts";
 import { extractChannelMessage, generatePayload, hiddenMessageOf } from "./payload.ts";
+import type { LabPayload } from "./protocol.ts";
 import { seedFor } from "./rng.ts";
 import { DECODING_STAGES, getDecodingStage } from "./stages.ts";
 import { checkText, sanitizePixels, verifyArtifact } from "./verify.ts";
@@ -72,9 +73,11 @@ describe("bmp", () => {
     expect(decodeBmp(encodeBmp(PIXELS))).toEqual(PIXELS);
   });
 
-  it("refuses widths that would need row padding", () => {
-    const odd: PixelMatrix = [[[1, 2, 3]]]; // 1×1 → row = 3 bytes, needs padding
-    expect(() => encodeBmp(odd)).toThrow();
+  it("pads rows to a four-byte boundary and reads them back", () => {
+    const odd: PixelMatrix = [[[1, 2, 3]], [[4, 5, 6]]];
+    const bytes = encodeBmp(odd);
+    expect(bytes.length).toBe(54 + 8);
+    expect(decodeBmp(bytes)).toEqual(odd);
   });
 
   it("round-trips raw RGB triples (the stage-4 decoder rule)", () => {
@@ -149,16 +152,35 @@ describe("payload generation", () => {
           expect(hiddenMessageOf(p.bytes)).toBe((expected as { text: string }).text);
           break;
         }
+        case "repair": {
+          expect(payload.kind).toBe("repair");
+          expect((expected as { images: PixelMatrix[] }).images).toHaveLength(3);
+          expect(
+            (payload as Extract<LabPayload, { kind: "repair" }>).samples.map((s) => s.bytes),
+          ).toEqual(
+            (
+              generatePayload(stage, 777).payload as Extract<LabPayload, { kind: "repair" }>
+            ).samples.map((s) => s.bytes),
+          );
+          break;
+        }
         case "files": {
           const p = payload as { files: { bytes: number[] }[] };
           const want = expected as {
-            verdicts: { decoder: string; text?: string; pixels?: PixelMatrix }[];
+            verdicts: {
+              decoder: string;
+              text?: string;
+              pixels?: PixelMatrix;
+              fingerprint?: number[];
+            }[];
           };
           want.verdicts.forEach((verdict, i) => {
             if (verdict.decoder === "text") {
               expect(decodeText(p.files[i].bytes)).toBe(verdict.text);
-            } else {
+            } else if (verdict.decoder === "image") {
               expect(decodeRawPixels(p.files[i].bytes, 8, 8)).toEqual(verdict.pixels);
+            } else {
+              expect(verdict.fingerprint).toHaveLength(2);
             }
           });
           break;

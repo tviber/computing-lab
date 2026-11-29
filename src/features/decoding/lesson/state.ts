@@ -1,8 +1,11 @@
-import type { PixelMatrix } from "../domain/bmp.ts";
+import { normalizeControls } from "../domain/forensics.ts";
+import { sanitizeVerdicts } from "../domain/verify.ts";
 import type {
   DecodingDraft,
   DecodingJudgeResult,
   DecoderChoice,
+  DecodingControls,
+  FileVerdict,
   LabPayload,
 } from "../domain/protocol.ts";
 import {
@@ -51,13 +54,12 @@ export type DecodingLessonAction =
     }
   | { type: "select-stage"; stageIndex: number }
   | { type: "set-code"; code: string }
-  | { type: "set-fill"; blankId: string; value: string }
-  | { type: "answer-prompt"; promptId: string; option: number }
+  | { type: "set-controls"; patch: Partial<DecodingControls> }
   | {
       type: "set-verdict";
       fileIndex: number;
       stageIndex: number;
-      verdict: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix } | null;
+      verdict: FileVerdict | null;
       expectDecoder?: DecoderChoice;
     }
   | { type: "judge-result"; outcome: DecodingJudgeResult }
@@ -95,17 +97,6 @@ export function isStageUnlocked(state: DecodingLessonState, stageIndex: number):
   );
 }
 
-export function answeredPromptIds(state: DecodingLessonState): Set<string> {
-  return new Set(Object.keys(draftOf(state).conceptAnswers));
-}
-
-export function allPromptsAnswered(state: DecodingLessonState): boolean {
-  const stage = stageOf(state);
-  if (!stage?.prompts?.length) return true;
-  const answered = answeredPromptIds(state);
-  return stage.prompts.every((p) => answered.has(p.id));
-}
-
 export function createDecodingLessonState(
   stageIndex = 1,
   freeNavigation = false,
@@ -130,16 +121,21 @@ export function createDecodingLessonState(
 function touchDraft(state: DecodingLessonState, draft: DecodingDraft): DecodingLessonState {
   return {
     ...state,
+    judgeOutcome: null,
+    message: null,
     drafts: { ...state.drafts, [state.stageIndex]: draft },
     saveStatusByStage: markSaveStatus(state.saveStatusByStage, state.stageIndex, "dirty"),
   };
 }
 
-function bumpInputRevision(state: DecodingLessonState): DecodingLessonState {
-  const current = state.inputRevisions[state.stageIndex] ?? 0;
+function bumpInputRevision(
+  state: DecodingLessonState,
+  stageIndex = state.stageIndex,
+): DecodingLessonState {
+  const current = state.inputRevisions[stageIndex] ?? 0;
   return {
     ...state,
-    inputRevisions: { ...state.inputRevisions, [state.stageIndex]: current + 1 },
+    inputRevisions: { ...state.inputRevisions, [stageIndex]: current + 1 },
   };
 }
 
@@ -155,7 +151,7 @@ export function transitionDecodingLesson(
         draftRevisions[Number(key)] = rev;
       }
       for (const [key, draft] of Object.entries(action.drafts)) {
-        drafts[Number(key)] = sanitizeDraft(draft);
+        drafts[Number(key)] = sanitizeDraft(draft, Number(key));
       }
       const freeNavigation = action.freeNavigation ?? state.freeNavigation;
       const candidate = action.isReset
@@ -192,29 +188,30 @@ export function transitionDecodingLesson(
     case "set-code":
       return bumpInputRevision(touchDraft(state, { ...draftOf(state), code: action.code }));
 
-    case "set-fill": {
+    case "set-controls": {
       const draft = draftOf(state);
       return bumpInputRevision(
         touchDraft(state, {
           ...draft,
-          fills: { ...draft.fills, [action.blankId]: action.value },
+          controls: normalizeControls(
+            {
+              ...normalizeControls(draft.controls, state.stageIndex),
+              ...action.patch,
+            },
+            state.stageIndex,
+          ),
         }),
       );
     }
 
-    case "answer-prompt": {
-      const draft = draftOf(state);
-      const stage = stageOf(state);
-      const prompt = stage?.prompts?.find((p) => p.id === action.promptId);
-      if (!prompt || !(prompt.options[action.option]?.correct === true)) return state;
-      return touchDraft(state, {
-        ...draft,
-        conceptAnswers: { ...draft.conceptAnswers, [action.promptId]: action.option },
-      });
-    }
-
     case "set-verdict": {
-      if (action.stageIndex !== state.stageIndex) return state;
+      if (
+        action.stageIndex !== state.stageIndex ||
+        !Number.isInteger(action.fileIndex) ||
+        action.fileIndex < 0 ||
+        action.fileIndex >= 3
+      )
+        return state;
       const draft = draftOf(state);
       if (
         action.expectDecoder &&
@@ -224,7 +221,7 @@ export function transitionDecodingLesson(
       }
       const verdicts = [...draft.verdicts];
       verdicts[action.fileIndex] = action.verdict;
-      return touchDraft(state, { ...draft, verdicts });
+      return bumpInputRevision(touchDraft(state, { ...draft, verdicts }));
     }
 
     case "judge-result":
@@ -278,22 +275,28 @@ export function transitionDecodingLesson(
       const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
       const localDraft = state.drafts[action.stageIndex];
       if (localDraft !== undefined) conflictedLocalDrafts[action.stageIndex] = localDraft;
-      return {
-        ...state,
-        drafts: { ...state.drafts, [action.stageIndex]: sanitizeDraft(action.draft ?? {}) },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
-        judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-      };
+      return bumpInputRevision(
+        {
+          ...state,
+          drafts: {
+            ...state.drafts,
+            [action.stageIndex]: sanitizeDraft(action.draft ?? {}, action.stageIndex),
+          },
+          conflictedLocalDrafts,
+          unresolvedSyncConflicts: markSyncConflict(
+            state.unresolvedSyncConflicts,
+            action.stageIndex,
+            false,
+          ),
+          draftRevisions:
+            typeof action.revision === "number"
+              ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
+              : state.draftRevisions,
+          saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
+          judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
+        },
+        action.stageIndex,
+      );
     }
 
     case "restore-conflict-draft": {
@@ -301,18 +304,21 @@ export function transitionDecodingLesson(
       if (backup === undefined) return state;
       const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
       delete conflictedLocalDrafts[action.stageIndex];
-      return {
-        ...state,
-        drafts: { ...state.drafts, [action.stageIndex]: backup },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
-        judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-      };
+      return bumpInputRevision(
+        {
+          ...state,
+          drafts: { ...state.drafts, [action.stageIndex]: backup },
+          conflictedLocalDrafts,
+          unresolvedSyncConflicts: markSyncConflict(
+            state.unresolvedSyncConflicts,
+            action.stageIndex,
+            false,
+          ),
+          saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
+          judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
+        },
+        action.stageIndex,
+      );
     }
 
     case "discard-conflict-draft": {
@@ -341,13 +347,14 @@ export function transitionDecodingLesson(
   }
 }
 
-export function sanitizeDraft(raw: unknown): DecodingDraft {
+export function sanitizeDraft(raw: unknown, stageIndex = 1): DecodingDraft {
   if (!raw || typeof raw !== "object") return emptyDraft();
-  const { code, fills, conceptAnswers, verdicts } = raw as {
+  const { code, fills, conceptAnswers, verdicts, controls } = raw as {
     code?: unknown;
     fills?: unknown;
     conceptAnswers?: unknown;
     verdicts?: unknown;
+    controls?: unknown;
   };
   const fillMap: Record<string, string> = {};
   if (fills && typeof fills === "object") {
@@ -366,32 +373,16 @@ export function sanitizeDraft(raw: unknown): DecodingDraft {
       }
     }
   }
-  const verdictList: DecodingDraft["verdicts"] = [];
-  if (Array.isArray(verdicts)) {
-    for (const entry of verdicts.slice(0, 8)) {
-      if (!entry || typeof entry !== "object") {
-        verdictList.push(null);
-        continue;
-      }
-      const { decoder, text, pixels } = entry as {
-        decoder?: unknown;
-        text?: unknown;
-        pixels?: unknown;
-      };
-      if (decoder !== "text" && decoder !== "image") {
-        verdictList.push(null);
-        continue;
-      }
-      const verdict: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix } = { decoder };
-      if (typeof text === "string") verdict.text = text.slice(0, 200);
-      if (Array.isArray(pixels)) verdict.pixels = pixels as PixelMatrix;
-      verdictList.push(verdict);
-    }
-  }
+  const verdictList: DecodingDraft["verdicts"] = Array.isArray(verdicts)
+    ? verdicts.slice(0, 3).map((entry) => sanitizeVerdicts([entry])?.[0] ?? null)
+    : [];
   return {
     code: typeof code === "string" ? code.slice(0, 12000) : "",
     fills: fillMap,
     conceptAnswers: answers,
     verdicts: verdictList,
+    ...(controls && typeof controls === "object"
+      ? { controls: normalizeControls(controls, stageIndex) }
+      : {}),
   };
 }

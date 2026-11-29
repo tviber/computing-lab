@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultControls } from "../domain/forensics.ts";
 import {
   DECODING_CORE_STAGES,
   DECODING_STAGES,
@@ -7,7 +8,6 @@ import {
   nextDecodingStage,
 } from "../domain/stages.ts";
 import {
-  allPromptsAnswered,
   createDecodingLessonState,
   draftOf,
   sanitizeDraft,
@@ -26,179 +26,121 @@ function loaded(passedStages: number[] = []): DecodingLessonState {
 }
 
 describe("decoding lesson state", () => {
-  it("records a concept answer only when the option is correct", () => {
+  it("persists bounded controls and bumps the result revision", () => {
     const state = loaded();
-    const stage = getDecodingStage(1)!;
-    const prompt = stage.prompts![0];
-    const correctIndex = prompt.options.findIndex((o) => o.correct);
-    const wrongIndex = prompt.options.findIndex((o) => !o.correct);
-
-    const afterWrong = transitionDecodingLesson(state, {
-      type: "answer-prompt",
-      promptId: prompt.id,
-      option: wrongIndex,
+    const after = transitionDecodingLesson(state, {
+      type: "set-controls",
+      patch: { shift: 500, width: 0 },
     });
-    expect(draftOf(afterWrong).conceptAnswers[prompt.id]).toBeUndefined();
-
-    const afterRight = transitionDecodingLesson(state, {
-      type: "answer-prompt",
-      promptId: prompt.id,
-      option: correctIndex,
-    });
-    expect(draftOf(afterRight).conceptAnswers[prompt.id]).toBe(correctIndex);
+    expect(draftOf(after).controls).toEqual({ ...defaultControls(1), shift: 26, width: 1 });
+    expect(after.inputRevisions[1]).toBe(1);
+    expect(after.saveStatusByStage[1]).toBe("dirty");
   });
 
-  it("requires every concept prompt answered before submit", () => {
-    let state = loaded();
-    expect(allPromptsAnswered(state)).toBe(false);
-    for (const prompt of getDecodingStage(1)!.prompts!) {
-      const correctIndex = prompt.options.findIndex((o) => o.correct);
-      state = transitionDecodingLesson(state, {
-        type: "answer-prompt",
-        promptId: prompt.id,
-        option: correctIndex,
-      });
-    }
-    expect(allPromptsAnswered(state)).toBe(true);
-  });
-
-  it("gates stage selection by the unlock rules", () => {
-    const locked = loaded();
-    // Stage 4 unlocks after 3; stage 2 unlocks linearly after 1.
-    expect(
-      transitionDecodingLesson(locked, { type: "select-stage", stageIndex: 4 }).stageIndex,
-    ).toBe(1);
-    const after3 = loaded([1, 2, 3]);
-    expect(
-      transitionDecodingLesson(after3, { type: "select-stage", stageIndex: 4 }).stageIndex,
-    ).toBe(4);
-    // Side stages also key on stage 3.
-    expect(
-      transitionDecodingLesson(after3, { type: "select-stage", stageIndex: 5 }).stageIndex,
-    ).toBe(5);
-    expect(
-      transitionDecodingLesson(after3, { type: "select-stage", stageIndex: 6 }).stageIndex,
-    ).toBe(6);
-    // …but not before it.
-    expect(
-      transitionDecodingLesson(locked, { type: "select-stage", stageIndex: 5 }).stageIndex,
-    ).toBe(1);
-  });
-
-  it("stores cloze fills in the draft", () => {
-    let state = loaded();
-    state = transitionDecodingLesson(state, {
-      type: "set-fill",
-      blankId: "1",
-      value: "chr(code)",
-    });
-    expect(draftOf(state).fills).toEqual({ "1": "chr(code)" });
-  });
-
-  it("stores per-file verdicts in the draft", () => {
+  it("stores data-only verdicts and invalidates stale submission revisions", () => {
     let state = loaded([1, 2, 3]);
     state = transitionDecodingLesson(state, { type: "select-stage", stageIndex: 4 });
     state = transitionDecodingLesson(state, {
       type: "set-verdict",
       fileIndex: 0,
       stageIndex: 4,
-      verdict: { decoder: "text", text: "OK" },
+      verdict: { decoder: "audio", fingerprint: [100, 234] },
     });
-    expect(draftOf(state).verdicts[0]).toEqual({ decoder: "text", text: "OK" });
-    // A run finishing after the stage switch must not write into it.
-    const after = transitionDecodingLesson(state, {
+    expect(draftOf(state).verdicts[0]).toEqual({ decoder: "audio", fingerprint: [100, 234] });
+    expect(state.inputRevisions[4]).toBe(1);
+    const stale = transitionDecodingLesson(state, {
       type: "set-verdict",
       fileIndex: 0,
       stageIndex: 5,
       verdict: { decoder: "image" },
     });
-    expect(after).toBe(state);
-    // Sync writes land only while the pin still matches the ran decoder.
-    const repinned = transitionDecodingLesson(state, {
-      type: "set-verdict",
-      fileIndex: 0,
-      stageIndex: 4,
-      verdict: { decoder: "text", text: "STALE" },
-      expectDecoder: "image",
-    });
-    expect(repinned).toBe(state);
+    expect(stale).toBe(state);
   });
 
-  it("advances currentStage on a passed judge result", () => {
-    let state = loaded();
-    state = transitionDecodingLesson(state, {
+  it("sanitizes legacy drafts without requiring the removed concept flow", () => {
+    const legacy = sanitizeDraft({
+      code: "x".repeat(20000),
+      fills: { "1": "old fill" },
+      conceptAnswers: { "old-question": 99 },
+      verdicts: [{ decoder: "text", text: "hi" }, { decoder: "old decoder" }],
+    });
+    expect(legacy.code).toHaveLength(12000);
+    expect(legacy.fills).toEqual({ "1": "old fill" });
+    expect(legacy.conceptAnswers).toEqual({ "old-question": 99 });
+    expect(legacy.verdicts).toEqual([{ decoder: "text", text: "hi" }, null]);
+    expect(sanitizeDraft({ code: "old editor only" }).controls).toBeUndefined();
+  });
+
+  it("bounds restored audio fingerprints and controls", () => {
+    const draft = sanitizeDraft({
+      controls: { bitPlane: 40, width: 999, shift: -90 },
+      verdicts: [{ decoder: "audio", fingerprint: [2, 3] }],
+    });
+    expect(draft.controls?.bitPlane).toBe(7);
+    expect(draft.controls?.width).toBe(32);
+    expect(draft.verdicts[0]?.fingerprint).toEqual([2, 3]);
+  });
+
+  it("clears the displayed verdict when its input is edited without undoing progress", () => {
+    const checked = transitionDecodingLesson(loaded(), {
       type: "judge-result",
       outcome: {
         passed: true,
-        parts: [],
-        submissionId: "s1",
         currentStage: 2,
         passedStages: [1],
+        parts: [],
+        submissionId: "passed-note",
       },
     });
-    expect(state.passedStages).toEqual([1]);
-    expect(state.currentStage).toBe(2);
+    const edited = transitionDecodingLesson(checked, {
+      type: "set-controls",
+      patch: { shift: 1 },
+    });
+    expect(edited.judgeOutcome).toBeNull();
+    expect(edited.passedStages).toEqual([1]);
   });
 
-  it("sanitizes a restored draft at the boundary", () => {
-    expect(sanitizeDraft(null)).toEqual({
-      code: "",
-      fills: {},
-      conceptAnswers: {},
-      verdicts: [],
+  it("invalidates worker results when conflict recovery replaces the executed draft", () => {
+    let state = loaded([1, 2, 3, 4, 5]);
+    state = transitionDecodingLesson(state, { type: "set-code", code: "local decoder" });
+    const beforeConflict = state.inputRevisions[6];
+    state = transitionDecodingLesson(state, {
+      type: "resolve-save-conflict",
+      stageIndex: 6,
+      draft: { code: "remote decoder", fills: {}, conceptAnswers: {}, verdicts: [] },
+      revision: 2,
     });
-    const draft = sanitizeDraft({
-      code: "x".repeat(20000),
-      signature: "BM",
-      conceptAnswers: { a: 0, b: "nope", c: -1, d: 2 },
-      verdicts: [{ decoder: "text", text: "hi" }, { decoder: "nope" }, null, "junk"],
-    });
-    expect(draft.code.length).toBe(12000);
-    expect(draft.conceptAnswers).toEqual({ a: 0, d: 2 });
-    expect(draft.verdicts[0]).toEqual({ decoder: "text", text: "hi" });
-    expect(draft.verdicts.slice(1)).toEqual([null, null, null]);
+    expect(state.inputRevisions[6]).toBe(beforeConflict + 1);
+    expect(draftOf(state).code).toBe("remote decoder");
+    const beforeRestore = state.inputRevisions[6];
+    state = transitionDecodingLesson(state, { type: "restore-conflict-draft", stageIndex: 6 });
+    expect(state.inputRevisions[6]).toBe(beforeRestore + 1);
+    expect(draftOf(state).code).toBe("local decoder");
   });
 
-  it("sanitizes cloze fills at the boundary", () => {
-    const draft = sanitizeDraft({
-      fills: { "1": "  ok  ", "this-id-is-way-too-long": "x", bad: 7 },
-    });
-    expect(draft.fills).toEqual({ "1": "  ok  ", "this-id-is-way-t": "x" });
-  });
-});
-
-describe("stage table", () => {
-  it("keeps core stages 1-3 and side stages 4-6 all anchored after stage 3", () => {
-    expect(DECODING_STAGES.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(DECODING_CORE_STAGES.map((s) => s.index)).toEqual([1, 2, 3]);
-    expect(getDecodingStage(4)!.railAfter).toBe(3);
-    expect(getDecodingStage(5)!.railAfter).toBe(3);
-    expect(getDecodingStage(6)!.railAfter).toBe(3);
-    expect(decodingStageUnlocked([1, 2], 4)).toBe(false);
+  it("unlocks the six evidence actions in order", () => {
+    expect(DECODING_STAGES.map((stage) => stage.index)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(DECODING_CORE_STAGES).toHaveLength(6);
+    expect(decodingStageUnlocked([], 1)).toBe(true);
+    expect(decodingStageUnlocked([], 2)).toBe(false);
     expect(decodingStageUnlocked([1, 2, 3], 4)).toBe(true);
+    expect(decodingStageUnlocked([1, 2, 3], 6)).toBe(false);
+    expect(decodingStageUnlocked([1, 2, 3, 4, 5], 6)).toBe(true);
+    expect(nextDecodingStage([1, 2, 3, 4, 5])).toBe(6);
+    expect(getDecodingStage(6)?.kind).toBe("repair");
   });
 
-  it("walks the mainline pointer through core first, then into side stages", () => {
-    expect(nextDecodingStage([])).toBe(1);
-    expect(nextDecodingStage([1, 2])).toBe(3);
-    // Mainline done at 3 — the pointer flows into the first unpassed challenge.
-    expect(nextDecodingStage([1, 2, 3])).toBe(4);
-    expect(nextDecodingStage([1, 2, 3, 5])).toBe(4);
-    expect(nextDecodingStage([1, 2, 3, 4, 5, 6])).toBe(7);
-  });
-
-  it("unlocks all stages under freeNavigation and clears drafts + transient state on isReset", () => {
+  it("keeps conflict recovery and reset behavior", () => {
     const staffLoaded = transitionDecodingLesson(createDecodingLessonState(1), {
       type: "load-project",
       currentStage: 1,
       passedStages: [],
-      drafts: { 1: { code: "", fills: { "1": "ord(c)" }, conceptAnswers: {}, verdicts: [] } },
+      drafts: { 1: { code: "legacy", fills: {}, conceptAnswers: {}, verdicts: [] } },
       payloads: {},
       freeNavigation: true,
     });
     const jumped = transitionDecodingLesson(staffLoaded, { type: "select-stage", stageIndex: 6 });
     expect(jumped.stageIndex).toBe(6);
-
     const afterReset = transitionDecodingLesson(jumped, {
       type: "load-project",
       currentStage: 1,

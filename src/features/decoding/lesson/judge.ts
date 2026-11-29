@@ -1,6 +1,7 @@
 import type { PixelMatrix } from "../domain/bmp.ts";
 import { generatePayload } from "../domain/payload.ts";
-import type { DecodingJudgeResult, PartVerdict } from "../domain/protocol.ts";
+import { normalizeControls } from "../domain/forensics.ts";
+import type { DecodingJudgeResult } from "../domain/protocol.ts";
 import { seedFor } from "../domain/rng.ts";
 import {
   decodingStageUnlocked,
@@ -9,29 +10,16 @@ import {
 } from "../domain/stages.ts";
 import {
   sanitizePixels,
+  sanitizeImages,
   sanitizeText,
   sanitizeVerdicts,
   verifyArtifact,
 } from "../domain/verify.ts";
 
-function promptParts(
-  stage: DecodingStageDef,
-  answers: Record<string, number> | undefined,
-): PartVerdict[] {
-  return (stage.prompts ?? []).map((prompt, i) => ({
-    id: `prompt-${prompt.id}`,
-    label: `概念题 ${i + 1}`,
-    ok: prompt.options[answers?.[prompt.id] ?? -1]?.correct === true,
-    detail:
-      prompt.options[answers?.[prompt.id] ?? -1]?.correct === true
-        ? null
-        : "还没答对，回到「先想清楚」再看看",
-  }));
-}
-
 type CleanArtifact =
   | { text: string }
   | { pixels: PixelMatrix }
+  | { images: PixelMatrix[] }
   | { verdicts: NonNullable<ReturnType<typeof sanitizeVerdicts>> };
 
 function cleanArtifact(
@@ -47,6 +35,10 @@ function cleanArtifact(
       const text = sanitizeText(artifact.text);
       if (!text) return { error: "malformed-artifact", status: 400 };
       return { text };
+    }
+    case "repair": {
+      const images = sanitizeImages(artifact.images);
+      return images ? { images } : { error: "malformed-artifact", status: 400 };
     }
     case "bmp": {
       const pixels = sanitizePixels(artifact.pixels);
@@ -67,7 +59,12 @@ import { gateStage, type JudgeProject, type LabJudgeError } from "../../../share
 export function evaluateDecodingSubmission(
   project: JudgeProject,
   stageIndex: number,
-  body: { artifact?: unknown; code?: unknown; conceptAnswers?: Record<string, number> },
+  body: {
+    artifact?: unknown;
+    code?: unknown;
+    controls?: unknown;
+    conceptAnswers?: Record<string, number>;
+  },
   options?: { bypassLock?: boolean },
 ) {
   const gated = gateStage(
@@ -78,8 +75,6 @@ export function evaluateDecodingSubmission(
   if ("error" in gated) return gated;
   const stage = gated.stage;
 
-  const concepts = promptParts(stage, body.conceptAnswers);
-
   const seed = seedFor(project.userId, project.labId, stage.index);
   const { payload, expected } = generatePayload(stage, seed);
   const fileCount = payload.kind === "files" ? payload.files.length : 0;
@@ -87,7 +82,7 @@ export function evaluateDecodingSubmission(
   const artifact = cleanArtifact(stage, body.artifact, fileCount);
   if ("error" in artifact) return artifact;
 
-  const parts = [...concepts, ...verifyArtifact(stage, artifact, expected)];
+  const parts = verifyArtifact(stage, artifact, expected);
   const passed = parts.every((part) => part.ok);
   const score = parts.filter((part) => part.ok).length;
 
@@ -103,7 +98,11 @@ export function evaluateDecodingSubmission(
 
   return {
     result,
-    snapshot: { artifact, code, conceptAnswers: body.conceptAnswers ?? {} },
+    snapshot: {
+      artifact,
+      code,
+      ...(body.controls ? { controls: normalizeControls(body.controls, stageIndex) } : {}),
+    },
     score,
     total: parts.length,
     passed,

@@ -1,17 +1,18 @@
 import type { LabResetControlsProps } from "../../../shared/lab/LabPageShell";
-import type { PixelHover, PixelMatrix } from "../domain/bmp.ts";
+import type { PixelMatrix } from "../domain/bmp.ts";
 import type {
   DecoderChoice,
+  DecodingControls,
   DecodingDraft,
   DecodingJudgeResult,
+  FileVerdict as DecodedFileVerdict,
   LabPayload,
 } from "../domain/protocol.ts";
 import type { DecodingStageDef } from "../domain/stages.ts";
 import type { SaveStatus } from "../lesson/state.ts";
 
-export type DecodingRunResult = { text: string } | { pixels: PixelMatrix };
-
-export type SampleOutcome = { stdout: string; pixels: PixelMatrix | null };
+export type DecodingRunResult =
+  { text: string } | { pixels: PixelMatrix } | { images: PixelMatrix[] };
 
 export type DecodingStageItem = Readonly<{
   id: string;
@@ -23,15 +24,19 @@ export type DecodingStageItem = Readonly<{
   unlocked: boolean;
 }>;
 
-export type FileVerdict = {
-  decoder: DecoderChoice;
-  text?: string;
-  pixels?: PixelMatrix;
-} | null;
+export type FileVerdict = DecodedFileVerdict | null;
 
 export type DecodingLabViewModel = Readonly<{
   stage: DecodingStageDef | null;
   stagePassed: boolean;
+  finalMessage: string | null;
+  controls: DecodingControls;
+  evidence: readonly Readonly<{
+    stageIndex: number;
+    title: string;
+    takeaway: string;
+    passed: boolean;
+  }>[];
   rail: Readonly<{
     corePassed: number;
     coreTotal: number;
@@ -51,31 +56,16 @@ export type DecodingLabViewModel = Readonly<{
   payload: LabPayload | null;
   verdicts: DecodingDraft["verdicts"];
   editor: Readonly<{
-    template: string;
     source: string;
-    fills: Record<string, string>;
-    cloze: boolean;
-    complete: boolean;
     running: boolean;
-    sampleFills: Record<string, string>;
   }> | null;
   output: Readonly<{
     runError: string | null;
-    preview: PixelMatrix | null;
     lastRun: DecodingRunResult | null;
+    planePixels: PixelMatrix | null;
     targetPixels: PixelMatrix | null;
     pixelDiff: number | null;
-    sample: Readonly<{
-      printout: string | null;
-      pixels: PixelMatrix | null;
-      error: string | null;
-      hover: PixelHover | null;
-    }>;
   }> | null;
-  concepts: Readonly<{
-    answered: ReadonlySet<string>;
-    wrongPick: { promptId: string; option: number } | null;
-  }>;
   submission: Readonly<{
     submitting: boolean;
     blocker: string | null;
@@ -89,13 +79,9 @@ export type DecodingLabViewModel = Readonly<{
 export type DecodingLabActions = {
   selectStage(index: number): void;
   dismissMessage(): void;
-  setFill(blankId: string, value: string): void;
-  setSampleFill(blankId: string, value: string): void;
-  setSampleHover(hover: PixelHover | null): void;
+  setCode(code: string): void;
+  setControls(patch: Partial<DecodingControls>): void;
   run(): void;
-  runPreview(): void;
-  printExample(): void;
-  answerPrompt(promptId: string, option: number): void;
   setVerdict(fileIndex: number, verdict: FileVerdict, expectDecoder?: DecoderChoice): void;
   submit(): Promise<void>;
   restoreConflictLocal(): void;

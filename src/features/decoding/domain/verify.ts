@@ -4,14 +4,16 @@
  * from the reference decode without leaking the expected answer.
  */
 
-import type { PixelMatrix } from "./bmp.ts";
-import type { DecoderChoice, PartVerdict } from "./protocol.ts";
+import { encodeBmp, type PixelMatrix } from "./bmp.ts";
+import { repairFaultPixels } from "./forensics.ts";
+import type { FileVerdict, PartVerdict } from "./protocol.ts";
 import type { DecodingStageDef } from "./stages.ts";
 
 export type Expected =
   | { text: string }
   | { pixels: PixelMatrix }
-  | { verdicts: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix }[] };
+  | { verdicts: FileVerdict[] }
+  | { images: PixelMatrix[] };
 
 // ---------- artifact sanitization (bounded, typed) ----------
 
@@ -45,29 +47,38 @@ export function sanitizePixels(raw: unknown): PixelMatrix | null {
   return matrix;
 }
 
-export function sanitizeVerdicts(
-  raw: unknown,
-): { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix }[] | null {
+export function sanitizeImages(raw: unknown): PixelMatrix[] | null {
+  if (!Array.isArray(raw) || raw.length !== 3) return null;
+  const images = raw.map(sanitizePixels);
+  return images.every((image): image is PixelMatrix => image !== null) ? images : null;
+}
+
+export function sanitizeVerdicts(raw: unknown): FileVerdict[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8) return null;
-  const out: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix }[] = [];
+  const out: FileVerdict[] = [];
   for (const entry of raw) {
     if (!entry || typeof entry !== "object") return null;
-    const { decoder, text, pixels } = entry as {
-      decoder?: unknown;
-      text?: unknown;
-      pixels?: unknown;
-    };
-    if (decoder !== "text" && decoder !== "image") return null;
-    const item: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix } = { decoder };
+    const { decoder, text, pixels, fingerprint } = entry as Record<string, unknown>;
+    if (decoder !== "text" && decoder !== "image" && decoder !== "audio") return null;
+    const item: FileVerdict = { decoder };
     if (text !== undefined) {
-      const t = sanitizeText(text);
-      if (t === null) return null;
-      item.text = t;
+      const clean = sanitizeText(text);
+      if (clean === null) return null;
+      item.text = clean;
     }
     if (pixels !== undefined) {
-      const p = sanitizePixels(pixels);
-      if (p === null) return null;
-      item.pixels = p;
+      const clean = sanitizePixels(pixels);
+      if (clean === null) return null;
+      item.pixels = clean;
+    }
+    if (fingerprint !== undefined) {
+      if (
+        !Array.isArray(fingerprint) ||
+        fingerprint.length !== 2 ||
+        !fingerprint.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 0xffffffff)
+      )
+        return null;
+      item.fingerprint = fingerprint;
     }
     out.push(item);
   }
@@ -149,6 +160,35 @@ export function checkPixels(
   return { id: "pixels", label: "像素矩阵", ok: detail === "", detail: detail || null };
 }
 
+/** Classify the pixels that were actually returned, including combined mistakes. */
+function repairPixelsDetail(actual: PixelMatrix, expected: PixelMatrix): string {
+  if (pixelsEqual(actual, expected)) return "";
+  const plainDetail = pixelsDetail(actual, expected);
+  if (actual.length !== expected.length || actual[0]?.length !== expected[0]?.length) {
+    return `${plainDetail}。从文件头分别读取宽度与有符号高度。`;
+  }
+  const rowHint = "猫倒挂了。检查有符号高度：负高度不翻转，正高度才翻转行。";
+  const colorHint = "猫变蓝了。检查 BGR 到 RGB 的顺序。";
+  const paddingHint = "行步长没算 padding，猫被切成了百叶窗。检查 stride 是否补齐到 4 字节。";
+  // All combinations use the same storage rules as the real BMP samples.
+  // This also recognizes partially repaired starters instead of assuming a
+  // sample's original bug is still the reason its current output is wrong.
+  const padded =
+    (expected[0].length * 3) % 4 !== 0 ? repairFaultPixels(encodeBmp(expected), "padding") : null;
+  for (let mask = 1; mask < 8; mask += 1) {
+    if (mask & 4 && !padded) continue;
+    let candidate = mask & 4 ? padded! : expected;
+    if (mask & 2) candidate = swapChannels(candidate);
+    if (mask & 1) candidate = flipRows(candidate);
+    if (pixelsEqual(actual, candidate)) {
+      return [mask & 4 ? paddingHint : "", mask & 2 ? colorHint : "", mask & 1 ? rowHint : ""]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+  return `${plainDetail}。先核对像素起点与行步长，再检查通道和行序。`;
+}
+
 /**
  * Verify a submission artifact against the reference answer generated with
  * the payload. Returns one verdict per checked part; a stage passes when
@@ -160,6 +200,21 @@ export function verifyArtifact(
   expected: Expected,
 ): PartVerdict[] {
   switch (stage.kind) {
+    case "repair": {
+      const images = sanitizeImages((artifact as { images?: unknown })?.images);
+      const want = (expected as { images: PixelMatrix[] }).images;
+      return want.map((pixels, i) => {
+        const detail = images
+          ? repairPixelsDetail(images[i], pixels)
+          : "先运行解码，恢复三张猫图。";
+        return {
+          id: `repair-${i}`,
+          label: ["行步长猫", "颜色猫", "行序猫"][i],
+          ok: detail === "",
+          detail: detail || null,
+        };
+      });
+    }
     case "codes":
     case "bits":
     case "bmp-script": {
@@ -183,9 +238,7 @@ export function verifyArtifact(
     }
     case "files": {
       const submitted = sanitizeVerdicts((artifact as { verdicts?: unknown })?.verdicts);
-      const exp = (
-        expected as { verdicts: { decoder: DecoderChoice; text?: string; pixels?: PixelMatrix }[] }
-      ).verdicts;
+      const exp = (expected as { verdicts: FileVerdict[] }).verdicts;
       if (submitted === null || submitted.length !== exp.length) {
         return exp.map((_, i) => ({
           id: `file-${i}`,
@@ -214,7 +267,7 @@ export function verifyArtifact(
               ok: detail === "",
               detail: detail || null,
             });
-          } else {
+          } else if (want.decoder === "image") {
             const detail =
               got.pixels !== undefined && want.pixels !== undefined
                 ? pixelsDetail(got.pixels, want.pixels)
@@ -224,6 +277,17 @@ export function verifyArtifact(
               label: `文件 ${i + 1} 的像素结果`,
               ok: detail === "",
               detail: detail || null,
+            });
+          } else {
+            const ok =
+              got.fingerprint !== undefined &&
+              got.fingerprint.length === want.fingerprint?.length &&
+              got.fingerprint.every((n, j) => n === want.fingerprint?.[j]);
+            parts.push({
+              id: `file-${i}-audio`,
+              label: `文件 ${i + 1} 的采样指纹`,
+              ok,
+              detail: ok ? null : "声音线索不完整，重新采用音频读法。",
             });
           }
         }

@@ -51,12 +51,14 @@ function conceptAnswersFor(stageIndex: number): Record<string, number> {
 /** Rebuild the reference artifact exactly as a correct student decoder would. */
 function correctArtifact(userId: string, stageIndex: number): unknown {
   const stage = getDecodingStage(stageIndex)!;
-  const { payload, expected } = generatePayload(stage, seedFor(userId, "decoding", stageIndex));
+  const { expected } = generatePayload(stage, seedFor(userId, "decoding", stageIndex));
   switch (stage.kind) {
     case "bmp":
       return expected; // { pixels }
     case "files":
       return expected; // { verdicts }
+    case "repair":
+      return expected; // { images }
     default:
       return expected; // { text }
   }
@@ -99,7 +101,7 @@ describe("decoding judge", () => {
     }
   });
 
-  it("records wrong concept picks as parts — no bare 'done' flag, no opaque 400", () => {
+  it("ignores legacy concept reflection while judging the decoded artifact", () => {
     const { db, project, userId } = setup();
     const result = judgeDecodingSubmission(db, project, 1, {
       artifact: correctArtifact(userId, 1),
@@ -107,16 +109,16 @@ describe("decoding judge", () => {
     });
     expect("parts" in result && result.parts).toBeDefined();
     if (!("parts" in result)) return;
-    expect(result.passed).toBe(false);
+    expect(result.passed).toBe(true);
     const promptPart = result.parts.find((p) => p.id.startsWith("prompt-"));
-    expect(promptPart?.ok).toBe(false);
+    expect(promptPart).toBeUndefined();
     // The artifact still got verified, so debugging info is not withheld.
     expect(result.parts.find((p) => p.id === "text")?.ok).toBe(true);
-    // The pick set is in the snapshot for teacher review.
+    // Legacy concept answers no longer enter the adjudicated snapshot.
     const row = db
       .prepare("SELECT snapshot_graph FROM submissions WHERE project_id = ?")
       .get(project.id) as { snapshot_graph: string };
-    expect(JSON.parse(row.snapshot_graph).conceptAnswers).toEqual({});
+    expect(JSON.parse(row.snapshot_graph).conceptAnswers).toBeUndefined();
   });
 
   it("rejects malformed artifacts", () => {
@@ -162,9 +164,14 @@ describe("decoding judge", () => {
   });
 
   it("stage 4 accepts right verdicts and rejects a swapped decoder", () => {
-    const { db, project, userId } = setup([1, 2, 3]);
+    const { db, project, userId } = setup([1, 2, 3, 4]);
     const artifact = correctArtifact(userId, 4) as {
-      verdicts: { decoder: "text" | "image"; text?: string; pixels?: PixelMatrix }[];
+      verdicts: {
+        decoder: "text" | "image" | "audio";
+        text?: string;
+        pixels?: PixelMatrix;
+        fingerprint?: number[];
+      }[];
     };
     const result = judgeDecodingSubmission(db, project, 4, {
       artifact,
@@ -184,12 +191,36 @@ describe("decoding judge", () => {
     expect("passed" in bad && bad.passed).toBe(false);
   });
 
-  it("stage 5 (side) unlocks after stage 3 and checks the hidden message", () => {
-    const { db, project, userId } = setup([1, 2, 3]);
+  it("stage 5 unlocks after stage 4 and checks the hidden message", () => {
+    const { db, project, userId } = setup([1, 2, 3, 4]);
     const result = judgeDecodingSubmission(db, project, 5, {
       artifact: correctArtifact(userId, 5),
       conceptAnswers: conceptAnswersFor(5),
     });
     expect("passed" in result && result.passed).toBe(true);
+  });
+  it("requires all three repaired image artifacts and advances the final evidence", () => {
+    const { db, project, userId } = setup([1, 2, 3, 4, 5]);
+    const expected = correctArtifact(userId, 6) as { images: PixelMatrix[] };
+    const malformed = judgeDecodingSubmission(db, project, 6, {
+      artifact: { images: expected.images.slice(0, 2) },
+    });
+    expect(malformed).toEqual({ error: "malformed-artifact", status: 400 });
+    const wrong = expected.images.map((image, i) => (i === 2 ? [...image].reverse() : image));
+    const failed = judgeDecodingSubmission(db, project, 6, { artifact: { images: wrong } });
+    expect("passed" in failed && failed.passed).toBe(false);
+    if ("parts" in failed) expect(failed.parts.map((part) => part.ok)).toEqual([true, true, false]);
+    const success = judgeDecodingSubmission(db, project, 6, { artifact: expected });
+    expect("passed" in success && success.passed).toBe(true);
+    if ("currentStage" in success) expect(success.currentStage).toBe(7);
+  });
+
+  it("keeps controls as a bounded snapshot without trusting them as evidence", () => {
+    const { db, project } = setup([1, 2]);
+    const failed = judgeDecodingSubmission(db, project, 3, {
+      controls: { width: 8, offset: 54, channels: "bgr", bottomUp: true },
+      artifact: { pixels: [[[1, 2, 3]]] },
+    });
+    expect("passed" in failed && failed.passed).toBe(false);
   });
 });

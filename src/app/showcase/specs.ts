@@ -162,7 +162,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   },
   decoding: {
     stages: DECODING_STAGES,
-    sanitize: (_stage, body) => sanitizeDecoding(body.draft),
+    sanitize: (stage, body) => sanitizeDecoding(body.draft, stage),
     evaluate: (project, stage, body) => verdict(evaluateDecodingSubmission(project, stage, body)),
     next: nextDecodingStage,
     extras: (project) => ({

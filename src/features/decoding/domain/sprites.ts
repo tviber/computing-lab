@@ -59,8 +59,8 @@ const CAT_GLYPH: readonly string[] = [
   ".#.##.#.",
   ".######.",
   "..####..",
-  ".######.",
-  "..#..#..",
+  "##.####.",
+  "...#....",
 ];
 
 export const CAT_PALETTES: readonly Palette[] = [

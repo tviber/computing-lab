@@ -60,17 +60,22 @@ export async function runDecode(
 export const BMP_HELPER = `def decode_bmp(data):
     width = data[18] + data[19] * 256 + data[20] * 65536 + data[21] * 16777216
     height = data[22] + data[23] * 256 + data[24] * 65536 + data[25] * 16777216
+    if height >= 2147483648:
+        height -= 4294967296
+    top_down = height < 0
+    height = abs(height)
+    stride = (width * 3 + 3) // 4 * 4
     offset = data[10] + data[11] * 256 + data[12] * 65536 + data[13] * 16777216
-    body = data[offset:]
     pixels = []
     for y in range(height):
         row = []
         for x in range(width):
-            i = (y * width + x) * 3
-            b, g, r = body[i], body[i + 1], body[i + 2]
+            i = offset + y * stride + x * 3
+            b, g, r = data[i], data[i + 1], data[i + 2]
             row.append([r, g, b])
         pixels.append(row)
-    pixels.reverse()
+    if not top_down:
+        pixels.reverse()
     return pixels
 `;
 

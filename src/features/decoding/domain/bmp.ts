@@ -1,8 +1,7 @@
 /**
- * The lab's deliberately-constrained BMP profile. Real 24-bit uncompressed
- * BMP, but widths are chosen so width*3 is already a multiple of 4 — no row
- * padding ever appears. The point is "organize bytes into pixels", never BMP
- * spec trivia; fixtures and the judge share this exact profile.
+ * The lab uses real uncompressed 24-bit BMP, including row padding and
+ * signed heights. The first cat is 8×8; the final repair cases expose these
+ * otherwise invisible storage conventions.
  *
  *   format = BMP, compression = none, bitsPerPixel = 24
  *   pixelOffset = 54, channelOrder = BGR, rowOrder = bottom-up
@@ -33,12 +32,16 @@ function writeU32(bytes: number[], offset: number, value: number): void {
   bytes[offset + 3] = (value >>> 24) & 0xff;
 }
 
+function byteValue(value: number | undefined): number {
+  return Number.isFinite(value) ? Math.min(255, Math.max(0, Math.round(value!))) : 0;
+}
+
 function readU32(bytes: readonly number[], offset: number): number {
   return (
-    (bytes[offset] | 0) +
-    ((bytes[offset + 1] | 0) << 8) +
-    ((bytes[offset + 2] | 0) << 16) +
-    ((bytes[offset + 3] | 0) << 24)
+    (byteValue(bytes[offset]) | 0) +
+    ((byteValue(bytes[offset + 1]) | 0) << 8) +
+    ((byteValue(bytes[offset + 2]) | 0) << 16) +
+    ((byteValue(bytes[offset + 3]) | 0) << 24)
   );
 }
 
@@ -57,14 +60,12 @@ export function checkBmpHeightReading(
   return count === readU32(bytes, start) ? "correct" : "wrong-height";
 }
 
-export function encodeBmp(pixels: PixelMatrix): number[] {
+export function encodeBmp(pixels: PixelMatrix, options: { topDown?: boolean } = {}): number[] {
   const height = pixels.length;
   const width = pixels[0]?.length ?? 0;
   if (width === 0 || height === 0) throw new Error("empty pixel matrix");
-  if ((width * BMP_PROFILE.bytesPerPixel) % 4 !== 0) {
-    throw new Error("width*3 must be a multiple of 4 for the lab BMP profile");
-  }
-  const imageSize = width * height * BMP_PROFILE.bytesPerPixel;
+  const stride = Math.ceil((width * BMP_PROFILE.bytesPerPixel) / 4) * 4;
+  const imageSize = stride * height;
   const fileSize = BMP_PROFILE.pixelOffset + imageSize;
   const bytes = new Array<number>(fileSize).fill(0);
 
@@ -77,13 +78,14 @@ export function encodeBmp(pixels: PixelMatrix): number[] {
   // BITMAPINFOHEADER (40 bytes)
   writeU32(bytes, 14, BMP_PROFILE.dibSize);
   writeU32(bytes, BMP_FIELD_OFFSETS.width, width);
-  writeU32(bytes, BMP_FIELD_OFFSETS.height, height);
+  writeU32(bytes, BMP_FIELD_OFFSETS.height, options.topDown ? -height : height);
   bytes[26] = 1;
   bytes[28] = BMP_PROFILE.bitsPerPixel;
   writeU32(bytes, 34, imageSize);
 
-  let i = BMP_PROFILE.pixelOffset;
-  for (let y = height - 1; y >= 0; y -= 1) {
+  for (let storedY = 0; storedY < height; storedY += 1) {
+    const y = options.topDown ? storedY : height - 1 - storedY;
+    let i = BMP_PROFILE.pixelOffset + storedY * stride;
     for (const [r, g, b] of pixels[y]) {
       bytes[i] = b;
       bytes[i + 1] = g;
@@ -101,18 +103,21 @@ export function encodeBmp(pixels: PixelMatrix): number[] {
  */
 export function decodeBmp(bytes: readonly number[]): PixelMatrix {
   const width = readU32(bytes, BMP_FIELD_OFFSETS.width);
-  const height = readU32(bytes, BMP_FIELD_OFFSETS.height);
+  const signedHeight = readU32(bytes, BMP_FIELD_OFFSETS.height);
+  const height = Math.abs(signedHeight);
   const offset = readU32(bytes, BMP_FIELD_OFFSETS.pixelOffset);
+  if (width < 1 || width > 64 || height < 1 || height > 4096 || offset < 0) return [];
+  const stride = Math.ceil((width * 3) / 4) * 4;
   const pixels: PixelMatrix = [];
   for (let y = 0; y < height; y += 1) {
     const row: Pixel[] = [];
     for (let x = 0; x < width; x += 1) {
-      const i = offset + (y * width + x) * BMP_PROFILE.bytesPerPixel;
-      row.push([bytes[i + 2], bytes[i + 1], bytes[i]]);
+      const i = offset + y * stride + x * BMP_PROFILE.bytesPerPixel;
+      row.push([byteValue(bytes[i + 2]), byteValue(bytes[i + 1]), byteValue(bytes[i])]);
     }
     pixels.push(row);
   }
-  pixels.reverse(); // file stores bottom row first → flip to top-down
+  if (signedHeight > 0) pixels.reverse(); // negative height stores rows top-down
   return pixels;
 }
 
@@ -137,7 +142,7 @@ export function decodeRawPixels(
     const row: Pixel[] = [];
     for (let x = 0; x < width; x += 1) {
       const i = (y * width + x) * 3;
-      row.push([bytes[i], bytes[i + 1], bytes[i + 2]]);
+      row.push([byteValue(bytes[i]), byteValue(bytes[i + 1]), byteValue(bytes[i + 2])]);
     }
     pixels.push(row);
   }

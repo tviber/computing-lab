@@ -1,350 +1,284 @@
 import { Button } from "@ui-sdk/solid/button";
-import { For, Show } from "solid-js";
-import { LabPageShell } from "../../../shared/lab/LabPageShell";
+import { createEffect, createMemo, createSignal, For, lazy, Loading, Show } from "solid-js";
+import { LabProgressTools } from "../../../shared/lab/LabPageShell";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
 import { BytePanel } from "./BytePanel.tsx";
-import { ConceptPanel } from "./ConceptPanel.tsx";
-import { DecodeEditor } from "./DecodeEditor.tsx";
-import { DecodingStageRail } from "./DecodingStageRail.tsx";
-import { FilesPanel } from "./FilesPanel.tsx";
-import { PixelCanvas } from "./PixelCanvas.tsx";
-import { SampleBytes } from "./SampleBytes.tsx";
-import { StageBrief } from "./StageBrief.tsx";
-import { TextResult } from "./TextResult.tsx";
-import "./decoding.css";
+import { EvidenceBoard } from "./EvidenceBoard.tsx";
+import { ForensicInstrument } from "./ForensicInstrument.tsx";
+import { ForensicIntro } from "./ForensicIntro.tsx";
+import "./decoding-workbench.css";
+
+const PythonEditor = lazy(() =>
+  import("../../../shared/ui/PythonEditor").then((module) => ({ default: module.PythonEditor })),
+);
 
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
+  const [drawerOpen, setDrawerOpen] = createSignal(false);
+  const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
+  const [introStage, setIntroStage] = createSignal<number | null>(null);
+  const [pulse, setPulse] = createSignal(false);
+  const [hintOpen, setHintOpen] = createSignal(false);
+  let pulseUsed = false;
+  let instrument: HTMLDivElement | undefined;
   const stage = () => props.model.stage;
-  const feedback = () => props.model.feedback;
-  const payload = () => props.model.payload;
-  const editor = () => props.model.editor;
-  const output = () => props.model.output;
-  const sample = () => props.model.output?.sample ?? null;
-  const concepts = () => props.model.concepts;
-  const submission = () => props.model.submission;
-  const judge = () => props.model.judge;
+  const stageIndex = createMemo(() => stage()?.index);
+  const extracting = createMemo(() => stageIndex() === 5 && Boolean(props.model.editor));
+  const items = () => props.model.rail.core.map((entry) => entry.stage);
+  const passed = () =>
+    items()
+      .filter((item) => item.passed)
+      .map((item) => item.index);
+  const next = () => props.model.judge?.nextStageIndex;
+  const passedNow = () => props.model.judge?.outcome.passed ?? false;
+
+  createEffect(stageIndex, (index) => {
+    setIntroStage(index ?? null);
+    setDrawerOpen(index === 6);
+    setDrawerTab(index === 6 ? "code" : "notes");
+    setHintOpen(false);
+    setPulse(false);
+  });
+  createEffect(extracting, (enabled) => {
+    if (enabled) {
+      setDrawerOpen(true);
+      setDrawerTab("code");
+    }
+  });
+  createEffect(hintOpen, (open) => {
+    if (!open) return;
+    const timer = window.setTimeout(() => setHintOpen(false), 6500);
+    return () => window.clearTimeout(timer);
+  });
+
+  const start = () => {
+    setIntroStage(null);
+    if (stage()?.index === 1 && !pulseUsed) {
+      pulseUsed = true;
+      setPulse(true);
+    }
+    queueMicrotask(() => instrument?.querySelector<HTMLElement>("button, input, select")?.focus());
+  };
 
   return (
-    <LabPageShell
-      collapsedLabel={stage() ? `第 ${stage()!.index} 关` : undefined}
-      labId="decoding"
-      rail={<DecodingStageRail model={props.model.rail} onSelect={props.actions.selectStage} />}
-      railWidth={220}
-      resetControls={props.resetControls}
-    >
-      <main aria-label="解码实验区" class="decoding-workspace">
-        <Show when={stage()}>
-          {(currentStage) => <StageBrief passed={props.model.stagePassed} stage={currentStage()} />}
-        </Show>
-
-        <Show when={feedback().message}>
-          {(msg) => (
-            <p class="test-error" role="alert">
-              {msg()}
-              <Button
-                aria-label="关闭"
-                onClick={() => props.actions.dismissMessage()}
+    <main aria-label="解码实验区" class="page-content decoding-workbench">
+      <EvidenceBoard
+        evidence={props.model.evidence}
+        finalMessage={props.model.finalMessage}
+        onSelect={props.actions.selectStage}
+      />
+      <div class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}`}>
+        <nav aria-label="取证关卡" class="decoding-stage-rail">
+          <span class="decoding-rail-label">E–01</span>
+          <ol>
+            <For each={items()}>
+              {(item) => (
+                <li>
+                  <button
+                    aria-current={item.active ? "step" : undefined}
+                    aria-label={`第 ${item.index} 关 · ${item.title}`}
+                    class={item.passed ? "decoding-rail-passed" : undefined}
+                    disabled={!item.unlocked}
+                    onClick={() => props.actions.selectStage(item.index)}
+                    title={item.title}
+                    type="button"
+                  >
+                    <span>{String(item.index).padStart(2, "0")}</span>
+                    <Icon
+                      name={item.passed ? "check" : item.unlocked ? "circle" : "lock"}
+                      size={12}
+                    />
+                  </button>
+                </li>
+              )}
+            </For>
+          </ol>
+          <Show when={props.resetControls}>{(reset) => <LabProgressTools {...reset()} />}</Show>
+        </nav>
+        <section aria-label="破译工作台" class="decoding-stage">
+          <header class="decoding-stage-heading">
+            <div>
+              <p>证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关</p>
+              <h2>{stage()?.title ?? "正在读取证据盘…"}</h2>
+            </div>
+            <div class="decoding-heading-actions">
+              <button
+                aria-expanded={hintOpen() ? "true" : "false"}
+                class="decoding-quiet-button"
+                onClick={() => setHintOpen(!hintOpen())}
                 type="button"
               >
-                <Icon name="x" size={12} />
-              </Button>
-            </p>
-          )}
-        </Show>
-        <Show when={feedback().error}>
-          {(err) => (
-            <p class="test-error" role="alert">
-              {err()}
-            </p>
-          )}
-        </Show>
-
-        <Show when={stage() && payload() ? { stage: stage()!, payload: payload()! } : null}>
-          {(ready) => (
-            <>
-              <Show
-                fallback={
-                  <Show
-                    when={editor() && output() ? { editor: editor()!, output: output()! } : null}
-                  >
-                    {(consoleData) => (
-                      <div class="decoder-console">
-                        <Show keyed when={ready().stage.id}>
-                          {(_) => (
-                            <BytePanel
-                              allowHeightPractice={ready().stage.id === "rescue-bmp"}
-                              payload={ready().payload}
-                            />
-                          )}
-                        </Show>
-                        <DecodeEditor
-                          code={consoleData().editor.template}
-                          fills={consoleData().editor.fills}
-                          onFill={props.actions.setFill}
-                          onPrintExample={props.actions.printExample}
-                          onRun={props.actions.run}
-                          onSampleFill={props.actions.setSampleFill}
-                          running={consoleData().editor.running}
-                          sampleFills={consoleData().editor.sampleFills}
-                          stage={ready().stage}
-                        />
-                        <section aria-label="解码结果" class="decode-output">
-                          <div class="decoding-panel-heading">
-                            <h3>解码结果</h3>
-                            <Show when={ready().stage.kind === "bmp-script"}>
-                              <Button
-                                class="button button-ghost"
-                                disabled={consoleData().editor.running}
-                                onClick={() => props.actions.runPreview()}
-                                type="button"
-                              >
-                                先预览这张图
-                              </Button>
-                            </Show>
-                          </div>
-                          <Show when={ready().stage.example && sample()}>
-                            {(sampleData) => (
-                              <div class="decode-example-output">
-                                <Show
-                                  fallback={
-                                    <>
-                                      <h4>样例输出</h4>
-                                      <pre>
-                                        <code>
-                                          {sampleData().printout ??
-                                            ready().stage.example?.output ??
-                                            "运行样例后显示"}
-                                        </code>
-                                      </pre>
-                                    </>
-                                  }
-                                  when={
-                                    ready().stage.example?.run &&
-                                    (ready().stage.kind === "bmp" ||
-                                      ready().stage.kind === "bmp-script")
-                                  }
-                                >
-                                  <Show
-                                    fallback={
-                                      <>
-                                        <h4>样例输入</h4>
-                                        <p class="decode-example-empty">
-                                          点左边 ▶ 运行「输入生成器」后显示
-                                        </p>
-                                      </>
-                                    }
-                                    when={sampleData().printout !== null}
-                                  >
-                                    <SampleBytes
-                                      pixels={sampleData().pixels}
-                                      raw={sampleData().printout!}
-                                    />
-                                  </Show>
-                                  <h4>样例输出</h4>
-                                  <Show
-                                    fallback={
-                                      <p class="decode-example-empty">
-                                        这份样例 data 按 BMP 约定解出的图案
-                                      </p>
-                                    }
-                                    when={sampleData().pixels}
-                                  >
-                                    {(samplePixels) => (
-                                      <>
-                                        <PixelCanvas
-                                          ariaLabel="样例输出图案"
-                                          onPixelHover={props.actions.setSampleHover}
-                                          pixels={samplePixels()}
-                                        />
-                                        <p class="decode-example-hover">
-                                          {sampleData().hover
-                                            ? `y=${sampleData().hover!.y} x=${sampleData().hover!.x} → [${sampleData().hover!.rgb.join(", ")}]`
-                                            : "把鼠标移到图上，可查看每个像素的 y、x 和 [R, G, B]"}
-                                        </p>
-                                      </>
-                                    )}
-                                  </Show>
-                                </Show>
-                                <Show when={sampleData().error}>
-                                  {(sampleErr) => (
-                                    <p class="decode-example-error" role="alert">
-                                      {sampleErr()}
-                                    </p>
-                                  )}
-                                </Show>
-                              </div>
-                            )}
-                          </Show>
-                          <Show when={consoleData().output.runError}>
-                            {(runErr) => (
-                              <pre class="python-error" role="alert">
-                                {runErr()}
-                              </pre>
-                            )}
-                          </Show>
-                          <Show when={consoleData().output.preview}>
-                            {(previewPixels) => (
-                              <div class="preview-block">
-                                <PixelCanvas ariaLabel="图片预览" pixels={previewPixels()} />
-                                <p class="decoding-preview-note">
-                                  按 BMP 约定读是一张正常图片。但传入的数值里似乎不只是颜色。
-                                </p>
-                              </div>
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              consoleData().output.lastRun &&
-                              "text" in consoleData().output.lastRun!
-                                ? (consoleData().output.lastRun as { text: string }).text
-                                : null
-                            }
-                          >
-                            {(decodedText) => (
-                              <TextResult stage={ready().stage} text={decodedText()} />
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              ready().stage.kind === "bmp"
-                                ? consoleData().output.targetPixels
-                                : null
-                            }
-                          >
-                            {(targetPixels) => (
-                              <div class="pixel-compare">
-                                <figure>
-                                  <PixelCanvas ariaLabel="目标图案" pixels={targetPixels()} />
-                                  <figcaption>目标图案</figcaption>
-                                </figure>
-                                <figure>
-                                  <Show
-                                    fallback={<div class="pixel-compare-empty">?</div>}
-                                    when={
-                                      consoleData().output.lastRun &&
-                                      "pixels" in consoleData().output.lastRun!
-                                        ? consoleData().output.lastRun
-                                        : null
-                                    }
-                                  >
-                                    {(pixelRun) => (
-                                      <PixelCanvas
-                                        ariaLabel="你的解码结果"
-                                        diffAgainst={targetPixels()}
-                                        pixels={
-                                          (
-                                            pixelRun() as {
-                                              pixels: ReturnType<typeof targetPixels>;
-                                            }
-                                          ).pixels
-                                        }
-                                      />
-                                    )}
-                                  </Show>
-                                  <figcaption>
-                                    你的解码结果
-                                    {consoleData().output.pixelDiff !== null
-                                      ? ` · ${consoleData().output.pixelDiff} 个像素不同`
-                                      : ""}
-                                  </figcaption>
-                                </figure>
-                              </div>
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              !consoleData().output.lastRun &&
-                              !consoleData().output.runError &&
-                              !consoleData().output.preview &&
-                              ready().stage.kind !== "bmp"
-                            }
-                          >
-                            <p class="output-empty">运行 decode 后，结果会出现在这里。</p>
-                          </Show>
-                        </section>
-                      </div>
-                    )}
-                  </Show>
-                }
-                when={(() => {
-                  const payload = ready().payload;
-                  return payload.kind === "files" ? payload : null;
-                })()}
+                提示
+              </button>
+              <button
+                aria-controls="decoding-tools"
+                aria-expanded={drawerOpen() ? "true" : "false"}
+                class="decoding-quiet-button"
+                onClick={() => setDrawerOpen(!drawerOpen())}
+                type="button"
               >
-                {(filesPayload) => (
-                  <FilesPanel
-                    onVerdict={(fileIndex, verdict, expectDecoder) =>
-                      props.actions.setVerdict(fileIndex, verdict, expectDecoder)
-                    }
-                    payload={filesPayload()}
-                    verdicts={props.model.verdicts}
-                  />
+                <Icon name="panel-left" size={15} /> 工具
+              </button>
+            </div>
+          </header>
+          <Show when={hintOpen()}>
+            <p class="decoding-hint" role="status">
+              {stage()?.hint}
+            </p>
+          </Show>
+          <Show when={props.model.payload}>{(payload) => <BytePanel payload={payload()} />}</Show>
+          <div
+            class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
+            inert={introStage() !== null}
+            onChange={() => setPulse(false)}
+            onInput={() => setPulse(false)}
+            onClick={() => setPulse(false)}
+            ref={(el) => {
+              instrument = el;
+            }}
+          >
+            <Show keyed when={stage()?.index}>
+              {(_) => <ForensicInstrument model={props.model} actions={props.actions} />}
+            </Show>
+          </div>
+          <footer class="decoding-stage-footer">
+            <div class="decoding-stage-status" aria-live="polite">
+              <Show when={props.model.feedback.error}>
+                {(error) => <p role="alert">{error()}</p>}
+              </Show>
+              <Show when={props.model.output?.runError}>
+                {(error) => <p role="alert">{error()}</p>}
+              </Show>
+              <Show
+                when={props.model.judge}
+                fallback={
+                  <p>{props.model.submission.blocker ?? "读法准备好了，把还原的证据交上来。"}</p>
+                }
+              >
+                {(judge) => (
+                  <p class={judge().outcome.passed ? "decoding-success" : "decoding-failure"}>
+                    {judge().outcome.passed
+                      ? `证据已钉入 · ${stage()?.takeaway ?? ""}`
+                      : (judge().outcome.parts.find((part) => !part.ok)?.detail ??
+                        "结果还没对齐，试着换一个读法。")}
+                  </p>
                 )}
               </Show>
-
-              <ConceptPanel
-                answered={concepts().answered}
-                onAnswer={props.actions.answerPrompt}
-                stage={ready().stage}
-                wrongPick={concepts().wrongPick}
-              />
-
-              <div class="submit-row">
+              <Show when={passedNow() && next()}>
+                <small>
+                  {props.model.rail.core.find((item) => item.stage.index === next())?.stage.title} ·
+                  继续追查下一份证据。
+                </small>
+              </Show>
+            </div>
+            <Show
+              fallback={
                 <Button
                   class="button button-primary"
-                  disabled={submission().submitting || submission().blocker !== null}
+                  disabled={
+                    props.model.submission.submitting || props.model.submission.blocker !== null
+                  }
                   onClick={() => void props.actions.submit()}
                   type="button"
                 >
-                  {submission().submitting ? "判定中…" : "提交判定"}
+                  {props.model.submission.submitting ? "正在核对…" : "提交本关"}
                 </Button>
-                <span class="submit-note">
-                  {submission().blocker ?? "提交你还原出的结果，检查是否符合本关要求。"}
-                </span>
-              </div>
-
-              <Show when={judge()}>
-                {(j) => (
-                  <section
-                    aria-label="判定结果"
-                    class={`judge-result${j().outcome.passed ? " is-passed" : ""}`}
+              }
+              when={passedNow() && next()}
+            >
+              <Button
+                class="button button-primary"
+                onClick={() => props.actions.selectStage(next()!)}
+                type="button"
+              >
+                下一关 <Icon name="arrow-right" />
+              </Button>
+            </Show>
+          </footer>
+          <Show keyed when={introStage() !== null ? stage() : null}>
+            {(currentStage) => <ForensicIntro stage={currentStage} onStart={start} />}
+          </Show>
+        </section>
+        <Show when={drawerOpen()}>
+          <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
+            <header>
+              <div aria-label="工具内容" class="decoding-tool-tabs">
+                <Show when={props.model.editor}>
+                  <button
+                    aria-pressed={drawerTab() === "code" ? "true" : "false"}
+                    onClick={() => setDrawerTab("code")}
+                    type="button"
                   >
-                    <h3>
-                      {j().outcome.passed ? (
-                        <>
-                          判定通过 <Icon name="check" size={13} />
-                        </>
-                      ) : (
-                        "判定未通过"
+                    代码
+                  </button>
+                </Show>
+                <button
+                  aria-pressed={drawerTab() === "notes" ? "true" : "false"}
+                  onClick={() => setDrawerTab("notes")}
+                  type="button"
+                >
+                  破案笔记
+                </button>
+              </div>
+              <button
+                aria-label="收起工具"
+                class="decoding-quiet-button"
+                onClick={() => setDrawerOpen(false)}
+                type="button"
+              >
+                <Icon name="x" />
+              </button>
+            </header>
+            <Show
+              fallback={
+                <div class="decoding-notes">
+                  <p class="decoding-tool-label">E–01 / 已确认的线索</p>
+                  <Show
+                    when={passed().length > 0}
+                    fallback={<p>先拨动读法。每还原一份证据，这里就会多一条线索。</p>}
+                  >
+                    <For each={props.model.evidence.filter((item) => item.passed)}>
+                      {(item) => (
+                        <article>
+                          <strong>
+                            {String(item.stageIndex).padStart(2, "0")} · {item.title}
+                          </strong>
+                          <p>{item.takeaway}</p>
+                        </article>
                       )}
-                    </h3>
-                    <Show when={j().outcome.passed && j().nextStageIndex !== null}>
-                      <Button
-                        class="button button-primary judge-next"
-                        onClick={() => props.actions.selectStage(j().nextStageIndex!)}
-                        type="button"
-                      >
-                        前往下一关 →
-                      </Button>
-                    </Show>
-                    <ol>
-                      <For each={j().outcome.parts}>
-                        {(part) => (
-                          <li class={part.ok ? "is-ok" : "is-bad"}>
-                            <strong>{part.label}</strong>
-                            <span>{part.detail}</span>
-                          </li>
-                        )}
-                      </For>
-                    </ol>
-                  </section>
-                )}
-              </Show>
-            </>
-          )}
+                    </For>
+                  </Show>
+                </div>
+              }
+              when={drawerTab() === "code" && props.model.editor}
+            >
+              <div class="decoding-code-tool">
+                <p class="decoding-tool-label">
+                  {stage()?.index === 6
+                    ? "三张图，共用一个 decode(data)"
+                    : "把手动找到的规律交给 Python"}
+                </p>
+                <Loading fallback={<p>正在打开编辑器…</p>}>
+                  <PythonEditor
+                    ariaLabel="Python 解码器"
+                    height="100%"
+                    onChange={props.actions.setCode}
+                    value={props.model.editor?.source ?? ""}
+                  />
+                </Loading>
+                <Button
+                  class="button button-ghost"
+                  disabled={props.model.editor?.running}
+                  onClick={props.actions.run}
+                  type="button"
+                >
+                  {props.model.editor?.running ? "解码中…" : "运行解码"}
+                </Button>
+              </div>
+            </Show>
+          </aside>
         </Show>
-      </main>
-    </LabPageShell>
+      </div>
+    </main>
   );
 }
