@@ -34,6 +34,17 @@ test("built showcase includes no classroom chunks or API requests; every lab ope
     );
   }
   await page.goto("/");
+  const filter = page.getByRole("radiogroup", { name: "按主题筛选" });
+  const cards = page.locator(".lab-card-grid .lab-card");
+  await expect(filter.getByRole("radio")).toHaveCount(5);
+  await expect(cards).toHaveCount(LAB_IDS.length);
+  await expect(cards.locator(".topic-dot")).toHaveCount(LAB_IDS.length);
+  await expect(cards.locator(".category-label")).toHaveCount(LAB_IDS.length);
+  await filter.getByRole("radio", { name: /数据与编码/ }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "实现ALU" })).toHaveCount(0);
+  await filter.getByRole("radio", { name: /全部/ }).click();
+  await expect(cards).toHaveCount(LAB_IDS.length);
   await expect(page.getByRole("link", { name: "进入实验" })).toHaveCount(LAB_IDS.length);
   expect(mathAssets).toEqual([]);
   await expect(page.locator(".atlas-spec math")).toHaveCount(0);

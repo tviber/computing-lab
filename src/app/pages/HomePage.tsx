@@ -3,23 +3,15 @@ import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from
 import { api } from "../../shared/api/client";
 import { isStaffRole, useAuth } from "../../shared/auth";
 import { useLabCatalog } from "../../shared/lab/labs";
-import {
-  LAB_IDS,
-  LAB_CATEGORY_LABELS,
-  labMetadata,
-  type LabCategory,
-  type LabId,
-  type LabMetadataEntry,
-} from "../../shared/lab/labMetadata";
+import type { LabId } from "../../shared/lab/labMetadata";
 import { getRecentLab } from "../../shared/lab/recentLab";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { AppLink } from "../../shared/ui/AppLink";
 import { formatDateTime } from "../../shared/ui/formatDateTime";
 import { Icon } from "../../shared/ui/Icon";
-import { SegmentedPicker } from "../../shared/ui/SegmentedPicker";
-import { APP_LABS, type AppLabEntry } from "../labRegistry";
-import { AtlasPlate } from "../atlas/AtlasPlate";
-import { FeaturedLabDeck } from "../atlas/FeaturedLabDeck";
+import { HOME_LABS, presentHomeCategories } from "../home/catalog";
+import { HomeHero } from "../home/HomeHero";
+import { HomeLabCatalog } from "../home/HomeLabCatalog";
 import "./home.css";
 
 type ProjectSummary = { currentStage: number };
@@ -33,31 +25,12 @@ type StudentTask = {
   finalTotal: number | null;
 };
 
-const CATEGORY_ORDER: readonly LabCategory[] = [
-  "computer-architecture",
-  "data-encoding",
-  "information-systems",
-  "artificial-intelligence",
-];
-
 const SHOWCASE_LABS = [
   "image-sampling",
   "calculator",
   "lunch-shift",
   "logistic-regression",
 ] as const satisfies readonly LabId[];
-
-const HOME_LABS = LAB_IDS.map((id, index) => {
-  const meta: LabMetadataEntry = labMetadata[id];
-  const appLab: AppLabEntry = APP_LABS[id];
-  return {
-    id,
-    index: index + 1,
-    ...meta,
-    stages: appLab.homeProgressStages,
-    defaultHidden: meta.defaultHidden ?? false,
-  };
-});
 
 const TASK_STATUS: Record<StudentTask["status"], string> = {
   not_started: "未开始",
@@ -172,42 +145,18 @@ function AnonymousLanding() {
   return (
     <AppPageLayout class="home-page" topbarProps={{ showAccount: false, showHomeLink: false }}>
       <main class="page-content">
-        <section aria-labelledby="home-title" class="home-hero">
-          <div class="home-hero-copy">
-            <p class="eyebrow">校内信息技术实验</p>
-            <h1 id="home-title">计算实验室</h1>
-            <p class="home-lede">
-              搭一段逻辑电路、拆开一张位图文件头、训练一个垃圾短信分类器——在浏览器里亲手观察计算机如何处理眼前的信息。
-            </p>
-            <div class="home-hero-actions">
-              <AppLink class="button button-primary" href="/login">
-                登录 <Icon name="arrow-right" size={14} />
-              </AppLink>
-            </div>
-          </div>
-          <div class="home-hero-showcase">
-            <FeaturedLabDeck labs={SHOWCASE_LABS} />
-          </div>
-        </section>
+        <HomeHero
+          eyebrow="校内信息技术实验"
+          labs={SHOWCASE_LABS}
+          lede="搭一段逻辑电路、拆开一张位图文件头、训练一个垃圾短信分类器——在浏览器里亲手观察计算机如何处理眼前的信息。"
+          title="计算实验室"
+        >
+          <AppLink class="button button-primary" href="/login">
+            登录 <Icon name="arrow-right" size={14} />
+          </AppLink>
+        </HomeHero>
       </main>
     </AppPageLayout>
-  );
-}
-
-function StageProgress(props: { done: number; total: number }) {
-  return (
-    <div class="progress-block">
-      <div
-        aria-label={`已完成 ${props.done} / ${props.total} 关`}
-        aria-valuemax={props.total}
-        aria-valuemin={0}
-        aria-valuenow={props.done}
-        class="progress-track"
-        role="progressbar"
-      >
-        <span class="progress-fill" style={{ width: `${(props.done / props.total) * 100}%` }} />
-      </div>
-    </div>
   );
 }
 
@@ -215,7 +164,6 @@ function ClassroomHome() {
   const auth = useAuth();
   const catalog = useLabCatalog(() => auth.status === "authenticated");
   const [projects, setProjects] = createSignal<Record<string, ProjectSummary | null>>({});
-  const [activeCategory, setActiveCategory] = createSignal<LabCategory | "all">("all");
 
   const classId = createMemo(() => auth.primaryMembership?.classId);
   const isStaff = createMemo(() => isStaffRole(auth.role));
@@ -244,19 +192,7 @@ function ClassroomHome() {
   };
 
   const visibleLabs = createMemo(() => (catalog() ? HOME_LABS.filter(cardVisible) : []));
-  const presentCategories = createMemo(() =>
-    CATEGORY_ORDER.filter((category) => visibleLabs().some((lab) => lab.category === category)),
-  );
-  const effectiveCategory = createMemo(() =>
-    activeCategory() !== "all" && presentCategories().includes(activeCategory() as LabCategory)
-      ? activeCategory()
-      : "all",
-  );
-  const displayedLabs = createMemo(() =>
-    effectiveCategory() === "all"
-      ? visibleLabs()
-      : visibleLabs().filter((lab) => lab.category === effectiveCategory()),
-  );
+  const presentCategories = createMemo(() => presentHomeCategories(visibleLabs()));
 
   const recentClassId = createMemo(() => {
     const visit = recentVisit();
@@ -309,6 +245,20 @@ function ClassroomHome() {
     const lab = resumeLab();
     return lab ? progressOf(lab) : null;
   });
+
+  const catalogItems = createMemo(() =>
+    visibleLabs().map((lab) => {
+      const project = projects()[lab.id];
+      return {
+        ...lab,
+        progress: progressOf(lab),
+        badge: adminBadge(lab.id),
+        actionLabel:
+          lab.id === recentLabId() || (project && project.currentStage > 1) ? "继续" : "开始实验",
+        lockedMessage: "请先加入班级，再开始实验。",
+      };
+    }),
+  );
 
   const projectFetchTargets = createMemo(() => {
     const cid = classId();
@@ -392,125 +342,14 @@ function ClassroomHome() {
           </Show>
         </div>
 
-        <Show when={catalog() && presentCategories().length > 1}>
-          <SegmentedPicker
-            class="home-filter-bar"
-            itemClass="home-filter-pill"
-            label="按主题筛选"
-            onChange={setActiveCategory}
-            options={[
-              {
-                value: "all" as LabCategory | "all",
-                label: (
-                  <>
-                    全部
-                    <span class="home-filter-count">{visibleLabs().length}</span>
-                  </>
-                ),
-              },
-              ...presentCategories().map((category) => ({
-                value: category as LabCategory | "all",
-                label: (
-                  <>
-                    <span aria-hidden="true" class="topic-dot" />
-                    {LAB_CATEGORY_LABELS[category]}
-                    <span class="home-filter-count">
-                      {visibleLabs().filter((lab) => lab.category === category).length}
-                    </span>
-                  </>
-                ),
-                data: { "data-category": category },
-              })),
-            ]}
-            value={effectiveCategory()}
-          />
-        </Show>
-
         <div class="home-content-grid">
           <section aria-labelledby="current-title" class="current-lab-section" id="lab-catalog">
-            <div class="lab-card-grid lab-catalog-grid">
-              <For each={displayedLabs()}>
-                {(lab) => {
-                  const project = () => projects()[lab.id];
-                  const badge = () => adminBadge(lab.id);
-                  const stageProgress = () => progressOf(lab);
-                  const completed = () => {
-                    const p = stageProgress();
-                    return p !== null && p.done >= p.total;
-                  };
-
-                  return (
-                    <article
-                      class={`lab-card${classId() ? " is-interactive" : ""}`}
-                      data-category={lab.category}
-                    >
-                      <AtlasPlate labId={lab.id} />
-                      <div class="lab-card-topline">
-                        <div class="lab-card-meta">
-                          <span class="lab-card-index">{String(lab.index).padStart(2, "0")}</span>
-                          <span aria-hidden="true" class="topic-dot" />
-                          <span class="category-label">{LAB_CATEGORY_LABELS[lab.category]}</span>
-                        </div>
-                        <Show
-                          fallback={
-                            <Show when={stageProgress()}>
-                              {(progress) => (
-                                <span
-                                  class={`lab-card-badge${completed() ? " is-done" : progress().done > 0 ? " is-progress" : ""}`}
-                                >
-                                  <Show
-                                    fallback={`${progress().done} / ${progress().total} 关`}
-                                    when={completed()}
-                                  >
-                                    <Icon name="check" size={11} /> 已通关
-                                  </Show>
-                                </span>
-                              )}
-                            </Show>
-                          }
-                          when={badge()}
-                        >
-                          {(b) => <span class={`lab-card-badge is-${b().tone}`}>{b().label}</span>}
-                        </Show>
-                      </div>
-                      <h3>{lab.title}</h3>
-                      <p class="lab-card-desc">{lab.description}</p>
-                      <div class="lab-card-footer">
-                        <Show when={stageProgress()}>
-                          {(progress) => (
-                            <StageProgress done={progress().done} total={progress().total} />
-                          )}
-                        </Show>
-                        <Show
-                          fallback={<p class="lab-card-locked">请先加入班级，再开始实验。</p>}
-                          when={classId()}
-                        >
-                          <AppLink class="lab-card-action" href={labHref(lab.id)}>
-                            <span>
-                              {lab.id === recentLabId() ||
-                              (project() && project()!.currentStage > 1)
-                                ? "继续"
-                                : "开始实验"}
-                            </span>
-                            <Icon name="arrow-right" size={14} />
-                          </AppLink>
-                        </Show>
-                      </div>
-                    </article>
-                  );
-                }}
-              </For>
-            </div>
-            <Switch>
-              <Match when={!catalog()}>
-                <p class="home-status" role="status">
-                  正在载入实验目录…
-                </p>
-              </Match>
-              <Match when={!visibleLabs().length}>
-                <p class="home-empty">当前没有开放的实验，等管理员开放后再来。</p>
-              </Match>
-            </Switch>
+            <HomeLabCatalog
+              emptyMessage="当前没有开放的实验，等管理员开放后再来。"
+              hrefFor={(lab) => (classId() ? labHref(lab.id) : null)}
+              labs={catalogItems()}
+              loading={!catalog()}
+            />
           </section>
           <Show keyed when={classId() && !isStaff() ? classId() : undefined}>
             {(cid) => <StudentTasks classId={cid} />}
