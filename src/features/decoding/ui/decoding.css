@@ -36,3 +36,10 @@
 .decoding-byte-table .is-header {
   background: color-mix(in srgb, var(--topic-encoding), white 94%);
 }
+
+.decoding-byte-table .is-field {
+  background: color-mix(in srgb, var(--warning), white 84%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning-ink) 42%, transparent);
+  color: var(--primary);
+  font-weight: 700;
+}

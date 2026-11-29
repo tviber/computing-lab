@@ -26,6 +26,28 @@
   gap: var(--space-3);
 }
 
+.decoding-instrument__case-clue {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-control);
+  background: var(--warning-soft);
+}
+
+.decoding-instrument__case-clue > span {
+  color: var(--warning-ink);
+  font: 700 9px/1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.decoding-instrument__case-clue p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
 .decoding-instrument__eyebrow {
   margin: 0;
   color: var(--topic-encoding);
@@ -515,10 +537,26 @@
   text-align: center;
 }
 
+.decoding-instrument__repair-grid figcaption strong {
+  display: block;
+  color: #e4f1ec;
+  font-size: 10px;
+  font-weight: 650;
+}
+
 .decoding-instrument__repair-grid figcaption span {
   color: #6e908e;
   font-family: var(--font-mono);
   font-size: 9px;
+}
+
+.decoding-instrument__repair-grid figcaption small {
+  color: #78918e;
+  font-size: 8px;
+}
+
+.decoding-instrument__repair-grid figure.is-repaired figcaption strong {
+  color: #a5e7be;
 }
 
 .decoding-instrument__error {

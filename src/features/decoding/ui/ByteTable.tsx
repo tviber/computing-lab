@@ -7,6 +7,7 @@ export function ByteTable(props: {
   label: string;
   headerLength?: number;
   fieldStart?: number;
+  fieldLabel?: string;
   onPickStart?: (offset: number) => void;
 }) {
   const groupName = createUniqueId();
@@ -46,7 +47,11 @@ export function ByteTable(props: {
                       class={
                         marked() ? "is-field" : offset() < headerLength() ? "is-header" : undefined
                       }
-                      title={`data[${offset()}]`}
+                      title={
+                        marked() && props.fieldLabel
+                          ? `${props.fieldLabel} · data[${offset()}]`
+                          : `data[${offset()}]`
+                      }
                     >
                       {byte}
                       <Show when={pickable()}>

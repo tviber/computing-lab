@@ -101,6 +101,32 @@ function audioMock(options: { deferResume?: boolean } = {}) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("keeps the detective clue in view instead of hiding it behind the hint toggle", () => {
+  const model = stageModel(1);
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      model={{
+        ...model,
+        stage: { ...model.stage!, clue: "截获记录：这段暗号以 LAB 开头。" },
+      }}
+    />
+  ));
+  expect(screen.getByLabelText("侦探线索")).toHaveTextContent("以 LAB 开头");
+});
+
+it("offers all four bit widths and the hidden-bit alignment controls", () => {
+  const act = actions();
+  render(() => <ForensicInstrument actions={act} model={stageModel(2)} />);
+  expect(screen.getByRole("button", { name: "5-bit" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "6-bit" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "7-bit" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "8-bit" })).toBeVisible();
+  expect(screen.getByRole("slider", { name: "起始位偏移" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "6-bit" }));
+  expect(act.setControls).toHaveBeenCalledWith({ groupSize: 6 });
+});
+
 it("requires a click, caps samples, and stops audio when the decoder slot changes", async () => {
   const audio = audioMock();
   render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);

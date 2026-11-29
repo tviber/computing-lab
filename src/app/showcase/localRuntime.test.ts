@@ -310,10 +310,10 @@ describe("browser lab host", () => {
     ).toEqual(DINNER_SCENARIO.orders.map(({ id, request }) => ({ id, request })));
   });
 
-  it("migrates legacy decoding once and fences old-tab writes while retaining stages 1–3", async () => {
+  it("migrates legacy decoding once and fences old-tab writes while resetting all six stages", async () => {
     const transport = createLocalTransport(localStorage);
     const fresh = await transport.load<LocalProject>("browser", "decoding");
-    expect(fresh).toMatchObject({ decodingRulesVersion: 1, projectGeneration: 0 });
+    expect(fresh).toMatchObject({ decodingRulesVersion: 2, projectGeneration: 0 });
     seedProject("decoding", {
       ...fresh,
       decodingRulesVersion: undefined,
@@ -340,19 +340,19 @@ describe("browser lab host", () => {
       "decoding",
     );
     const expected = {
-      decodingRulesVersion: 1,
-      currentStage: 4,
-      passedStages: [1, 2, 3],
-      drafts: { 1: { code: "chr" }, 2: { fills: { 1: "chr(n)" } }, 3: { code: "bmp" } },
-      draftRevisions: { 1: 2, 2: 4, 3: 6 },
+      decodingRulesVersion: 2,
+      currentStage: 1,
+      passedStages: [],
+      drafts: {},
+      draftRevisions: {},
       projectGeneration: 8,
-      runSummaries: { s1: { passed: true } },
+      runSummaries: {},
     };
     expect(loaded).toMatchObject(expected);
     expect(loaded.drafts).toEqual(expected.drafts);
     expect(loaded.draftRevisions).toEqual(expected.draftRevisions);
     expect(loaded.runSummaries).toEqual(expected.runSummaries);
-    expect(loaded.draftNotices).toEqual([expect.stringContaining("第 4–6 关")]);
+    expect(loaded.draftNotices).toEqual([expect.stringContaining("六关")]);
     expect(storedProject("decoding")).toMatchObject(expected);
     const again = await transport.load<LocalProject & { draftNotices?: string[] }>(
       "browser",
@@ -398,9 +398,9 @@ describe("browser lab host", () => {
         expect(await result).toMatchObject({ applied: false, projectGeneration: 5 });
       else await expect(result).rejects.toMatchObject({ code: "stale-project-generation" });
       expect(storedProject("decoding")).toMatchObject({
-        decodingRulesVersion: 1,
-        passedStages: [1, 3],
-        currentStage: 2,
+        decodingRulesVersion: 2,
+        passedStages: [],
+        currentStage: 1,
         drafts: {},
         projectGeneration: 5,
       });
@@ -422,10 +422,11 @@ describe("browser lab host", () => {
       }),
     );
     expect(await createLocalTransport(localStorage).load("browser", "decoding")).toMatchObject({
-      passedStages: [1],
-      currentStage: 2,
-      drafts: { 1: "old", 2: null, 3: 42 },
-      draftRevisions: { 1: 1 },
+      decodingRulesVersion: 2,
+      passedStages: [],
+      currentStage: 1,
+      drafts: {},
+      draftRevisions: {},
       runSummaries: {},
       projectGeneration: 1,
     });

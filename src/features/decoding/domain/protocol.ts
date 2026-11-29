@@ -6,7 +6,7 @@ export type DecoderChoice = "text" | "image" | "audio";
 export type DecodingControls = {
   table: "ascii" | "shifted";
   shift: number;
-  groupSize: 7 | 8;
+  groupSize: 5 | 6 | 7 | 8;
   bitOrder: "msb" | "lsb";
   bitOffset: number;
   width: number;

@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -557,6 +557,27 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           project.id,
         );
       }
+    },
+  },
+  {
+    // v25 -> v26: the decoding workbench rebuilt all six stage contracts.
+    // Stage 1 now uses a non-zero Caesar shift with a crib, stage 2 aligns a
+    // noisy bit stream, stage 3 uses randomized BMP header padding, stage 5
+    // hides the message in a seeded RGB channel, and stage 6 now carries the
+    // repaired images plus console diagnostics. No earlier pass or draft can
+    // be judged faithfully against the new payloads, so reset this lab only.
+    targetVersion: 26,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions WHERE lab_id = 'decoding';
+        UPDATE student_projects SET
+          current_stage = 1,
+          passed_stages = '[]',
+          draft_graph = '{}',
+          draft_revisions = '{}',
+          project_generation = project_generation + 1
+        WHERE lab_id = 'decoding';
+      `);
     },
   },
 ];

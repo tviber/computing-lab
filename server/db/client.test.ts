@@ -129,8 +129,8 @@ describe("migrate", () => {
     db.close();
   });
 
-  it("migrates v24 decoding contracts while preserving compatible stages and other labs", () => {
-    const db = fixtureDb(24);
+  it("resets every decoding contract while preserving other labs", () => {
+    const db = fixtureDb(25);
     db.exec(`
       INSERT INTO users (id, student_no, name, password_hash) VALUES ('u25', 'n25', 'n', 'h');
       INSERT INTO student_projects
@@ -151,10 +151,6 @@ describe("migrate", () => {
       (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
       VALUES ('calculator25-s2','calculator25','u25','calculator',2,'{}',1,1,1,'{}')`);
     const unaffected = db.prepare("SELECT * FROM student_projects WHERE id='calculator25'").get();
-    const retained = db
-      .prepare("SELECT * FROM submissions WHERE lab_id='decoding' AND stage_index <= 3 ORDER BY id")
-      .all();
-
     migrate(db);
 
     expect(
@@ -165,15 +161,13 @@ describe("migrate", () => {
         )
         .get(),
     ).toEqual({
-      current_stage: 4,
-      passed_stages: "[1,2,3]",
-      draft_graph: '{"1":{"code":"chr"},"2":{"fills":{"1":"chr(n)"}},"3":{"code":"bmp"}}',
-      draft_revisions: '{"1":2,"2":4,"3":6}',
+      current_stage: 1,
+      passed_stages: "[]",
+      draft_graph: "{}",
+      draft_revisions: "{}",
       project_generation: 8,
     });
-    expect(
-      db.prepare("SELECT * FROM submissions WHERE lab_id='decoding' ORDER BY id").all(),
-    ).toEqual(retained);
+    expect(db.prepare("SELECT * FROM submissions WHERE lab_id='decoding'").all()).toEqual([]);
     expect(db.prepare("SELECT * FROM student_projects WHERE id='calculator25'").get()).toEqual(
       unaffected,
     );
@@ -189,7 +183,7 @@ describe("migrate", () => {
     db.close();
   });
 
-  it("recomputes the first missing decoding stage and tolerates corrupt legacy JSON", () => {
+  it("resets decoding progress and tolerates corrupt legacy JSON", () => {
     const db = fixtureDb(24);
     db.exec(`
       INSERT INTO users (id, student_no, name, password_hash) VALUES
@@ -206,7 +200,7 @@ describe("migrate", () => {
           "SELECT current_stage,passed_stages,project_generation FROM student_projects WHERE id='gap25'",
         )
         .get(),
-    ).toEqual({ current_stage: 2, passed_stages: "[1,3]", project_generation: 4 });
+    ).toEqual({ current_stage: 1, passed_stages: "[]", project_generation: 5 });
     expect(
       db
         .prepare(
@@ -218,7 +212,7 @@ describe("migrate", () => {
       passed_stages: "[]",
       draft_graph: "{}",
       draft_revisions: "{}",
-      project_generation: 1,
+      project_generation: 2,
     });
     db.close();
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeBmp, encodeBmp, type PixelMatrix } from "./bmp.ts";
+import { decodeBmp, encodeBmp, readBmpPixelOffset, type PixelMatrix } from "./bmp.ts";
 import {
   audioFingerprint,
   audioSamples,
@@ -10,7 +10,7 @@ import {
   normalizeControls,
   repairFaultPixels,
 } from "./forensics.ts";
-import { extractChannelMessage, generatePayload } from "./payload.ts";
+import { extractChannelMessage, generatePayload, hiddenChannelIndexForSeed } from "./payload.ts";
 import type { LabPayload } from "./protocol.ts";
 import { decodingStageUnlocked, getDecodingStage } from "./stages.ts";
 import { sanitizeImages, sanitizeVerdicts, verifyArtifact } from "./verify.ts";
@@ -24,25 +24,64 @@ describe("E-01 manual controls", () => {
         { width: Infinity, offset: -100, shift: 90, bitPlane: -1, channel: "alpha" },
         3,
       ),
-    ).toMatchObject({ width: 11, offset: 0, shift: 26, bitPlane: 0, channel: "r" });
+    ).toMatchObject({ width: 16, offset: 0, shift: 26, bitPlane: 0, channel: "r" });
     const { payload } = generated(3);
     const output = decodeManual(payload, { width: -4, offset: NaN });
     expect(output && "pixels" in output && output.pixels[0].length).toBe(1);
   });
-  it("makes the correct text emerge only after the rule is aligned", () => {
-    for (const stageIndex of [1, 2]) {
-      const { payload, expected } = generated(stageIndex);
-      expect(decodeManual(payload, defaultControls(stageIndex))).not.toEqual(expected);
-      expect(
-        decodeManual(payload, { ...defaultControls(stageIndex), shift: 0, groupSize: 8 }),
-      ).toEqual(expected);
+  it("keeps stage one locked until the non-zero shift is inferred", () => {
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const { payload, expected } = generatePayload(getDecodingStage(1)!, seed);
+      expect(decodeManual(payload, defaultControls(1))).not.toEqual(expected);
+      const codes = (payload as Extract<LabPayload, { kind: "codes" }>).codes;
+      const shift = (expected as { text: string }).text.charCodeAt(0) - codes[0];
+      expect(Math.abs(shift)).toBeGreaterThanOrEqual(3);
+      expect(Math.abs(shift)).toBeLessThanOrEqual(12);
+      expect(decodeManual(payload, { ...defaultControls(1), shift })).toEqual(expected);
     }
+  });
+  it("keeps stage two locked until width, offset and bit order agree", () => {
+    const { payload, expected } = generated(2);
+    const bits = payload.kind === "bits" ? payload.groups.join("") : "";
+    const text = (expected as { text: string }).text;
+    expect(decodeManual(payload, defaultControls(2))).not.toEqual(expected);
+    const solutions = [5, 6, 7, 8].flatMap((groupSize) =>
+      (["msb", "lsb"] as const).flatMap((bitOrder) =>
+        Array.from({ length: 8 }, (_, bitOffset) =>
+          decodeManual(payload, {
+            ...defaultControls(2),
+            groupSize: groupSize as 5 | 6 | 7 | 8,
+            bitOrder,
+            bitOffset,
+          }),
+        ),
+      ),
+    );
+    expect(bits.length - text.length * 8).toBeGreaterThanOrEqual(1);
+    expect(bits.length - text.length * 8).toBeLessThanOrEqual(6);
+    expect(solutions).toContainEqual({ text });
   });
   it("rebuilds the cat on each width setting without changing the bytes", () => {
     const { payload, expected } = generated(3);
     const before = structuredClone(payload);
+    const offset = payload.kind === "bmp" ? readBmpPixelOffset(payload.bytes) : 0;
+    expect(defaultControls(3)).toMatchObject({
+      width: 16,
+      offset: 0,
+      channels: "rgb",
+      bottomUp: false,
+    });
     expect(decodeManual(payload, defaultControls(3))).not.toEqual(expected);
-    expect(decodeManual(payload, { ...defaultControls(3), width: 8 })).toEqual(expected);
+    expect(
+      decodeManual(payload, {
+        ...defaultControls(3),
+        width: 8,
+        offset,
+        channels: "bgr",
+        bottomUp: true,
+      }),
+    ).toEqual(expected);
+    expect([58, 62, 66, 70]).toContain(offset);
     expect(payload).toEqual(before);
   });
   it.each([1, 2, 3, 5, 7])("skips row padding at width %i in both row orders", (width) => {
@@ -53,7 +92,13 @@ describe("E-01 manual controls", () => {
       expect(
         decodeManual(
           { kind: "bmp", bytes: encodeBmp(pixels, { topDown }), width, height: pixels.length },
-          { ...defaultControls(3), width, bottomUp: !topDown },
+          {
+            ...defaultControls(3),
+            width,
+            offset: 54,
+            channels: "bgr",
+            bottomUp: !topDown,
+          },
         ),
       ).toEqual({ pixels });
     }
@@ -109,30 +154,40 @@ describe("sound, X ray and damaged cats", () => {
       ),
     ).toBe(true);
   });
-  it("hides the complete message in the red lowest bits with visible glyphs", () => {
-    const { payload, expected } = generated(5);
+  it("hides the complete message in the seeded channel's lowest bits with visible glyphs", () => {
+    const seed = 40224;
+    const { payload, expected } = generatePayload(getDecodingStage(5)!, seed);
     const data = payload as Extract<LabPayload, { kind: "bmp" }>;
     const pixels = decodeBmp(data.bytes);
-    expect(extractChannelMessage(pixels)).toBe((expected as { text: string }).text);
+    const channel = hiddenChannelIndexForSeed(seed);
+    expect(extractChannelMessage(pixels, channel)).toBe((expected as { text: string }).text);
     expect(
-      bitPlanePixels(data.bytes, 0, "r")
+      bitPlanePixels(data.bytes, 0, (["r", "g", "b"] as const)[channel])
         .slice(17, 36)
         .flat()
         .some(([r]) => r === 255),
     ).toBe(true);
-    expect(
-      bitPlanePixels(data.bytes, 0, "g")
-        .flat()
-        .every(([r]) => r === 0),
-    ).toBe(true);
+    for (const other of [0, 1, 2] as const) {
+      if (other !== channel)
+        expect(
+          bitPlanePixels(data.bytes, 0, (["r", "g", "b"] as const)[other])
+            .flat()
+            .every(([r]) => r === 0),
+        ).toBe(true);
+    }
     // Only one bit changes the underlying color; the recovered cat remains intact.
-    expect(pixels.flat().every(([r, g, b]) => r >= 0 && g % 2 === 0 && b % 2 === 0)).toBe(true);
+    expect(pixels.flat().every((pixel) => pixel.every((value) => value >= 0))).toBe(true);
   });
   it("roundtrips padding and negative-height BMPs and diagnoses three real faults", () => {
     const { payload, expected } = generated(6);
     const samples = (payload as Extract<LabPayload, { kind: "repair" }>).samples;
     const wanted = (expected as { images: PixelMatrix[] }).images;
     expect(samples.map((sample) => decodeBmp(sample.bytes))).toEqual(wanted);
+    expect(samples.map((sample) => [sample.width, sample.height])).toEqual([
+      [7, 8],
+      [8, 8],
+      [8, -8],
+    ]);
     const images = samples.map((sample) =>
       repairFaultPixels(sample.bytes, sample.id as "padding" | "channels" | "height"),
     );
