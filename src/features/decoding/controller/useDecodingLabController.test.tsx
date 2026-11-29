@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeBmp, readBmpPixelOffset, type PixelMatrix } from "../domain/bmp.ts";
+import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
 import { generatePayload, hiddenMessageOf } from "../domain/payload.ts";
 import { hiddenChannelIndexForSeed, seedFor } from "../domain/rng.ts";
 import { DECODING_STAGES, getDecodingStage } from "../domain/stages.ts";
@@ -161,6 +162,10 @@ describe("decoding forensic controller", () => {
     const starterChannel = (hiddenChannel + 1) % 3;
     expect(result.model.editor?.source).toContain(`pixel[${starterChannel}]`);
     expect(result.model.editor?.source).not.toContain(`pixel[${hiddenChannel}]`);
+    expect(extractionChannelFromCode(result.model.editor?.source ?? "")).toBe(starterChannel);
+    result.actions.setCode(buildExtractionCode(hiddenChannel as 0 | 1 | 2));
+    flush();
+    expect(extractionChannelFromCode(result.model.editor?.source ?? "")).toBe(hiddenChannel);
     result.actions.run();
     await waitFor(() => expect(result.model.output?.lastRun).toEqual({ text: "NORTH LAB 2" }));
     expect(runDecode).toHaveBeenCalledTimes(1);

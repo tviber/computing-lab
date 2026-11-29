@@ -12,6 +12,7 @@ import {
 import { LabProgressTools } from "../../../shared/lab/LabPageShell";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
+import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
 import {
   buildRepairCode,
   defaultRepairSlotValues,
@@ -22,6 +23,7 @@ import {
 import { BytePanel } from "./BytePanel.tsx";
 import { DecodingConsole } from "./DecodingConsole.tsx";
 import { EvidenceBoard } from "./EvidenceBoard.tsx";
+import { ExtractionCodeFill } from "./ExtractionCodeFill.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
 import { RepairCodeBlocks } from "./RepairCodeBlocks.tsx";
@@ -64,6 +66,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
   const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
+  const [extractionChannel, setExtractionChannel] = createSignal<0 | 1 | 2>(0);
   const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
   const [repairSlots, setRepairSlots] = createSignal<RepairSlotValues>({
     ...defaultRepairSlotValues(),
@@ -73,6 +76,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   );
   let pulseUsed = false;
   let instrument: HTMLDivElement | undefined;
+  let extractionInitialized = false;
   let repairInitialized = false;
   let repairRunTimer: ReturnType<typeof setTimeout> | null = null;
   const stage = () => props.model.stage;
@@ -114,6 +118,23 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   };
 
   createEffect(
+    () => stageIndex() === 5 && Boolean(props.model.editor),
+    (ready) => {
+      if (!ready) {
+        extractionInitialized = false;
+        return;
+      }
+      if (extractionInitialized) return;
+      extractionInitialized = true;
+      const source = props.model.editor?.source ?? "";
+      const channel = extractionChannelFromCode(source) ?? 0;
+      setExtractionChannel(channel);
+      const code = buildExtractionCode(channel);
+      if (source !== code) props.actions.setCode(code);
+    },
+  );
+
+  createEffect(
     () => stageIndex() === 6 && Boolean(props.model.editor),
     (ready) => {
       if (!ready) {
@@ -139,6 +160,11 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     const next = { ...repairSlots(), [id]: value };
     setRepairSlots(next);
     props.actions.setCode(buildRepairCode(next));
+  };
+
+  const updateExtractionChannel = (channel: 0 | 1 | 2) => {
+    setExtractionChannel(channel);
+    props.actions.setCode(buildExtractionCode(channel));
   };
 
   const setFreeRepairMode = (free: boolean) => {
@@ -439,18 +465,24 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
             >
               <div
                 class={`decoding-code-tool${
-                  stage()?.index === 6 ? " decoding-code-tool--blocks" : ""
+                  stageIndex() === 6
+                    ? " decoding-code-tool--blocks"
+                    : stageIndex() === 5
+                      ? " decoding-code-tool--extraction"
+                      : ""
                 }`}
               >
                 <div class="decoding-code-tool__heading">
                   <p class="decoding-tool-label">
-                    {stage()?.index === 6
+                    {stageIndex() === 6
                       ? repairMode() === "blocks"
                         ? "三张图，共用一个 decode(data)"
                         : "自由编辑 · 三张图共用一个 decode(data)"
-                      : "把手动找到的规律交给 Python"}
+                      : stageIndex() === 5
+                        ? "把 X 光里发现的通道填进真实 Python"
+                        : "把手动找到的规律交给 Python"}
                   </p>
-                  <Show when={stage()?.index === 6}>
+                  <Show when={stageIndex() === 6}>
                     <label class="decoding-code-mode">
                       <input
                         aria-label="自由编辑模式（可选）"
@@ -463,46 +495,56 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
                     </label>
                   </Show>
                 </div>
-                <Show
-                  when={stage()?.index === 6 && repairMode() === "blocks"}
-                  fallback={
-                    <>
-                      <div class="decoding-editor-frame">
-                        <Loading fallback={<p>正在打开编辑器…</p>}>
-                          <PythonEditor
-                            ariaLabel="Python 解码器"
-                            height="100%"
-                            onChange={props.actions.setCode}
-                            value={props.model.editor?.source ?? ""}
-                          />
-                        </Loading>
-                      </div>
-                      <div class="decoding-run-row">
-                        <Button
-                          class="button button-ghost"
-                          disabled={props.model.editor?.running}
-                          onClick={props.actions.run}
-                          type="button"
-                        >
-                          {props.model.editor?.running ? "解码中…" : "运行解码"}
-                        </Button>
-                        <span>
-                          {stage()?.index === 6
-                            ? "自由编辑后手动运行；结果会出现在下方"
-                            : "运行结果会出现在下方"}
-                        </span>
-                      </div>
-                    </>
-                  }
-                >
-                  <RepairCodeBlocks
-                    onChange={updateRepairSlot}
+                <Show when={stageIndex() === 5}>
+                  <ExtractionCodeFill
+                    channel={extractionChannel()}
+                    onChange={updateExtractionChannel}
                     onAutoRun={props.actions.run}
                     running={props.model.editor?.running ?? false}
-                    values={repairSlots()}
                   />
                 </Show>
-                <Show when={stage()?.index === 6}>
+                <Show when={stageIndex() !== 5}>
+                  <Show
+                    when={stageIndex() === 6 && repairMode() === "blocks"}
+                    fallback={
+                      <>
+                        <div class="decoding-editor-frame">
+                          <Loading fallback={<p>正在打开编辑器…</p>}>
+                            <PythonEditor
+                              ariaLabel="Python 解码器"
+                              height="100%"
+                              onChange={props.actions.setCode}
+                              value={props.model.editor?.source ?? ""}
+                            />
+                          </Loading>
+                        </div>
+                        <div class="decoding-run-row">
+                          <Button
+                            class="button button-ghost"
+                            disabled={props.model.editor?.running}
+                            onClick={props.actions.run}
+                            type="button"
+                          >
+                            {props.model.editor?.running ? "解码中…" : "运行解码"}
+                          </Button>
+                          <span>
+                            {stage()?.index === 6
+                              ? "自由编辑后手动运行；结果会出现在下方"
+                              : "运行结果会出现在下方"}
+                          </span>
+                        </div>
+                      </>
+                    }
+                  >
+                    <RepairCodeBlocks
+                      onChange={updateRepairSlot}
+                      onAutoRun={props.actions.run}
+                      running={props.model.editor?.running ?? false}
+                      values={repairSlots()}
+                    />
+                  </Show>
+                </Show>
+                <Show when={stageIndex() === 6}>
                   <DecodingConsole model={props.model} />
                 </Show>
               </div>

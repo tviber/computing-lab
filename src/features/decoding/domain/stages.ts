@@ -1,5 +1,6 @@
 import { hiddenChannelIndexForSeed } from "./rng.ts";
 import { buildRepairCode, defaultRepairSlotValues } from "./repairCode.ts";
+import { buildExtractionCode } from "./extractionCode.ts";
 
 /** Six sequential actions on the same damaged evidence disk, E-01. */
 export type DecodingKind = "codes" | "bits" | "bmp" | "bmp-script" | "files" | "repair";
@@ -37,19 +38,6 @@ export type DecodingStageDef = {
   };
   prompts?: DecodingPrompt[];
 };
-
-const extractionStarter = (channel: 0 | 1 | 2): string => `def decode(data):
-    pixels = decode_bmp(data)
-    bits = [pixel[${channel}] & 1 for row in pixels for pixel in row]
-    values = []
-    for i in range(0, len(bits), 8):
-        value = 0
-        for bit in bits[i:i + 8]:
-            value = value * 2 + bit
-        values.append(value)
-    length = values[0]
-    return "".join(chr(value) for value in values[1:1 + length])
-`;
 
 export const DECODING_STAGES: DecodingStageDef[] = [
   {
@@ -104,8 +92,8 @@ export const DECODING_STAGES: DecodingStageDef[] = [
     englishTitle: "Three Ways to Read",
     track: "core",
     kind: "files",
-    mission: "盘里还有三个无名文件。分别接入文字、图像和声音槽，找出各自的线索。",
-    task: "给每个文件采用一种读法，再提交本关。",
+    mission: "盘里还有三个无名文件。给每份文件点选一种读法芯片，看看它到底是哪一种线索。",
+    task: "在三行读法空格里各选一种芯片，再提交本关。",
     hint: "一句完整的话、一只猫、一段旋律，都是能辨认的产物。",
     judgeNote: "同时核对读法和解出的产物。",
     takeaway: "同一串字节可以发声，也可以成像；读法要和格式相配。",
@@ -119,13 +107,13 @@ export const DECODING_STAGES: DecodingStageDef[] = [
     track: "core",
     kind: "bmp-script",
     mission: "猫图几乎没变。某一层的最低位藏着地点，用 X 光扫一遍 RGB 三个通道找到它。",
-    task: "先看见密文，再按发现的通道修正 Python，把它完整提取。",
-    clue: "地点写在藏密通道的最低位里；藏密通道会随证据变化。",
+    task: "先看见密文，再在代码插槽里点选刚才发现的通道，自动提取完整密文。",
+    clue: "地点写在藏密通道的最低位里；藏密通道会随证据变化。先在 X 光下确认，再填代码插槽。",
     hint: "像素顺序是 [R, G, B]。最低位平面里只有 0 和 1；第一个字节写着密文长度。",
     judgeNote: "核对提取出的完整密文。",
     takeaway: "最低位对颜色影响极小，却能藏下另一条消息。",
-    starterCode: extractionStarter(0),
-    starterVariants: [extractionStarter(0), extractionStarter(1), extractionStarter(2)],
+    starterCode: buildExtractionCode(0),
+    starterVariants: [buildExtractionCode(0), buildExtractionCode(1), buildExtractionCode(2)],
   },
   {
     index: 6,
