@@ -129,6 +129,100 @@ describe("migrate", () => {
     db.close();
   });
 
+  it("migrates v24 decoding contracts while preserving compatible stages and other labs", () => {
+    const db = fixtureDb(24);
+    db.exec(`
+      INSERT INTO users (id, student_no, name, password_hash) VALUES ('u25', 'n25', 'n', 'h');
+      INSERT INTO student_projects
+        (id,user_id,class_id,lab_id,current_stage,passed_stages,draft_graph,draft_revisions,project_generation)
+      VALUES ('decoding25','u25','c25','decoding',7,'[1,2,3,4,5,6]',
+        '{"1":{"code":"chr","conceptAnswers":{"encoding":0}},"2":{"fills":{"1":"chr(n)"}},"3":{"code":"bmp"},"4":{"verdicts":[{"decoder":"image"}]},"5":{"code":"old hidden text"},"6":{"code":"single image"}}',
+        '{"1":2,"2":4,"3":6,"4":8,"5":10,"6":12}',7),
+        ('calculator25','u25','c25','calculator',3,'[1,2]',
+        '{"2":{"nodes":[],"edges":[]}}','{"2":9}',11);
+    `);
+    for (const stage of [1, 2, 3, 4, 5, 6])
+      db.prepare(
+        `INSERT INTO submissions
+          (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
+         VALUES (?, 'decoding25', 'u25', 'decoding', ?, '{"conceptAnswers":{"encoding":0}}', 2, 2, 1, '{}')`,
+      ).run(`decoding25-s${stage}`, stage);
+    db.exec(`INSERT INTO submissions
+      (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
+      VALUES ('calculator25-s2','calculator25','u25','calculator',2,'{}',1,1,1,'{}')`);
+    const unaffected = db.prepare("SELECT * FROM student_projects WHERE id='calculator25'").get();
+    const retained = db
+      .prepare("SELECT * FROM submissions WHERE lab_id='decoding' AND stage_index <= 3 ORDER BY id")
+      .all();
+
+    migrate(db);
+
+    expect(
+      db
+        .prepare(
+          `SELECT current_stage,passed_stages,draft_graph,draft_revisions,project_generation
+           FROM student_projects WHERE id='decoding25'`,
+        )
+        .get(),
+    ).toEqual({
+      current_stage: 4,
+      passed_stages: "[1,2,3]",
+      draft_graph: '{"1":{"code":"chr"},"2":{"fills":{"1":"chr(n)"}},"3":{"code":"bmp"}}',
+      draft_revisions: '{"1":2,"2":4,"3":6}',
+      project_generation: 8,
+    });
+    expect(
+      db.prepare("SELECT * FROM submissions WHERE lab_id='decoding' ORDER BY id").all(),
+    ).toEqual(retained);
+    expect(db.prepare("SELECT * FROM student_projects WHERE id='calculator25'").get()).toEqual(
+      unaffected,
+    );
+    expect(
+      db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE lab_id='calculator'").get(),
+    ).toEqual({
+      n: 1,
+    });
+    migrate(db);
+    expect(
+      db.prepare("SELECT project_generation FROM student_projects WHERE id='decoding25'").get(),
+    ).toEqual({ project_generation: 8 });
+    db.close();
+  });
+
+  it("recomputes the first missing decoding stage and tolerates corrupt legacy JSON", () => {
+    const db = fixtureDb(24);
+    db.exec(`
+      INSERT INTO users (id, student_no, name, password_hash) VALUES
+        ('gap25', 'gap25', 'n', 'h'), ('bad25', 'bad25', 'n', 'h');
+      INSERT INTO student_projects
+        (id,user_id,class_id,lab_id,current_stage,passed_stages,draft_graph,draft_revisions,project_generation)
+      VALUES ('gap25','gap25','c25','decoding',7,'[1,3,5,6]','{}','{}',3),
+        ('bad25','bad25','c25','decoding',7,'null','broken','null',0);
+    `);
+    migrate(db);
+    expect(
+      db
+        .prepare(
+          "SELECT current_stage,passed_stages,project_generation FROM student_projects WHERE id='gap25'",
+        )
+        .get(),
+    ).toEqual({ current_stage: 2, passed_stages: "[1,3]", project_generation: 4 });
+    expect(
+      db
+        .prepare(
+          "SELECT current_stage,passed_stages,draft_graph,draft_revisions,project_generation FROM student_projects WHERE id='bad25'",
+        )
+        .get(),
+    ).toEqual({
+      current_stage: 1,
+      passed_stages: "[]",
+      draft_graph: "{}",
+      draft_revisions: "{}",
+      project_generation: 1,
+    });
+    db.close();
+  });
+
   it("refuses a database newer than this build without rewriting its version", () => {
     const db = fixtureDb(SCHEMA_VERSION);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);

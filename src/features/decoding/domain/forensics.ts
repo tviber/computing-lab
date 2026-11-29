@@ -66,13 +66,11 @@ export function decodeManual(
   }
   if (payload.kind === "bmp") {
     const offset = Math.min(controls.offset, payload.bytes.length);
-    const height = Math.min(
-      64,
-      Math.max(1, Math.ceil((payload.bytes.length - offset) / 3 / controls.width)),
-    );
+    const stride = Math.ceil((controls.width * 3) / 4) * 4;
+    const height = Math.min(64, Math.max(1, Math.ceil((payload.bytes.length - offset) / stride)));
     const pixels: PixelMatrix = Array.from({ length: height }, (_, y) =>
       Array.from({ length: controls.width }, (_, x) => {
-        const i = offset + (y * controls.width + x) * 3;
+        const i = offset + y * stride + x * 3;
         const a = payload.bytes[i] ?? 0;
         const b = payload.bytes[i + 1] ?? 0;
         const c = payload.bytes[i + 2] ?? 0;

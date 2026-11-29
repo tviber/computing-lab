@@ -97,13 +97,14 @@ export const DECODING_STAGES: DecodingStageDef[] = [
     track: "core",
     kind: "bmp-script",
     mission: "猫图几乎没变。把 X 光降到红色通道 Bit 0，找到藏起来的地点。",
-    task: "先看见密文，再用 Python 把它完整提取。",
-    hint: "红色通道最低位每 8 个拼成一个字符；第一个字节写着密文长度。",
+    task: "先看见密文，再修正 Python 的通道选择，把它完整提取。",
+    hint: "像素顺序是 [R, G, B]。选择红色通道最低位，每 8 个拼成一个字节；第一个字节写着密文长度。",
     judgeNote: "核对提取出的完整密文。",
     takeaway: "最低位对颜色影响极小，却能藏下另一条消息。",
     starterCode: `def decode(data):
     pixels = decode_bmp(data)
-    bits = [pixel[0] & 1 for row in pixels for pixel in row]
+    # 通道选对了吗？对照 X 光里看见的线索。
+    bits = [pixel[2] & 1 for row in pixels for pixel in row]
     values = []
     for i in range(0, len(bits), 8):
         value = 0

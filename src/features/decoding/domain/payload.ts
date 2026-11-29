@@ -119,24 +119,27 @@ export function generatePayload(stage: DecodingStageDef, seed: number): Generate
       const audio = melodyBytes([tonic, tonic * 1.25, tonic * 1.5, tonic * 2]);
       const entries = shuffle(rng, [
         {
-          file: { id: "E-01-A", meta: "无扩展名 · 原始记录", bytes: encodeText(text) },
+          bytes: encodeText(text),
           verdict: { decoder: "text" as const, text },
         },
         {
-          file: {
-            id: "E-01-B",
-            meta: "无扩展名 · 8×8 RGB 采集记录",
-            bytes: encodeRawPixels(pixels),
-          },
+          bytes: encodeRawPixels(pixels),
           verdict: { decoder: "image" as const, pixels },
         },
         {
-          file: { id: "E-01-C", meta: "无扩展名 · 8000 Hz / 8-bit PCM 采集记录", bytes: audio },
+          bytes: audio,
           verdict: { decoder: "audio" as const, fingerprint: audioFingerprint(audio) },
         },
       ]);
       return {
-        payload: { kind: "files", files: entries.map((entry) => entry.file) },
+        payload: {
+          kind: "files",
+          files: entries.map((entry, i) => ({
+            id: `E-01-${String.fromCharCode(65 + i)}`,
+            meta: `无扩展名 · ${entry.bytes.length} 字节 · 扇区 ${String(i + 4).padStart(2, "0")}`,
+            bytes: entry.bytes,
+          })),
+        },
         expected: { verdicts: entries.map((entry) => entry.verdict) },
       };
     }

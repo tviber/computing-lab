@@ -310,6 +310,127 @@ describe("browser lab host", () => {
     ).toEqual(DINNER_SCENARIO.orders.map(({ id, request }) => ({ id, request })));
   });
 
+  it("migrates legacy decoding once and fences old-tab writes while retaining stages 1–3", async () => {
+    const transport = createLocalTransport(localStorage);
+    const fresh = await transport.load<LocalProject>("browser", "decoding");
+    expect(fresh).toMatchObject({ decodingRulesVersion: 1, projectGeneration: 0 });
+    seedProject("decoding", {
+      ...fresh,
+      decodingRulesVersion: undefined,
+      currentStage: 7,
+      passedStages: [1, 2, 3, 4, 5, 6],
+      drafts: {
+        1: { code: "chr", conceptAnswers: { encoding: 0 } },
+        2: { fills: { 1: "chr(n)" } },
+        3: { code: "bmp" },
+        4: { verdicts: [{ decoder: "image" }] },
+        5: { code: "old hidden text" },
+        6: { code: "single image" },
+      },
+      draftRevisions: { 1: 2, 2: 4, 3: 6, 4: 8, 5: 10, 6: 12 },
+      projectGeneration: 7,
+      runSummaries: { s1: { passed: true }, s4: { passed: true }, s6: { passed: true } },
+    });
+    const calculator = await transport.load<LocalProject>("browser", "calculator");
+    seedProject("calculator", { ...calculator, passedStages: [1], currentStage: 2 });
+    const unaffected = localStorage.getItem(STORAGE_PREFIX + "calculator");
+
+    const loaded = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    const expected = {
+      decodingRulesVersion: 1,
+      currentStage: 4,
+      passedStages: [1, 2, 3],
+      drafts: { 1: { code: "chr" }, 2: { fills: { 1: "chr(n)" } }, 3: { code: "bmp" } },
+      draftRevisions: { 1: 2, 2: 4, 3: 6 },
+      projectGeneration: 8,
+      runSummaries: { s1: { passed: true } },
+    };
+    expect(loaded).toMatchObject(expected);
+    expect(loaded.drafts).toEqual(expected.drafts);
+    expect(loaded.draftRevisions).toEqual(expected.draftRevisions);
+    expect(loaded.runSummaries).toEqual(expected.runSummaries);
+    expect(loaded.draftNotices).toEqual([expect.stringContaining("第 4–6 关")]);
+    expect(storedProject("decoding")).toMatchObject(expected);
+    const again = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    expect(again).toMatchObject(expected);
+    expect(again.draftNotices).toBeUndefined();
+    expect(localStorage.getItem(STORAGE_PREFIX + "calculator")).toBe(unaffected);
+    expect(
+      await transport.save("browser", "decoding", {
+        stageIndex: 6,
+        draft: { code: "stale single image" },
+        expectedGeneration: 7,
+        expectedRevision: 12,
+      }),
+    ).toMatchObject({ applied: false, projectGeneration: 8 });
+    await expect(
+      transport.judge("browser", "decoding", { stageIndex: 4, expectedGeneration: 7 }),
+    ).rejects.toMatchObject({ code: "stale-project-generation" });
+    expect(storedProject("decoding")).toMatchObject(expected);
+  });
+
+  it.each(["save", "judge", "reset"] as const)(
+    "migrates pass-only decoding before a stale %s without requiring a load",
+    async (operation) => {
+      const transport = createLocalTransport(localStorage);
+      const fresh = await transport.load<LocalProject>("browser", "decoding");
+      seedProject("decoding", {
+        ...fresh,
+        decodingRulesVersion: undefined,
+        passedStages: [1, 3, 4, 5, 6],
+        currentStage: 7,
+        projectGeneration: 4,
+      });
+      const result = transport[operation]("browser", "decoding", {
+        stageIndex: 6,
+        scope: "lab",
+        draft: { code: "old" },
+        expectedGeneration: 4,
+        expectedRevision: 0,
+      });
+      if (operation === "save")
+        expect(await result).toMatchObject({ applied: false, projectGeneration: 5 });
+      else await expect(result).rejects.toMatchObject({ code: "stale-project-generation" });
+      expect(storedProject("decoding")).toMatchObject({
+        decodingRulesVersion: 1,
+        passedStages: [1, 3],
+        currentStage: 2,
+        drafts: {},
+        projectGeneration: 5,
+      });
+    },
+  );
+
+  it("reconciles primitive legacy decoding drafts and missing summaries without crashing", async () => {
+    localStorage.setItem(
+      STORAGE_PREFIX + "decoding",
+      JSON.stringify({
+        userId: LOCAL_LEARNER_ID,
+        labId: "decoding",
+        passedStages: [1, 4],
+        currentStage: 5,
+        drafts: { 1: "old", 2: null, 3: 42, 4: { verdicts: [] } },
+        draftRevisions: { 1: 1, 4: 2 },
+        projectGeneration: 0,
+        unlockedSubmodules: [],
+      }),
+    );
+    expect(await createLocalTransport(localStorage).load("browser", "decoding")).toMatchObject({
+      passedStages: [1],
+      currentStage: 2,
+      drafts: { 1: "old", 2: null, 3: 42 },
+      draftRevisions: { 1: 1 },
+      runSummaries: {},
+      projectGeneration: 1,
+    });
+  });
+
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {
     const transport = createLocalTransport(localStorage);
     const outcome = (await transport.judge("browser", "lunch-shift", {

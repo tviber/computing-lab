@@ -113,38 +113,46 @@ export function ForensicInstrument(props: Props) {
     if (!file || decoder() !== "audio") return;
     stopPlayback();
     setAudioError(null);
-    const context = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
-    const values = audioSamples(file.bytes);
-    const buffer = context.createBuffer(1, values.length, AUDIO_SAMPLE_RATE);
-    buffer.copyToChannel(new Float32Array(values), 0);
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    source.buffer = buffer;
-    gain.gain.value = muted() ? 0 : 0.55;
-    source.connect(gain);
-    gain.connect(context.destination);
-    source.onended = () => {
-      if (audioSource !== source) return;
-      audioSource = undefined;
-      audioGain = undefined;
-      audioContext = undefined;
-      setIsPlaying(false);
-      if (context.state !== "closed") void context.close().catch(() => undefined);
+    const failPlayback = () => {
+      stopPlayback();
+      setAudioError("声音未能启动，再点一次播放；也可按波形与采样指纹鉴定。");
     };
-    audioSource = source;
-    audioGain = gain;
-    audioContext = context;
-    setIsPlaying(true);
-    void context
-      .resume()
-      .then(() => {
-        if (audioSource === source) source.start();
-      })
-      .catch(() => {
+    try {
+      // Let the device choose a supported output rate; the PCM buffer keeps its
+      // original rate and Web Audio resamples it for playback.
+      const context = new AudioContext();
+      audioContext = context;
+      const values = audioSamples(file.bytes);
+      const buffer = context.createBuffer(1, values.length, AUDIO_SAMPLE_RATE);
+      buffer.copyToChannel(new Float32Array(values), 0);
+      const source = context.createBufferSource();
+      audioSource = source;
+      const gain = context.createGain();
+      audioGain = gain;
+      source.buffer = buffer;
+      gain.gain.value = muted() ? 0 : 0.55;
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.onended = () => {
         if (audioSource !== source) return;
-        stopPlayback();
-        setAudioError("声音未能启动，再点一次播放；也可按波形与采样指纹鉴定。");
-      });
+        audioSource = undefined;
+        audioGain = undefined;
+        audioContext = undefined;
+        setIsPlaying(false);
+        if (context.state !== "closed") void context.close().catch(() => undefined);
+      };
+      setIsPlaying(true);
+      void context
+        .resume()
+        .then(() => {
+          if (audioSource === source) source.start();
+        })
+        .catch(() => {
+          if (audioSource === source) failPlayback();
+        });
+    } catch {
+      failPlayback();
+    }
   };
 
   // Solid 2 effects rerun on any upstream invalidation; memo equality keeps

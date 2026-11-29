@@ -65,6 +65,7 @@ export type LocalProject = JudgeProject & {
   trainedSettings?: TrainingSettings;
   fullAdderGuideAcknowledged?: boolean;
   lunchRulesVersion?: number;
+  decodingRulesVersion?: number;
 };
 
 type Result = { passed: boolean; [key: string]: unknown };
@@ -84,6 +85,8 @@ export type LocalSpec = {
   summaryKeys?: Readonly<Partial<Record<number, string>>>;
   /** Optional load-time project reconciliation; returns notices if the project was mutated. */
   onLoad?: (project: LocalProject) => string[] | void;
+  /** Versioned reconciliation before any operation, including stale writes from old tabs. */
+  migrate?: (project: LocalProject) => string[] | void;
   /** Additional OCC check evaluated before committing a draft save. */
   hasSaveConflict?: (project: LocalProject, body: Record<string, unknown>) => boolean;
   /** Additional state updates applied atomically during a save. */
@@ -162,6 +165,34 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   },
   decoding: {
     stages: DECODING_STAGES,
+    migrate: (project) => {
+      if (project.decodingRulesVersion === 1) return;
+      project.decodingRulesVersion = 1;
+      project.passedStages = [1, 2, 3].filter((index) => project.passedStages.includes(index));
+      project.currentStage = nextDecodingStage(project.passedStages);
+      const drafts: Record<string, unknown> = {};
+      const revisions: Record<string, number> = {};
+      const summaries: Record<string, unknown> = {};
+      for (const index of [1, 2, 3]) {
+        const draft = project.drafts[index];
+        if (draft !== undefined) {
+          if (draft && typeof draft === "object" && !Array.isArray(draft)) {
+            const retained = { ...draft } as Record<string, unknown>;
+            delete retained.conceptAnswers;
+            drafts[index] = retained;
+          } else drafts[index] = draft;
+        }
+        if (project.draftRevisions[index] !== undefined)
+          revisions[index] = project.draftRevisions[index];
+        if (project.runSummaries?.[`s${index}`] !== undefined)
+          summaries[`s${index}`] = project.runSummaries[`s${index}`];
+      }
+      project.drafts = drafts;
+      project.draftRevisions = revisions;
+      project.runSummaries = summaries;
+      project.projectGeneration++;
+      return ["解码工作台已升级：前 3 关记录已保留，第 4–6 关需按新线索重新鉴定。"];
+    },
     sanitize: (stage, body) => sanitizeDecoding(body.draft, stage),
     evaluate: (project, stage, body) => verdict(evaluateDecodingSubmission(project, stage, body)),
     next: nextDecodingStage,

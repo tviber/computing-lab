@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { LOCAL_LEARNER_ID } from "../../src/app/showcase/localRuntime";
 import { generatePayload } from "../../src/features/decoding/domain/payload";
 import { seedFor } from "../../src/features/decoding/domain/rng";
-import { getDecodingStage } from "../../src/features/decoding/domain/stages";
+import { getDecodingStage, starterCodeFor } from "../../src/features/decoding/domain/stages";
 
 const shot = (name: string) => join(tmpdir(), `computing-lab-decoding-${name}.png`);
 
@@ -75,7 +75,6 @@ test("E-01 stays in the viewport through six stages and persists the final evide
     class TestAudioContext {
       state = "running";
       destination = {};
-      constructor(_options: AudioContextOptions) {}
       createBuffer() {
         return { copyToChannel: () => undefined };
       }
@@ -104,7 +103,10 @@ test("E-01 stays in the viewport through six stages and persists the final evide
   await page.goto("/");
   await page.evaluate(() => localStorage.removeItem("computing-lab:project:v1:decoding"));
   await page.goto("/labs/decoding");
+  await expect(page).toHaveURL(/\/labs\/decoding$/);
+  await expect(page).toHaveTitle("计算实验室 · 交互式计算实验");
   await expect(page.getByRole("heading", { name: /解码侦探/ })).toBeVisible();
+  await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   await page.screenshot({ path: shot("intro") });
   await start(page);
   await expect(page.locator(".python-editor")).toHaveCount(0);
@@ -159,6 +161,16 @@ test("E-01 stays in the viewport through six stages and persists the final evide
   await page.screenshot({ path: shot("lsb") });
   await page.getByRole("button", { name: /切换到批量提取/ }).click();
   await expect(page.getByRole("textbox", { name: "Python 解码器" })).toBeVisible();
+  await page.getByRole("button", { name: "运行解码", exact: true }).click();
+  await expect(page.locator(".decoding-instrument__error")).toContainText("密文还没提取出来", {
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeDisabled();
+  await page.screenshot({ path: shot("lsb-starter-blocked") });
+  const starter = starterCodeFor(getDecodingStage(5)!, seedFor(LOCAL_LEARNER_ID, "decoding", 5));
+  await page
+    .getByRole("textbox", { name: "Python 解码器" })
+    .fill(starter.replace("pixel[2]", "pixel[0]"));
   await page.getByRole("button", { name: "运行解码", exact: true }).click();
   await expect
     .poll(() => page.locator(".decoding-stage-status").innerText(), { timeout: 20_000 })

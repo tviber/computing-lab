@@ -45,6 +45,19 @@ describe("E-01 manual controls", () => {
     expect(decodeManual(payload, { ...defaultControls(3), width: 8 })).toEqual(expected);
     expect(payload).toEqual(before);
   });
+  it.each([1, 2, 3, 5, 7])("skips row padding at width %i in both row orders", (width) => {
+    const pixels: PixelMatrix = Array.from({ length: 3 }, (_, y) =>
+      Array.from({ length: width }, (_, x) => [x + 1, y + 10, x + y + 20]),
+    );
+    for (const topDown of [false, true]) {
+      expect(
+        decodeManual(
+          { kind: "bmp", bytes: encodeBmp(pixels, { topDown }), width, height: pixels.length },
+          { ...defaultControls(3), width, bottomUp: !topDown },
+        ),
+      ).toEqual({ pixels });
+    }
+  });
   it("requires the complete earlier evidence chain", () => {
     expect(decodingStageUnlocked([3], 5)).toBe(false);
     expect(decodingStageUnlocked([1, 2, 3, 4], 5)).toBe(true);
@@ -53,6 +66,20 @@ describe("E-01 manual controls", () => {
 });
 
 describe("sound, X ray and damaged cats", () => {
+  it("labels shuffled mystery files with neutral storage details", () => {
+    const decoderOrders = new Set<string>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const { payload, expected } = generatePayload(getDecodingStage(4)!, seed);
+      if (payload.kind !== "files" || !("verdicts" in expected)) throw new Error("files fixture");
+      expect(payload.files.map((file) => file.id)).toEqual(["E-01-A", "E-01-B", "E-01-C"]);
+      payload.files.forEach((file, i) => {
+        expect(file.meta).toBe(`无扩展名 · ${file.bytes.length} 字节 · 扇区 0${i + 4}`);
+        expect(file.meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
+      });
+      decoderOrders.add(expected.verdicts.map((verdict) => verdict.decoder).join(","));
+    }
+    expect(decoderOrders.size).toBeGreaterThan(1);
+  });
   it("uses bounded unsigned PCM and validates a rebuilt audio fingerprint", () => {
     const { payload, expected } = generated(4);
     expect(payload.kind).toBe("files");
