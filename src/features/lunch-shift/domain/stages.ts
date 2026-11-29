@@ -8,6 +8,8 @@ export type LunchStageDef = {
   hints?: [string, string, string];
 };
 
+export const MANUAL_PASS_ON_TIME = 5;
+
 export const LUNCH_STAGES: LunchStageDef[] = [
   {
     index: 1,
@@ -15,7 +17,7 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     title: "午市开火",
     task: "顾客一到，小票就会出现。点小票，再点 A 或 B 灶开始做；菜熟后点那张小票，让跑堂送到顾客桌。等太久，顾客会离席。蛋炒饭 3 秒、鸡腿饭 5 秒、牛肉面 8 秒。",
     judgeNote:
-      "把 40 秒午市跑到打烊。准时送到至少 6 单得 1 星；没有顾客离席得 2 星；所有加急单都准时、连续准时送达至少 8 单，并且至少一次把空灶留给加急单，才拿 3 星。",
+      "把 40 秒午市跑到打烊。8 单里准时送到至少 5 单就过关，允许 3 单失误；没有顾客离席得 2 星；所有加急单都准时、连续准时送达至少 8 单，并且至少一次把空灶留给加急单，才拿 3 星。",
     takeaway: "空灶不用马上塞满。给快菜和加急单留一口灶，比让两口灶一直忙着更重要。",
   },
   {
@@ -80,8 +82,6 @@ export const LUNCH_STAGES: LunchStageDef[] = [
 export function getLunchStage(index: number): LunchStageDef | undefined {
   return LUNCH_STAGES.find((stage) => stage.index === index);
 }
-
-export const MANUAL_PASS_ON_TIME = 6;
 
 export const QUEUE_PASS = 11;
 

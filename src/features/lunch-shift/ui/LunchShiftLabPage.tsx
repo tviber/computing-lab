@@ -25,7 +25,7 @@ import type {
 import type { RushReport, RushState } from "../domain/rushGame.ts";
 import { finalRushSeeds, practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
 import { baselineStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
-import { LUNCH_STAGES, lunchStageAffectedByReset } from "../domain/stages.ts";
+import { LUNCH_STAGES, lunchStageAffectedByReset, MANUAL_PASS_ON_TIME } from "../domain/stages.ts";
 import {
   createLunchLessonState,
   draftOf,
@@ -391,7 +391,9 @@ export function LunchShiftLabPage() {
                           >
                             {submitting() ? "正在提交…" : "提交本关"}
                           </Button>
-                          <span class="lunch-dock-note">过关：跑完整轮，准时送到至少 6 单。</span>
+                          <span class="lunch-dock-note">
+                            过关：跑完整轮，8 单里准时送到至少 {MANUAL_PASS_ON_TIME} 单。
+                          </span>
                         </div>
                         <Show when={manualReport()}>
                           {(report) => (
@@ -421,7 +423,7 @@ export function LunchShiftLabPage() {
                           >
                             {outcomeForStage(1)?.passed
                               ? "这一轮已记录。下一关给 B 灶写规则，让它先照顾加急单和快菜。"
-                              : "这一轮还没过关：准时送到至少 6 单。再开一轮试试。"}
+                              : `这一轮还没过关：8 单里准时送到至少 ${MANUAL_PASS_ON_TIME} 单。再开一轮试试。`}
                           </p>
                         </Show>
                       </section>

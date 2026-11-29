@@ -45,7 +45,7 @@ function tableFor(fn: (urgent: boolean, wait: number, cook: number) => number): 
   return table;
 }
 const balanced = tableFor((u, w) => (u ? 1 : 0) + (w >= 10 ? 1 : 0));
-function manualActions() {
+function manualActions(maxTicketId = Number.POSITIVE_INFINITY) {
   let state = createRushState();
   const actions: ({ at: number } & Exclude<RushAction, { type: "step" }>)[] = [];
   const act = (action: Exclude<RushAction, { type: "step" }>) => {
@@ -55,10 +55,14 @@ function manualActions() {
   };
   while (state.tick < state.duration) {
     for (const station of [0, 1] as const) {
-      const queued = state.tickets.find((ticket) => ticket.status === "queued");
+      const queued = state.tickets.find(
+        (ticket) => ticket.id <= maxTicketId && ticket.status === "queued",
+      );
       if (queued) act({ type: "cook", id: queued.id, station });
     }
-    const ready = state.tickets.find((ticket) => ticket.status === "ready");
+    const ready = state.tickets.find(
+      (ticket) => ticket.id <= maxTicketId && ticket.status === "ready",
+    );
     if (ready) act({ type: "serve", id: ready.id });
     state = advanceRush(state, { type: "step" });
   }
@@ -82,6 +86,20 @@ describe("lunch-shift authoritative replay", () => {
     expect(
       judgeLunchShiftSubmission(db, project, 1, { actions: [], onTime: 99, stars: 3 }),
     ).toMatchObject({ passed: false });
+  });
+  it("passes stage 1 at five on-time orders so beginners can miss three", () => {
+    const { db, project } = setupProject();
+    const result = judgeLunchShiftSubmission(db, project, 1, { actions: manualActions(5) });
+    expect(result).toMatchObject({ passed: true });
+    if ("error" in result || result.testSummary.kind !== "manual") throw Error("manual summary");
+    expect(result.testSummary).toMatchObject({ onTime: 5, lost: 3, total: 8 });
+    expect(result.testSummary.stars).toBe(1);
+  });
+  it("still rejects stage 1 at four on-time orders", () => {
+    const { db, project } = setupProject();
+    expect(judgeLunchShiftSubmission(db, project, 1, { actions: manualActions(4) })).toMatchObject({
+      passed: false,
+    });
   });
   it("requires valid assignment tables without storing malformed submissions", () => {
     const { db, project } = setupProject([1]);

@@ -178,7 +178,9 @@ test("stage 1 failed submission never shows the green success banner", async ({ 
   for (let tick = 0; tick < 400; tick++) await page.clock.runFor(100);
   await expect(page.locator(".rush-settlement")).toBeVisible();
   await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
-  await expect(page.getByText("这一轮还没过关：准时送到至少 6 单。再开一轮试试。")).toBeVisible();
+  await expect(
+    page.getByText("这一轮还没过关：8 单里准时送到至少 5 单。再开一轮试试。"),
+  ).toBeVisible();
   await expect(page.locator(".lunch-feedback.success")).toHaveCount(0);
 });
 
