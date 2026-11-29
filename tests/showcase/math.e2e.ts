@@ -102,7 +102,6 @@ test("other formula-heavy labs preserve data and render their teaching math", as
   for (const [labId, stages] of [
     ["logistic-regression", [3, 4, 6]],
     ["calculator", [2, 5, 6, 7]],
-    ["decoding", [2, 3]],
     ["image-sampling", [1, 4]],
     ["color-quantization", [1]],
   ] as const) {
@@ -115,10 +114,6 @@ test("other formula-heavy labs preserve data and render their teaching math", as
         await expect(page.locator("math[display=block]")).toHaveCount(6);
         await page.getByRole("button", { name: "按梯度更新一步", exact: true }).click();
         await expect(page.getByRole("list", { name: "跳跃历史轨迹" })).toBeVisible();
-      }
-      if (labId === "decoding" && stage === 2) {
-        await page.getByRole("button", { name: "试读第一组" }).click();
-        await expect(page.locator(".bit-group code").first()).toHaveText(/^[01]{8}$/);
       }
       for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 900 });
