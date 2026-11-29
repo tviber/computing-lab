@@ -13,19 +13,19 @@ function repairModel(): DecodingLabViewModel {
     output: {
       ...scene.model.output,
       lastRun: { images: [] },
-      stdout: "width=7\nsigned_height=8\nstride=21\n",
+      stdout: "width=8\noffset=58\n",
       repairDiagnostics: [
         {
           index: 0,
-          label: "1 号猫（宽 7px）",
-          header: "width = 7, height = +8",
+          label: "1 号猫（起点）",
+          header: "width = 8, height = +8, offset = 58",
           ok: false,
-          detail: "行步长未按 4 字节对齐，画面斜切。",
+          detail: "顶部还有杂色，像素起点没有对上文件头。",
         },
         {
           index: 1,
-          label: "2 号猫（宽 8px）",
-          header: "width = 8, height = +8",
+          label: "2 号猫（通道）",
+          header: "width = 8, height = +8, offset = 54",
           ok: true,
           detail: null,
         },
@@ -38,11 +38,9 @@ it("shows captured print output and per-cat repair diagnostics", () => {
   render(() => <DecodingConsole model={repairModel()} />);
   expect(screen.getByRole("region", { name: "运行结果与控制台" })).toBeVisible();
   expect(screen.getByText("运行完成")).toBeVisible();
-  expect(screen.getByLabelText("Python print 输出")).toHaveTextContent("stride=21");
-  expect(screen.getByRole("list", { name: "三只猫逐项诊断" })).toHaveTextContent(
-    "1 号猫（宽 7px）",
-  );
-  expect(screen.getByText("行步长未按 4 字节对齐，画面斜切。")).toBeVisible();
+  expect(screen.getByLabelText("Python print 输出")).toHaveTextContent("offset=58");
+  expect(screen.getByRole("list", { name: "三只猫逐项诊断" })).toHaveTextContent("1 号猫（起点）");
+  expect(screen.getByText("顶部还有杂色，像素起点没有对上文件头。")).toBeVisible();
   expect(screen.getByText("已修复 · 像素矩阵与文件头规则一致")).toBeVisible();
 });
 

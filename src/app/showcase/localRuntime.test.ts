@@ -313,7 +313,7 @@ describe("browser lab host", () => {
   it("migrates legacy decoding once and fences old-tab writes while resetting all six stages", async () => {
     const transport = createLocalTransport(localStorage);
     const fresh = await transport.load<LocalProject>("browser", "decoding");
-    expect(fresh).toMatchObject({ decodingRulesVersion: 2, projectGeneration: 0 });
+    expect(fresh).toMatchObject({ decodingRulesVersion: 3, projectGeneration: 0 });
     seedProject("decoding", {
       ...fresh,
       decodingRulesVersion: undefined,
@@ -340,7 +340,7 @@ describe("browser lab host", () => {
       "decoding",
     );
     const expected = {
-      decodingRulesVersion: 2,
+      decodingRulesVersion: 3,
       currentStage: 1,
       passedStages: [],
       drafts: {},
@@ -398,7 +398,7 @@ describe("browser lab host", () => {
         expect(await result).toMatchObject({ applied: false, projectGeneration: 5 });
       else await expect(result).rejects.toMatchObject({ code: "stale-project-generation" });
       expect(storedProject("decoding")).toMatchObject({
-        decodingRulesVersion: 2,
+        decodingRulesVersion: 3,
         passedStages: [],
         currentStage: 1,
         drafts: {},
@@ -422,7 +422,7 @@ describe("browser lab host", () => {
       }),
     );
     expect(await createLocalTransport(localStorage).load("browser", "decoding")).toMatchObject({
-      decodingRulesVersion: 2,
+      decodingRulesVersion: 3,
       passedStages: [],
       currentStage: 1,
       drafts: {},
@@ -430,6 +430,47 @@ describe("browser lab host", () => {
       runSummaries: {},
       projectGeneration: 1,
     });
+  });
+
+  it("migrates decoding v2 by resetting stage six and keeping the first five", async () => {
+    const transport = createLocalTransport(localStorage);
+    const fresh = await transport.load<LocalProject>("browser", "decoding");
+    seedProject("decoding", {
+      ...fresh,
+      decodingRulesVersion: 2,
+      currentStage: 7,
+      passedStages: [1, 2, 3, 4, 5, 6],
+      drafts: {
+        1: { code: "kept one" },
+        5: { code: "kept five" },
+        6: { code: "retired stride decoder" },
+      },
+      draftRevisions: { 1: 2, 5: 6, 6: 8 },
+      projectGeneration: 9,
+      runSummaries: { s5: { passed: true }, s6: { passed: true } },
+    });
+    const loaded = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    expect(loaded).toMatchObject({
+      decodingRulesVersion: 3,
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
+      drafts: { 1: { code: "kept one" }, 5: { code: "kept five" } },
+      draftRevisions: { 1: 2, 5: 6 },
+      projectGeneration: 10,
+      runSummaries: { s5: { passed: true } },
+      draftNotices: [expect.stringContaining("第 6 关")],
+    });
+    expect(
+      await transport.save("browser", "decoding", {
+        stageIndex: 6,
+        draft: { code: "stale stride decoder" },
+        expectedGeneration: 9,
+        expectedRevision: 8,
+      }),
+    ).toMatchObject({ applied: false, projectGeneration: 10 });
   });
 
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {

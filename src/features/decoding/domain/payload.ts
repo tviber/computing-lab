@@ -181,14 +181,33 @@ export function generatePayload(stage: DecodingStageDef, seed: number): Generate
     }
     case "repair": {
       const cat = catPixels(pick(rng, CAT_PALETTES));
-      const padded = cat.map((row) => row.slice(0, 7));
-      const images = [padded, cat, cat.map((row) => row.map((pixel) => [...pixel] as Pixel))];
-      const samples = images.map((pixels, i) => ({
-        id: ["padding", "channels", "height"][i],
-        bytes: encodeBmp(pixels, { topDown: i === 2 }),
-        width: pixels[0].length,
-        height: i === 2 ? -pixels.length : pixels.length,
-      }));
+      const pixelOffset = pick(rng, BMP_EXTENDED_OFFSETS);
+      const extension = Array.from({ length: pixelOffset - 54 }, () => Math.floor(rng() * 256));
+      const clone = (): PixelMatrix => cat.map((row) => row.map(([r, g, b]) => [r, g, b] as Pixel));
+      const images = [clone(), clone(), clone()];
+      const samples = [
+        {
+          id: "offset" as const,
+          bytes: encodeBmp(images[0], { pixelOffset, paddingBytes: extension }),
+          width: images[0].length,
+          height: images[0].length,
+          offset: pixelOffset,
+        },
+        {
+          id: "channels" as const,
+          bytes: encodeBmp(images[1]),
+          width: images[1].length,
+          height: images[1].length,
+          offset: 54,
+        },
+        {
+          id: "height" as const,
+          bytes: encodeBmp(images[2], { topDown: true }),
+          width: images[2].length,
+          height: -images[2].length,
+          offset: 54,
+        },
+      ];
       return { payload: { kind: "repair", samples }, expected: { images } };
     }
   }

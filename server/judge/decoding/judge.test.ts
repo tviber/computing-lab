@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PixelMatrix } from "../../../src/features/decoding/domain/bmp.ts";
-import type { DecodingDraft } from "../../../src/features/decoding/domain/protocol.ts";
+import { repairFaultPixels } from "../../../src/features/decoding/domain/forensics.ts";
+import type { DecodingDraft, LabPayload } from "../../../src/features/decoding/domain/protocol.ts";
 import { generatePayload } from "../../../src/features/decoding/domain/payload.ts";
 import { seedFor } from "../../../src/features/decoding/domain/rng.ts";
 import { getDecodingStage } from "../../../src/features/decoding/domain/stages.ts";
@@ -210,6 +211,29 @@ describe("decoding judge", () => {
     const failed = judgeDecodingSubmission(db, project, 6, { artifact: { images: wrong } });
     expect("passed" in failed && failed.passed).toBe(false);
     if ("parts" in failed) expect(failed.parts.map((part) => part.ok)).toEqual([true, true, false]);
+    const payload = generatePayload(getDecodingStage(6)!, seedFor(userId, "decoding", 6))
+      .payload as Extract<LabPayload, { kind: "repair" }>;
+    const channelsGreen = [
+      repairFaultPixels(payload.samples[0].bytes, "offset"),
+      expected.images[1],
+      repairFaultPixels(payload.samples[2].bytes, "height"),
+    ];
+    const afterChannels = judgeDecodingSubmission(db, project, 6, {
+      artifact: { images: channelsGreen },
+    });
+    if ("parts" in afterChannels)
+      expect(afterChannels.parts.map((part) => part.ok)).toEqual([false, true, false]);
+    const afterHeight = judgeDecodingSubmission(db, project, 6, {
+      artifact: {
+        images: [
+          repairFaultPixels(payload.samples[0].bytes, "offset"),
+          expected.images[1],
+          expected.images[2],
+        ],
+      },
+    });
+    if ("parts" in afterHeight)
+      expect(afterHeight.parts.map((part) => part.ok)).toEqual([false, true, true]);
     const success = judgeDecodingSubmission(db, project, 6, { artifact: expected });
     expect("passed" in success && success.passed).toBe(true);
     if ("currentStage" in success) expect(success.currentStage).toBe(7);

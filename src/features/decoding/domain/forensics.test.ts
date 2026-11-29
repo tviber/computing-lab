@@ -178,23 +178,23 @@ describe("sound, X ray and damaged cats", () => {
     // Only one bit changes the underlying color; the recovered cat remains intact.
     expect(pixels.flat().every((pixel) => pixel.every((value) => value >= 0))).toBe(true);
   });
-  it("roundtrips padding and negative-height BMPs and diagnoses three real faults", () => {
+  it("roundtrips header offsets and negative-height BMPs and diagnoses three real faults", () => {
     const { payload, expected } = generated(6);
     const samples = (payload as Extract<LabPayload, { kind: "repair" }>).samples;
     const wanted = (expected as { images: PixelMatrix[] }).images;
     expect(samples.map((sample) => decodeBmp(sample.bytes))).toEqual(wanted);
-    expect(samples.map((sample) => [sample.width, sample.height])).toEqual([
-      [7, 8],
-      [8, 8],
-      [8, -8],
+    expect(samples.map((sample) => [sample.id, sample.width, sample.height])).toEqual([
+      ["offset", 8, 8],
+      ["channels", 8, 8],
+      ["height", 8, -8],
     ]);
-    const images = samples.map((sample) =>
-      repairFaultPixels(sample.bytes, sample.id as "padding" | "channels" | "height"),
-    );
+    expect(samples[0].offset).toBeGreaterThan(54);
+    expect(samples.slice(1).map((sample) => sample.offset)).toEqual([54, 54]);
+    const images = samples.map((sample) => repairFaultPixels(sample.bytes, sample.id));
     expect(sanitizeImages(images)).not.toBeNull();
     const faults = verifyArtifact(getDecodingStage(6)!, { images }, expected);
     expect(faults.map((part) => part.ok)).toEqual([false, false, false]);
-    expect(faults[0].detail).toContain("padding");
+    expect(faults[0].detail).toContain("像素起点");
     expect(faults[1].detail).toContain("BGR");
     expect(faults[2].detail).toContain("负高度");
     expect(verifyArtifact(getDecodingStage(6)!, expected, expected).every((part) => part.ok)).toBe(
@@ -209,7 +209,7 @@ describe("sound, X ray and damaged cats", () => {
     const swapped = wanted.map((image) => image.map((row) => row.map(([r, g, b]) => [b, g, r])));
     const parts = verifyArtifact(getDecodingStage(6)!, { images: swapped }, expected);
     expect(parts.every((part) => part.detail?.includes("BGR"))).toBe(true);
-    expect(parts.every((part) => !part.detail?.includes("padding"))).toBe(true);
+    expect(parts.every((part) => !part.detail?.includes("stride"))).toBe(true);
     expect(parts.every((part) => !part.detail?.includes("倒挂"))).toBe(true);
     const flipped = wanted.map((image) => [...image].reverse());
     const upsideDown = verifyArtifact(getDecodingStage(6)!, { images: flipped }, expected);

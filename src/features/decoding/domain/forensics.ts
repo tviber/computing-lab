@@ -1,10 +1,4 @@
-import {
-  decodeBmp,
-  decodeRawPixels,
-  readBmpPixelOffset,
-  type Pixel,
-  type PixelMatrix,
-} from "./bmp.ts";
+import { decodeBmp, decodeRawPixels, type Pixel, type PixelMatrix } from "./bmp.ts";
 import type { DecodingControls, DecoderChoice, FileVerdict, LabPayload } from "./protocol.ts";
 
 const integer = (value: unknown, fallback: number, min: number, max: number): number =>
@@ -139,7 +133,7 @@ export function decodeFile(bytes: readonly number[], decoder: DecoderChoice): Fi
   return { decoder, pixels: decodeRawPixels(padded, 8, 8) };
 }
 
-export type RepairFault = "padding" | "channels" | "height";
+export type RepairFault = "offset" | "channels" | "height";
 /** Render the bug itself; valid wrong pixels are evidence, not exceptions. */
 export function repairFaultPixels(bytes: readonly number[], fault: RepairFault): PixelMatrix {
   const good = decodeBmp(bytes);
@@ -147,10 +141,10 @@ export function repairFaultPixels(bytes: readonly number[], fault: RepairFault):
   if (fault === "height") return [...good].reverse();
   const width = good[0]?.length ?? 1;
   const height = good.length;
-  const offset = readBmpPixelOffset(bytes);
+  const stride = Math.ceil((width * 3) / 4) * 4;
   const pixels: PixelMatrix = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => {
-      const i = offset + (y * width + x) * 3;
+      const i = 54 + y * stride + x * 3;
       return [bytes[i + 2] ?? 0, bytes[i + 1] ?? 0, bytes[i] ?? 0] as Pixel;
     }),
   );

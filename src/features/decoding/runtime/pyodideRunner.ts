@@ -117,6 +117,23 @@ export const BMP_HELPER = `def decode_bmp(data):
 `;
 
 /**
+ * Stage 6: focused integer reader for BMP header fields. Keeping this in the
+ * preamble lets the slot template read little-endian values without exposing
+ * `int.from_bytes(bytes(...))` noise to beginners.
+ */
+export const REPAIR_HELPER = `def read_int(data, start, signed=False):
+    value = (
+        data[start]
+        + data[start + 1] * 256
+        + data[start + 2] * 65536
+        + data[start + 3] * 16777216
+    )
+    if signed and value >= 2147483648:
+        value -= 4294967296
+    return value
+`;
+
+/**
  * Stage 4: the two ready-made decoders the issue hands the student. Note the
  * image decoder is NOT the BMP rule — raw R,G,B triples, top-down. Different
  * data, different agreement.

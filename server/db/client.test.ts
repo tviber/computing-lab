@@ -217,6 +217,58 @@ describe("migrate", () => {
     db.close();
   });
 
+  it("resets only stage 6 when upgrading the v26 decoder", () => {
+    const db = fixtureDb(26);
+    db.exec(`
+      INSERT INTO users (id, student_no, name, password_hash) VALUES
+        ('u26', 'n26', 'n', 'h'), ('u26b', 'n26b', 'n', 'h');
+      INSERT INTO student_projects
+        (id,user_id,class_id,lab_id,current_stage,passed_stages,draft_graph,draft_revisions,project_generation)
+      VALUES ('decoding26','u26','c26','decoding',7,'[1,2,3,4,5,6]',
+        '{"1":{"code":"keep one"},"5":{"code":"keep five"},"6":{"code":"retired stride decoder"}}',
+        '{"1":2,"5":6,"6":8}',4),
+        ('decoding26-done','u26b','c26','decoding',6,'[1,2,3,4,5]',
+        '{"5":{"code":"keep five"}}','{"5":6}',4);
+      INSERT INTO submissions
+        (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
+      VALUES ('decoding26-s5','decoding26','u26','decoding',5,'{}',1,1,1,'{}'),
+        ('decoding26-s6','decoding26','u26','decoding',6,'{}',3,3,1,'{}');
+    `);
+    migrate(db);
+    expect(
+      db
+        .prepare(
+          `SELECT current_stage,passed_stages,draft_graph,draft_revisions,project_generation
+           FROM student_projects WHERE id='decoding26'`,
+        )
+        .get(),
+    ).toEqual({
+      current_stage: 6,
+      passed_stages: "[1,2,3,4,5]",
+      draft_graph: '{"1":{"code":"keep one"},"5":{"code":"keep five"}}',
+      draft_revisions: '{"1":2,"5":6}',
+      project_generation: 5,
+    });
+    expect(
+      db
+        .prepare(
+          `SELECT current_stage,passed_stages,draft_graph,draft_revisions,project_generation
+           FROM student_projects WHERE id='decoding26-done'`,
+        )
+        .get(),
+    ).toEqual({
+      current_stage: 6,
+      passed_stages: "[1,2,3,4,5]",
+      draft_graph: '{"5":{"code":"keep five"}}',
+      draft_revisions: '{"5":6}',
+      project_generation: 4,
+    });
+    expect(
+      db.prepare("SELECT id FROM submissions WHERE project_id='decoding26' ORDER BY id").all(),
+    ).toEqual([{ id: "decoding26-s5" }]);
+    db.close();
+  });
+
   it("refuses a database newer than this build without rewriting its version", () => {
     const db = fixtureDb(SCHEMA_VERSION);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);

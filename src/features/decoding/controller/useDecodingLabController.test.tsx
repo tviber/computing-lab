@@ -11,6 +11,7 @@ import { useDecodingLabController } from "./useDecodingLabController.ts";
 
 vi.mock("../runtime/pyodideRunner.ts", () => ({
   BMP_HELPER: "def decode_bmp(data): return []",
+  REPAIR_HELPER: "def read_int(data, start, signed=False): return 0",
   runDecode: vi.fn(),
   runDecodeWithStdout: vi.fn(),
 }));
@@ -165,15 +166,22 @@ describe("decoding forensic controller", () => {
     expect(runDecode).toHaveBeenCalledTimes(1);
   });
 
-  it("returns three legal repair matrices together for visual feedback", async () => {
+  it("returns three legal repair matrices together for visual feedback and submits their code", async () => {
+    let body: Record<string, unknown> | undefined;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => projectResponse({ currentStage: 6, passedStages: [1, 2, 3, 4, 5] })),
+      vi.fn(async (url: unknown, init?: RequestInit) => {
+        if (String(url).includes("/judge")) {
+          body = JSON.parse(String(init?.body));
+          return judgeResponse(6);
+        }
+        return projectResponse({ currentStage: 6, passedStages: [1, 2, 3, 4, 5] });
+      }),
     );
     const images = repairReferenceImages();
     vi.mocked(runDecodeWithStdout).mockResolvedValue({
       result: images,
-      stdout: "width 7\nheight 8\nstride 24\n",
+      stdout: "width 8\nheight 8\n",
     });
     const result = await loaded();
     const carrier = payloads[5];
@@ -185,15 +193,39 @@ describe("decoding forensic controller", () => {
     await waitFor(() =>
       expect(result.model.output?.lastRun).toEqual({ images, stdout: expect.any(String) }),
     );
-    expect(result.model.output?.stdout).toBe("width 7\nheight 8\nstride 24\n");
+    expect(runDecodeWithStdout).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({
+        call: "[decode(sample) for sample in data]",
+        preamble: expect.stringContaining("def read_int"),
+      }),
+    );
+    expect(result.model.output?.stdout).toBe("width 8\nheight 8\n");
     expect(result.model.output?.repairDiagnostics).toHaveLength(3);
     expect(result.model.output?.repairDiagnostics.map((part) => part.ok)).toEqual([
       true,
       true,
       true,
     ]);
-    expect(result.model.output?.repairDiagnostics[0].header).toContain("width = 7");
+    expect(result.model.output?.repairDiagnostics[0].header).toMatch(
+      /width = 8, height = \+8, offset = (58|62|66|70)/,
+    );
     expect(result.model.submission.blocker).toBeNull();
+    const blockCode = `def decode(data):
+    width = read_int(data, 18)
+    offset = read_int(data, 10)
+    return [[[width, offset, 0]]]
+`;
+    result.actions.setCode(blockCode);
+    flush();
+    result.actions.run();
+    await waitFor(() =>
+      expect(result.model.output?.lastRun).toEqual({ images, stdout: "width 8\nheight 8\n" }),
+    );
+    await result.actions.submit();
+    expect(body?.artifact).toEqual({ images });
+    expect(body?.code).toBe(blockCode.trimEnd());
   });
 
   it("names the first remaining repair fault in the console diagnostics", async () => {
@@ -252,6 +284,33 @@ describe("decoding forensic controller", () => {
     flush();
     expect(result.model.output?.lastRun).toBeNull();
     expect(result.model.output?.stdout).toBeNull();
+  });
+
+  it("keeps only the newest repair run when chips change quickly", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => projectResponse({ currentStage: 6, passedStages: [1, 2, 3, 4, 5] })),
+    );
+    const first = deferred<{ result: unknown; stdout: string }>();
+    const second = deferred<{ result: unknown; stdout: string }>();
+    vi.mocked(runDecodeWithStdout)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const images = repairReferenceImages();
+    const result = await loaded();
+    result.actions.run();
+    flush();
+    result.actions.setCode("def decode(data): return []");
+    flush();
+    result.actions.run();
+    flush();
+    second.resolve({ result: images, stdout: "new run" });
+    await waitFor(() => expect(result.model.output?.stdout).toBe("new run"));
+    first.resolve({ result: images, stdout: "stale run" });
+    await first.promise;
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    flush();
+    expect(result.model.output?.stdout).toBe("new run");
   });
 
   it("drops a worker result when another class loads the same stage", async () => {

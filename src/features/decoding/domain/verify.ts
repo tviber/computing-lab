@@ -4,8 +4,7 @@
  * from the reference decode without leaking the expected answer.
  */
 
-import { encodeBmp, type PixelMatrix } from "./bmp.ts";
-import { repairFaultPixels } from "./forensics.ts";
+import type { PixelMatrix } from "./bmp.ts";
 import type { FileVerdict, PartVerdict } from "./protocol.ts";
 import type { DecodingStageDef } from "./stages.ts";
 
@@ -165,28 +164,20 @@ function repairPixelsDetail(actual: PixelMatrix, expected: PixelMatrix): string 
   if (pixelsEqual(actual, expected)) return "";
   const plainDetail = pixelsDetail(actual, expected);
   if (actual.length !== expected.length || actual[0]?.length !== expected[0]?.length) {
-    return `${plainDetail}。从文件头分别读取宽度与有符号高度。`;
+    return `${plainDetail}。先从文件头读取宽度与有符号高度。`;
   }
   const rowHint = "猫倒挂了。检查有符号高度：负高度不翻转，正高度才翻转行。";
   const colorHint = "猫变蓝了。检查 BGR 到 RGB 的顺序。";
-  const paddingHint = "行步长没算 padding，猫被切成了百叶窗。检查 stride 是否补齐到 4 字节。";
-  // All combinations use the same storage rules as the real BMP samples.
-  // This also recognizes partially repaired starters instead of assuming a
-  // sample's original bug is still the reason its current output is wrong.
-  const padded =
-    (expected[0].length * 3) % 4 !== 0 ? repairFaultPixels(encodeBmp(expected), "padding") : null;
-  for (let mask = 1; mask < 8; mask += 1) {
-    if (mask & 4 && !padded) continue;
-    let candidate = mask & 4 ? padded! : expected;
+  const offsetHint = "顶部还有杂色或错位。核对文件头第 10–13 字节记录的像素起点。";
+  for (let mask = 1; mask < 4; mask += 1) {
+    let candidate = expected;
     if (mask & 2) candidate = swapChannels(candidate);
     if (mask & 1) candidate = flipRows(candidate);
     if (pixelsEqual(actual, candidate)) {
-      return [mask & 4 ? paddingHint : "", mask & 2 ? colorHint : "", mask & 1 ? rowHint : ""]
-        .filter(Boolean)
-        .join(" ");
+      return [mask & 2 ? colorHint : "", mask & 1 ? rowHint : ""].filter(Boolean).join(" ");
     }
   }
-  return `${plainDetail}。先核对像素起点与行步长，再检查通道和行序。`;
+  return `${plainDetail}。${offsetHint}`;
 }
 
 /**
@@ -209,7 +200,7 @@ export function verifyArtifact(
           : "先运行解码，恢复三张猫图。";
         return {
           id: `repair-${i}`,
-          label: ["行步长猫", "颜色猫", "行序猫"][i],
+          label: ["像素起点猫", "颜色通道猫", "行序猫"][i],
           ok: detail === "",
           detail: detail || null,
         };

@@ -47,7 +47,13 @@ it("uses the header's real pixel offset and marks only the field bytes, never va
 it("shows every repair sample and changes back to the raw binary stream", () => {
   const [payload, setPayload] = createSignal<LabPayload>({
     kind: "repair",
-    samples: ["padding", "channels", "height"].map((id) => ({ id, bytes, width: 4, height: 2 })),
+    samples: (["offset", "channels", "height"] as const).map((id) => ({
+      id,
+      bytes,
+      width: 4,
+      height: id === "height" ? -2 : 2,
+      offset: 54,
+    })),
   });
   render(() => <BytePanel payload={payload()} />);
   expect(screen.getAllByRole("table", { name: /影像 \d BMP 字节/ })).toHaveLength(3);

@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v26**.
+  **v1 through v27**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,7 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v26 path intact.
+upgrade.** The current policy keeps every v1-v27 path intact.
 
 ## Layout
 
@@ -56,7 +56,7 @@ draft payload no longer have a faithful mapping. Record the reason in the step
 comment and test both the affected lab and an unaffected lab. If a mapping is
 possible, migrate the data instead of discarding it.
 
-## Decoding workbench upgrades (v25 and v26)
+## Decoding workbench upgrades (v25-v27)
 
 Stages 1–3 retain compatible word, sentence and 24-bit BMP contracts. The seeded
 word and sentence are unchanged; the cat glyph changed within the same 8×8 BMP
@@ -86,6 +86,13 @@ diagnostics. No old pass or draft can be judged faithfully, so v26 resets all
 decoding passed stages, drafts, revisions and submissions and increments the
 project generation once. The showcase uses `decodingRulesVersion: 2` for the
 same full reset.
+
+The v27 stage-6 rebuild replaces 4-byte stride padding with the extended BMP
+pixel offset already taught in stage 3. The three cats now use standard 8×8
+images; only stage 6's pass, submissions and draft become stale. The server
+removes that pass/submission/draft and advances the project generation for
+affected projects while preserving stages 1–5. The showcase performs the same
+targeted reset by moving `decodingRulesVersion` from 2 to 3.
 
 ## Verification
 

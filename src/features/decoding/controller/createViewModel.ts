@@ -140,10 +140,17 @@ function repairDiagnosticsFor(
   }
   const expected = payload.samples.map((sample) => decodeBmp(sample.bytes));
   const parts = verifyArtifact(stage, { images: lastRun.images }, { images: expected });
+  const faultName: Record<string, string> = {
+    offset: "像素起点",
+    channels: "颜色通道",
+    height: "行序",
+  };
   return payload.samples.map((sample, index) => ({
     index,
-    label: `${index + 1} 号猫（宽 ${sample.width}px）`,
-    header: `width = ${sample.width}, height = ${sample.height}`,
+    label: `${index + 1} 号猫（${faultName[sample.id] ?? "文件头"}）`,
+    header: `width = ${sample.width}, height = ${
+      sample.height > 0 ? `+${sample.height}` : sample.height
+    }, offset = ${sample.offset}`,
     ok: parts[index]?.ok ?? false,
     detail: parts[index]?.detail ?? "无法比对这张猫图。",
   }));

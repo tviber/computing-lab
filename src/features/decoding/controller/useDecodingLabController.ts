@@ -21,7 +21,12 @@ import {
   transitionDecodingLesson,
   type DecodingLessonAction,
 } from "../lesson/state.ts";
-import { BMP_HELPER, runDecode, runDecodeWithStdout } from "../runtime/pyodideRunner.ts";
+import {
+  BMP_HELPER,
+  REPAIR_HELPER,
+  runDecode,
+  runDecodeWithStdout,
+} from "../runtime/pyodideRunner.ts";
 import { createDecodingViewModel } from "./createViewModel.ts";
 import { useDecodeExecution } from "./useDecodeExecution.ts";
 import type { DecodingLabActions, DecodingRunResult, DecodingWorkspaceProps } from "./viewModel.ts";
@@ -185,6 +190,7 @@ export function useDecodingLabController(
           source,
           currentPayload.samples.map((sample) => [...sample.bytes]),
           {
+            preamble: REPAIR_HELPER,
             call: "[decode(sample) for sample in data]",
           },
         );

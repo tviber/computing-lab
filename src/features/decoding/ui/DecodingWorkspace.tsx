@@ -12,11 +12,19 @@ import {
 import { LabProgressTools } from "../../../shared/lab/LabPageShell";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
+import {
+  buildRepairCode,
+  defaultRepairSlotValues,
+  repairSlotValuesFromCode,
+  type RepairSlotId,
+  type RepairSlotValues,
+} from "../domain/repairCode.ts";
 import { BytePanel } from "./BytePanel.tsx";
 import { DecodingConsole } from "./DecodingConsole.tsx";
 import { EvidenceBoard } from "./EvidenceBoard.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
+import { RepairCodeBlocks } from "./RepairCodeBlocks.tsx";
 import "./decoding-workbench.css";
 
 const PythonEditor = lazy(() =>
@@ -27,6 +35,7 @@ const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
 const DRAWER_MIN_WIDTH = 360;
 const DRAWER_MAX_WIDTH = 760;
 const RESIZER_KEYBOARD_STEP = 24;
+const REPAIR_INITIAL_RUN_DELAY_MS = 250;
 
 function storedDrawerWidth(): number | null {
   if (typeof window === "undefined") return null;
@@ -55,15 +64,21 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
   const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
+  const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
+  const [repairSlots, setRepairSlots] = createSignal<RepairSlotValues>({
+    ...defaultRepairSlotValues(),
+  });
   const [viewportWidth, setViewportWidth] = createSignal(
     typeof window === "undefined" ? 1440 : window.innerWidth,
   );
   let pulseUsed = false;
   let instrument: HTMLDivElement | undefined;
+  let repairInitialized = false;
+  let repairRunTimer: ReturnType<typeof setTimeout> | null = null;
   const stage = () => props.model.stage;
   const stageIndex = createMemo(() => stage()?.index);
   const extracting = createMemo(() => stageIndex() === 5 && Boolean(props.model.editor));
-  const codeMode = createMemo(() => drawerTab() === "code" && Boolean(props.model.editor));
+  const codeTabActive = createMemo(() => drawerTab() === "code" && Boolean(props.model.editor));
   const items = () => props.model.rail.core.map((entry) => entry.stage);
   const passed = () =>
     items()
@@ -76,12 +91,62 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const clampDrawerWidth = (width: number) =>
     Math.round(Math.min(drawerMax(), Math.max(DRAWER_MIN_WIDTH, width)));
   const resolvedDrawerWidth = () =>
-    clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeMode() ? 0.48 : 0.44));
+    clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
 
   const setDrawerSize = (width: number, remember = true) => {
     const nextWidth = clampDrawerWidth(width);
     setDrawerWidth(nextWidth);
     if (remember) rememberDrawerWidth(nextWidth);
+  };
+
+  const clearRepairRunTimer = () => {
+    if (repairRunTimer === null) return;
+    clearTimeout(repairRunTimer);
+    repairRunTimer = null;
+  };
+
+  const queueRepairRun = (delay = REPAIR_INITIAL_RUN_DELAY_MS) => {
+    clearRepairRunTimer();
+    repairRunTimer = setTimeout(() => {
+      repairRunTimer = null;
+      props.actions.run();
+    }, delay);
+  };
+
+  createEffect(
+    () => stageIndex() === 6 && Boolean(props.model.editor),
+    (ready) => {
+      if (!ready) {
+        repairInitialized = false;
+        clearRepairRunTimer();
+        return;
+      }
+      if (repairInitialized) return;
+      repairInitialized = true;
+      const source = props.model.editor?.source ?? "";
+      const parsed = repairSlotValuesFromCode(source);
+      const values = parsed ?? { ...defaultRepairSlotValues() };
+      setRepairSlots(values);
+      setRepairMode("blocks");
+      const code = buildRepairCode(values);
+      if (source !== code) props.actions.setCode(code);
+      queueRepairRun();
+    },
+  );
+  onCleanup(clearRepairRunTimer);
+
+  const updateRepairSlot = (id: RepairSlotId, value: string) => {
+    const next = { ...repairSlots(), [id]: value };
+    setRepairSlots(next);
+    props.actions.setCode(buildRepairCode(next));
+  };
+
+  const setFreeRepairMode = (free: boolean) => {
+    clearRepairRunTimer();
+    setRepairMode(free ? "free" : "blocks");
+    if (free) return;
+    props.actions.setCode(buildRepairCode(repairSlots()));
+    queueRepairRun(180);
   };
 
   createEffect(stageIndex, (index) => {
@@ -164,7 +229,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
       />
       <div
         class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
-          codeMode() ? " decoding-drawer-code" : ""
+          codeTabActive() ? " decoding-drawer-code" : ""
         }`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
       >
@@ -372,37 +437,71 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               }
               when={drawerTab() === "code" && props.model.editor}
             >
-              <div class="decoding-code-tool">
-                <p class="decoding-tool-label">
-                  {stage()?.index === 6
-                    ? "三张图，共用一个 decode(data)"
-                    : "把手动找到的规律交给 Python"}
-                </p>
-                <div class="decoding-editor-frame">
-                  <Loading fallback={<p>正在打开编辑器…</p>}>
-                    <PythonEditor
-                      ariaLabel="Python 解码器"
-                      height="100%"
-                      onChange={props.actions.setCode}
-                      value={props.model.editor?.source ?? ""}
-                    />
-                  </Loading>
-                </div>
-                <div class="decoding-run-row">
-                  <Button
-                    class="button button-ghost"
-                    disabled={props.model.editor?.running}
-                    onClick={props.actions.run}
-                    type="button"
-                  >
-                    {props.model.editor?.running ? "解码中…" : "运行解码"}
-                  </Button>
-                  <span>
+              <div
+                class={`decoding-code-tool${
+                  stage()?.index === 6 ? " decoding-code-tool--blocks" : ""
+                }`}
+              >
+                <div class="decoding-code-tool__heading">
+                  <p class="decoding-tool-label">
                     {stage()?.index === 6
-                      ? "可先用 print(width, signed_height, stride) 观察变量"
-                      : "运行结果会出现在下方"}
-                  </span>
+                      ? repairMode() === "blocks"
+                        ? "三张图，共用一个 decode(data)"
+                        : "自由编辑 · 三张图共用一个 decode(data)"
+                      : "把手动找到的规律交给 Python"}
+                  </p>
+                  <Show when={stage()?.index === 6}>
+                    <label class="decoding-code-mode">
+                      <input
+                        aria-label="自由编辑模式（可选）"
+                        checked={repairMode() === "free"}
+                        onChange={(event) => setFreeRepairMode(event.currentTarget.checked)}
+                        role="switch"
+                        type="checkbox"
+                      />
+                      <span>自由编辑模式（可选）</span>
+                    </label>
+                  </Show>
                 </div>
+                <Show
+                  when={stage()?.index === 6 && repairMode() === "blocks"}
+                  fallback={
+                    <>
+                      <div class="decoding-editor-frame">
+                        <Loading fallback={<p>正在打开编辑器…</p>}>
+                          <PythonEditor
+                            ariaLabel="Python 解码器"
+                            height="100%"
+                            onChange={props.actions.setCode}
+                            value={props.model.editor?.source ?? ""}
+                          />
+                        </Loading>
+                      </div>
+                      <div class="decoding-run-row">
+                        <Button
+                          class="button button-ghost"
+                          disabled={props.model.editor?.running}
+                          onClick={props.actions.run}
+                          type="button"
+                        >
+                          {props.model.editor?.running ? "解码中…" : "运行解码"}
+                        </Button>
+                        <span>
+                          {stage()?.index === 6
+                            ? "自由编辑后手动运行；结果会出现在下方"
+                            : "运行结果会出现在下方"}
+                        </span>
+                      </div>
+                    </>
+                  }
+                >
+                  <RepairCodeBlocks
+                    onChange={updateRepairSlot}
+                    onAutoRun={props.actions.run}
+                    running={props.model.editor?.running ?? false}
+                    values={repairSlots()}
+                  />
+                </Show>
                 <Show when={stage()?.index === 6}>
                   <DecodingConsole model={props.model} />
                 </Show>
