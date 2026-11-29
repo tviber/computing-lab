@@ -24,11 +24,7 @@ import { DECODING_STAGES } from "../../features/decoding/domain/stages";
 import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
 import { priorityIndex, PRIORITY_TABLE_SIZE } from "../../features/lunch-shift/domain/priority";
-import {
-  LOGISTIC_REGRESSION_STAGES,
-  TOKENIZE_PUZZLE_ITEMS,
-} from "../../features/logistic-regression/domain/stages";
-import { SGD_REFERENCE_CODE } from "../../features/logistic-regression/domain/sgdCode";
+import { DERIVATION_STEPS } from "../../features/logistic-regression/domain/derivation";
 
 const STORAGE_PREFIX = "computing-lab:project:v1:";
 
@@ -584,54 +580,36 @@ describe("browser lab host", () => {
     });
   });
 
-  it("completes logistic regression including persisted training and the optional code stage", async () => {
+  it("completes logistic regression including persisted training and the optional derivation stage", async () => {
     const transport = createLocalTransport(localStorage);
-    const concepts = (stage: number) =>
-      Object.fromEntries(
-        LOGISTIC_REGRESSION_STAGES.find((entry) => entry.index === stage)!.prompts.map((prompt) => [
-          prompt.id,
-          prompt.correct,
-        ]),
-      );
+    const solved = Object.fromEntries(DERIVATION_STEPS.map((step) => [step.id, step.correct]));
     const drafts = [
       {
-        weights: {
-          中奖: 2,
-          发票: 1,
-          退款: 1,
-          优惠: 1,
-          妈妈: -2,
-          开会: -1,
-          老师: -1,
-          今天: 0,
-          明天: 0,
-          通知: 0,
+        variants: {
+          promo: "限时名额开抢了，老客户专享优惠，回我一声",
+          prize: "恭喜您被选中，专属折扣等你领取，详情私信",
         },
-        concepts: concepts(1),
-      },
-      {
-        classifications: Object.fromEntries(
-          TOKENIZE_PUZZLE_ITEMS.map((item) => [item.id, item.expected]),
-        ),
-        concepts: concepts(2),
       },
       {
         weights: {
-          免费: 2.2,
-          领取: 2,
-          点击: 2,
-          退订: 2,
-          优惠: 2,
-          同学: -2,
-          明天: -1.6,
-          一起: -1.6,
+          限时: 1.8,
+          名额: 1.8,
+          优惠: 1.8,
+          领取: 1.8,
+          兑换: 1.8,
+          同学: -3,
+          明天: -3,
+          一起: -3,
         },
-        bias: -1,
-        concepts: concepts(3),
+        bias: -0.6,
+        selectedMsgId: "spam-1",
       },
       { eta: 0.1, epochs: 12 },
-      { activity: "sms-classification", exampleId: "promotion", prediction: 1 },
-      { code: SGD_REFERENCE_CODE, concepts: concepts(6) },
+      {
+        spam: "限时名额优惠领取兑换",
+        ham: "关于活动详情，请回复确认，促销特价咨询",
+      },
+      { yCase: 1, ...solved, cancelled: true },
     ];
     for (const [index, draft] of drafts.entries())
       expect(
@@ -644,7 +622,7 @@ describe("browser lab host", () => {
     expect(
       await createLocalTransport(localStorage).load("browser", "logistic-regression"),
     ).toMatchObject({
-      passedStages: [1, 2, 3, 4, 5, 6],
+      passedStages: [1, 2, 3, 4, 5],
       trainedSettings: { eta: 0.1, epochs: 12 },
     });
   });

@@ -251,22 +251,22 @@ describe("TeacherDashboardPage", () => {
     expect(within(secondStage).getByText("1/2")).toBeInTheDocument();
   });
 
-  it("lists all labs and marks the five-stage logistic regression experience completed", async () => {
+  it("lists all labs and marks the four-stage logistic regression line completed", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const path = String(input);
-      const payload = path.includes("/submissions/logistic-regression-sub-5")
+      const payload = path.includes("/submissions/logistic-regression-sub-4")
         ? {
-            id: "logistic-regression-sub-5",
+            id: "logistic-regression-sub-4",
             studentNo: "20260101",
             name: "张三",
-            stageIndex: 5,
+            stageIndex: 4,
             score: 1,
             total: 1,
             passed: true,
             submittedAt: "2026-10-11T00:00:00.000Z",
             testSummary: {
-              parts: [{ id: "experience", label: "短信分类体验", ok: true, detail: null }],
-              detail: "已完成短信分类体验。",
+              parts: [{ id: "redteam-spam", label: "广告压到 30% 以下", ok: true, detail: null }],
+              detail: "两条都达标，模型被你自己攻破了。",
             },
           }
         : path.includes("/api/classes/c11/dashboard?lab=logistic-regression")
@@ -278,7 +278,7 @@ describe("TeacherDashboardPage", () => {
                   userId: "u-student",
                   studentNo: "20260101",
                   name: "张三",
-                  currentStage: 6,
+                  currentStage: 4,
                   cells: {
                     1: {
                       stageIndex: 1,
@@ -288,12 +288,12 @@ describe("TeacherDashboardPage", () => {
                       submissionId: "logistic-regression-sub-1",
                       submittedAt: "2026-10-11T00:00:00.000Z",
                     },
-                    5: {
-                      stageIndex: 5,
+                    4: {
+                      stageIndex: 4,
                       score: 1,
                       total: 1,
                       passed: true,
-                      submissionId: "logistic-regression-sub-5",
+                      submissionId: "logistic-regression-sub-4",
                       submittedAt: "2026-10-11T00:05:00.000Z",
                     },
                   },

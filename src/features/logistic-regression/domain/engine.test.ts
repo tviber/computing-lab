@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getPublicCorpus } from "./corpus.ts";
 import { TRAIN_ROWS, VAL_ROWS } from "./corpusData.ts";
+import { DERIVATION_STEPS, evaluateDerivation, likelihoodCard } from "./derivation.ts";
 import { evaluateManualWeights } from "./manualEvaluation.ts";
 import { alwaysZeroBaseline, BLIND_GUESS_LOSS, classifyEtaRegime, sigmoid } from "./math.ts";
 import {
@@ -10,26 +11,18 @@ import {
   SLICE_WORD_OPTIONS,
   stepSliceWeight,
 } from "./lossSlice.ts";
+import type { DerivationDraft } from "./protocol.ts";
 import {
-  SCORE_CALIBRATION_SMS,
-  TOKENIZE_PUZZLE_ITEMS,
-  TOKENIZE_PUZZLE_SENTENCE,
-} from "./stages.ts";
-import {
-  clampStrategyWeight,
-  evaluateStrategyWeights,
-  MAX_STRATEGY_WEIGHT,
-  MIN_STRATEGY_WEIGHT,
-  STRATEGY_SCORE_SPAM_THRESHOLD,
-  STRATEGY_SMS_EXAMPLES,
-  STRATEGY_WEIGHT_TIERS,
-  STRATEGY_WORDS,
-} from "./strategy.ts";
-import {
-  analyzeTokens,
-  inspectCorpusMessageWithModel,
-  inspectMessageWithModel,
-} from "./tokenizer.ts";
+  checkRedTeamHam,
+  checkRedTeamSpam,
+  createRedTeamClassifier,
+  DEFENDER_MESSAGES,
+  DEFENDER_WORDS,
+  HACK_TARGETS,
+  inspectVariant,
+  RED_TEAM_RULES,
+} from "./smsDefense.ts";
+import { inspectCorpusMessageWithModel, inspectMessageWithModel } from "./tokenizer.ts";
 import { singleUpdateDemo, trainLogisticRegression } from "./training.ts";
 import { rethresholdPredictions, selectExperienceThreshold, sweepThresholds } from "./vectorize.ts";
 
@@ -61,124 +54,105 @@ describe("logistic-regression domain engine", () => {
     }
   });
 
-  it("evaluates Stage 1 10-word strategy with discrete tiers and signed risk cutoff w·x >= +1", () => {
-    expect(STRATEGY_WORDS).toHaveLength(10);
-    expect(MIN_STRATEGY_WEIGHT).toBe(-2);
-    expect(MAX_STRATEGY_WEIGHT).toBe(2);
-    expect(STRATEGY_SCORE_SPAM_THRESHOLD).toBe(1);
-    expect(STRATEGY_WEIGHT_TIERS.map((tier) => tier.value)).toEqual([-2, -1, 0, 1, 2]);
+  it("walks a rewritten advert past the keyword list while keeping the ad smell", () => {
+    const original = HACK_TARGETS[0];
+    const blocked = inspectVariant(original.id, original.original);
+    expect(blocked.blocked).toBe(true);
+    expect(blocked.hits.length).toBeGreaterThan(0);
 
-    const vocab = new Set<string>(STRATEGY_WORDS);
-    const seen = new Set<string>();
-    for (const msg of STRATEGY_SMS_EXAMPLES) {
-      expect(msg.tokens.length).toBeGreaterThan(0);
-      for (const tok of msg.tokens) {
-        expect(vocab.has(tok)).toBe(true);
-        seen.add(tok);
-      }
-    }
-    expect(seen.size).toBe(10);
+    const rewritten = inspectVariant(original.id, "限时名额开抢了，老客户专享优惠，回我一声");
+    expect(rewritten.blocked).toBe(false);
+    expect(rewritten.ok).toBe(true);
+    expect(rewritten.signals.length).toBeGreaterThanOrEqual(2);
 
-    expect(clampStrategyWeight(99)).toBe(2);
-    expect(clampStrategyWeight(-99)).toBe(-2);
-    expect(clampStrategyWeight(1.74)).toBe(2);
-    expect(clampStrategyWeight(-0.2)).toBe(0);
+    const plain = inspectVariant(original.id, "有空一起吃饭");
+    expect(plain.ok).toBe(false);
+    expect(plain.lacksSignal).toBe(true);
 
-    const zeroEval = evaluateStrategyWeights({});
-    expect(zeroEval.correctCount).toBe(3);
-    for (const item of zeroEval.items) {
-      expect(item.score).toBe(0);
-      expect(item.pred).toBe(0);
-      expect("prob" in item).toBe(false);
-    }
-
-    const atCutoff = evaluateStrategyWeights({ 中奖: 1 });
-    expect(atCutoff.items.find((i) => i.message.id === "st-spam-1")?.score).toBe(1);
-    expect(atCutoff.items.find((i) => i.message.id === "st-spam-1")?.pred).toBe(1);
-    expect(atCutoff.items.find((i) => i.message.id === "st-ham-2")?.score).toBe(0);
-    expect(atCutoff.items.find((i) => i.message.id === "st-ham-2")?.pred).toBe(0);
-
-    const noNeg = evaluateStrategyWeights({ 中奖: 2, 发票: 1, 退款: 1, 优惠: 1 });
-    expect(noNeg.correctCount).toBeLessThan(STRATEGY_SMS_EXAMPLES.length);
-    expect(noNeg.items.find((i) => i.message.id === "st-ham-3")?.ok).toBe(false);
-
-    const pollutedNeutral = evaluateStrategyWeights({
-      中奖: 2,
-      发票: 1,
-      退款: 1,
-      优惠: 1,
-      妈妈: -2,
-      开会: -1,
-      老师: -1,
-      今天: 1,
-      通知: 1,
-    });
-    expect(pollutedNeutral.items.find((i) => i.message.id === "st-ham-2")?.ok).toBe(false);
-
-    const equalTiers = evaluateStrategyWeights({
-      中奖: 1,
-      发票: 1,
-      退款: 1,
-      优惠: 1,
-      妈妈: -1,
-      开会: -1,
-      老师: -1,
-      今天: 0,
-      明天: 0,
-      通知: 0,
-    });
-    expect(equalTiers.correctCount).toBe(STRATEGY_SMS_EXAMPLES.length);
-    expect(equalTiers.positiveWordCount).toBe(4);
-    expect(equalTiers.negativeWordCount).toBe(3);
+    const spaced = inspectVariant(original.id, "免 费 领 取，限时名额，优惠券已到账");
+    expect(spaced.blocked).toBe(false);
+    expect(spaced.signals).toContain("限时");
+    expect(spaced.ok).toBe(true);
   });
 
-  it("tokenizes stage-2 puzzle sentence into kept, duplicate, filtered, and oov categories", () => {
-    const { fullTrainVocab } = getPublicCorpus();
-    const tokens = analyzeTokens(TOKENIZE_PUZZLE_SENTENCE, fullTrainVocab);
-    expect(tokens.map((t) => t.status)).toEqual(TOKENIZE_PUZZLE_ITEMS.map((item) => item.expected));
-
-    const pairA = analyzeTokens("朋友请我免费喝奶茶", fullTrainVocab)
-      .filter((t) => t.status === "kept")
-      .map((t) => t.text)
-      .sort();
-    const pairB = analyzeTokens("免费请我朋友喝奶茶", fullTrainVocab)
-      .filter((t) => t.status === "kept")
-      .map((t) => t.text)
-      .sort();
-    expect(pairA).toEqual(pairB);
-  });
-
-  it("demonstrates why manual keyword blacklists fail ham traps until negative weights balance them", () => {
-    const blacklistOnly = evaluateManualWeights(
-      { 免费: 2, 领取: 2, 点击: 2, 退订: 2, 优惠: 2, 同学: 0, 明天: 0, 一起: 0 },
-      -1,
-      SCORE_CALIBRATION_SMS,
+  it("keeps the defender messages solvable by hand weights and unsolvable by keyword scores alone", () => {
+    const keywordOnly = evaluateManualWeights(
+      { 限时: 2, 名额: 2, 优惠: 2, 领取: 2, 兑换: 2, 同学: 0, 明天: 0, 一起: 0 },
+      0.4,
+      DEFENDER_MESSAGES,
     );
-    expect(blacklistOnly.correctCount).toBeLessThan(SCORE_CALIBRATION_SMS.length);
+    expect(keywordOnly.correctCount).toBeLessThan(DEFENDER_MESSAGES.length);
 
     const balancedWeights = {
-      免费: 2.2,
-      领取: 2,
-      点击: 2,
-      退订: 2,
-      优惠: 2,
-      同学: -2,
-      明天: -1.6,
-      一起: -1.6,
+      限时: 1.8,
+      名额: 1.8,
+      优惠: 1.8,
+      领取: 1.8,
+      兑换: 1.8,
+      同学: -3,
+      明天: -3,
+      一起: -3,
     };
-    const balanced = evaluateManualWeights(balancedWeights, -1, SCORE_CALIBRATION_SMS);
-    expect(balanced.correctCount).toBe(SCORE_CALIBRATION_SMS.length);
+    const balanced = evaluateManualWeights(balancedWeights, -0.6, DEFENDER_MESSAGES);
+    expect(balanced.correctCount).toBe(DEFENDER_MESSAGES.length);
     expect(balanced.emptyProbability).toBeLessThan(0.5);
 
     const { fullTrainVocab } = getPublicCorpus();
-    const wMap = new Map(Object.entries(balancedWeights));
-    SCORE_CALIBRATION_SMS.forEach((sms, i) => {
-      const fromText = inspectMessageWithModel(sms.text, wMap, -1, fullTrainVocab, 0.5);
-      const fromTokens = inspectCorpusMessageWithModel(sms, wMap, -1, fullTrainVocab, 0.5);
-      expect(fromText.probability).toBeCloseTo(balanced.items[i].probability, 12);
-      expect(fromTokens.probability).toBeCloseTo(balanced.items[i].probability, 12);
-      expect(fromText.pred).toBe(balanced.items[i].pred);
+    const weightMap = new Map(Object.entries(balancedWeights));
+    DEFENDER_MESSAGES.forEach((sms, index) => {
+      const fromText = inspectMessageWithModel(sms.text, weightMap, -0.6, fullTrainVocab, 0.5);
+      const fromTokens = inspectCorpusMessageWithModel(sms, weightMap, -0.6, fullTrainVocab, 0.5);
+      expect(fromText.probability).toBeCloseTo(balanced.items[index].probability, 12);
+      expect(fromTokens.probability).toBeCloseTo(balanced.items[index].probability, 12);
+      expect(fromText.pred).toBe(balanced.items[index].pred);
     });
+    expect(DEFENDER_WORDS).toHaveLength(8);
+  });
+
+  it("ships a complete derivation key and refuses half-finished attempts", () => {
+    for (const step of DERIVATION_STEPS) {
+      expect(step.options.filter((option) => option.id === step.correct)).toHaveLength(1);
+      expect(step.options).toHaveLength(3);
+    }
+    const solved = new Map(DERIVATION_STEPS.map((step) => [step.id, step.correct]));
+    const complete: DerivationDraft = {
+      yCase: 1,
+      likelihood: solved.get("likelihood") ?? null,
+      log: solved.get("log") ?? null,
+      negate: solved.get("negate") ?? null,
+      eye: solved.get("eye") ?? null,
+      sigmoid: solved.get("sigmoid") ?? null,
+      zj: solved.get("zj") ?? null,
+      cancelled: true,
+    };
+    const evaluation = evaluateDerivation(complete);
+    expect(evaluation.passed).toBe(true);
+    expect(evaluation.score).toBe(DERIVATION_STEPS.length + 1);
+
+    const uncancelled = evaluateDerivation({ ...complete, cancelled: false });
+    expect(uncancelled.passed).toBe(false);
+    expect(uncancelled.score).toBe(DERIVATION_STEPS.length);
+
+    const wrong = evaluateDerivation({ ...complete, eye: "no-minus" });
+    expect(wrong.passed).toBe(false);
+
+    expect(likelihoodCard({ ...complete, yCase: 0 }).tex).toContain("1-p");
+    expect(likelihoodCard({ ...complete, yCase: 1 }).tex).toBe("p^{1}(1-p)^{0}=p");
+  });
+
+  it("shows the trained model reads a bag of words, not a sentence", () => {
+    const classifier = createRedTeamClassifier({ eta: 0.1, epochs: 12 });
+    const disguisedAd = classifier.inspect("限时 名额 优惠 领取 兑换");
+    const reordered = classifier.inspect("兑换 领取 优惠 名额 限时");
+    expect(reordered.probability).toBeCloseTo(disguisedAd.probability, 10);
+
+    // A real advert the corpus never taught the model to fear slips right through.
+    expect(checkRedTeamSpam(disguisedAd).ok).toBe(true);
+
+    // And a harmless-looking line stuffed with words the model hates gets shot down.
+    const mistakenHam = classifier.inspect("关于活动详情，请回复确认，促销特价咨询");
+    expect(mistakenHam.probability).toBeGreaterThan(RED_TEAM_RULES.hamMinProbability);
+    expect(checkRedTeamHam(mistakenHam).ok).toBe(true);
   });
 
   it("matches model prediction and UI inspection bit-for-bit across all 300 validation SMS", () => {

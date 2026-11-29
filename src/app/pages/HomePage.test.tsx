@@ -131,7 +131,7 @@ describe("HomePage lab visibility", () => {
 
       const resumeLink = await screen.findByRole("link", { name: /继续上次实验/ });
       expect(within(resumeLink).getByText("逻辑回归")).toBeVisible();
-      expect(within(resumeLink).getByText(`已通过 ${stage - 1} / 5 关`)).toBeVisible();
+      expect(within(resumeLink).getByText(`已通过 ${stage - 1} / 4 关`)).toBeVisible();
       expect(resumeLink).toHaveAttribute("href", "/classes/c1/labs/logistic-regression");
     },
   );

@@ -133,8 +133,8 @@ test("loss history stays accurate while feedback and keyboard epoch selection ru
       JSON.stringify({
         userId: "local-learner-v1",
         labId: "logistic-regression",
-        currentStage: 4,
-        passedStages: [1, 2, 3],
+        currentStage: 3,
+        passedStages: [1, 2],
         drafts: {},
         draftRevisions: {},
         projectGeneration: 0,
@@ -143,7 +143,7 @@ test("loss history stays accurate while feedback and keyboard epoch selection ru
       }),
     );
   });
-  await page.goto("/labs/logistic-regression?stage=4");
+  await page.goto("/labs/logistic-regression?stage=3");
   const point = page.getByRole("button", { name: /^查看第 1 轮，验证损失/ });
   await point.focus();
   await point.press("Enter");
@@ -168,7 +168,7 @@ test("loss history stays accurate while feedback and keyboard epoch selection ru
   const before = await series.locator("polyline").first().getAttribute("points");
   await page
     .getByRole("radiogroup", { name: "学习率预设" })
-    .getByRole("radio", { name: /较大/ })
+    .getByRole("radio", { name: /偏大/ })
     .click();
   await expect(series.locator("polyline").first()).not.toHaveAttribute("points", before!);
   await page.emulateMedia({ reducedMotion: "reduce" });

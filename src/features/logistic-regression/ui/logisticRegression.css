@@ -1,52 +1,3 @@
-.logistic-regression-lab {
-  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", ui-monospace, monospace;
-}
-
-.logistic-regression-workspace,
-.logistic-regression-stage-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.logistic-regression-experience-input {
-  resize: vertical;
-}
-
-.logistic-regression-experience-result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.logistic-regression-experience-details-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-  color: var(--secondary);
-}
-
-.logistic-regression-experience-details-trigger[aria-expanded="true"] {
-  margin-bottom: var(--space-2);
-}
-
-.logistic-regression-experience-details-panel[hidden] {
-  display: none;
-}
-
-.logistic-regression-hints-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
 .logistic-regression-panel,
 .logistic-regression-probe-card {
   border: 1px solid var(--border);
@@ -79,7 +30,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--primary);
 }
 
 .logistic-regression-field-label {
@@ -133,9 +84,9 @@
 
 .logistic-regression-pill.is-warn,
 .logistic-regression-pill.is-regime-slow {
-  background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-  color: var(--warn);
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: var(--warning);
 }
 
 .logistic-regression-pill.is-danger,
@@ -161,7 +112,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--primary);
   font-size: 13px;
   padding: 6px 10px;
   cursor: pointer;
@@ -187,16 +138,6 @@
   color: var(--accent);
 }
 
-.logistic-regression-text-input {
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--ink);
-  padding: 8px 12px;
-  font-size: 14px;
-}
-
 .logistic-regression-note-box {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -204,16 +145,7 @@
   background: var(--accent-soft);
   border-radius: var(--radius-control);
   font-size: 13px;
-  color: var(--ink);
-}
-
-.logistic-regression-quote {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  background: var(--subtle);
-  border-radius: var(--radius-control);
-  font-size: 15px;
+  color: var(--primary);
 }
 
 .logistic-regression-token-strip {
@@ -251,6 +183,7 @@
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
+
 .logistic-regression-tok.is-kept .logistic-regression-tok-text,
 .logistic-regression-tok.is-kept .logistic-regression-tok-tag {
   color: var(--accent);
@@ -262,175 +195,37 @@
 }
 
 .logistic-regression-tok.is-oov {
-  background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
 }
+
 .logistic-regression-tok.is-oov .logistic-regression-tok-text,
 .logistic-regression-tok.is-oov .logistic-regression-tok-tag {
-  color: var(--warn);
+  color: var(--warning);
 }
 
 .logistic-regression-tok.is-filtered {
   opacity: 0.65;
 }
 
-.logistic-regression-bow-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
-.logistic-regression-vector-preview {
-  margin: var(--space-1) 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--secondary);
-  word-break: break-word;
-}
-
-.logistic-regression-order-compare {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.logistic-regression-puzzle-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.logistic-regression-puzzle-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--subtle);
-}
-
-.logistic-regression-puzzle-token {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.logistic-regression-puzzle-token strong {
-  font-size: 14px;
-}
-
-.logistic-regression-puzzle-token span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.logistic-regression-puzzle-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.logistic-regression-pill-choice {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 12px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-.logistic-regression-pill-choice[data-checked] {
-  background: var(--accent);
-  color: var(--surface);
-  font-weight: 600;
-}
-
-.logistic-regression-score-layout {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  align-items: start;
-}
-
-.logistic-regression-sliders-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.logistic-regression-slider-row {
-  font-size: 13px;
-}
-
-.logistic-regression-slider-row.is-bias {
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--subtle);
-}
-
-.logistic-regression-slider-row.is-bias label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.logistic-regression-slider-row.is-bias small {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.logistic-regression-slider-val {
-  text-align: right;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .is-pos {
   color: var(--danger);
 }
+
 .is-neg {
   color: var(--success);
 }
+
 .is-zero {
   color: var(--muted);
 }
+
 .is-ok {
   color: var(--success);
 }
+
 .is-bad {
   color: var(--danger);
-}
-
-.logistic-regression-triage-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.logistic-regression-triage-card {
-  width: 100%;
-  text-align: left;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-button.logistic-regression-triage-card {
-  cursor: pointer;
 }
 
 .logistic-regression-triage-card.is-selected {
@@ -440,25 +235,6 @@ button.logistic-regression-triage-card {
 
 .logistic-regression-triage-card.is-wrong:not(.is-selected) {
   border-color: var(--danger-border);
-}
-
-.logistic-regression-triage-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-
-.logistic-regression-triage-prob {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.logistic-regression-triage-text {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink);
 }
 
 .logistic-regression-probe-head {
@@ -526,12 +302,15 @@ button.logistic-regression-triage-card {
   height: 100%;
   border-radius: 4px;
 }
+
 .logistic-regression-waterfall-bar.is-pos {
   background: var(--danger);
 }
+
 .logistic-regression-waterfall-bar.is-neg {
   background: var(--success);
 }
+
 .logistic-regression-waterfall-bar.is-zero {
   background: var(--border);
 }
@@ -541,6 +320,7 @@ button.logistic-regression-triage-card {
   text-align: right;
   font-size: 12px;
 }
+
 .logistic-regression-waterfall-sum {
   color: var(--muted);
 }
@@ -571,13 +351,6 @@ button.logistic-regression-triage-card {
   .logistic-regression-epoch-cursor {
     transition: transform 160ms ease-out;
   }
-}
-
-.logistic-regression-micro-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 .logistic-regression-segmented {
@@ -628,68 +401,8 @@ button.logistic-regression-triage-card {
 }
 
 .logistic-regression-stat-box.is-warn {
-  background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-}
-
-.logistic-regression-controls-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.logistic-regression-control-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--subtle);
-  padding: var(--space-2) var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.logistic-regression-control-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
-.logistic-regression-checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--secondary);
-  cursor: pointer;
-}
-
-.logistic-regression-checkbox-row [data-slot="checkbox"] {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-mini);
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.logistic-regression-checkbox-row [data-slot="checkbox"][aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--surface);
-}
-
-.logistic-regression-checkbox-row [data-slot="checkbox-indicator"] {
-  display: flex;
-}
-
-.logistic-regression-scrubber-row {
-  font-size: 13px;
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
 }
 
 .logistic-regression-charts-grid {
@@ -725,14 +438,17 @@ button.logistic-regression-triage-card {
   height: 3px;
   border-radius: 2px;
 }
+
 .logistic-regression-leg-swatch.is-train {
   background: var(--accent);
 }
+
 .logistic-regression-leg-swatch.is-val {
   background: var(--success);
 }
+
 .logistic-regression-leg-swatch.is-bgd {
-  background: var(--warn);
+  background: var(--warning);
 }
 
 .logistic-regression-spectrum-cols {
@@ -746,9 +462,11 @@ button.logistic-regression-triage-card {
   font-size: 12px;
   font-weight: 700;
 }
+
 .logistic-regression-col-title.is-danger {
   color: var(--danger);
 }
+
 .logistic-regression-col-title.is-success {
   color: var(--success);
 }
@@ -802,9 +520,11 @@ button.logistic-regression-triage-card {
   height: 100%;
   border-radius: 4px;
 }
+
 .logistic-regression-weight-bar.is-pos {
   background: var(--danger);
 }
+
 .logistic-regression-weight-bar.is-neg {
   background: var(--success);
 }
@@ -873,21 +593,6 @@ button.logistic-regression-triage-card {
   background: var(--subtle);
 }
 
-.logistic-regression-guide-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.logistic-regression-guide-item {
-  border-radius: var(--radius-control);
-  padding: var(--space-2);
-  opacity: 0.55;
-}
-
 .logistic-regression-guide-item.is-next,
 .logistic-regression-guide-item.is-done {
   opacity: 1;
@@ -897,63 +602,9 @@ button.logistic-regression-triage-card {
   background: var(--subtle);
 }
 
-.logistic-regression-guide-prompt {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.logistic-regression-guide-check {
-  display: inline-flex;
-  vertical-align: middle;
-  color: var(--success);
-  margin-right: 6px;
-}
-
-.logistic-regression-guide-reveal {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.logistic-regression-guide-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.logistic-regression-guide-option {
-  text-align: left;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  padding: 7px 10px;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.logistic-regression-guide-option:hover {
-  border-color: var(--accent);
-}
-
 .logistic-regression-guide-option.is-wrong {
   border-color: var(--danger-border);
   background: var(--danger-soft);
-}
-
-.logistic-regression-guide-note {
-  font-size: 12px;
-  color: var(--danger);
-}
-
-.logistic-regression-submit-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 .logistic-regression-verdict {
@@ -1035,40 +686,6 @@ button.logistic-regression-triage-card {
   color: var(--muted);
 }
 
-.logistic-regression-strategy-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.logistic-regression-strategy-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.logistic-regression-strategy-word {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 96px;
-}
-
-.logistic-regression-strategy-word-text {
-  font-weight: 600;
-}
-
-.logistic-regression-strategy-role {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--subtle);
-}
-
 .logistic-regression-strategy-role.is-pos {
   background: var(--danger-soft);
   border-color: var(--danger-border);
@@ -1077,28 +694,6 @@ button.logistic-regression-triage-card {
 .logistic-regression-strategy-role.is-neg {
   background: var(--success-soft);
   border-color: var(--success-border);
-}
-
-.logistic-regression-tier-group {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.logistic-regression-tier-btn {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-
-.logistic-regression-tier-btn:hover {
-  border-color: var(--accent);
-  color: var(--ink);
 }
 
 .logistic-regression-tier-btn[data-checked].is-neg {
@@ -1110,26 +705,13 @@ button.logistic-regression-triage-card {
 .logistic-regression-tier-btn[data-checked].is-zero {
   background: var(--subtle);
   border-color: var(--muted);
-  color: var(--ink);
+  color: var(--primary);
 }
 
 .logistic-regression-tier-btn[data-checked].is-pos {
   background: var(--danger-soft);
   border-color: var(--danger-border);
   color: var(--danger);
-}
-
-.logistic-regression-strategy-meter-row {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.logistic-regression-strategy-score-tag {
-  font-size: 11px;
-  color: var(--muted);
 }
 
 .logistic-regression-strategy-meter {
@@ -1170,16 +752,6 @@ button.logistic-regression-triage-card {
 
 .logistic-regression-strategy-meter-fill.is-ham {
   background: var(--success);
-}
-
-.logistic-regression-strategy-meter-cut {
-  position: absolute;
-  left: 58.3%;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--danger);
-  opacity: 0.75;
 }
 
 .logistic-regression-sigmoid-box {
@@ -1224,60 +796,6 @@ button.logistic-regression-triage-card {
   background: var(--accent);
 }
 
-.logistic-regression-strategy-matrix-wrap {
-  overflow-x: auto;
-}
-
-.logistic-regression-strategy-matrix {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.logistic-regression-strategy-matrix th,
-.logistic-regression-strategy-matrix td {
-  border: 1px solid var(--border);
-  padding: 6px 8px;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.logistic-regression-strategy-matrix thead th {
-  background: var(--subtle);
-  font-weight: 600;
-}
-
-.logistic-regression-strategy-matrix tbody th {
-  text-align: left;
-  background: var(--subtle);
-  font-weight: 600;
-}
-
-.logistic-regression-strategy-matrix td.is-hit {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.logistic-regression-strategy-matrix td.is-miss {
-  color: var(--muted);
-}
-
-.logistic-regression-strategy-formula {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--subtle);
-  font-size: 13px;
-}
-
-.logistic-regression-strategy-formula p {
-  margin: 0;
-}
-
 .logistic-regression-penalty-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1309,85 +827,9 @@ button.logistic-regression-triage-card {
   height: 10px;
 }
 
-.logistic-regression-role-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .logistic-regression-role-desc {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--secondary);
-}
-
-.logistic-regression-appendix-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--subtle);
-}
-
-.logistic-regression-appendix-grid[hidden] {
-  display: none;
-}
-
-.logistic-regression-derivation-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.logistic-regression-formula-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--subtle);
-  padding: var(--space-2) var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.logistic-regression-formula-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.logistic-regression-toggle-btn {
-  font-size: 12px;
-  padding: 4px 10px;
-}
-
-.logistic-regression-formula-conclusion {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--primary);
-  overflow-wrap: anywhere;
-}
-
-.logistic-regression-derivation-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.logistic-regression-derivation-steps {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
   line-height: 1.55;
   color: var(--secondary);
 }
@@ -1506,78 +948,9 @@ button.logistic-regression-triage-card {
   color: var(--muted);
 }
 
-.logistic-regression-before-after {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--subtle);
-}
-
-.logistic-regression-before-after-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.logistic-regression-before-after-head h4 {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 650;
-}
-
-.logistic-regression-before-after-kpis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.logistic-regression-baseline-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
 .logistic-regression-baseline-grid .logistic-regression-stat-box {
   min-width: 0;
   background: var(--surface);
-}
-
-.logistic-regression-spotlight-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.logistic-regression-spotlight-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  font-size: 12.5px;
-}
-
-.logistic-regression-spotlight-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--primary);
-}
-
-.logistic-regression-spotlight-prob {
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .logistic-regression-advanced-box .logistic-regression-panel-head p {
@@ -1585,11 +958,6 @@ button.logistic-regression-triage-card {
 }
 
 @media (max-width: 960px) {
-  .logistic-regression-spotlight-row {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-
   .logistic-regression-penalty-grid,
   .logistic-regression-appendix-grid,
   .logistic-regression-derivation-grid,
@@ -1602,91 +970,12 @@ button.logistic-regression-triage-card {
     grid-template-columns: 1fr;
   }
 }
-.logistic-regression-rule-strip,
-.logistic-regression-bridge-note,
-.logistic-regression-old-knowledge {
-  border-left: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  border-radius: 0.4rem;
-  padding: 0.65rem 0.8rem;
-  color: var(--ink);
-  line-height: 1.55;
-  margin: 0.7rem 0 1rem;
-}
 
-.logistic-regression-rule-strip {
-  font-weight: 650;
-}
-.logistic-regression-old-knowledge {
-  border-left-color: var(--success);
-}
-.logistic-regression-stage-stack .sgd-code-bench {
-  position: relative;
-  overflow: hidden;
-}
-.sgd-choice-group {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.sgd-choice-group legend {
-  margin-bottom: var(--space-1);
-  font-size: 13px;
-  font-weight: 600;
-}
-.sgd-step-result {
-  margin-top: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.sgd-guided-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--space-2);
-}
-.sgd-guide-field {
-  width: 100%;
-  max-width: 18rem;
-  font-size: 13px;
-}
-.sgd-editor-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.sgd-editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.sgd-diagnostics {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-}
-.sgd-run-result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-.sgd-code-theory-panel {
-  min-width: 0;
-}
 .logistic-regression-leg-swatch.is-reference {
   background: repeating-linear-gradient(90deg, var(--success) 0 5px, transparent 5px 8px);
 }
+
 @media (max-width: 640px) {
-  .sgd-guided-controls {
-    grid-template-columns: 1fr;
-  }
   .sgd-code-editor-panel .logistic-regression-panel-head {
     align-items: flex-start;
     flex-direction: column;

@@ -21,7 +21,7 @@ export function latestPassedTraining(
   const latest = db
     .prepare(
       `SELECT snapshot_graph AS snapshot FROM submissions
-       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index = 4 AND passed = 1
+       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index = 3 AND passed = 1
        ORDER BY submitted_at DESC, rowid DESC LIMIT 1`,
     )
     .get(projectId) as { snapshot: string } | undefined;
@@ -58,8 +58,10 @@ export function judgeLogisticRegressionSubmission(
       testSummary: result.testSummary,
     });
     if (passed) {
-      if (stageIndex === 6) {
-        const passedStages = [...new Set([...project.passedStages, 6])].sort((a, b) => a - b);
+      if (stageIndex === 5) {
+        const passedStages = [...new Set([...project.passedStages, stageIndex])].sort(
+          (a, b) => a - b,
+        );
         result.passedStages = passedStages;
         result.currentStage = nextLogisticRegressionStage(passedStages);
         db.prepare(

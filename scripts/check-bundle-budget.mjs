@@ -35,7 +35,9 @@ const ASSET_BUDGETS = [
   {
     id: "python-code",
     label: "Python editor runtime",
-    pattern: /^assets\/(?:pythonCode|PythonEditor)-.*\.js$/,
+    // Matches every name this shared chunk has been emitted under; whichever
+    // matches, `buildBundleReport` budgets the heaviest one.
+    pattern: /^assets\/(?:pythonCode|PythonEditor|createWorkerClient)-.*\.js$/,
   },
 ];
 
@@ -166,34 +168,29 @@ export function buildBundleReport(distDir) {
     routes.push({ labId, files, ...measureFiles(distDir, files) });
   }
 
+  // A shared chunk can be emitted under more than one name: Rollup names a
+  // multi-module chunk after whichever module it walks first, so the same bytes
+  // may surface as `pythonCode`, `PythonEditor` or `createWorkerClient`. When a
+  // build produces several matching chunks (e.g. a small editor entry next to
+  // the big worker chunk), measure all of them and budget the largest, so a
+  // rename reshuffle can never quietly shrink the check to a trivial chunk.
+  const candidates = [
+    ...new Set([
+      ...Object.values(manifest).map((entry) => entry.file),
+      ...readdirSync(join(distDir, "assets"))
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => toPosixPath(join("assets", file))),
+    ]),
+  ];
+
   const assets = [];
   for (const asset of ASSET_BUDGETS) {
-    const file = Object.values(manifest)
-      .map((entry) => entry.file)
-      .find((candidate) => asset.pattern.test(candidate));
-    if (file) {
-      assets.push({
-        id: asset.id,
-        label: asset.label,
-        file,
-        ...measureFiles(distDir, [file]),
-      });
-    }
-  }
-
-  const jsFiles = readdirSync(join(distDir, "assets"))
-    .filter((file) => file.endsWith(".js"))
-    .map((file) => toPosixPath(join("assets", file)));
-  for (const asset of ASSET_BUDGETS) {
-    if (assets.some((item) => item.id === asset.id)) continue;
-    const file = jsFiles.find((candidate) => asset.pattern.test(candidate));
-    if (file) {
-      assets.push({
-        id: asset.id,
-        label: asset.label,
-        file,
-        ...measureFiles(distDir, [file]),
-      });
+    const [heaviest] = candidates
+      .filter((candidate) => asset.pattern.test(candidate))
+      .map((file) => ({ file, ...measureFiles(distDir, [file]) }))
+      .sort((a, b) => b.gzip - a.gzip);
+    if (heaviest) {
+      assets.push({ id: asset.id, label: asset.label, ...heaviest });
     }
   }
 

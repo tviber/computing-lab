@@ -582,7 +582,10 @@ describe("migrate", () => {
     db.close();
   });
 
-  it("shifts legacy logistic regression progress, drafts, revisions, and submissions forward from v16", () => {
+  it("retires v16 logistic regression progress, drafts, revisions, and submissions", () => {
+    // v16 stored this lab under `ml-intro` with the old stage numbering. The
+    // rename survives, but v25 resets the lab's curriculum data wholesale, so
+    // the legacy progress below must be gone by the end of the chain.
     const db = fixtureDb(16);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -608,27 +611,26 @@ describe("migrate", () => {
     expect(versionOf(db)).toBe(SCHEMA_VERSION);
     const logisticRegressionRow = db
       .prepare(
-        "SELECT passed_stages, current_stage, draft_graph, draft_revisions FROM student_projects WHERE id='p1'",
+        "SELECT passed_stages, current_stage, draft_graph, draft_revisions, project_generation FROM student_projects WHERE id='p1'",
       )
       .get() as {
       passed_stages: string;
       current_stage: number;
       draft_graph: string;
       draft_revisions: string;
+      project_generation: number;
     };
-    expect(logisticRegressionRow.passed_stages).toBe("[2,3]");
+    expect(logisticRegressionRow.project_generation).toBe(2);
+    expect(logisticRegressionRow.passed_stages).toBe("[]");
     expect(logisticRegressionRow.current_stage).toBe(1);
-    expect(JSON.parse(logisticRegressionRow.draft_graph)).toEqual({
-      "2": { customText: "hi" },
-      "3": { bias: -1 },
-    });
-    expect(JSON.parse(logisticRegressionRow.draft_revisions)).toEqual({ "2": 4, "3": 2 });
+    expect(JSON.parse(logisticRegressionRow.draft_graph)).toEqual({});
+    expect(JSON.parse(logisticRegressionRow.draft_revisions)).toEqual({});
     const logisticRegressionSubs = db
       .prepare(
         "SELECT stage_index FROM submissions WHERE lab_id='logistic-regression' ORDER BY stage_index",
       )
       .all() as { stage_index: number }[];
-    expect(logisticRegressionSubs.map((s) => s.stage_index)).toEqual([2, 3]);
+    expect(logisticRegressionSubs).toEqual([]);
     expect(
       (
         db.prepare("SELECT passed_stages FROM student_projects WHERE id='p2'").get() as {
@@ -667,7 +669,7 @@ describe("migrate", () => {
     db.close();
   });
 
-  it("retires old evaluations and removes their SMS text while preserving training and graduation", () => {
+  it("resets the logistic regression lab and drops its old submissions when upgrading a v18 database", () => {
     const db = fixtureDb(18);
     db.exec(`
       INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv');
@@ -691,32 +693,24 @@ describe("migrate", () => {
     expect(versionOf(db)).toBe(SCHEMA_VERSION);
     expect(db.prepare("SELECT * FROM student_projects WHERE id = 'finished'").get()).toMatchObject({
       lab_id: "logistic-regression",
-      current_stage: 6,
-      passed_stages: "[1,2,3,4,5]",
-      draft_graph: JSON.stringify({
-        4: { eta: 0.25 },
-      }),
-      draft_revisions: '{"4":2}',
-      project_generation: 4,
+      current_stage: 1,
+      passed_stages: "[]",
+      draft_graph: "{}",
+      draft_revisions: "{}",
+      project_generation: 5,
     });
     expect(db.prepare("SELECT * FROM student_projects WHERE id = 'evaluated'").get()).toMatchObject(
       {
-        current_stage: 5,
-        passed_stages: "[1,2,3,4]",
-        project_generation: 1,
+        current_stage: 1,
+        passed_stages: "[]",
+        project_generation: 2,
       },
     );
-    expect(
-      db.prepare("SELECT id, stage_index, snapshot_graph FROM submissions ORDER BY id").all(),
-    ).toEqual([
-      { id: "final", stage_index: 5, snapshot_graph: '{"eta":0.25}' },
-      { id: "matrix", stage_index: 7, snapshot_graph: "{}" },
-      { id: "retry", stage_index: 6, snapshot_graph: "{}" },
-    ]);
+    expect(db.prepare("SELECT id FROM submissions").all()).toEqual([]);
     db.close();
   });
 
-  it("renames the logistic regression lab from v19 without changing progress or access", () => {
+  it("renames the logistic regression lab from v19, then resets its curriculum data", () => {
     const db = fixtureDb(19);
     db.exec(`
       INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv');
@@ -742,16 +736,14 @@ describe("migrate", () => {
       {
         id: "p1",
         lab_id: "logistic-regression",
-        current_stage: 6,
-        passed_stages: "[1,2,3,4,5]",
+        current_stage: 1,
+        passed_stages: "[]",
         draft_graph: "{}",
         draft_revisions: "{}",
-        project_generation: 4,
+        project_generation: 5,
       },
     ]);
-    expect(db.prepare("SELECT * FROM submissions").all()).toMatchObject([
-      { id: "s1", lab_id: "logistic-regression", project_id: "p1", stage_index: 5, passed: 1 },
-    ]);
+    expect(db.prepare("SELECT * FROM submissions").all()).toEqual([]);
     expect(db.prepare("SELECT * FROM lab_settings ORDER BY lab_id").all()).toMatchObject([
       { lab_id: "calculator", hidden: 0, open_class_ids: null },
       { lab_id: "logistic-regression", hidden: 1, open_class_ids: '["c1"]' },
@@ -773,10 +765,10 @@ describe("migrate", () => {
     `);
     migrate(db);
     expect(db.prepare("SELECT * FROM student_projects").get()).toMatchObject({
-      current_stage: 6,
-      passed_stages: "[1,2,3,4,5]",
-      draft_graph: '{"4":{"eta":0.1}}',
-      draft_revisions: '{"4":1}',
+      current_stage: 1,
+      passed_stages: "[]",
+      draft_graph: "{}",
+      draft_revisions: "{}",
     });
     db.close();
   });

@@ -363,7 +363,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
     db.prepare(
       `INSERT INTO student_projects
       (id, user_id, class_id, lab_id, current_stage, passed_stages, draft_graph, draft_revisions)
-      VALUES (?, ?, ?, ?, 6, '[1,2,3,4,5]', '{"1":{},"2":{},"4":{}}', '{"1":8,"2":2,"4":4}')`,
+      VALUES (?, ?, ?, ?, 5, '[1,2,3,4,5]', '{"1":{},"2":{},"4":{}}', '{"1":8,"2":2,"4":4}')`,
     ).run(projectId, studentId, classId, labId);
     for (const stage of [1, 2, 4, 7]) {
       db.prepare(

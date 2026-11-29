@@ -1,0 +1,220 @@
+/* Right-hand operation panels for stage 1 (hack) and stage 4 (red team). */
+
+.lr-hack-panel,
+.lr-redteam-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Stage 1 ------------------------------------------------------------- */
+
+.lr-hack-banned-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lr-hack-banned {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lr-hack-card,
+.lr-redteam-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.lr-hack-card-head,
+.lr-redteam-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lr-hack-card-title,
+.lr-redteam-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--primary);
+}
+
+.lr-hack-from {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.lr-hack-original {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+}
+
+.lr-hack-original-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.lr-hack-reset {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
+.lr-hack-status-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+}
+
+.lr-hack-status {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.lr-hack-status.lr-hack-status-blocked {
+  color: var(--danger);
+}
+
+.lr-hack-status.lr-hack-status-through {
+  color: var(--success);
+}
+
+.lr-hack-detail {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.lr-hack-detail.lr-hack-detail-warn {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* Stage 4 ------------------------------------------------------------- */
+
+.lr-redteam-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lr-redteam-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.lr-redteam-kpi strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-redteam-prob {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-redteam-prob.lr-redteam-tone-good {
+  color: var(--success);
+}
+
+.lr-redteam-prob.lr-redteam-tone-bad {
+  color: var(--danger);
+}
+
+.lr-redteam-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.lr-redteam-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lr-redteam-verdict {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.lr-redteam-verdict.lr-redteam-tone-good {
+  color: var(--success);
+}
+
+.lr-redteam-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lr-redteam-preset {
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
+.lr-redteam-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
