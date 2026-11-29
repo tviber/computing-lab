@@ -1,20 +1,32 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-async function clickStageTarget(page: Page, target: Locator) {
-  await target.scrollIntoViewIfNeeded();
-  const receivesPointer = await target.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return hit === element || (hit instanceof Node && element.contains(hit));
-  });
-  expect(receivesPointer, "stage target must be the real pointer hit target").toBe(true);
-  const point = await target.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  });
-  // Native pointer input at the checked center avoids locator stability retries
-  // racing the 100 ms live clock and reactive keyed ticket nodes.
-  await page.mouse.click(point.x, point.y);
+async function clickStageTarget(page: Page, target: Locator): Promise<boolean> {
+  try {
+    await target.waitFor({ state: "visible", timeout: 1200 });
+    if (!(await target.isEnabled())) return false;
+    await target.scrollIntoViewIfNeeded({ timeout: 1200 });
+    const point = await target.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return {
+        x,
+        y,
+        receivesPointer: hit === element || (hit instanceof Node && element.contains(hit)),
+      };
+    });
+    expect(point.receivesPointer, "stage target must be the real pointer hit target").toBe(true);
+    // Native pointer input at the checked center avoids locator stability retries
+    // racing the 100 ms live clock and reactive keyed ticket nodes.
+    await page.mouse.click(point.x, point.y);
+    return true;
+  } catch {
+    // A human-priority ticket can expire between rendering its affordance and
+    // the pointer arriving. Re-read the stage on the next loop rather than
+    // letting Playwright wait for a stale reactive node until the global timeout.
+    return false;
+  }
 }
 
 async function screenshotGame(page: Page, path: string) {
@@ -76,13 +88,19 @@ test("manual rush supports stage play and reaches full settlement", async ({ pag
     path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-01-before-open.png",
   });
   await page.getByRole("button", { name: "开门！我来接单" }).click();
-  await clickStageTarget(
-    page,
-    page.locator(".rush-stage-request[data-request-id='1'] > button:first-child"),
-  );
+  expect(
+    await clickStageTarget(
+      page,
+      page.locator(".rush-stage-request[data-request-id='1'] > button:first-child"),
+    ),
+  ).toBe(true);
   await expect(page.locator(".rush-stage-ticket[data-ticket-id='1']")).toBeVisible();
-  await clickStageTarget(page, page.locator(".rush-stage-ticket[data-ticket-id='1']"));
-  await clickStageTarget(page, page.locator(".rush-stage-burner.is-available").first());
+  expect(await clickStageTarget(page, page.locator(".rush-stage-ticket[data-ticket-id='1']"))).toBe(
+    true,
+  );
+  expect(
+    await clickStageTarget(page, page.locator(".rush-stage-burner.is-available").first()),
+  ).toBe(true);
   await expect(page.locator(".rush-stage-burner.is-busy")).toBeVisible();
   await page.screenshot({
     path: "local/lunch-rush-arcade/playtest/final-arcade-e2e-02-first-fire.png",
@@ -157,16 +175,16 @@ test("manual rush supports stage play and reaches full settlement", async ({ pag
 
     const ready = sample.tickets.find((ticket) => ticket.ready && ticket.enabled);
     if (ready) {
-      if (!testedPassHotspot) {
-        await clickStageTarget(page, page.locator(".rush-stage-pass-hotspot .rush-pass-send"));
+      const sent = !testedPassHotspot
+        ? await clickStageTarget(page, page.locator(".rush-stage-pass-hotspot .rush-pass-send"))
+        : await clickStageTarget(
+            page,
+            page.locator(`.rush-stage-ticket[data-ticket-id='${ready.id}']`),
+          );
+      if (sent) {
         testedPassHotspot = true;
-      } else {
-        await clickStageTarget(
-          page,
-          page.locator(`.rush-stage-ticket[data-ticket-id='${ready.id}']`),
-        );
+        servedIds.add(ready.id);
       }
-      servedIds.add(ready.id);
     } else {
       const free = sample.burners.findIndex(Boolean);
       const riskyGuest = sample.requests.find((request) => request.incoming && request.id === 7);
