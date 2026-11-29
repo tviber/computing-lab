@@ -1,4 +1,4 @@
-import type { SaveStatus } from "../../../shared/lab/contracts";
+import type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
   markSaveStatus,
   markSyncConflict,

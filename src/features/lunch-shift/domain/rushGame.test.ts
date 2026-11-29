@@ -11,11 +11,11 @@ import {
   rushPatience,
   rushReport,
   type RushState,
-} from "./rushGame";
-import { replayRushRun, type TimedRushAction } from "./rushRun";
-import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario";
-import { referenceStoveTable } from "./stove";
-import { compensateLateOrdersFromRush } from "./compensate";
+} from "./rushGame.ts";
+import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
+import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario.ts";
+import { referenceStoveTable } from "./stove.ts";
+import { compensateLateOrdersFromRush } from "./compensate.ts";
 
 function until(state: RushState, tick: number): RushState {
   while (state.tick < tick) state = advanceRush(state, { type: "step" });

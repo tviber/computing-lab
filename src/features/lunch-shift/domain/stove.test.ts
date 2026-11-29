@@ -5,7 +5,7 @@ import {
   referenceStoveTable,
   STOVE_INPUTS,
   stoveValue,
-} from "./stove";
+} from "./stove.ts";
 
 describe("assign_stove result table", () => {
   it("uses all 24 distinct inputs and validates every output", () => {

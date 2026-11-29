@@ -1,5 +1,5 @@
-import { priorityValue } from "./priority";
-import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove";
+import { priorityValue } from "./priority.ts";
+import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
 /** One tick is 100 ms. Stage 1 runs longer than the automation stages. */
 export const RUSH_DURATION = 600;
