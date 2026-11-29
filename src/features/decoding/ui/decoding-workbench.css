@@ -526,6 +526,21 @@
   overflow-y: auto;
 }
 
+.decoding-code-tool--extraction {
+  overflow-y: auto;
+}
+
+.decoding-code-tool--extraction .decoding-block-code {
+  min-height: min(50vh, 460px);
+  max-height: none;
+  overflow: auto;
+}
+
+.decoding-extraction-code .decoding-block-editor__cue strong {
+  color: var(--accent-ink);
+  font: 650 10px/1.5 var(--font-mono);
+}
+
 .decoding-block-editor {
   display: flex;
   flex: 1 1 0;

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
+import { buildExtractionCode } from "../domain/extractionCode.ts";
 import { createDecodingPreviewActions, decodingPreviewFixtures } from "../preview/fixtures.ts";
 import { DecodingWorkspace } from "./DecodingWorkspace.tsx";
 
@@ -74,4 +75,39 @@ it("starts stage six in block mode and exposes an optional free editor switch", 
   flush();
   expect(freeMode).not.toBeChecked();
   expect(screen.getByRole("region", { name: "代码积木插槽" })).toBeVisible();
+});
+
+it("fills stage five's channel slot and auto-runs the generated extraction code", () => {
+  vi.useFakeTimers();
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "plane-stage");
+  if (!scene) throw new Error("missing plane scene");
+  const recorded: string[] = [];
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions((action) => recorded.push(action))}
+      model={{
+        ...scene.model,
+        editor: { source: buildExtractionCode(0), running: false },
+      }}
+    />
+  ));
+  flush();
+
+  expect(screen.getByRole("complementary", { name: "取证工具抽屉" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "第 5 关代码填空" })).toBeVisible();
+  expect(screen.getByLabelText("通道提取代码")).toHaveTextContent("bits = [pixel[");
+  expect(screen.getByRole("button", { name: "代码插槽 channel" })).toHaveTextContent("0");
+
+  fireEvent.click(screen.getByRole("button", { name: "代码插槽 channel" }));
+  flush();
+  expect(screen.getByRole("group", { name: "通道候选芯片" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "候选 G" }));
+  flush();
+
+  expect(recorded).toContain(`setCode(${buildExtractionCode(1)})`);
+  expect(recorded).not.toContain("run");
+  vi.advanceTimersByTime(180);
+  flush();
+  expect(recorded).toContain("run");
+  expect(screen.getByRole("button", { name: "代码插槽 channel" })).toHaveTextContent("1");
 });

@@ -10,7 +10,7 @@ import {
 } from "../../src/features/decoding/domain/payload";
 import type { LabPayload } from "../../src/features/decoding/domain/protocol";
 import { seedFor } from "../../src/features/decoding/domain/rng";
-import { getDecodingStage, starterCodeFor } from "../../src/features/decoding/domain/stages";
+import { getDecodingStage } from "../../src/features/decoding/domain/stages";
 
 const shot = (name: string) => join(tmpdir(), `computing-lab-decoding-${name}.png`);
 const stageSeed = (index: number) => seedFor(LOCAL_LEARNER_ID, "decoding", index);
@@ -92,12 +92,6 @@ async function assertViewportLocked(page: Page) {
   expect(bounds.mainBottom).toBeLessThanOrEqual(bounds.viewport);
   expect(bounds.screenBottom).toBeLessThan(bounds.viewport);
   expect(bounds.streamOverflow).toBe(true);
-}
-
-async function pythonEditor(page: Page) {
-  const editor = page.getByRole("textbox", { name: "Python 解码器" });
-  await expect(editor).toBeVisible();
-  return editor;
 }
 
 test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", async ({ page }) => {
@@ -220,67 +214,90 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);
 
-  // 4. Neutral metadata and device-rate audio playback for three mystery files.
+  // 4. Three neutral files become a read-method worksheet. Choosing a chip
+  // immediately adopts the verdict and shows the decoded artifact.
   const stage4 = fixture(4);
   if (stage4.payload.kind !== "files" || !("verdicts" in stage4.expected))
     throw new Error("missing files fixture");
+  const decoderLabel = { text: "TXT 文字", image: "IMG 图像", audio: "PCM 声音" } as const;
+  await expect(page.getByRole("button", { name: "采用这个读法" })).toHaveCount(0);
   for (const [index, file] of stage4.payload.files.entries()) {
-    await page.getByRole("button", { name: new RegExp(file.id) }).click();
-    const meta = await page.locator(".decoding-instrument__clue").innerText();
+    const row = page.locator(".decoding-file-sheet__row").nth(index);
+    const meta = await row.locator(".decoding-file-sheet__file small").innerText();
     expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
-    for (const slot of [/TXT.*文字/, /IMG.*图像/, /PCM.*声音/])
-      await page.getByRole("button", { name: slot }).click();
-    await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
-    await page.getByRole("button", { name: /播放声音/ }).click();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: /TXT.*文字/ }).click();
-    await page.getByRole("button", { name: /PCM.*声音/ }).click();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
-    const decoder = stage4.expected.verdicts[index].decoder;
-    const slot = { text: /TXT.*文字/, image: /IMG.*图像/, audio: /PCM.*声音/ }[decoder];
-    await page.getByRole("button", { name: slot }).click();
-    await page.getByRole("button", { name: "采用这个读法", exact: true }).click();
-    await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
+    const expected = stage4.expected.verdicts[index];
+    const chip = page.getByRole("button", {
+      name: `${file.id} 读作 ${decoderLabel[expected.decoder]}`,
+      exact: true,
+    });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".decoding-instrument__file-label")).toContainText(file.id);
+    if (expected.decoder === "text") {
+      await expect(page.locator(".decoding-instrument__decoded-text")).toHaveText(
+        expected.text ?? "",
+      );
+    } else if (expected.decoder === "image") {
+      await expect(page.getByRole("img", { name: "图像槽解码结果" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
+      await page.getByRole("button", { name: /播放声音/ }).click();
+      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
+      await page.getByRole("button", { name: "停止", exact: true }).click();
+    }
   }
+  await expect(page.getByText("3 / 3 份读法已填")).toBeVisible();
   await submitAndContinue(page, 4);
 
-  // 5. Scan all three channels, find the glyph, then extract with Python.
+  // 5. Scan all three channels, find the glyph, then fill the channel slot in
+  // generated Python. Changing the chip auto-runs the real decoder.
   const stage5 = fixture(5);
   if (!("text" in stage5.expected)) throw new Error("missing stage-5 fixture");
   const hiddenChannel = hiddenChannelIndexForSeed(stageSeed(5));
   await expect(page.locator(".python-editor")).toHaveCount(0);
-  await slider(page.getByRole("slider", { name: "位平面", exact: true }), 0);
+  await page.getByRole("spinbutton", { name: "位平面" }).fill("0");
   for (const [index, channel] of (["r", "g", "b"] as const).entries()) {
     await page.getByRole("button", { name: channel.toUpperCase(), exact: true }).click();
     if (index === hiddenChannel) {
-      await expect(page.getByText(/隐藏字形浮出来了/)).toBeVisible();
-      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toBeVisible();
+      await expect(page.getByText(/隐藏字形浮出来了/).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /用代码提取/ })).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /用代码提取/ })).toHaveCount(0);
     }
   }
   await page.screenshot({ path: shot("xray") });
-  await page.getByRole("button", { name: /切换到批量提取/ }).click();
+  await page.getByRole("button", { name: /用代码提取/ }).click();
   const tools = page.getByRole("complementary", { name: "取证工具抽屉" });
   await expect(tools).toBeVisible();
   const toolBox = await tools.boundingBox();
   expect(toolBox?.width ?? 0).toBeGreaterThanOrEqual(480);
-  const stage5Editor = await pythonEditor(page);
-  const stage5Starter = starterCodeFor(getDecodingStage(5)!, stageSeed(5));
-  const starterChannel = Number(/pixel\[(\d)\]/.exec(stage5Starter)?.[1]);
+  await expect(page.getByRole("region", { name: "第 5 关代码填空" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "运行解码", exact: true })).toHaveCount(0);
+  await expect(page.locator(".python-editor")).toHaveCount(0);
+  const slot = page.getByRole("button", { name: "代码插槽 channel" });
+  const starterChannel = Number(await slot.innerText());
   expect(starterChannel).not.toBe(hiddenChannel);
-  await stage5Editor.fill(stage5Starter);
-  await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.locator(".decoding-stage-status")).toContainText("密文还没提取出来", {
-    timeout: 30_000,
-  });
-  await page.screenshot({ path: shot("xray-starter-blocked") });
-  await stage5Editor.fill(stage5Starter.replace(/pixel\[\d\]/, `pixel[${hiddenChannel}]`));
-  await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.locator(".decoding-instrument__secret code")).toHaveText(stage5.expected.text, {
-    timeout: 30_000,
-  });
+  const hiddenLabel = (["R", "G", "B"] as const)[hiddenChannel];
+  await slot.click();
+  await page.getByRole("button", { name: `候选 ${hiddenLabel}`, exact: true }).click();
+  await expect(slot).toHaveText(String(hiddenChannel));
+  await expect(page.locator(".decoding-instrument__" + "secret code")).toHaveText(
+    stage5.expected.text,
+    {
+      timeout: 30_000,
+    },
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("computing-lab:project:v1:decoding") ?? "{}").drafts?.[5]
+            ?.code,
+      ),
+    )
+    .toContain(`pixel[${hiddenChannel}]`);
+  await page.screenshot({ path: shot("xray-fill-complete") });
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
   await submitAndContinue(page, 5);
 
