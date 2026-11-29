@@ -2,11 +2,44 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { LOCAL_LEARNER_ID } from "../../src/app/showcase/localRuntime";
-import { generatePayload } from "../../src/features/decoding/domain/payload";
+import { readBmpPixelOffset } from "../../src/features/decoding/domain/bmp";
+import { decodeManual, defaultControls } from "../../src/features/decoding/domain/forensics";
+import {
+  generatePayload,
+  hiddenChannelIndexForSeed,
+} from "../../src/features/decoding/domain/payload";
+import type { LabPayload } from "../../src/features/decoding/domain/protocol";
 import { seedFor } from "../../src/features/decoding/domain/rng";
 import { getDecodingStage, starterCodeFor } from "../../src/features/decoding/domain/stages";
 
 const shot = (name: string) => join(tmpdir(), `computing-lab-decoding-${name}.png`);
+const stageSeed = (index: number) => seedFor(LOCAL_LEARNER_ID, "decoding", index);
+const fixture = (index: number) => generatePayload(getDecodingStage(index)!, stageSeed(index));
+
+type BitSolution = {
+  groupSize: 5 | 6 | 7 | 8;
+  bitOrder: "msb" | "lsb";
+  bitOffset: number;
+};
+
+function bitSolution(payload: LabPayload, text: string): BitSolution {
+  for (const groupSize of [5, 6, 7, 8] as const) {
+    for (const bitOrder of ["msb", "lsb"] as const) {
+      for (let bitOffset = 0; bitOffset <= 7; bitOffset += 1) {
+        const decoded = decodeManual(payload, {
+          ...defaultControls(2),
+          groupSize,
+          bitOrder,
+          bitOffset,
+        });
+        if (decoded && "text" in decoded && decoded.text === text) {
+          return { groupSize, bitOrder, bitOffset };
+        }
+      }
+    }
+  }
+  throw new Error("stage-2 fixture has no alignment");
+}
 
 async function slider(control: Locator, value: number) {
   const min = Number(await control.getAttribute("min"));
@@ -61,10 +94,14 @@ async function assertViewportLocked(page: Page) {
   expect(bounds.streamOverflow).toBe(true);
 }
 
-test("E-01 stays in the viewport through six stages and persists the final evidence", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
+async function pythonEditor(page: Page) {
+  const editor = page.getByRole("textbox", { name: "Python 解码器" });
+  await expect(editor).toBeVisible();
+  return editor;
+}
+
+test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", async ({ page }) => {
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -109,22 +146,70 @@ test("E-01 stays in the viewport through six stages and persists the final evide
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   await page.screenshot({ path: shot("intro") });
   await start(page);
+
+  // 1. The crib is visible; the default zero shift displays ciphertext.
+  const stage1 = fixture(1);
+  if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
+    throw new Error("missing stage-1 fixture");
+  const shift = stage1.expected.text.charCodeAt(0) - stage1.payload.codes[0];
+  expect(Math.abs(shift)).toBeGreaterThanOrEqual(3);
+  await expect(page.getByLabel("侦探线索")).toContainText("以 LAB 开头");
+  await expect(page.locator(".decoding-instrument__text-result code")).not.toHaveText(
+    stage1.expected.text,
+  );
   await expect(page.locator(".python-editor")).toHaveCount(0);
   await expect(page.locator(".decoding-first-pulse")).toHaveCount(1);
-  await slider(page.getByRole("slider", { name: "字符偏移" }), 0);
+  await slider(page.getByRole("slider", { name: "字符偏移" }), shift);
+  await expect(page.locator(".decoding-instrument__text-result code")).toHaveText(
+    stage1.expected.text,
+  );
   await expect(page.locator(".decoding-first-pulse")).toHaveCount(0);
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
   await page.reload();
   await start(page);
-  await expect(page.getByRole("slider", { name: "字符偏移" })).toHaveValue("0");
+  await expect(page.getByRole("slider", { name: "字符偏移" })).toHaveValue(String(shift));
   await submitAndContinue(page, 1);
-  await expect(page.locator(".python-editor")).toHaveCount(0);
-  await page.getByRole("button", { name: "8-bit", exact: true }).click();
+
+  // 2. Noise bits + random bit order require finding width, offset and order.
+  const stage2 = fixture(2);
+  if (!("text" in stage2.expected)) throw new Error("missing stage-2 fixture");
+  const bits = bitSolution(stage2.payload, stage2.expected.text);
+  await expect(page.getByLabel("侦探线索")).toContainText("空格");
+  await page.getByRole("button", { name: `${bits.groupSize}-bit`, exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: bits.bitOrder === "msb" ? "高位先读" : "低位先读",
+      exact: true,
+    })
+    .click();
+  await slider(page.getByRole("slider", { name: "起始位偏移" }), bits.bitOffset);
+  await expect(page.locator(".decoding-instrument__text-result code")).toHaveText(
+    stage2.expected.text,
+  );
   await submitAndContinue(page, 2);
+
+  // 3. The BMP starts from neutral controls and a non-54 pixel offset.
+  const stage3 = fixture(3);
+  if (stage3.payload.kind !== "bmp") throw new Error("missing stage-3 fixture");
+  const pixelOffset = readBmpPixelOffset(stage3.payload.bytes);
+  expect([58, 62, 66, 70]).toContain(pixelOffset);
   const cat = page.getByRole("img", { name: "BMP 实时解码图像" });
-  const wrongWidth = await cat.getAttribute("width");
+  await expect(page.getByRole("slider", { name: "Offset", exact: true })).toHaveValue("0");
+  await expect(page.getByRole("slider", { name: "Width", exact: true })).toHaveValue("16");
+  await expect(page.getByRole("combobox", { name: "颜色通道" })).toHaveValue("rgb");
+  await expect(page.getByRole("checkbox", { name: "从底部开始存行" })).not.toBeChecked();
+  const field = await page.locator(".decoding-byte-table .is-field").allTextContents();
+  expect(field.map(Number)).toEqual([pixelOffset & 0xff, (pixelOffset >> 8) & 0xff, 0, 0]);
+  await expect(page.getByText("bytes[10..13] · 像素起点字段")).toBeVisible();
+  await page.screenshot({ path: shot("bmp-noise") });
+  await slider(page.getByRole("slider", { name: "Offset", exact: true }), pixelOffset);
+  await page.screenshot({ path: shot("bmp-offset-cleared") });
   await slider(page.getByRole("slider", { name: "Width", exact: true }), 8);
-  await expect(cat).not.toHaveAttribute("width", wrongWidth!);
+  await expect(cat).toBeVisible();
+  await page.screenshot({ path: shot("bmp-upside-down-blue") });
+  await page.getByRole("checkbox", { name: "从底部开始存行" }).check();
+  await page.screenshot({ path: shot("bmp-upright-blue") });
+  await page.getByRole("combobox", { name: "颜色通道" }).selectOption("bgr");
   await expect(page.getByText("SIGNAL LOCKED", { exact: true })).toBeVisible();
   await expect(page.locator(".decoding-instrument__rule")).toBeVisible();
   await assertViewportLocked(page);
@@ -132,13 +217,17 @@ test("E-01 stays in the viewport through six stages and persists the final evide
   await page.setViewportSize({ width: 1280, height: 800 });
   await assertViewportLocked(page);
   await page.screenshot({ path: shot("cat-1280") });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);
 
-  const generated = generatePayload(getDecodingStage(4)!, seedFor(LOCAL_LEARNER_ID, "decoding", 4));
-  if (generated.payload.kind !== "files" || !("verdicts" in generated.expected))
+  // 4. Neutral metadata and device-rate audio playback for three mystery files.
+  const stage4 = fixture(4);
+  if (stage4.payload.kind !== "files" || !("verdicts" in stage4.expected))
     throw new Error("missing files fixture");
-  for (const [index, file] of generated.payload.files.entries()) {
+  for (const [index, file] of stage4.payload.files.entries()) {
     await page.getByRole("button", { name: new RegExp(file.id) }).click();
+    const meta = await page.locator(".decoding-instrument__clue").innerText();
+    expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
     for (const slot of [/TXT.*文字/, /IMG.*图像/, /PCM.*声音/])
       await page.getByRole("button", { name: slot }).click();
     await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
@@ -148,48 +237,105 @@ test("E-01 stays in the viewport through six stages and persists the final evide
     await page.getByRole("button", { name: /TXT.*文字/ }).click();
     await page.getByRole("button", { name: /PCM.*声音/ }).click();
     await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
-    const decoder = generated.expected.verdicts[index].decoder;
+    const decoder = stage4.expected.verdicts[index].decoder;
     const slot = { text: /TXT.*文字/, image: /IMG.*图像/, audio: /PCM.*声音/ }[decoder];
     await page.getByRole("button", { name: slot }).click();
     await page.getByRole("button", { name: "采用这个读法", exact: true }).click();
     await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
   }
   await submitAndContinue(page, 4);
+
+  // 5. Scan all three channels, find the glyph, then extract with Python.
+  const stage5 = fixture(5);
+  if (!("text" in stage5.expected)) throw new Error("missing stage-5 fixture");
+  const hiddenChannel = hiddenChannelIndexForSeed(stageSeed(5));
   await expect(page.locator(".python-editor")).toHaveCount(0);
   await slider(page.getByRole("slider", { name: "位平面", exact: true }), 0);
-  await expect(page.getByText(/最低位/)).toBeVisible();
-  await page.screenshot({ path: shot("lsb") });
+  for (const [index, channel] of (["r", "g", "b"] as const).entries()) {
+    await page.getByRole("button", { name: channel.toUpperCase(), exact: true }).click();
+    if (index === hiddenChannel) {
+      await expect(page.getByText(/隐藏字形浮出来了/)).toBeVisible();
+      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toBeVisible();
+    } else {
+      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toHaveCount(0);
+    }
+  }
+  await page.screenshot({ path: shot("xray") });
   await page.getByRole("button", { name: /切换到批量提取/ }).click();
-  await expect(page.getByRole("textbox", { name: "Python 解码器" })).toBeVisible();
+  const tools = page.getByRole("complementary", { name: "取证工具抽屉" });
+  await expect(tools).toBeVisible();
+  const toolBox = await tools.boundingBox();
+  expect(toolBox?.width ?? 0).toBeGreaterThanOrEqual(480);
+  const stage5Editor = await pythonEditor(page);
+  const stage5Starter = starterCodeFor(getDecodingStage(5)!, stageSeed(5));
+  const starterChannel = Number(/pixel\[(\d)\]/.exec(stage5Starter)?.[1]);
+  expect(starterChannel).not.toBe(hiddenChannel);
+  await stage5Editor.fill(stage5Starter);
   await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.locator(".decoding-instrument__error")).toContainText("密文还没提取出来", {
-    timeout: 20_000,
+  await expect(page.locator(".decoding-stage-status")).toContainText("密文还没提取出来", {
+    timeout: 30_000,
   });
-  await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeDisabled();
-  await page.screenshot({ path: shot("lsb-starter-blocked") });
-  const starter = starterCodeFor(getDecodingStage(5)!, seedFor(LOCAL_LEARNER_ID, "decoding", 5));
-  await page
-    .getByRole("textbox", { name: "Python 解码器" })
-    .fill(starter.replace("pixel[2]", "pixel[0]"));
+  await page.screenshot({ path: shot("xray-starter-blocked") });
+  await stage5Editor.fill(stage5Starter.replace(/pixel\[\d\]/, `pixel[${hiddenChannel}]`));
   await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect
-    .poll(() => page.locator(".decoding-stage-status").innerText(), { timeout: 20_000 })
-    .not.toContain("先看见隐藏密文");
+  await expect(page.locator(".decoding-instrument__secret code")).toHaveText(stage5.expected.text, {
+    timeout: 30_000,
+  });
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
   await submitAndContinue(page, 5);
-  await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
-  await page.screenshot({ path: shot("faults") });
-  await page.getByRole("button", { name: "运行解码", exact: true }).click();
+
+  // 6. Wide resizable editor, print output, per-cat diagnostics, then three greens.
+  const tools6 = page.getByRole("complementary", { name: "取证工具抽屉" });
+  await expect(tools6).toBeVisible();
+  const stage6Editor = await pythonEditor(page);
+  const stage6Box = await tools6.boundingBox();
+  expect(stage6Box?.width ?? 0).toBeGreaterThanOrEqual(440);
+  const separator = page.getByRole("separator", { name: "调整代码面板宽度" });
+  const initialDrawerWidth = Number(await separator.getAttribute("aria-valuenow"));
+  const separatorBox = await separator.boundingBox();
+  if (!separatorBox) throw new Error("missing drawer separator");
+  await page.mouse.move(
+    separatorBox.x + separatorBox.width / 2,
+    separatorBox.y + separatorBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(separatorBox.x - 72, separatorBox.y + separatorBox.height / 2);
+  await page.mouse.up();
   await expect
-    .poll(() => page.locator(".decoding-stage-status").innerText(), { timeout: 20_000 })
-    .not.toContain("运行解码，让三张猫图一起接受检查");
+    .poll(async () =>
+      Number(
+        await page.evaluate(() => sessionStorage.getItem("computing-lab:decoding:drawer-width")),
+      ),
+    )
+    .toBeGreaterThan(initialDrawerWidth);
+  await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
+  await expect(page.getByText("width = 7, height = +8", { exact: true })).toBeVisible();
+  await expect(page.getByText("width = 8, height = -8", { exact: true })).toBeVisible();
+  await page.screenshot({ path: shot("faults") });
+  const stage6Starter = starterCodeFor(getDecodingStage(6)!, stageSeed(6));
+  const diagnosticStarter = stage6Starter.replace(
+    "    stride = row_bytes\n",
+    `    stride = row_bytes
+    print("width", width, "signed_height", signed_height, "stride", stride)
+`,
+  );
+  await stage6Editor.fill(diagnosticStarter);
+  await page.getByRole("button", { name: "运行解码", exact: true }).click();
+  await expect(page.getByText("运行完成", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel("Python print 输出")).toContainText("signed_height");
+  await expect(page.locator(".decoding-console__diagnostics li.is-failed")).toHaveCount(3);
+  await expect(page.getByText(/行步长没算 padding/).first()).toBeVisible();
+  await expect(page.getByText(/BGR 到 RGB/).first()).toBeVisible();
+  await expect(page.getByText(/负高度不翻转/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
-  await page.getByRole("textbox", { name: "Python 解码器" }).fill(`def decode(data):
+  await page.screenshot({ path: shot("console-diagnostics") });
+  await stage6Editor.fill(`def decode(data):
     width = int.from_bytes(bytes(data[18:22]), "little")
     signed_height = int.from_bytes(bytes(data[22:26]), "little", signed=True)
     height = abs(signed_height)
     offset = int.from_bytes(bytes(data[10:14]), "little")
     stride = (width * 3 + 3) // 4 * 4
+    print("width", width, "signed_height", signed_height, "stride", stride)
     pixels = []
     for y in range(height):
         row = []
@@ -203,7 +349,11 @@ test("E-01 stays in the viewport through six stages and persists the final evide
     return pixels
 `);
   await page.getByRole("button", { name: "运行解码", exact: true }).click();
-  await expect(page.locator(".decoding-instrument__repair-grid .is-repaired")).toHaveCount(3);
+  await expect(page.locator(".decoding-instrument__repair-grid .is-repaired")).toHaveCount(3, {
+    timeout: 30_000,
+  });
+  await expect(page.locator(".decoding-console__diagnostics li.is-ok")).toHaveCount(3);
+  await expect(page.getByLabel("Python print 输出")).toContainText("stride 24");
   await page.getByRole("button", { name: "提交本关", exact: true }).click();
   await expect(page.getByText(/E–01 取证完成/)).toBeVisible();
   await page.screenshot({ path: shot("complete") });
@@ -221,6 +371,7 @@ test("mobile keeps the stage before tools without horizontal overflow", async ({
   await start(page);
   await page.getByRole("button", { name: "工具", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "取证工具抽屉" })).toBeVisible();
+  await expect(page.getByRole("separator", { name: "调整代码面板宽度" })).toBeHidden();
   const layout = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     viewport: innerWidth,

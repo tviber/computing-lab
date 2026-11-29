@@ -1,8 +1,15 @@
 /** Seeded E-01 evidence is rebuilt identically by the showcase and server. */
-import { decodeBmp, encodeBmp, encodeRawPixels, type Pixel, type PixelMatrix } from "./bmp.ts";
-import { bytesToBitGroups, decodeText, encodeText, SENTENCES, WORDS } from "./encoding.ts";
+import {
+  BMP_EXTENDED_OFFSETS,
+  decodeBmp,
+  encodeBmp,
+  encodeRawPixels,
+  type Pixel,
+  type PixelMatrix,
+} from "./bmp.ts";
+import { CIPHER_NOTES, decodeText, encodeText, byteToBits, SENTENCES } from "./encoding.ts";
 import { audioFingerprint, melodyBytes } from "./forensics.ts";
-import { makeRng } from "./rng.ts";
+import { hiddenChannelIndexForSeed, makeRng } from "./rng.ts";
 import { CAT_PALETTES, catPixels, SPRITE_SIZE } from "./sprites.ts";
 import type { LabPayload } from "./protocol.ts";
 import type { DecodingStageDef } from "./stages.ts";
@@ -20,13 +27,17 @@ function shuffle<T>(rng: () => number, items: readonly T[]): T[] {
   return out;
 }
 
-/** First byte is the length; following R-channel LSB bytes hold ASCII text. */
-export function extractChannelMessage(pixels: PixelMatrix): string {
+export type HiddenChannel = 0 | 1 | 2;
+
+export { hiddenChannelForSeed, hiddenChannelIndexForSeed } from "./rng.ts";
+
+/** First byte is the length; following selected-channel LSB bytes hold ASCII text. */
+export function extractChannelMessage(pixels: PixelMatrix, channel: HiddenChannel = 0): string {
   const flat = pixels.flat();
   const codes: number[] = [];
   for (let i = 0; i + 7 < flat.length; i += 8) {
     let value = 0;
-    for (let bit = 0; bit < 8; bit += 1) value = value * 2 + (flat[i + bit][0] & 1);
+    for (let bit = 0; bit < 8; bit += 1) value = value * 2 + (flat[i + bit][channel] & 1);
     codes.push(value);
   }
   const length = Math.min(codes[0] ?? 0, 100, codes.length - 1);
@@ -58,8 +69,12 @@ export const EVIDENCE_MESSAGES = [
   "SOUTH LAB 9",
 ] as const;
 
-/** Visible lettering and a compact byte stream share the same true LSB plane. */
-export function makeHiddenCat(pixels: PixelMatrix, message: string): PixelMatrix {
+/** Visible lettering and a compact byte stream share the same selected LSB plane. */
+export function makeHiddenCat(
+  pixels: PixelMatrix,
+  message: string,
+  channel: HiddenChannel = 0,
+): PixelMatrix {
   const carrier: PixelMatrix = pixels.flatMap((row) =>
     Array.from({ length: 6 }, () =>
       row.flatMap((pixel) => Array.from({ length: 6 }, () => pixel.map((c) => c & 254) as Pixel)),
@@ -68,14 +83,15 @@ export function makeHiddenCat(pixels: PixelMatrix, message: string): PixelMatrix
   const flat = carrier.flat();
   const codes = [message.length, ...encodeText(message)];
   for (let i = 0; i < codes.length * 8; i += 1)
-    flat[i][0] |= (codes[Math.floor(i / 8)] >>> (7 - (i % 8))) & 1;
+    flat[i][channel] |= (codes[Math.floor(i / 8)] >>> (7 - (i % 8))) & 1;
   const lines = message.split(" ");
   lines.forEach((line, lineIndex) => {
     const startX = Math.floor((48 - (line.length * 4 - 1)) / 2);
     [...line].forEach((char, charIndex) => {
       (GLYPHS[char] ?? []).forEach((row, y) =>
         [...row].forEach((bit, x) => {
-          if (bit === "1") carrier[17 + lineIndex * 7 + y][startX + charIndex * 4 + x][0] |= 1;
+          if (bit === "1")
+            carrier[17 + lineIndex * 7 + y][startX + charIndex * 4 + x][channel] |= 1;
         }),
       );
     });
@@ -87,26 +103,46 @@ export function generatePayload(stage: DecodingStageDef, seed: number): Generate
   const rng = makeRng(seed);
   switch (stage.kind) {
     case "codes": {
-      const text = pick(rng, WORDS);
-      return { payload: { kind: "codes", codes: encodeText(text) }, expected: { text } };
+      const text = pick(rng, CIPHER_NOTES);
+      const magnitude = 3 + Math.floor(rng() * 10);
+      const shift = (rng() < 0.5 ? -1 : 1) * magnitude;
+      const codes = encodeText(text).map((code) => code - shift);
+      return { payload: { kind: "codes", codes }, expected: { text } };
     }
     case "bits": {
       const text = pick(rng, SENTENCES);
+      const bitOrder = rng() < 0.5 ? "msb" : "lsb";
+      const bitOffset = 1 + Math.floor(rng() * 6);
+      const noise = Array.from({ length: bitOffset }, () => (rng() < 0.5 ? "0" : "1")).join("");
+      const bits = encodeText(text)
+        .map((code) => {
+          const bitsForByte = byteToBits(code);
+          return bitOrder === "lsb" ? [...bitsForByte].reverse().join("") : bitsForByte;
+        })
+        .join("");
       return {
-        payload: { kind: "bits", groups: bytesToBitGroups(encodeText(text)) },
+        payload: { kind: "bits", groups: [noise + bits] },
         expected: { text },
       };
     }
     case "bmp": {
-      const pixels = catPixels(pick(rng, CAT_PALETTES));
+      const pixels = catPixels(CAT_PALETTES[0]);
+      const pixelOffset = pick(rng, BMP_EXTENDED_OFFSETS);
+      const paddingBytes = Array.from({ length: pixelOffset - 54 }, () => Math.floor(rng() * 256));
       return {
-        payload: { kind: "bmp", bytes: encodeBmp(pixels), width: SPRITE_SIZE, height: SPRITE_SIZE },
+        payload: {
+          kind: "bmp",
+          bytes: encodeBmp(pixels, { pixelOffset, paddingBytes }),
+          width: SPRITE_SIZE,
+          height: SPRITE_SIZE,
+        },
         expected: { pixels },
       };
     }
     case "bmp-script": {
       const text = pick(rng, EVIDENCE_MESSAGES);
-      const pixels = makeHiddenCat(catPixels(pick(rng, CAT_PALETTES)), text);
+      const channel = hiddenChannelIndexForSeed(seed);
+      const pixels = makeHiddenCat(catPixels(pick(rng, CAT_PALETTES)), text, channel);
       return {
         payload: { kind: "bmp", bytes: encodeBmp(pixels), width: 48, height: 48 },
         expected: { text },
@@ -151,14 +187,19 @@ export function generatePayload(stage: DecodingStageDef, seed: number): Generate
         id: ["padding", "channels", "height"][i],
         bytes: encodeBmp(pixels, { topDown: i === 2 }),
         width: pixels[0].length,
-        height: pixels.length,
+        height: i === 2 ? -pixels.length : pixels.length,
       }));
       return { payload: { kind: "repair", samples }, expected: { images } };
     }
   }
 }
 export function hiddenMessageOf(bytes: number[]): string {
-  return extractChannelMessage(decodeBmp(bytes));
+  const pixels = decodeBmp(bytes);
+  for (const channel of [0, 1, 2] as const) {
+    const text = extractChannelMessage(pixels, channel);
+    if (text.length > 3 && /^[A-Z0-9 ]+$/.test(text)) return text;
+  }
+  return "";
 }
 export function runData(payload: LabPayload): unknown {
   switch (payload.kind) {

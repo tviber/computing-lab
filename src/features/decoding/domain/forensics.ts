@@ -1,4 +1,10 @@
-import { decodeBmp, decodeRawPixels, type Pixel, type PixelMatrix } from "./bmp.ts";
+import {
+  decodeBmp,
+  decodeRawPixels,
+  readBmpPixelOffset,
+  type Pixel,
+  type PixelMatrix,
+} from "./bmp.ts";
 import type { DecodingControls, DecoderChoice, FileVerdict, LabPayload } from "./protocol.ts";
 
 const integer = (value: unknown, fallback: number, min: number, max: number): number =>
@@ -9,14 +15,14 @@ const integer = (value: unknown, fallback: number, min: number, max: number): nu
 export function defaultControls(stageIndex = 1): DecodingControls {
   return {
     table: "ascii",
-    shift: stageIndex === 1 ? 3 : 0,
+    shift: 0,
     groupSize: 7,
     bitOrder: "msb",
     bitOffset: 0,
-    width: stageIndex === 3 ? 11 : 8,
-    offset: 54,
-    channels: "bgr",
-    bottomUp: true,
+    width: stageIndex === 3 ? 16 : 8,
+    offset: 0,
+    channels: "rgb",
+    bottomUp: false,
     bitPlane: 7,
     channel: "r",
     extraction: false,
@@ -27,16 +33,20 @@ export function defaultControls(stageIndex = 1): DecodingControls {
 export function normalizeControls(raw: unknown, stageIndex = 1): DecodingControls {
   const base = defaultControls(stageIndex);
   const value = (raw && typeof raw === "object" ? raw : {}) as Partial<DecodingControls>;
+  const groupSize =
+    value.groupSize === 5 || value.groupSize === 6 || value.groupSize === 7 || value.groupSize === 8
+      ? value.groupSize
+      : base.groupSize;
   return {
     table: value.table === "shifted" ? "shifted" : "ascii",
     shift: integer(value.shift, base.shift, -26, 26),
-    groupSize: value.groupSize === 8 ? 8 : value.groupSize === 7 ? 7 : base.groupSize,
-    bitOrder: value.bitOrder === "lsb" ? "lsb" : "msb",
+    groupSize,
+    bitOrder: value.bitOrder === "lsb" || value.bitOrder === "msb" ? value.bitOrder : base.bitOrder,
     bitOffset: integer(value.bitOffset, 0, 0, 7),
     width: integer(value.width, base.width, 1, 32),
-    offset: integer(value.offset, 54, 0, 96),
-    channels: value.channels === "rgb" ? "rgb" : "bgr",
-    bottomUp: typeof value.bottomUp === "boolean" ? value.bottomUp : true,
+    offset: integer(value.offset, base.offset, 0, 96),
+    channels: value.channels === "rgb" || value.channels === "bgr" ? value.channels : base.channels,
+    bottomUp: typeof value.bottomUp === "boolean" ? value.bottomUp : base.bottomUp,
     bitPlane: integer(value.bitPlane, 7, 0, 7),
     channel: value.channel === "g" || value.channel === "b" ? value.channel : "r",
     extraction: value.extraction === true,
@@ -137,7 +147,7 @@ export function repairFaultPixels(bytes: readonly number[], fault: RepairFault):
   if (fault === "height") return [...good].reverse();
   const width = good[0]?.length ?? 1;
   const height = good.length;
-  const offset = bytes[10] | (bytes[11] << 8);
+  const offset = readBmpPixelOffset(bytes);
   const pixels: PixelMatrix = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => {
       const i = offset + (y * width + x) * 3;

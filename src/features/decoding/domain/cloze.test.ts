@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assembleCloze, clozeComplete, hasCloze, parseCloze } from "./cloze.ts";
+import { hiddenChannelIndexForSeed } from "./rng.ts";
 import { DECODING_STAGES, starterCodeFor } from "./stages.ts";
 
 describe("cloze parsing", () => {
@@ -40,9 +41,17 @@ describe("stage code access", () => {
   });
 
   it("resolves each starter deterministically, including legacy variant lists", () => {
-    for (const stage of DECODING_STAGES) {
+    for (const stage of DECODING_STAGES.filter((entry) => entry.index !== 5)) {
       expect(starterCodeFor(stage, 0)).toBe(stage.starterCode);
       expect(starterCodeFor(stage, 7)).toBe(stage.starterCode);
+    }
+    const secretStage = DECODING_STAGES[4];
+    for (let seed = 1; seed <= 9; seed += 1) {
+      const expectedChannel = hiddenChannelIndexForSeed(seed);
+      const starter = starterCodeFor(secretStage, seed);
+      const selectedChannel = Number(/pixel\[(\d)\]/.exec(starter)?.[1]);
+      expect([0, 1, 2]).toContain(selectedChannel);
+      expect(selectedChannel).not.toBe(expectedChannel);
     }
     const legacy = { ...DECODING_STAGES[5], starterVariants: ["legacy"] };
     expect(starterCodeFor(legacy, 1)).toBe("legacy");

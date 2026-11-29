@@ -1,19 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  BMP_EXTENDED_OFFSETS,
   BMP_PROFILE,
   checkBmpHeightReading,
   decodeBmp,
   decodeRawPixels,
   encodeBmp,
   encodeRawPixels,
+  readBmpPixelOffset,
   type PixelMatrix,
 } from "./bmp.ts";
 import { bitsToByte, byteToBits, bytesToBitGroups, decodeText, encodeText } from "./encoding.ts";
-import { extractChannelMessage, generatePayload, hiddenMessageOf } from "./payload.ts";
+import {
+  extractChannelMessage,
+  generatePayload,
+  hiddenMessageOf,
+  hiddenChannelIndexForSeed,
+} from "./payload.ts";
 import type { LabPayload } from "./protocol.ts";
 import { seedFor } from "./rng.ts";
 import { DECODING_STAGES, getDecodingStage } from "./stages.ts";
 import { checkText, sanitizePixels, verifyArtifact } from "./verify.ts";
+import { decodeManual, defaultControls } from "./forensics.ts";
 
 /** 4×2 — the lab profile needs width*3 % 4 === 0, so a plain 2-wide won't encode. */
 const PIXELS: PixelMatrix = [
@@ -71,6 +79,16 @@ describe("bmp", () => {
 
   it("round-trips pixels through encode/decode", () => {
     expect(decodeBmp(encodeBmp(PIXELS))).toEqual(PIXELS);
+  });
+
+  it("writes an extended pixel offset and keeps it decodable", () => {
+    for (const pixelOffset of BMP_EXTENDED_OFFSETS) {
+      const paddingBytes = Array.from({ length: pixelOffset - 54 }, (_, i) => i + 1);
+      const bytes = encodeBmp(PIXELS, { pixelOffset, paddingBytes });
+      expect(readBmpPixelOffset(bytes)).toBe(pixelOffset);
+      expect(bytes.slice(54, pixelOffset)).toEqual(paddingBytes);
+      expect(decodeBmp(bytes)).toEqual(PIXELS);
+    }
   });
 
   it("pads rows to a four-byte boundary and reads them back", () => {
@@ -133,13 +151,33 @@ describe("payload generation", () => {
       switch (stage.kind) {
         case "codes": {
           const p = payload as { codes: number[] };
-          expect(decodeText(p.codes)).toBe((expected as { text: string }).text);
+          const text = (expected as { text: string }).text;
+          const shift = text.charCodeAt(0) - p.codes[0];
+          expect(text.startsWith("LAB ")).toBe(true);
+          expect(shift).not.toBe(0);
+          expect([...Array(10)].map((_, i) => i + 3)).toContain(Math.abs(shift));
+          expect(decodeText(p.codes.map((code) => code + shift))).toBe(text);
           break;
         }
         case "bits": {
           const p = payload as { groups: string[] };
-          const text = decodeText(p.groups.map(bitsToByte));
-          expect(text).toBe((expected as { text: string }).text);
+          const text = (expected as { text: string }).text;
+          const bits = p.groups.join("");
+          expect(bits.length).toBeGreaterThan(text.length * 8);
+          expect(decodeManual(payload, defaultControls(2))).not.toEqual(expected);
+          const decoded = [5, 6, 7, 8].flatMap((groupSize) =>
+            (["msb", "lsb"] as const).flatMap((bitOrder) =>
+              Array.from({ length: 8 }, (_, bitOffset) =>
+                decodeManual(payload, {
+                  ...defaultControls(2),
+                  groupSize: groupSize as 5 | 6 | 7 | 8,
+                  bitOrder,
+                  bitOffset,
+                }),
+              ),
+            ),
+          );
+          expect(decoded).toContainEqual({ text });
           break;
         }
         case "bmp": {
@@ -189,14 +227,32 @@ describe("payload generation", () => {
     }
   });
 
-  it("embeds a readable message in the X1 R-channel", () => {
+  it("embeds a readable message in a seeded RGB channel", () => {
     const stage = getDecodingStage(5)!;
-    const { payload } = generatePayload(stage, 42);
+    const seed = 42;
+    const { payload } = generatePayload(stage, seed);
     const bytes = (payload as { bytes: number[] }).bytes;
     const message = hiddenMessageOf(bytes);
+    const channel = hiddenChannelIndexForSeed(seed);
     expect(message.length).toBeGreaterThan(3);
     // Round-trip: decodeBmp gives pixels, extraction recovers the message.
-    expect(extractChannelMessage(decodeBmp(bytes))).toBe(message);
+    expect(extractChannelMessage(decodeBmp(bytes), channel)).toBe(message);
+    for (const other of [0, 1, 2] as const) {
+      if (other !== channel)
+        expect(extractChannelMessage(decodeBmp(bytes), other)).not.toBe(message);
+    }
+  });
+
+  it("rotates the hidden channel across seeds and still recovers each message", () => {
+    const stage = getDecodingStage(5)!;
+    const channels = new Set<number>();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const { payload, expected } = generatePayload(stage, seed);
+      const bytes = (payload as { bytes: number[] }).bytes;
+      channels.add(hiddenChannelIndexForSeed(seed));
+      expect(hiddenMessageOf(bytes)).toBe((expected as { text: string }).text);
+    }
+    expect(channels).toEqual(new Set([0, 1, 2]));
   });
 });
 

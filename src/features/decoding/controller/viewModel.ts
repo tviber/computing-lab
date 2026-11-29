@@ -12,7 +12,17 @@ import type { DecodingStageDef } from "../domain/stages.ts";
 import type { SaveStatus } from "../lesson/state.ts";
 
 export type DecodingRunResult =
-  { text: string } | { pixels: PixelMatrix } | { images: PixelMatrix[] };
+  | { text: string; stdout?: string }
+  | { pixels: PixelMatrix; stdout?: string }
+  | { images: PixelMatrix[]; stdout?: string };
+
+export type RepairDiagnostic = Readonly<{
+  index: number;
+  label: string;
+  header: string;
+  ok: boolean;
+  detail: string | null;
+}>;
 
 export type DecodingStageItem = Readonly<{
   id: string;
@@ -62,6 +72,8 @@ export type DecodingLabViewModel = Readonly<{
   output: Readonly<{
     runError: string | null;
     lastRun: DecodingRunResult | null;
+    stdout: string | null;
+    repairDiagnostics: readonly RepairDiagnostic[];
     planePixels: PixelMatrix | null;
     targetPixels: PixelMatrix | null;
     pixelDiff: number | null;

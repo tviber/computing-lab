@@ -21,7 +21,7 @@ import {
   transitionDecodingLesson,
   type DecodingLessonAction,
 } from "../lesson/state.ts";
-import { BMP_HELPER, runDecode } from "../runtime/pyodideRunner.ts";
+import { BMP_HELPER, runDecode, runDecodeWithStdout } from "../runtime/pyodideRunner.ts";
 import { createDecodingViewModel } from "./createViewModel.ts";
 import { useDecodeExecution } from "./useDecodeExecution.ts";
 import type { DecodingLabActions, DecodingRunResult, DecodingWorkspaceProps } from "./viewModel.ts";
@@ -181,7 +181,7 @@ export function useDecodingLabController(
       if (currentPayload.kind === "repair") {
         // One worker, one request: all samples use the same decoder definition.
         // Python returns even incorrect but well-formed matrices for visual diagnosis.
-        const result = await runDecode(
+        const { result, stdout } = await runDecodeWithStdout(
           source,
           currentPayload.samples.map((sample) => [...sample.bytes]),
           {
@@ -195,7 +195,7 @@ export function useDecodingLabController(
         if (!images.every((image): image is NonNullable<typeof image> => image !== null)) {
           throw new Error("猫图还没成形：每张图应返回二维列表，像素写成 [R, G, B]。");
         }
-        return { images };
+        return { images, stdout };
       }
       // Project state is backed by Solid stores. Re-materialize worker input as
       // plain structured-cloneable data before crossing the worker boundary.

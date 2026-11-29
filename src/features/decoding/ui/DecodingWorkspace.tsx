@@ -1,9 +1,19 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, For, lazy, Loading, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { LabProgressTools } from "../../../shared/lab/LabPageShell";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
 import { BytePanel } from "./BytePanel.tsx";
+import { DecodingConsole } from "./DecodingConsole.tsx";
 import { EvidenceBoard } from "./EvidenceBoard.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
@@ -13,17 +23,47 @@ const PythonEditor = lazy(() =>
   import("../../../shared/ui/PythonEditor").then((module) => ({ default: module.PythonEditor })),
 );
 
+const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
+const DRAWER_MIN_WIDTH = 360;
+const DRAWER_MAX_WIDTH = 760;
+const RESIZER_KEYBOARD_STEP = 24;
+
+function storedDrawerWidth(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = Number(window.sessionStorage.getItem(DRAWER_WIDTH_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberDrawerWidth(width: number | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (width === null) window.sessionStorage.removeItem(DRAWER_WIDTH_KEY);
+    else window.sessionStorage.setItem(DRAWER_WIDTH_KEY, String(Math.round(width)));
+  } catch {
+    // Storage can be unavailable in private/embedded contexts.
+  }
+}
+
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
   const [introStage, setIntroStage] = createSignal<number | null>(null);
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
+  const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
+  const [viewportWidth, setViewportWidth] = createSignal(
+    typeof window === "undefined" ? 1440 : window.innerWidth,
+  );
   let pulseUsed = false;
   let instrument: HTMLDivElement | undefined;
   const stage = () => props.model.stage;
   const stageIndex = createMemo(() => stage()?.index);
   const extracting = createMemo(() => stageIndex() === 5 && Boolean(props.model.editor));
+  const codeMode = createMemo(() => drawerTab() === "code" && Boolean(props.model.editor));
   const items = () => props.model.rail.core.map((entry) => entry.stage);
   const passed = () =>
     items()
@@ -31,6 +71,18 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
       .map((item) => item.index);
   const next = () => props.model.judge?.nextStageIndex;
   const passedNow = () => props.model.judge?.outcome.passed ?? false;
+  const drawerMax = () =>
+    Math.max(DRAWER_MIN_WIDTH, Math.min(DRAWER_MAX_WIDTH, viewportWidth() - 380));
+  const clampDrawerWidth = (width: number) =>
+    Math.round(Math.min(drawerMax(), Math.max(DRAWER_MIN_WIDTH, width)));
+  const resolvedDrawerWidth = () =>
+    clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeMode() ? 0.48 : 0.44));
+
+  const setDrawerSize = (width: number, remember = true) => {
+    const nextWidth = clampDrawerWidth(width);
+    setDrawerWidth(nextWidth);
+    if (remember) rememberDrawerWidth(nextWidth);
+  };
 
   createEffect(stageIndex, (index) => {
     setIntroStage(index ?? null);
@@ -50,6 +102,49 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     const timer = window.setTimeout(() => setHintOpen(false), 6500);
     return () => window.clearTimeout(timer);
   });
+  createEffect(
+    () => 0,
+    () => {
+      const onResize = () => {
+        setViewportWidth(window.innerWidth);
+        if (drawerWidth() !== null) setDrawerSize(drawerWidth()!, false);
+      };
+      window.addEventListener("resize", onResize);
+      onCleanup(() => window.removeEventListener("resize", onResize));
+    },
+  );
+
+  const beginResize = (event: PointerEvent) => {
+    event.preventDefault();
+    const onMove = (moveEvent: PointerEvent) => {
+      setDrawerSize(window.innerWidth - moveEvent.clientX - 8);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      rememberDrawerWidth(drawerWidth());
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const resizeWithKeyboard = (event: KeyboardEvent) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setDrawerSize(resolvedDrawerWidth() + RESIZER_KEYBOARD_STEP);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setDrawerSize(resolvedDrawerWidth() - RESIZER_KEYBOARD_STEP);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setDrawerSize(DRAWER_MIN_WIDTH);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setDrawerSize(drawerMax());
+    }
+  };
 
   const start = () => {
     setIntroStage(null);
@@ -67,7 +162,12 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
         finalMessage={props.model.finalMessage}
         onSelect={props.actions.selectStage}
       />
-      <div class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}`}>
+      <div
+        class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
+          codeMode() ? " decoding-drawer-code" : ""
+        }`}
+        style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
+      >
         <nav aria-label="取证关卡" class="decoding-stage-rail">
           <span class="decoding-rail-label">E–01</span>
           <ol>
@@ -146,7 +246,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               <Show when={props.model.feedback.error}>
                 {(error) => <p role="alert">{error()}</p>}
               </Show>
-              <Show when={props.model.output?.runError}>
+              <Show when={stage()?.index !== 6 && props.model.output?.runError}>
                 {(error) => <p role="alert">{error()}</p>}
               </Show>
               <Show
@@ -200,6 +300,26 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
           </Show>
         </section>
         <Show when={drawerOpen()}>
+          <div
+            aria-label="调整代码面板宽度"
+            aria-orientation="vertical"
+            aria-valuemax={drawerMax()}
+            aria-valuemin={DRAWER_MIN_WIDTH}
+            aria-valuenow={resolvedDrawerWidth()}
+            aria-valuetext={`右侧工具面板宽 ${resolvedDrawerWidth()} 像素`}
+            class="decoding-resizer"
+            onDblClick={() => {
+              setDrawerWidth(null);
+              rememberDrawerWidth(null);
+            }}
+            onKeyDown={resizeWithKeyboard}
+            onPointerDown={beginResize}
+            role="separator"
+            tabindex="0"
+            title="拖动调整宽度，双击恢复默认"
+          >
+            <span aria-hidden="true" />
+          </div>
           <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
             <header>
               <div aria-label="工具内容" class="decoding-tool-tabs">
@@ -258,22 +378,34 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
                     ? "三张图，共用一个 decode(data)"
                     : "把手动找到的规律交给 Python"}
                 </p>
-                <Loading fallback={<p>正在打开编辑器…</p>}>
-                  <PythonEditor
-                    ariaLabel="Python 解码器"
-                    height="100%"
-                    onChange={props.actions.setCode}
-                    value={props.model.editor?.source ?? ""}
-                  />
-                </Loading>
-                <Button
-                  class="button button-ghost"
-                  disabled={props.model.editor?.running}
-                  onClick={props.actions.run}
-                  type="button"
-                >
-                  {props.model.editor?.running ? "解码中…" : "运行解码"}
-                </Button>
+                <div class="decoding-editor-frame">
+                  <Loading fallback={<p>正在打开编辑器…</p>}>
+                    <PythonEditor
+                      ariaLabel="Python 解码器"
+                      height="100%"
+                      onChange={props.actions.setCode}
+                      value={props.model.editor?.source ?? ""}
+                    />
+                  </Loading>
+                </div>
+                <div class="decoding-run-row">
+                  <Button
+                    class="button button-ghost"
+                    disabled={props.model.editor?.running}
+                    onClick={props.actions.run}
+                    type="button"
+                  >
+                    {props.model.editor?.running ? "解码中…" : "运行解码"}
+                  </Button>
+                  <span>
+                    {stage()?.index === 6
+                      ? "可先用 print(width, signed_height, stride) 观察变量"
+                      : "运行结果会出现在下方"}
+                  </span>
+                </div>
+                <Show when={stage()?.index === 6}>
+                  <DecodingConsole model={props.model} />
+                </Show>
               </div>
             </Show>
           </aside>

@@ -29,10 +29,30 @@ const DECODERS: { id: DecoderChoice; title: string; mark: string }[] = [
 ];
 
 const faultCopy: Record<string, string> = {
-  padding: "行步长漏算 padding · 斜切百叶窗猫",
-  channels: "BGR 读成 RGB · 蓝精灵猫",
-  height: "高度符号读反 · 倒挂猫",
+  padding: "行与行没有排整齐 · 斜切百叶窗",
+  channels: "颜色通道读反 · 冷色猫",
+  height: "行序读反 · 倒挂猫",
 };
+
+const CHANNEL_INDEX = { r: 0, g: 1, b: 2 } as const;
+
+function hiddenTextAtChannel(pixels: PixelMatrix, channelIndex: number): string | null {
+  const flat = pixels.flat();
+  const values: number[] = [];
+  for (let i = 0; i + 7 < flat.length; i += 8) {
+    let value = 0;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value * 2 + (flat[i + bit][channelIndex] & 1);
+    }
+    values.push(value);
+  }
+  const length = values[0] ?? 0;
+  if (length < 6 || length > 100 || length >= values.length) return null;
+  const codes = values.slice(1, length + 1);
+  if (!codes.every((code) => code >= 32 && code <= 126)) return null;
+  const text = codes.map((code) => String.fromCharCode(code)).join("");
+  return /^[A-Z0-9 ]+$/.test(text) && text.includes(" ") ? text : null;
+}
 
 function AudioScope(props: { bytes: number[] }) {
   const samples = createMemo(() => audioSamples(props.bytes));
@@ -78,6 +98,10 @@ export function ForensicInstrument(props: Props) {
   const payload = () => props.model.payload;
   const controls = () => props.model.controls;
   const output = () => props.model.output;
+  const stageClue = () => {
+    const current = stage();
+    return current && "clue" in current && typeof current.clue === "string" ? current.clue : null;
+  };
   const [fileIndex, setFileIndex] = createSignal(0);
   const [decoder, setDecoder] = createSignal<DecoderChoice>("text");
   const [isPlaying, setIsPlaying] = createSignal(false);
@@ -195,6 +219,28 @@ export function ForensicInstrument(props: Props) {
     const expected = output()?.targetPixels;
     return stage()?.index === 3 && pixels && expected ? pixelDiffCount(pixels, expected) : null;
   });
+  const bmpFeedback = createMemo(() => {
+    const currentPayload = payload();
+    if (stage()?.index !== 3 || currentPayload?.kind !== "bmp") return "";
+    if (targetDiff() === 0) return "猫回来了。你修好的是读法，一个字节没改。";
+    if (controls().offset === 0) return "最上面那层杂色不属于图像；像素起点要从文件头里找。";
+    if (controls().width === 16) return "雪花还是连成片；每行到底该装多少个像素？";
+    if (!controls().bottomUp) return "轮廓出现了，但这只猫在倒立。";
+    if (controls().channels === "rgb") return "形状和方向对了，颜色却像换了一只猫。";
+    return "还差一点；让起点、宽度、方向与颜色同时服从文件头。";
+  });
+  const hiddenSignal = createMemo(() => {
+    const currentPayload = payload();
+    if (stage()?.index !== 5 || currentPayload?.kind !== "bmp" || controls().bitPlane !== 0) {
+      return null;
+    }
+    return hiddenTextAtChannel(decodeBmp(currentPayload.bytes), CHANNEL_INDEX[controls().channel]);
+  });
+  const xrayFeedback = createMemo(() => {
+    if (hiddenSignal()) return "隐藏字形浮出来了。把刚才看到的通道交给 Python，批量读完密文。";
+    if (controls().bitPlane === 0) return "这一层只有噪点，换一个通道继续扫。";
+    return "位平面下降时，猫的细节正在消失；找到真正藏着字的那一层和通道。";
+  });
   const repairFrames = createMemo(() => {
     const currentPayload = payload();
     if (currentPayload?.kind !== "repair") return [];
@@ -209,24 +255,18 @@ export function ForensicInstrument(props: Props) {
   return (
     <section aria-label="取证操作台" class="decoding-instrument">
       <div class="decoding-instrument__controls">
+        <Show when={stageClue()}>
+          {(clue) => (
+            <aside aria-label="侦探线索" class="decoding-instrument__case-clue">
+              <span>侦探线索</span>
+              <p>{clue()}</p>
+            </aside>
+          )}
+        </Show>
         <Show when={stage()?.index === 1}>
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">字符表 / CHAR TABLE</p>
             <h2>把数字拧回字符</h2>
-            <label class="field-select decoding-instrument__select" for={`${controlId}-table`}>
-              <span>编码表</span>
-              <select
-                aria-label="编码表"
-                id={`${controlId}-table`}
-                onChange={(event) =>
-                  set({ table: event.currentTarget.value as "ascii" | "shifted" })
-                }
-                value={controls().table}
-              >
-                <option value="ascii">ASCII · 原始对照</option>
-                <option value="shifted">偏移表 · 字符后移一格</option>
-              </select>
-            </label>
             <label class="decoding-instrument__dial" for={`${controlId}-shift`}>
               <span>
                 <span>字符偏移</span>
@@ -254,20 +294,17 @@ export function ForensicInstrument(props: Props) {
             <p class="decoding-instrument__eyebrow">位流 / BIT STREAM</p>
             <h2>找回分组边界</h2>
             <div aria-label="字节分组长度" class="decoding-instrument__segmented">
-              <button
-                aria-pressed={controls().groupSize === 7 ? "true" : "false"}
-                onClick={() => set({ groupSize: 7 })}
-                type="button"
-              >
-                7-bit
-              </button>
-              <button
-                aria-pressed={controls().groupSize === 8 ? "true" : "false"}
-                onClick={() => set({ groupSize: 8 })}
-                type="button"
-              >
-                8-bit
-              </button>
+              <For each={[5, 6, 7, 8] as const}>
+                {(size) => (
+                  <button
+                    aria-pressed={controls().groupSize === size ? "true" : "false"}
+                    onClick={() => set({ groupSize: size })}
+                    type="button"
+                  >
+                    {size}-bit
+                  </button>
+                )}
+              </For>
             </div>
             <div aria-label="位序" class="decoding-instrument__segmented">
               <button
@@ -441,7 +478,7 @@ export function ForensicInstrument(props: Props) {
                 )}
               </For>
             </fieldset>
-            <Show when={controls().bitPlane === 0 && controls().channel === "r"}>
+            <Show when={hiddenSignal()}>
               <p class="decoding-instrument__clue">
                 字形浮出来了。把这条线索交给 Python，一次读完整段密文。
               </p>
@@ -461,14 +498,17 @@ export function ForensicInstrument(props: Props) {
             <p class="decoding-instrument__eyebrow">BATCH REPAIR / E-01</p>
             <h2>三只病猫，交给 decoder</h2>
             <p class="decoding-instrument__clue">
-              手拧来不及了。修复右侧的 <code>decode(data)</code>，这里会忠实显示每张图的翻车现场。
+              手拧来不及了。修复右侧的 <code>decode(data)</code>
+              ；先让三只猫都有形状，再逐个核对颜色、行序和行步长。
             </p>
           </div>
         </Show>
 
         <Show when={stage()?.index === 1 || stage()?.index === 2}>
           <p class="decoding-instrument__microcopy">
-            拨动控制，输出屏即时重排。找到能读懂的那句话后，采用这条读法。
+            {stage()?.index === 2
+              ? "完整英文句子里有空格。先找到让空格稳定出现的分组边界，再检查每个字节的读法。"
+              : "每次只挪一格，观察乱码里是否开始出现认识的词。"}
           </p>
         </Show>
       </div>
@@ -497,7 +537,7 @@ export function ForensicInstrument(props: Props) {
             </code>
           </div>
           <div class="decoding-instrument__screen-foot">
-            <span>{controls().table === "ascii" ? "ASCII" : "SHIFT TABLE"}</span>
+            <span>ASCII</span>
             <span>
               {stage()?.index === 2
                 ? `${controls().groupSize}-BIT · ${controls().bitOrder.toUpperCase()}`
@@ -519,11 +559,7 @@ export function ForensicInstrument(props: Props) {
                 )}
                 pixels={pixels()}
               />
-              <p>
-                {targetDiff() === 0
-                  ? "猫回来了。你修好的是读法，一个字节没改。"
-                  : "信号还错着位；继续拧 Width、Offset、通道或行序。"}
-              </p>
+              <p>{bmpFeedback()}</p>
             </div>
           )}
         </Show>
@@ -622,11 +658,7 @@ export function ForensicInstrument(props: Props) {
                 )}
                 pixels={pixels()}
               />
-              <p>
-                {controls().bitPlane === 0 && controls().channel === "r"
-                  ? "隐藏字形已浮现 · 看清以后，再让代码批量读完。"
-                  : "位平面下降时，猫的细节正在消失；继续寻找藏字的红色最低位。"}
-              </p>
+              <p>{xrayFeedback()}</p>
               <Show
                 when={(() => {
                   const result = output()?.lastRun;
@@ -662,6 +694,13 @@ export function ForensicInstrument(props: Props) {
                       : false;
                   };
                   const faultId = () => sample()?.id ?? "padding";
+                  const height = () => sample()?.height ?? 0;
+                  const header = () =>
+                    sample()
+                      ? `width = ${sample()!.width}, height = ${
+                          height() > 0 ? `+${height()}` : height()
+                        }`
+                      : "";
                   return (
                     <figure class={repaired() ? "is-repaired" : ""}>
                       <PixelCanvas
@@ -671,8 +710,12 @@ export function ForensicInstrument(props: Props) {
                         pixels={pixels}
                       />
                       <figcaption>
-                        <span>{String(index() + 1).padStart(2, "0")}</span>
-                        {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
+                        <strong>
+                          {String(index() + 1).padStart(2, "0")} ·{" "}
+                          {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
+                        </strong>
+                        <span>{header()}</span>
+                        <small>{repaired() ? "文件头规则已对上" : "看文件头，不要猜像素"}</small>
                       </figcaption>
                     </figure>
                   );
@@ -682,7 +725,7 @@ export function ForensicInstrument(props: Props) {
           )}
         </Show>
 
-        <Show when={output()?.runError}>
+        <Show when={stage()?.index !== 6 && output()?.runError}>
           {(error) => (
             <p class="decoding-instrument__error" role="alert">
               代码没有跑通：{error()}

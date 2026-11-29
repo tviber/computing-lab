@@ -166,32 +166,15 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   decoding: {
     stages: DECODING_STAGES,
     migrate: (project) => {
-      if (project.decodingRulesVersion === 1) return;
-      project.decodingRulesVersion = 1;
-      project.passedStages = [1, 2, 3].filter((index) => project.passedStages.includes(index));
-      project.currentStage = nextDecodingStage(project.passedStages);
-      const drafts: Record<string, unknown> = {};
-      const revisions: Record<string, number> = {};
-      const summaries: Record<string, unknown> = {};
-      for (const index of [1, 2, 3]) {
-        const draft = project.drafts[index];
-        if (draft !== undefined) {
-          if (draft && typeof draft === "object" && !Array.isArray(draft)) {
-            const retained = { ...draft } as Record<string, unknown>;
-            delete retained.conceptAnswers;
-            drafts[index] = retained;
-          } else drafts[index] = draft;
-        }
-        if (project.draftRevisions[index] !== undefined)
-          revisions[index] = project.draftRevisions[index];
-        if (project.runSummaries?.[`s${index}`] !== undefined)
-          summaries[`s${index}`] = project.runSummaries[`s${index}`];
-      }
-      project.drafts = drafts;
-      project.draftRevisions = revisions;
-      project.runSummaries = summaries;
+      if (project.decodingRulesVersion === 2) return;
+      project.decodingRulesVersion = 2;
+      project.passedStages = [];
+      project.currentStage = 1;
+      project.drafts = {};
+      project.draftRevisions = {};
+      project.runSummaries = {};
       project.projectGeneration++;
-      return ["解码工作台已升级：前 3 关记录已保留，第 4–6 关需按新线索重新鉴定。"];
+      return ["解码工作台已升级：六关线索与判题标准全部更新，请从第一张密码纸重新取证。"];
     },
     sanitize: (stage, body) => sanitizeDecoding(body.draft, stage),
     evaluate: (project, stage, body) => verdict(evaluateDecodingSubmission(project, stage, body)),

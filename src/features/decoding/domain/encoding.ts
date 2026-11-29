@@ -76,6 +76,22 @@ export const WORDS: readonly string[] = [
 ];
 
 /**
+ * Stage-1 encrypted notes all carry the same known-plaintext crib. The player
+ * can use the visible `LAB` start to infer the non-zero shift without being
+ * told which way to turn the dial.
+ */
+export const CIPHER_NOTES: readonly string[] = [
+  "LAB SIGNAL",
+  "LAB CIPHER",
+  "LAB RECORD",
+  "LAB ACCESS",
+  "LAB BEACON",
+  "LAB MEMORY",
+  "LAB SERVER",
+  "LAB SENSOR",
+];
+
+/**
  * Stage-2 sentences (A-Z + space only, ≤ 20 chars). Long enough that decoding
  * by hand one bit-group at a time is genuinely tedious — the loop wins.
  */
@@ -122,34 +138,34 @@ export const SENTENCES: readonly string[] = [
   "TRUST THE DECODER",
 ];
 
-/** X1 hidden messages (≤ 24 chars — must fit the R-channel channel budget). */
+/** X1 hidden messages (≤ 24 chars — must fit the selected channel's budget). */
 export const HIDDEN_MESSAGES: readonly string[] = [
   "MEET AT THE LAB",
   "THE CODE IS SAFE",
   "PIGEON HAS LANDED",
   "LOOK INSIDE PIXELS",
-  "CHANNEL R SPEAKS",
-  "EVERY SECOND R",
+  "A CHANNEL SPEAKS",
+  "EVERY SECOND BYTE",
   "COLORS KEEP SECRETS",
   "THE IMAGE TALKS",
-  "HIDDEN IN RED",
-  "RED CHANNEL TALKS",
+  "HIDDEN IN COLOR",
+  "ONE CHANNEL TALKS",
   "PIXELS CAN WHISPER",
   "NOT JUST COLORS",
-  "A SECRET IN RED",
-  "STAY IN THE RED",
+  "A SECRET IN COLOR",
+  "STAY IN THE PIXELS",
   "READ BETWEEN PIXELS",
-  "SHHH READ THE R",
+  "SHHH READ THE BITS",
   "THE DOTS ARE LYING",
   "NOT EVERY DOT IS INK",
   "SHELTER IN PIXELS",
-  "LOOK TWICE AT RED",
+  "LOOK TWICE AT COLOR",
   "SECOND BYTE SPEAKS",
   "EVEN PIXELS TALK",
-  "SECRET RIDES ON RED",
-  "THE RED ONES COUNT",
-  "LISTEN TO THE RED",
+  "SECRET RIDES ON COLOR",
+  "THE LOW BITS COUNT",
+  "LISTEN TO THE PIXELS",
   "DATA HIDES IN COLOR",
   "EVERY OTHER DOT",
-  "RED TELLS THE TRUTH",
+  "COLOR TELLS THE TRUTH",
 ];

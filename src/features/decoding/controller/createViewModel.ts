@@ -4,15 +4,23 @@ import { decodeBmp, pixelDiffCount } from "../domain/bmp.ts";
 import { bitPlanePixels, decodeManual, normalizeControls } from "../domain/forensics.ts";
 import { hiddenMessageOf } from "../domain/payload.ts";
 import type { DecodingDraft, LabPayload } from "../domain/protocol.ts";
+import { seedFor } from "../domain/rng.ts";
+import { verifyArtifact } from "../domain/verify.ts";
 import {
   DECODING_STAGES,
   decodingStageUnlocked,
   getDecodingStage,
   nextDecodingStage,
+  starterCodeFor,
   type DecodingStageDef,
 } from "../domain/stages.ts";
 import { draftOf, stageOf, type DecodingLessonState } from "../lesson/state.ts";
-import type { DecodingLabViewModel, DecodingRunResult, DecodingStageItem } from "./viewModel.ts";
+import type {
+  DecodingLabViewModel,
+  DecodingRunResult,
+  DecodingStageItem,
+  RepairDiagnostic,
+} from "./viewModel.ts";
 
 export function createDecodingViewModel(input: {
   state: DecodingLessonState;
@@ -49,6 +57,8 @@ export function createDecodingViewModel(input: {
   });
   const next = nextDecodingStage(state.passedStages);
   const hiddenPayload = state.payloads[5];
+  const stdout =
+    lastRun && "stdout" in lastRun && typeof lastRun.stdout === "string" ? lastRun.stdout : null;
   return {
     stage: stage ?? null,
     stagePassed: stage ? state.passedStages.includes(stage.index) : false,
@@ -81,7 +91,9 @@ export function createDecodingViewModel(input: {
     editor:
       hasEditor && stage && payload
         ? {
-            source: draft.code.trim() || stage.starterCode,
+            source:
+              draft.code.trim() ||
+              starterCodeFor(stage, seedFor(input.userId, "decoding", stage.index)),
             running: input.running,
           }
         : null,
@@ -90,6 +102,8 @@ export function createDecodingViewModel(input: {
         ? {
             runError: input.runError,
             lastRun,
+            stdout,
+            repairDiagnostics: repairDiagnosticsFor(stage, payload, lastRun),
             planePixels:
               stage?.kind === "bmp-script" && payload?.kind === "bmp"
                 ? bitPlanePixels(payload.bytes, controls.bitPlane, controls.channel)
@@ -109,6 +123,30 @@ export function createDecodingViewModel(input: {
         }
       : null,
   };
+}
+
+function repairDiagnosticsFor(
+  stage: DecodingStageDef | undefined,
+  payload: LabPayload | undefined,
+  lastRun: DecodingRunResult | null,
+): RepairDiagnostic[] {
+  if (
+    stage?.kind !== "repair" ||
+    payload?.kind !== "repair" ||
+    !lastRun ||
+    !("images" in lastRun)
+  ) {
+    return [];
+  }
+  const expected = payload.samples.map((sample) => decodeBmp(sample.bytes));
+  const parts = verifyArtifact(stage, { images: lastRun.images }, { images: expected });
+  return payload.samples.map((sample, index) => ({
+    index,
+    label: `${index + 1} 号猫（宽 ${sample.width}px）`,
+    header: `width = ${sample.width}, height = ${sample.height}`,
+    ok: parts[index]?.ok ?? false,
+    detail: parts[index]?.detail ?? "无法比对这张猫图。",
+  }));
 }
 
 function submitBlocker(

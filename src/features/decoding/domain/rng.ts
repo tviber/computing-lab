@@ -21,6 +21,16 @@ export function seedFor(userId: string, labId: string, stageIndex: number): numb
   return fnv1a(`${userId}|${labId}|${stageIndex}`);
 }
 
+/** Seeded R/G/B selector shared by payload generation and the stage-5 starter code. */
+export function hiddenChannelIndexForSeed(seed: number): 0 | 1 | 2 {
+  const value = (seed >>> 0) % 3;
+  return value === 1 ? 1 : value === 2 ? 2 : 0;
+}
+
+export function hiddenChannelForSeed(seed: number): "r" | "g" | "b" {
+  return (["r", "g", "b"] as const)[hiddenChannelIndexForSeed(seed)];
+}
+
 export function makeRng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {

@@ -27,6 +27,11 @@ export type DecodeRunOptions = {
   timeoutMs?: number;
 };
 
+export type DecodeRunWithStdout = {
+  result: unknown;
+  stdout: string;
+};
+
 /**
  * Run `call` (default `decode(data)`) after optional preamble + student code.
  * `data` is the stage payload — a list of ints, a list of bit strings, or a
@@ -49,6 +54,38 @@ export async function runDecode(
     options.timeoutMs,
   );
   return payload.result;
+}
+
+/**
+ * Run student code while also returning everything it printed. The worker
+ * wraps stdout next to the raw Python result; validate that envelope here so a
+ * protocol drift becomes a visible run error instead of a silent empty panel.
+ */
+export async function runDecodeWithStdout(
+  code: string,
+  data: unknown,
+  options: Omit<DecodeRunOptions, "captureStdout"> = {},
+): Promise<DecodeRunWithStdout> {
+  const payload = await client.run<{ result: unknown }>(
+    {
+      code,
+      data,
+      preamble: options.preamble,
+      call: options.call,
+      useCodeData: options.useCodeData,
+      captureStdout: true,
+    },
+    options.timeoutMs,
+  );
+  const envelope = payload.result;
+  if (!envelope || typeof envelope !== "object") {
+    throw new Error("Python 运行结果缺少 stdout 信封，请重新运行。");
+  }
+  const stdout = (envelope as { stdout?: unknown }).stdout;
+  if (typeof stdout !== "string") {
+    throw new Error("Python 运行结果缺少 stdout 文本，请重新运行。");
+  }
+  return { result: (envelope as { result?: unknown }).result, stdout };
 }
 
 // ---------- provided-decoder preambles (kept identical to domain semantics) ----------

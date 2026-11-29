@@ -4,7 +4,8 @@
  * otherwise invisible storage conventions.
  *
  *   format = BMP, compression = none, bitsPerPixel = 24
- *   pixelOffset = 54, channelOrder = BGR, rowOrder = bottom-up
+ *   pixelOffset = header + optional extension, channelOrder = BGR,
+ *   rowOrder = bottom-up
  */
 
 export type Pixel = [number, number, number];
@@ -21,6 +22,8 @@ export const BMP_PROFILE = {
 } as const;
 
 export const BMP_FIELD_OFFSETS = { pixelOffset: 10, width: 18, height: 22 } as const;
+/** Extension sizes used by the rescue stage — never the memorable 54. */
+export const BMP_EXTENDED_OFFSETS = [58, 62, 66, 70] as const;
 
 export type HeightReadingResult =
   "pick-start" | "picked-width" | "wrong-start" | "enter-height" | "wrong-height" | "correct";
@@ -45,6 +48,10 @@ function readU32(bytes: readonly number[], offset: number): number {
   );
 }
 
+export function readBmpPixelOffset(bytes: readonly number[]): number {
+  return readU32(bytes, BMP_FIELD_OFFSETS.pixelOffset);
+}
+
 export function checkBmpHeightReading(
   bytes: readonly number[],
   start: number | null,
@@ -60,20 +67,32 @@ export function checkBmpHeightReading(
   return count === readU32(bytes, start) ? "correct" : "wrong-height";
 }
 
-export function encodeBmp(pixels: PixelMatrix, options: { topDown?: boolean } = {}): number[] {
+export function encodeBmp(
+  pixels: PixelMatrix,
+  options: {
+    topDown?: boolean;
+    /** Extension padding after the 54-byte header, faithfully written to bytes 10–13. */
+    pixelOffset?: number;
+    paddingBytes?: readonly number[];
+  } = {},
+): number[] {
   const height = pixels.length;
   const width = pixels[0]?.length ?? 0;
   if (width === 0 || height === 0) throw new Error("empty pixel matrix");
+  const pixelOffset =
+    Number.isInteger(options.pixelOffset) && (options.pixelOffset ?? 0) >= BMP_PROFILE.pixelOffset
+      ? Math.min(4096, options.pixelOffset!)
+      : BMP_PROFILE.pixelOffset;
   const stride = Math.ceil((width * BMP_PROFILE.bytesPerPixel) / 4) * 4;
   const imageSize = stride * height;
-  const fileSize = BMP_PROFILE.pixelOffset + imageSize;
+  const fileSize = pixelOffset + imageSize;
   const bytes = new Array<number>(fileSize).fill(0);
 
   // BITMAPFILEHEADER (14 bytes)
   bytes[0] = 66; // 'B'
   bytes[1] = 77; // 'M'
   writeU32(bytes, 2, fileSize);
-  writeU32(bytes, BMP_FIELD_OFFSETS.pixelOffset, BMP_PROFILE.pixelOffset);
+  writeU32(bytes, BMP_FIELD_OFFSETS.pixelOffset, pixelOffset);
 
   // BITMAPINFOHEADER (40 bytes)
   writeU32(bytes, 14, BMP_PROFILE.dibSize);
@@ -83,9 +102,13 @@ export function encodeBmp(pixels: PixelMatrix, options: { topDown?: boolean } = 
   bytes[28] = BMP_PROFILE.bitsPerPixel;
   writeU32(bytes, 34, imageSize);
 
+  for (let i = BMP_PROFILE.pixelOffset; i < pixelOffset; i += 1) {
+    bytes[i] = byteValue(options.paddingBytes?.[i - BMP_PROFILE.pixelOffset]);
+  }
+
   for (let storedY = 0; storedY < height; storedY += 1) {
     const y = options.topDown ? storedY : height - 1 - storedY;
-    let i = BMP_PROFILE.pixelOffset + storedY * stride;
+    let i = pixelOffset + storedY * stride;
     for (const [r, g, b] of pixels[y]) {
       bytes[i] = b;
       bytes[i + 1] = g;
@@ -98,14 +121,14 @@ export function encodeBmp(pixels: PixelMatrix, options: { topDown?: boolean } = 
 
 /**
  * Reference decoder for the constrained profile — same steps the student is
- * asked to write: skip the 54-byte header, walk pixels as B,G,R triples in
- * bottom-up order, and present them as top-down [r,g,b] rows.
+ * asked to write: read the pixel offset from the header, walk pixels as B,G,R
+ * triples in bottom-up order, and present them as top-down [r,g,b] rows.
  */
 export function decodeBmp(bytes: readonly number[]): PixelMatrix {
   const width = readU32(bytes, BMP_FIELD_OFFSETS.width);
   const signedHeight = readU32(bytes, BMP_FIELD_OFFSETS.height);
   const height = Math.abs(signedHeight);
-  const offset = readU32(bytes, BMP_FIELD_OFFSETS.pixelOffset);
+  const offset = readBmpPixelOffset(bytes);
   if (width < 1 || width > 64 || height < 1 || height > 4096 || offset < 0) return [];
   const stride = Math.ceil((width * 3) / 4) * 4;
   const pixels: PixelMatrix = [];
