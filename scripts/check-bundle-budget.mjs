@@ -35,7 +35,7 @@ const ASSET_BUDGETS = [
   {
     id: "python-code",
     label: "Python editor runtime",
-    pattern: /^assets\/pythonCode-.*\.js$/,
+    pattern: /^assets\/(?:pythonCode|PythonEditor)-.*\.js$/,
   },
 ];
 
