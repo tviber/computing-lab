@@ -406,6 +406,18 @@
   line-height: 1.25;
 }
 
+.decoding-stage-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
 .decoding-heading-actions {
   display: flex;
   gap: var(--space-1);
@@ -552,14 +564,15 @@
 
 .decoding-instrument-host {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  height: clamp(540px, 62dvh, 640px);
   min-width: 0;
   min-height: 0;
   padding: var(--space-2);
 }
 
 .decoding-instrument-host > * {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
@@ -1321,8 +1334,14 @@
     min-height: 620px;
     overflow: visible;
   }
+  .decoding-stage-body {
+    flex: 0 0 auto;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
   .decoding-instrument-host {
     flex: 0 0 auto;
+    height: auto;
     min-height: 440px;
   }
 }
