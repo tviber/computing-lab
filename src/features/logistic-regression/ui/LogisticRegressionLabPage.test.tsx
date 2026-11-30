@@ -275,6 +275,17 @@ describe("LogisticRegressionLabPage", () => {
     closeIntro();
     expect(screen.queryByText(/链式法则/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "提交第 5 关判定" })).toBeDisabled();
+    const reasoning = screen
+      .getByRole("heading", { name: "标签只有两种，猜对概率先写成两段" })
+      .closest(".lr-bonus-reasoning");
+    expect(reasoning).not.toBeNull();
+    expect(reasoning!.querySelectorAll("math").length).toBeGreaterThanOrEqual(2);
+    expect(reasoning!.querySelector(".katex-error")).toBeNull();
+    const branchBoard = reasoning!.querySelector(".lr-bonus-branch-board");
+    expect(branchBoard?.querySelector("annotation")).toHaveTextContent("P_i=p_i");
+    fireEvent.click(screen.getByRole("radio", { name: "y = 0（正常短信）" }));
+    flush();
+    expect(branchBoard?.querySelector("annotation")).toHaveTextContent("P_i=1-p_i");
 
     for (const step of LIKELIHOOD_STEPS) solveStep(step);
     expect(screen.getByText("似然已经搭好")).toBeInTheDocument();
@@ -293,7 +304,22 @@ describe("LogisticRegressionLabPage", () => {
     closeIntro();
 
     await screen.findByRole("heading", { name: "逻辑回归 - Bonus 3 · 链式法则" });
-    expect(screen.getByText("三节车厢")).toBeInTheDocument();
+    const chainRailHeading = screen.getByText("三节车厢");
+    const reference = screen.getByRole("button", { name: /速查.*求导规则.*链式法则/ });
+    expect(
+      reference.compareDocumentPosition(chainRailHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const referenceChevron = reference.querySelector(".disclosure-chevron");
+    expect(referenceChevron).toHaveAttribute("data-open", "false");
+    fireEvent.click(reference);
+    flush();
+    expect(referenceChevron).toHaveAttribute("data-open", "true");
+    expect(screen.getByText("三层变化，串起来相乘")).toBeInTheDocument();
+
+    const given = screen.getByLabelText("损失原式");
+    expect(given.querySelector("math")).not.toBeNull();
+    expect(given.querySelector(".katex-error")).toBeNull();
+
     for (const step of CHAIN_RULE_STEPS) solveStep(step);
     expect(screen.getByRole("button", { name: /约分抵消/ })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: /约分抵消/ }));

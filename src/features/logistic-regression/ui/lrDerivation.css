@@ -72,33 +72,140 @@
   line-height: 1.65;
 }
 
-/* Stage 5: the label switch is illustration only. */
-.lr-bonus-demo {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+/* Stage 5: write the two label cases before asking for the compact form. */
+.lr-bonus-reasoning {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.lr-bonus-reasoning-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+
+.lr-bonus-reasoning-head > div {
+  max-inline-size: 64ch;
+  min-inline-size: 0;
+}
+
+.lr-bonus-reasoning-head h3 {
+  margin: 2px 0 var(--space-1);
+  color: var(--primary);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.lr-bonus-reasoning-head p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.lr-bonus-reasoning-tag {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.lr-bonus-reasoning-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.lr-bonus-reasoning-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
   padding: var(--space-3);
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--subtle);
+}
+
+.lr-bonus-reasoning-sheet > .math-formula-block {
+  padding-block: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.lr-bonus-case-branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-start: auto;
+}
+
+.lr-bonus-case-branches > span {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.lr-bonus-case-branches > span[data-active="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.lr-bonus-reasoning-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
 }
 
 .lr-bonus-demo-control {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--space-2);
   min-inline-size: 0;
 }
 
 .lr-bonus-demo-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
-.lr-bonus-demo-board {
+.lr-bonus-branch-board {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
@@ -112,11 +219,54 @@
   scrollbar-width: thin;
 }
 
-.lr-bonus-demo-board p {
+.lr-bonus-branch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.lr-bonus-branch-head > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-bonus-branch-board .math-formula-block {
+  margin-block: var(--space-1);
+}
+
+.lr-bonus-branch-board p {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
+}
+
+.lr-bonus-reasoning-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lr-bonus-reasoning-next strong {
+  padding: 2px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
 }
 
 /* Shared rule cards keep the reference visible without printing an answer. */
@@ -131,6 +281,85 @@
   color: var(--secondary);
   font-size: 12px;
   font-weight: 650;
+}
+
+.lr-bonus-reference {
+  border-color: var(--border-strong);
+}
+
+.lr-bonus-reference > .disclosure-trigger {
+  inline-size: 100%;
+  color: var(--primary);
+  font-size: 13px;
+}
+
+.lr-bonus-reference > .disclosure-trigger:hover {
+  color: var(--accent);
+}
+
+.lr-bonus-reference-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.lr-bonus-reference-label {
+  padding: 2px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.lr-bonus-reference-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+
+.lr-bonus-reference-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.lr-bonus-reference-head h3 {
+  margin: 2px 0 0;
+  color: var(--primary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lr-bonus-reference-head > p {
+  max-inline-size: 34rem;
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lr-bonus-reference-formula {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  scrollbar-width: thin;
+}
+
+.lr-bonus-reference .lr-bonus-rule-grid {
+  padding-block-start: 0;
 }
 
 .lr-bonus-rule-grid {
@@ -162,6 +391,40 @@
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.55;
+}
+
+.lr-bonus-given {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent-soft) 46%, var(--surface));
+}
+
+.lr-bonus-given-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.lr-bonus-given .math-formula-block {
+  padding-block: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.lr-bonus-given p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 /* Solved cards stay as a visible chain, while only one new question is open. */
@@ -538,8 +801,20 @@
     inline-size: 100%;
   }
 
-  .lr-bonus-demo {
+  .lr-bonus-reasoning {
+    padding: var(--space-3);
+  }
+
+  .lr-bonus-reasoning-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lr-bonus-reasoning-head {
+    gap: var(--space-2);
+  }
+
+  .lr-bonus-reference-head {
+    align-items: flex-start;
   }
 
   .lr-bonus-step {

@@ -8,7 +8,7 @@ import {
   evaluateChainRuleDraft,
   evaluateLikelihoodDraft,
   evaluateLogLossDraft,
-  likelihoodCard,
+  likelihoodBranch,
 } from "./derivation.ts";
 import { evaluateManualWeights } from "./manualEvaluation.ts";
 import { alwaysZeroBaseline, BLIND_GUESS_LOSS, classifyEtaRegime, sigmoid } from "./math.ts";
@@ -164,8 +164,8 @@ describe("logistic-regression domain engine", () => {
     const wrong = evaluateChainRuleDraft({ ...chainRule, eye: "no-minus" });
     expect(wrong.passed).toBe(false);
 
-    expect(likelihoodCard({ ...likelihood, yCase: 0 }).tex).toContain("1-p");
-    expect(likelihoodCard(likelihood).tex).toBe("p^{1}(1-p)^{0}=p");
+    expect(likelihoodBranch({ ...likelihood, yCase: 0 }).tex).toBe("P_i=1-p_i");
+    expect(likelihoodBranch(likelihood).tex).toBe("P_i=p_i");
   });
 
   it("shows the trained model reads a bag of words, not a sentence", () => {

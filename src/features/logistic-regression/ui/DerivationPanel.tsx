@@ -15,7 +15,8 @@ import {
   evaluateDerivationStage,
   GRADIENT_CODE,
   GRADIENT_TEX,
-  likelihoodCard,
+  LIKELIHOOD_CASES_TEX,
+  likelihoodBranch,
   type DerivationStageIndex,
   type DerivationStep,
 } from "../domain/derivation.ts";
@@ -74,28 +75,59 @@ function draftValue(draft: DerivationDraft, step: DerivationStep): string | null
   return typeof value === "string" ? value : null;
 }
 
-function LikelihoodDemo(props: {
+function LikelihoodReasoning(props: {
   draft: LikelihoodDraft;
   onChange: (draft: LikelihoodDraft) => void;
 }) {
-  const card = createMemo(() => likelihoodCard(props.draft));
+  const branch = createMemo(() => likelihoodBranch(props.draft));
 
   return (
-    <div class="lr-bonus-demo">
-      <div class="lr-bonus-demo-control">
-        <span class="lr-bonus-demo-label">拨动真实标签，看哪一项消失</span>
-        <SegmentedPicker
-          label="真实标签"
-          onChange={(next) => props.onChange({ ...props.draft, yCase: next === "1" ? 1 : 0 })}
-          options={Y_CASE_OPTIONS}
-          value={props.draft.yCase === 1 ? "1" : "0"}
-        />
+    <section aria-labelledby="lr-bonus-reasoning-title" class="lr-bonus-reasoning">
+      <header class="lr-bonus-reasoning-head">
+        <div>
+          <p class="eyebrow">推理过程 · 先分情况</p>
+          <h3 id="lr-bonus-reasoning-title">标签只有两种，猜对概率先写成两段</h3>
+          <p>模型只给出 p；真实标签 y 负责从两条分支里选一条。</p>
+        </div>
+        <span class="lr-bonus-reasoning-tag">先分后合</span>
+      </header>
+
+      <div class="lr-bonus-reasoning-body">
+        <div class="lr-bonus-reasoning-sheet">
+          <span class="eyebrow">分段函数</span>
+          <MathFormula display>{LIKELIHOOD_CASES_TEX}</MathFormula>
+          <div aria-label="真实标签对应的猜对概率" class="lr-bonus-case-branches">
+            <span data-active={props.draft.yCase === 1 ? "true" : undefined}>y = 1 → p</span>
+            <span data-active={props.draft.yCase === 0 ? "true" : undefined}>y = 0 → 1 - p</span>
+          </div>
+        </div>
+
+        <div class="lr-bonus-reasoning-side">
+          <div class="lr-bonus-demo-control">
+            <span class="lr-bonus-demo-label">代入真实标签，只保留一条分支</span>
+            <SegmentedPicker
+              label="真实标签"
+              onChange={(next) => props.onChange({ ...props.draft, yCase: next === "1" ? 1 : 0 })}
+              options={Y_CASE_OPTIONS}
+              value={props.draft.yCase === 1 ? "1" : "0"}
+            />
+          </div>
+          <div aria-live="polite" class="lr-bonus-branch-board">
+            <div class="lr-bonus-branch-head">
+              <span class="eyebrow">当前分支</span>
+              <span>猜对概率</span>
+            </div>
+            <MathFormula display>{branch().tex}</MathFormula>
+            <p>{branch().caption}</p>
+          </div>
+        </div>
       </div>
-      <div class="lr-bonus-demo-board" aria-live="polite">
-        <MathFormula display>{card().tex}</MathFormula>
-        <p>{card().caption}</p>
-      </div>
-    </div>
+
+      <p class="lr-bonus-reasoning-next">
+        <strong>下一步</strong>
+        想一想：怎样让指数充当开关，把这两段合成一个式子？
+      </p>
+    </section>
   );
 }
 
@@ -140,6 +172,21 @@ function ActiveStepCard(props: {
         </div>
       </div>
 
+      <Show when={props.step.given}>
+        {(given) => (
+          <aside aria-label={given().label} class="lr-bonus-given">
+            <div class="lr-bonus-given-head">
+              <span class="eyebrow">{given().label}</span>
+              <span>题目条件</span>
+            </div>
+            <MathFormula display>{given().tex}</MathFormula>
+            <p>
+              <MathText>{given().note}</MathText>
+            </p>
+          </aside>
+        )}
+      </Show>
+
       <QuizChoiceGroup
         label={props.step.eyebrow}
         onSelect={props.onSelect}
@@ -164,6 +211,34 @@ function ActiveStepCard(props: {
         </p>
       </Disclosure>
     </section>
+  );
+}
+
+function DerivativeReference() {
+  return (
+    <Disclosure
+      class="lr-bonus-rules-disclosure lr-bonus-reference"
+      summary={
+        <span class="lr-bonus-reference-summary">
+          <span class="lr-bonus-reference-label">速查</span>
+          <span>求导规则 + 链式法则</span>
+        </span>
+      }
+    >
+      <div class="lr-bonus-reference-body">
+        <div class="lr-bonus-reference-head">
+          <div>
+            <p class="eyebrow">链式法则</p>
+            <h3>三层变化，串起来相乘</h3>
+          </div>
+          <p>先分别求每一层的局部导数，再把它们乘在一起。</p>
+        </div>
+        <div class="lr-bonus-reference-formula">
+          <MathFormula display>{CHAIN_TEX}</MathFormula>
+        </div>
+        <RuleBook rules={CHAIN_RULES} />
+      </div>
+    </Disclosure>
   );
 }
 
@@ -319,9 +394,6 @@ export function DerivationPanel(props: {
     return allStepsSolved();
   };
   const submitDisabled = () => props.submitting || !stageComplete();
-  const showRules = () => stageIndex() === 6 || stageIndex() === 7;
-  const rules = () => (stageIndex() === 7 ? CHAIN_RULES : LOG_RULES);
-
   const updateStep = (step: DerivationStep, value: string) => {
     props.onChange({ ...props.draft, [step.id]: value } as DerivationDraft);
   };
@@ -348,8 +420,12 @@ export function DerivationPanel(props: {
         <MathText>{props.stage.task}</MathText>
       </StageTask>
 
+      <Show when={stageIndex() === 7}>
+        <DerivativeReference />
+      </Show>
+
       <Show when={stageIndex() === 5}>
-        <LikelihoodDemo
+        <LikelihoodReasoning
           draft={props.draft as LikelihoodDraft}
           onChange={(next) => props.onChange(next)}
         />
@@ -378,13 +454,9 @@ export function DerivationPanel(props: {
         )}
       </Show>
 
-      <Show when={showRules() && !allStepsSolved()}>
-        <Disclosure
-          class="lr-bonus-rules-disclosure"
-          defaultOpen
-          summary={stageIndex() === 6 ? "本关只用三条对数规则" : "小抄：三条基本求导规则"}
-        >
-          <RuleBook rules={rules()} />
+      <Show when={stageIndex() === 6 && !allStepsSolved()}>
+        <Disclosure class="lr-bonus-rules-disclosure" defaultOpen summary="本关只用三条对数规则">
+          <RuleBook rules={LOG_RULES} />
         </Disclosure>
       </Show>
 
