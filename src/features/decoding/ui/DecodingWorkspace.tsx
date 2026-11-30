@@ -303,14 +303,24 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
         <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
             <div>
-              <p>证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关</p>
+              <p>
+                证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关
+                {(props.attempts ?? 0) > 1 ? ` · 第 ${props.attempts} 次提交` : ""}
+              </p>
               <h2>{stage()?.title ?? "正在读取证据盘…"}</h2>
             </div>
             <div class="decoding-heading-actions">
               <button
                 aria-expanded={hintOpen() ? "true" : "false"}
                 class="decoding-quiet-button"
-                onClick={() => setHintOpen(!hintOpen())}
+                onClick={() => {
+                  const next = !hintOpen();
+                  setHintOpen(next);
+                  // One hint per stage, so the level is always 1. Recording on
+                  // open (not on render) is what makes the count a help-seeking
+                  // signal rather than a hint-existence signal.
+                  if (next) props.onHintOpen?.(1);
+                }}
                 type="button"
               >
                 提示

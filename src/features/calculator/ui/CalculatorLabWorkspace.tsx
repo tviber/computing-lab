@@ -32,6 +32,9 @@ export type CalculatorLabWorkspaceProps = {
   submitting?: boolean;
   freeNavigation?: boolean;
   resetControls?: LabResetControlsProps;
+  /** Judge attempts on the current stage; drives progressive hint unlocking. */
+  attempts?: number;
+  onHintOpen?: (level: number) => void;
   inspect?: { graph: CircuitGraph; meta?: JSX.Element } | null;
 };
 
@@ -110,6 +113,8 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
               <StageBrief
                 footer={<CalculatorTermGuide />}
                 hints={[<AnnotatedMathText text={currentStage().hint} />]}
+                attempts={props.attempts}
+                onHintOpen={props.onHintOpen}
                 passed={props.state.passedStages.includes(currentStage().index)}
                 takeaway={<AnnotatedMathText text={currentStage().takeaway} />}
                 task={<AnnotatedMathText text={currentStage().description} />}
