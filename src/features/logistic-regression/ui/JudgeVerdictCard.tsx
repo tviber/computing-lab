@@ -32,7 +32,9 @@ export function JudgeVerdictCard(props: {
               )}
             </Show>
           </div>
-          <p class="logistic-regression-verdict-detail">{summary().detail}</p>
+          <p class="logistic-regression-verdict-detail">
+            <MathText>{summary().detail}</MathText>
+          </p>
           <ul class="logistic-regression-verdict-parts">
             <For each={summary().parts}>
               {(part) => (
