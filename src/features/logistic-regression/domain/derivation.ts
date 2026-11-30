@@ -260,22 +260,52 @@ export const DERIVATION_STAGE_STEPS: Record<DerivationStageIndex, readonly Deriv
 
 export const DERIVATIVE_RULES = [
   {
-    id: "log",
-    label: "对数",
-    tex: String.raw`(\ln u)'=\frac{u'}{u}`,
-    note: "先把里面的 u 抄进分母，再乘 u 自己的导数。",
+    id: "constant",
+    label: "常数",
+    tex: String.raw`(C)'=0`,
+    note: "常数不随变量变化，导数为 0。",
   },
   {
-    id: "sigmoid",
-    label: "Sigmoid",
-    tex: String.raw`\sigma'(z)=p(1-p)`,
-    note: "这里 p 就是 σ(z)，曲线中间最陡，两端趋平。",
+    id: "power",
+    label: "幂函数",
+    tex: String.raw`(x^n)'=n\,x^{n-1}`,
+    note: "指数搬到前面，再把指数减 1。",
   },
   {
-    id: "linear",
-    label: "线性分数",
-    tex: String.raw`\frac{\partial}{\partial w_j}\left(\sum_k w_kx_k+b\right)=x_j`,
-    note: "对某个权重求偏导，只会留下它乘的那个特征。",
+    id: "sum",
+    label: "和差",
+    tex: String.raw`(u\pm v)'=u'\pm v'`,
+    note: "逐项求导，加减号保持不变。",
+  },
+  {
+    id: "scale",
+    label: "数乘",
+    tex: String.raw`(Cu)'=C\,u'`,
+    note: "常数因子可以直接提到导数外面。",
+  },
+  {
+    id: "product",
+    label: "乘积",
+    tex: String.raw`(uv)'=u'v+uv'`,
+    note: "前一项求导乘后一项，再加上后一项求导乘前一项。",
+  },
+  {
+    id: "quotient",
+    label: "商",
+    tex: String.raw`\left(\frac{u}{v}\right)'=\frac{u'v-uv'}{v^2}`,
+    note: "分子先导乘分母，减去分子乘分母的导数，再除以分母平方。",
+  },
+  {
+    id: "chain",
+    label: "链式",
+    tex: String.raw`\bigl[f(g(x))\bigr]'=f'(g(x))\,g'(x)`,
+    note: "外层导数乘内层导数；先找最外层。",
+  },
+  {
+    id: "exp-log",
+    label: "指数 / 对数",
+    tex: String.raw`(e^x)'=e^x,\qquad(\ln x)'=\frac{1}{x}`,
+    note: "这两个是最常用的以 e 为底的公式。",
   },
 ] as const;
 
