@@ -21,6 +21,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 
 /** Persist only the artifact adjudication; controls remain a teacher snapshot. */
 export function judgeDecodingSubmission(
@@ -50,6 +51,12 @@ export function judgeDecodingSubmission(
       total,
       passed,
       testSummary: { parts },
+      evidence: judgeEvidence(project.labId, stageIndex, {
+        passed,
+        score,
+        total,
+        testSummary: { parts },
+      }),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextDecodingStage);

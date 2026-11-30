@@ -215,9 +215,11 @@ function CalculatorProjectPage() {
       }}
     >
       <CalculatorLabWorkspace
+        attempts={project.attemptsOf(stageIndex())}
         dispatch={dispatch}
         error={project.loadError ?? submitError()}
         freeNavigation={isStaff()}
+        onHintOpen={(level) => project.recordHint(stageIndex(), level)}
         onSubmit={() => void onSubmit()}
         resetControls={project.resetControls}
         state={state()}

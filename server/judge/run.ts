@@ -30,6 +30,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "./pipeline.ts";
+import { judgeEvidence } from "../knowledge.ts";
 import { hiddenTestsFor } from "./testcases.ts";
 
 export type { CalculatorJudgeResult as JudgeOutcome, CalculatorTestSummary as TestSummary };
@@ -95,6 +96,7 @@ export function judgeSubmission(
       total,
       passed,
       testSummary,
+      evidence: judgeEvidence(project.labId, stageIndex, { passed, score, total, testSummary }),
     });
 
     if (passed) {

@@ -14,6 +14,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 import { FINAL_PUBLIC_ORDERS, FINAL_SCENARIO } from "./hiddenSet.ts";
 
 export function judgeLunchShiftSubmission(
@@ -45,6 +46,7 @@ export function judgeLunchShiftSubmission(
       total,
       passed,
       testSummary: result.testSummary,
+      evidence: judgeEvidence(project.labId, stageIndex, result),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextLunchStage);

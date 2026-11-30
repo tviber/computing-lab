@@ -105,4 +105,8 @@ export type DecodingWorkspaceProps = {
   model: DecodingLabViewModel;
   actions: DecodingLabActions;
   resetControls?: LabResetControlsProps;
+  /** Submissions already made on the current stage. */
+  attempts?: number;
+  /** Records a hint open so the teacher dashboard can count help-seeking. */
+  onHintOpen?: (level: number) => void;
 };

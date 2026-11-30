@@ -1,6 +1,7 @@
 import { useLabRuntime } from "./runtime";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { LabRuntimeError, describeRuntimeError, type LabProjectPayload } from "./contracts";
+import { MAX_HINT_LEVEL } from "./knowledge";
 import type { LabResetControlsProps, LabResetScope } from "./LabPageShell";
 import type { FlushPreservedDrafts } from "./useAutosaveDraft";
 
@@ -35,6 +36,12 @@ export function useLabProject<TDraft, TExtras, TAction>(
   ) => Promise<JudgeSubmissionResult<TOutcome>>;
   invalidateJudge: () => void;
   readonly submittingJudge: boolean;
+  /** Submissions already made on a stage (1-based count, 0 before the first). */
+  readonly attemptsOf: (stageIndex: number) => number;
+  /** Hint disclosures already opened on a stage. */
+  readonly hintsOf: (stageIndex: number) => number;
+  /** Record one hint open for the study record; failures stay silent. */
+  recordHint: (stageIndex: number, level: number) => void;
   resetProject: (scope: LabResetScope) => Promise<boolean>;
   readonly resetting: boolean;
   readonly resetError: string | null;
@@ -51,6 +58,15 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const [submittingJudge, setSubmittingJudge] = createSignal(false);
   const [projectGeneration, setProjectGeneration] = createSignal(0);
   const [saveGeneration, setSaveGeneration] = createSignal(0);
+  const [attemptsByStage, setAttemptsByStage] = createSignal<Record<number, number>>({});
+  const [hintsByStage, setHintsByStage] = createSignal<Record<number, number>>({});
+
+  /**
+   * Hint levels opened from this client, per stage. The optimistic count has to
+   * come from the levels, not from the highest level: a student who skips hint 1
+   * and opens hint 2 has asked for one hint, not two.
+   */
+  let openedLevels = new Map<number, Set<number>>();
 
   let requestSeq = 0;
   let resetSeq = 0;
@@ -100,6 +116,11 @@ export function useLabProject<TDraft, TExtras, TAction>(
         setProjectGeneration(gen);
         const opts = latestOptions();
         opts.dispatch(opts.toAction(project, { isReset: false }));
+        setAttemptsByStage(project.attemptsByStage ?? {});
+        setHintsByStage(project.hintsByStage ?? {});
+        // The server's counts are authoritative; forget what this tab had
+        // opened so the next optimistic bump starts from the right set.
+        openedLevels = new Map();
         setProjectLoaded(true);
       })
       .catch((error) => {
@@ -206,6 +227,12 @@ export function useLabProject<TDraft, TExtras, TAction>(
       setSaveGeneration((g) => g + 1);
       const currentOpts = latestOptions();
       currentOpts.dispatch(currentOpts.toAction(fresh, { isReset: true }));
+      // A reset deletes the stage's submissions and hint events, so the
+      // counters have to come back from the payload instead of staying at
+      // "shaky forever" for a student who just started the stage over.
+      setAttemptsByStage(fresh.attemptsByStage ?? {});
+      setHintsByStage(fresh.hintsByStage ?? {});
+      openedLevels = new Map();
       currentOpts.onResetSuccess?.();
       setProjectLoaded(true);
       setLoadError(null);
@@ -246,6 +273,19 @@ export function useLabProject<TDraft, TExtras, TAction>(
         !resettingRef &&
         (judgeOptions?.isStillCurrent?.() ?? true);
       if (!current) return { status: "stale" };
+      const meta = outcome as { attemptNo?: unknown; hintsOpened?: unknown } | null;
+      if (meta && typeof meta.attemptNo === "number") {
+        const stageIndex = Number(body.stageIndex);
+        if (Number.isInteger(stageIndex)) {
+          setAttemptsByStage((current) => ({ ...current, [stageIndex]: meta.attemptNo as number }));
+          if (typeof meta.hintsOpened === "number") {
+            setHintsByStage((current) => ({
+              ...current,
+              [stageIndex]: meta.hintsOpened as number,
+            }));
+          }
+        }
+      }
       return { status: "applied", outcome };
     } catch (error) {
       if (contextSeq !== ctx || judgeSeq !== ticket || resettingRef) {
@@ -263,6 +303,45 @@ export function useLabProject<TDraft, TExtras, TAction>(
         setSubmittingJudge(false);
       }
     }
+  };
+
+  const attemptsOf = (stageIndex: number) => attemptsByStage()[stageIndex] ?? 0;
+  const hintsOf = (stageIndex: number) => hintsByStage()[stageIndex] ?? 0;
+
+  /**
+   * Optimistic hint counter + a fire-and-forget write. A lost hint event is
+   * acceptable noise; blocking a disclosure on the network is not.
+   */
+  const recordHint = (stageIndex: number, level: number) => {
+    const opts = latestOptions();
+    if (!opts.scopeId || !opts.ready) return;
+    if (!Number.isInteger(level) || level < 1 || level > MAX_HINT_LEVEL) return;
+    const ctx = contextSeq;
+    const levels = openedLevels.get(stageIndex) ?? new Set<number>();
+    openedLevels.set(stageIndex, levels);
+    // Re-reading the same hint is one hint asked for, and nothing to send.
+    if (levels.has(level)) return;
+    levels.add(level);
+    setHintsByStage((current) => ({
+      ...current,
+      // Local knowledge can undercount hints opened on another device, so this
+      // is a floor; the server's answer below replaces it exactly.
+      [stageIndex]: Math.max(current[stageIndex] ?? 0, levels.size),
+    }));
+    const pending = transport.hint?.(opts.scopeId, opts.labId, { stageIndex, level });
+    if (!pending) return;
+    void pending
+      .then((result) => {
+        // A different lab or scope means this answer describes state that is no
+        // longer on screen.
+        if (contextSeq !== ctx || resettingRef) return;
+        const hintsOpened = (result as { hintsOpened?: unknown } | null)?.hintsOpened;
+        if (typeof hintsOpened !== "number") return;
+        // Trust the server: it owns the distinct-level count, and `Math.max`
+        // here would pin an optimistic 2 in place even after it says 1.
+        setHintsByStage((current) => ({ ...current, [stageIndex]: hintsOpened }));
+      })
+      .catch(() => undefined);
   };
 
   const resetControls: LabResetControlsProps = {
@@ -295,6 +374,9 @@ export function useLabProject<TDraft, TExtras, TAction>(
     get submittingJudge() {
       return submittingJudge();
     },
+    attemptsOf,
+    hintsOf,
+    recordHint,
     resetProject,
     get resetting() {
       return resetting();
