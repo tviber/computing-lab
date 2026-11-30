@@ -119,9 +119,16 @@ test("other formula-heavy labs preserve data and render their teaching math", as
         await expect(page.getByRole("button", { name: /提交第 5 关判定/ })).toHaveCount(
           stage === 5 ? 1 : 0,
         );
+        if (stage === 5) {
+          await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(2);
+        }
         if (stage === 7) {
           await expect(page.getByText("三节车厢", { exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: /约分抵消/ })).toHaveCount(0);
+          await expect(
+            page.getByRole("button", { name: /速查.*求导规则.*链式法则/ }),
+          ).toBeVisible();
+          await expect(page.getByLabel("损失原式")).toBeVisible();
         }
       }
       for (const width of [1440, 320]) {
