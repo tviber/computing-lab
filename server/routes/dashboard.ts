@@ -168,19 +168,38 @@ export function dashboardRoutes() {
 
     const hintRows = db
       .prepare(
-        `SELECT h.user_id AS userId, h.stage_index AS stageIndex, COUNT(*) AS count
+        `SELECT h.user_id AS userId, h.stage_index AS stageIndex,
+                COUNT(*) AS opens, COUNT(DISTINCT h.level) AS levels
          FROM hint_events h
          JOIN class_members m ON m.user_id = h.user_id AND m.class_id = ?
          WHERE h.lab_id = ?
          GROUP BY h.user_id, h.stage_index`,
       )
-      .all(classId, labId) as { userId: string; stageIndex: number; count: number }[];
+      .all(classId, labId) as {
+      userId: string;
+      stageIndex: number;
+      opens: number;
+      levels: number;
+    }[];
+    // Mastery counts distinct hints, not re-opens: re-reading one hint is not
+    // the same help-seeking as opening three.
     const hintsByUserStage = new Map<string, number>();
     let hintTotal = 0;
     for (const row of hintRows) {
-      hintsByUserStage.set(`${row.userId}:${row.stageIndex}`, row.count);
-      hintTotal += row.count;
+      hintsByUserStage.set(`${row.userId}:${row.stageIndex}`, row.levels);
+      hintTotal += row.opens;
     }
+
+    type StudyStudent = {
+      userId: string;
+      studentNo: string;
+      name: string;
+      status: string;
+      detail?: string;
+      attempts: number;
+      hints: number;
+      mastery: string;
+    };
 
     const buckets = new Map<
       string,
@@ -188,16 +207,8 @@ export function dashboardRoutes() {
         kc: string;
         label: string;
         stageIndex: number;
-        gaps: {
-          userId: string;
-          studentNo: string;
-          name: string;
-          status: string;
-          detail?: string;
-          attempts: number;
-          hints: number;
-          mastery: string;
-        }[];
+        gaps: StudyStudent[];
+        shaky: StudyStudent[];
         mastered: number;
       }
     >();
@@ -209,6 +220,7 @@ export function dashboardRoutes() {
           label: kc.label,
           stageIndex: claim.stageIndex,
           gaps: [],
+          shaky: [],
           mastered: 0,
         });
       }
@@ -224,11 +236,7 @@ export function dashboardRoutes() {
       for (const item of evidence) {
         const bucket = buckets.get(`${row.stageIndex}:${item.kc}`);
         if (!bucket) continue;
-        if (item.status === "demonstrated") {
-          bucket.mastered += 1;
-          continue;
-        }
-        bucket.gaps.push({
+        const entry: StudyStudent = {
           userId: row.userId,
           studentNo: student.studentNo,
           name: student.name,
@@ -237,16 +245,33 @@ export function dashboardRoutes() {
           attempts: row.attemptNo,
           hints,
           mastery,
-        });
+        };
+        if (item.status !== "demonstrated") {
+          bucket.gaps.push(entry);
+        } else if (mastery === "shaky") {
+          // Passed, but only after repeated attempts or several hints: this is
+          // neither a gap nor solid mastery, so it gets its own list instead
+          // of being folded into `mastered` and disappearing.
+          bucket.shaky.push(entry);
+        } else {
+          bucket.mastered += 1;
+        }
       }
     }
 
+    const byStudentNo = (left: StudyStudent, right: StudyStudent) =>
+      left.studentNo.localeCompare(right.studentNo);
+
     const kcs = [...buckets.values()]
-      .filter((bucket) => bucket.gaps.length > 0 || bucket.mastered > 0)
-      .sort((left, right) => right.gaps.length - left.gaps.length)
+      .filter((bucket) => bucket.gaps.length + bucket.shaky.length + bucket.mastered > 0)
+      .sort(
+        (left, right) =>
+          right.gaps.length - left.gaps.length || right.shaky.length - left.shaky.length,
+      )
       .map((bucket) => ({
         ...bucket,
-        gaps: bucket.gaps.sort((left, right) => left.studentNo.localeCompare(right.studentNo)),
+        gaps: bucket.gaps.sort(byStudentNo),
+        shaky: bucket.shaky.sort(byStudentNo),
       }));
 
     return c.json({

@@ -20,7 +20,20 @@ function read(storage: Storage, labId: LabId): LocalProject {
       ) {
         // Projects written before the study record existed have no counters.
         value.attempts ??= {};
-        value.hintsOpened ??= {};
+        if (!value.hintLevels) {
+          // Older copies only counted opens; treat them as distinct levels so
+          // the same student does not suddenly look like a hint abuser.
+          value.hintLevels = {};
+          for (const [stage, count] of Object.entries(value.hintsOpened ?? {})) {
+            const opened = Number(count);
+            if (Number.isInteger(opened) && opened > 0) {
+              value.hintLevels[Number(stage)] = Array.from(
+                { length: opened },
+                (_, index) => index + 1,
+              );
+            }
+          }
+        }
         return value;
       }
     } catch {
@@ -44,7 +57,7 @@ function read(storage: Storage, labId: LabId): LocalProject {
     unlockedSubmodules: [],
     runSummaries: {},
     attempts: {},
-    hintsOpened: {},
+    hintLevels: {},
   };
 }
 
@@ -67,7 +80,12 @@ export function createLocalTransport(storage: Storage): LabTransport {
         ...project,
         staffFreeNavigation: false,
         attemptsByStage: project.attempts ?? {},
-        hintsByStage: project.hintsOpened ?? {},
+        hintsByStage: Object.fromEntries(
+          Object.entries(project.hintLevels ?? {}).map(([stage, levels]) => [
+            Number(stage),
+            levels.length,
+          ]),
+        ),
         ...spec.extras?.(project),
       });
       const persist = () => {
@@ -118,12 +136,13 @@ export function createLocalTransport(storage: Storage): LabTransport {
       if (operation === "hint") {
         const level = Number(body.level);
         if (!Number.isInteger(level) || level < 1) throw new LabRuntimeError("invalid-hint-level");
-        project.hintsOpened = {
-          ...(project.hintsOpened ?? {}),
-          [stage]: (project.hintsOpened?.[stage] ?? 0) + 1,
+        const opened = project.hintLevels?.[stage] ?? [];
+        project.hintLevels = {
+          ...(project.hintLevels ?? {}),
+          [stage]: opened.includes(level) ? opened : [...opened, level].sort((a, b) => a - b),
         };
         persist();
-        return { recorded: true, hintsOpened: project.hintsOpened[stage] };
+        return { recorded: true, hintsOpened: project.hintLevels[stage].length };
       }
 
       if (body.expectedGeneration !== project.projectGeneration)
@@ -198,7 +217,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
         passedStages: project.passedStages,
         attemptNo,
         kcEvidence,
-        hintsOpened: project.hintsOpened?.[stage] ?? 0,
+        hintsOpened: project.hintLevels?.[stage]?.length ?? 0,
         ...spec.extras?.(project),
       };
     };

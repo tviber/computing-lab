@@ -179,6 +179,9 @@ CREATE INDEX IF NOT EXISTS idx_submissions_user ON submissions (user_id, lab_id)
 -- Dashboard lookup: latest submission per (user, lab, stage).
 CREATE INDEX IF NOT EXISTS idx_submissions_user_stage
   ON submissions (user_id, lab_id, stage_index, submitted_at DESC);
+-- Dashboard/study lookups select the highest attempt per (user, lab, stage).
+CREATE INDEX IF NOT EXISTS idx_submissions_study
+  ON submissions (user_id, lab_id, stage_index, attempt_no DESC);
 CREATE INDEX IF NOT EXISTS idx_hint_events_project_stage
   ON hint_events (project_id, stage_index);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions (expires_at);

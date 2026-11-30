@@ -232,6 +232,19 @@ button.cell-pass:hover {
   color: var(--muted);
 }
 
+.cell-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Submission ordinal next to a mark: ×3 means the pass took three attempts. */
+.cell-attempts {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
 .cell-score {
   padding: 2px 8px;
   border: 1px solid var(--warning-border);
@@ -505,6 +518,10 @@ button.cell-score:hover {
   color: var(--danger, #b42318);
   font-size: 12px;
   font-weight: 600;
+}
+
+.study-count.is-shaky {
+  color: var(--warning, #b45309);
 }
 
 .study-mastered {

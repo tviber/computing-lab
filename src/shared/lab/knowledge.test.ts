@@ -53,19 +53,43 @@ describe("knowledge components", () => {
   });
 
   it("marks mixed parts as partial", () => {
-    const evidence = evidenceFromParts(CLAIM, {
+    // A KC only reads as `partial` when it maps to several parts and some of
+    // them pass. Asserting `partial` against a single-part KC would assert a
+    // status the code cannot produce, which is why this case uses its own claim.
+    const claim: StageKnowledgeClaim = {
+      stageIndex: 3,
+      kcs: [
+        {
+          id: "demo.split",
+          label: "分档与边界",
+          summary: "两档都对",
+          partIds: ["split", "edge"],
+        },
+      ],
+    };
+    const mixed = evidenceFromParts(claim, {
       passed: false,
       testSummary: {
         parts: [
-          { id: "calibration", ok: true },
-          { id: "calibration-extra", ok: true },
-          { id: "prior", ok: false },
+          { id: "split", ok: true },
+          { id: "edge", ok: false, detail: "边界用例 1 / 3 对" },
         ],
       },
     });
-    expect(evidence[0].status).toBe("demonstrated");
-    expect(evidence[1].status).toBe("missing");
-    expect(evidence[2].status).toBe("missing");
+    expect(mixed[0].status).toBe("partial");
+    expect(mixed[0].detail).toContain("边界用例");
+    expect(masteryOf(mixed, { attempts: 1, hintsOpened: 0 })).toBe("gap");
+
+    const allPass = evidenceFromParts(claim, {
+      passed: true,
+      testSummary: {
+        parts: [
+          { id: "split", ok: true },
+          { id: "edge", ok: true },
+        ],
+      },
+    });
+    expect(allPass[0].status).toBe("demonstrated");
   });
 
   it("distinguishes a clean pass from a pass that leaned on attempts and hints", () => {

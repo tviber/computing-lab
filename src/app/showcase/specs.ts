@@ -64,7 +64,9 @@ export type LocalProject = JudgeProject & {
   runSummaries: Record<string, unknown>;
   /** Submissions per stage; the value is the 1-based attempt ordinal. */
   attempts?: Record<number, number>;
-  /** Hint disclosures opened per stage. */
+  /** Distinct hint levels opened per stage (legacy projects store a count). */
+  hintLevels?: Record<number, number[]>;
+  /** @deprecated count-only field from before hint levels were tracked. */
   hintsOpened?: Record<number, number>;
   trainedSettings?: TrainingSettings;
   fullAdderGuideAcknowledged?: boolean;

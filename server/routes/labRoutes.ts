@@ -19,7 +19,13 @@ import {
   type ReconcileDrafts,
 } from "../judge/pipeline.ts";
 import { canAccessLab } from "../labs.ts";
-import { recordHint, studyMetaForSubmission, studyPayload, latestStudyMeta } from "../study.ts";
+import {
+  latestStudyMeta,
+  MAX_HINT_LEVEL,
+  recordHint,
+  studyMetaForSubmission,
+  studyPayload,
+} from "../study.ts";
 
 type LabContext = Context<{ Variables: AppVariables }>;
 type LabAuth = { user: SessionUser; membership: Membership };
@@ -241,7 +247,12 @@ export function labRoutes<TDraft, TOutcome extends object>(
     const stageIndex = stageIndexOf(body);
     if (stageIndex === null || !body) return jsonError(c, 400, "invalid-stage");
     const level = body.level;
-    if (typeof level !== "number" || !Number.isInteger(level) || level < 1) {
+    if (
+      typeof level !== "number" ||
+      !Number.isInteger(level) ||
+      level < 1 ||
+      level > MAX_HINT_LEVEL
+    ) {
       return jsonError(c, 400, "invalid-hint-level");
     }
     const db = c.get("db");

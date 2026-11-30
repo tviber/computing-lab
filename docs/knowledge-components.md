@@ -78,8 +78,18 @@ src/features/<lab>/domain/knowledgeComponents.ts
 ```
 { students, hintTotal, kcs: [{ kc, label, stageIndex, mastered, gaps: [
   { name, studentNo, status, detail, attempts, hints, mastery }
+], shaky: [
+  { name, studentNo, status, detail, attempts, hints, mastery }
 ] }] }
 ```
+
+`gaps` 是最近一次没达成的学生，`shaky` 是达成了但靠多次提交或提示才通过的。
+两者分开列，因为「没过」和「过了但不像掌握」需要不同的处理；把 `shaky` 折进
+`mastered` 会让最该看的那批人从报告里消失。`mastered` 只数干净通过的人。
+
+`hints` 是**不同提示的条数**（`COUNT(DISTINCT level)`），不是展开次数：反复折叠
+同一条提示不该让人看起来更需要帮助。`hintTotal` 仍是展开总次数，用于判断班里
+整体求助行为的量。
 
 只取每位学生每关的**最新一次**提交（按 `attempt_no` 最大值），按卡住人数降序。
 看板在完成矩阵下方渲染「知识点卡点」面板，先显示概念，再显示名字。

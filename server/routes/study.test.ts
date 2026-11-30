@@ -86,15 +86,18 @@ type StudyResponse = {
     kc: string;
     stageIndex: number;
     mastered: number;
-    gaps: {
-      name: string;
-      status: string;
-      detail?: string;
-      attempts: number;
-      hints: number;
-      mastery: string;
-    }[];
+    gaps: StudyStudentRow[];
+    shaky: StudyStudentRow[];
   }[];
+};
+
+type StudyStudentRow = {
+  name: string;
+  status: string;
+  detail?: string;
+  attempts: number;
+  hints: number;
+  mastery: string;
 };
 
 describe("study record", () => {
@@ -116,6 +119,16 @@ describe("study record", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual({ recorded: true, hintsOpened: 1 });
 
+    // Re-reading the same hint is another event, but still one hint asked for.
+    const reopen = await call(
+      ctx.app,
+      "POST",
+      `${path}/hint`,
+      { stageIndex: 1, level: 1 },
+      ctx.s1Cookie,
+    );
+    expect(await reopen.json()).toEqual({ recorded: true, hintsOpened: 1 });
+
     await call(ctx.app, "POST", `${path}/hint`, { stageIndex: 1, level: 2 }, ctx.s1Cookie);
     const project = await call(ctx.app, "GET", `${path}/project`, undefined, ctx.s1Cookie);
     const payload = (await project.json()) as {
@@ -124,6 +137,17 @@ describe("study record", () => {
     };
     expect(payload.hintsByStage).toEqual({ 1: 2 });
     expect(payload.attemptsByStage).toEqual({});
+  });
+
+  it("rejects a hint level outside the supported range", async () => {
+    const response = await call(
+      ctx.app,
+      "POST",
+      `/api/classes/${CLASS_ID}/labs/decoding/hint`,
+      { stageIndex: 1, level: 13 },
+      ctx.s1Cookie,
+    );
+    expect(response.status).toBe(400);
   });
 
   it("rejects a hint open for a stage the lab does not have", async () => {
@@ -243,7 +267,7 @@ describe("study record", () => {
     expect(payload.hintTotal).toBe(2);
 
     const weights = payload.kcs.find((kc) => kc.kc === "logistic-regression.weight-calibration")!;
-    expect(weights).toMatchObject({ stageIndex: 2, mastered: 1 });
+    expect(weights).toMatchObject({ stageIndex: 2, mastered: 0 });
     expect(weights.gaps).toHaveLength(1);
     expect(weights.gaps[0]).toMatchObject({
       name: "张三",
@@ -254,7 +278,20 @@ describe("study record", () => {
     });
     expect(weights.gaps[0].detail).toContain("4 / 6 条分对");
 
-    const prior = payload.kcs.find((kc) => kc.kc === "logistic-regression.bias-prior");
-    expect(prior).toMatchObject({ mastered: 2, gaps: [] });
+    // A pass on the second attempt after two hints is reported as shaky —
+    // not folded into `mastered` where the teacher would never see it.
+    expect(weights.shaky).toHaveLength(1);
+    expect(weights.shaky[0]).toMatchObject({
+      name: "李四",
+      status: "demonstrated",
+      attempts: 2,
+      hints: 2,
+      mastery: "shaky",
+    });
+
+    const prior = payload.kcs.find((kc) => kc.kc === "logistic-regression.bias-prior")!;
+    // 张三 did demonstrate the bias prior even though the stage as a whole failed.
+    expect(prior).toMatchObject({ mastered: 1, gaps: [] });
+    expect(prior.shaky).toHaveLength(1);
   });
 });

@@ -18,11 +18,12 @@ import {
 /**
  * Stats foundations KCs.
  *
- * The judge summary only carries `stage / passed / detail`, so most evidence is
- * parsed back out of `detail` (the measured MSE, the three entered percentages,
- * the chosen p, accuracy and log loss) and out of `feedback` (whether the
- * concept question was the remaining blocker). KCs that cannot be separated
- * from the stage verdict say so in their detail instead of inventing a ratio.
+ * The judge now returns a structured `testSummary.metrics` block (MSE, the
+ * three entered percentages, the chosen p, accuracy and log loss), so evidence
+ * is read from those numbers rather than parsed back out of `detail` prose.
+ * `detail` is still consulted for feedback-only blockers (e.g. the concept
+ * question being the one thing left unsolved). KCs that cannot be separated
+ * from the stage verdict say so instead of inventing a ratio.
  */
 
 const STATS = "stats-foundations";

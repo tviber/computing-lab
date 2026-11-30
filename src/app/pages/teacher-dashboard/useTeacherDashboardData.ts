@@ -43,15 +43,22 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
     }
   };
 
-  /** KC/misconception report; a failed load just leaves the panel out. */
+  /**
+   * KC/misconception report. A failed load clears the panel instead of leaving
+   * the previous lab's rows under the current matrix.
+   */
   const loadStudy = async () => {
     const classId = untrack(options.classId);
     const labId = untrack(options.labId);
-    if (!classId) return;
+    if (!classId) {
+      setStudy(null);
+      return;
+    }
     const result = await studyRequest.run(() =>
       api.get<StudyPayload>(`/api/classes/${classId}/dashboard/study?lab=${labId}`),
     );
     if (result.status === "applied") setStudy(result.value);
+    else if (result.status === "error") setStudy(null);
   };
 
   const loadAssignments = async () => {
@@ -91,6 +98,10 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
       void loadAssignments();
     } else {
       assignmentsRequest.cancel();
+      // Drop the old lab's report first: the fetch below is async and the
+      // panel must never show one lab's rows under another lab's matrix.
+      studyRequest.cancel();
+      setStudy(null);
       void loadMatrix();
       void loadStudy();
     }
@@ -151,6 +162,7 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
       .then((result) => {
         setNotice(`已清空 ${row.name} 的做题记录（${result.cleared.submissions} 条提交）。`);
         void loadMatrix();
+        void loadStudy();
       })
       .catch((caught) => setError(describeApiError(caught)));
   };

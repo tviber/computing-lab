@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import type { StudyPayload } from "./types";
+import type { StudyGap, StudyPayload } from "./types";
 
 const GAP_STATUS_LABELS: Record<string, string> = {
   partial: "部分达成",
@@ -16,11 +16,17 @@ const MASTERY_LABELS: Record<string, string> = {
 
 /**
  * The panel the completion matrix cannot replace: who is stuck on the same
- * concept. Rows are ordered by how many students share the gap, so a teacher
- * reads the class-level misconception first and the names second.
+ * concept, and who passed without really having it. Rows are ordered by how
+ * many students share the problem, so a teacher reads the class-level
+ * misconception first and the names second.
+ *
+ * `gaps` (did not demonstrate) and `shaky` (demonstrated only after repeated
+ * attempts or several hints) are rendered as two labelled groups. Folding
+ * `shaky` into `mastered` was the bug that made this panel's 「勉强通过」 styling
+ * unreachable.
  */
 export function MisconceptionPanel(props: { study: StudyPayload | null }) {
-  const rows = () => (props.study?.kcs ?? []).filter((kc) => kc.gaps.length > 0).slice(0, 8);
+  const rows = () => (props.study?.kcs ?? []).filter(needsAttention).slice(0, 8);
 
   return (
     <Show when={rows().length > 0}>
@@ -30,8 +36,8 @@ export function MisconceptionPanel(props: { study: StudyPayload | null }) {
             <p class="eyebrow">知识点卡点</p>
             <h2>同一批人，被同一个概念卡住</h2>
             <p class="study-panel-note">
-              按每位学生最近一次提交的知识点证据分组。第 3 次以上提交、或开过 2 条以上提示才通过的，
-              标为「勉强通过」。
+              按每位学生最近一次提交的知识点证据分组。第 3 次以上提交、或开过 2
+              条以上不同提示才通过的， 记在「勉强通过」里——过关了，但证据不足以说明掌握。
             </p>
           </div>
           <p class="study-panel-foot">
@@ -46,26 +52,12 @@ export function MisconceptionPanel(props: { study: StudyPayload | null }) {
                   <span class="study-stage">第 {kc.stageIndex} 关</span>
                   <strong>{kc.label}</strong>
                   <span class="study-count">{kc.gaps.length} 人卡住</span>
-                  <span class="study-mastered">已达成 {kc.mastered} 人</span>
+                  <span class="study-count is-shaky">{kc.shaky.length} 人勉强通过</span>
+                  <span class="study-mastered">已掌握 {kc.mastered} 人</span>
                 </div>
                 <ul class="study-students">
-                  <For each={kc.gaps}>
-                    {(gap) => (
-                      <li class="study-student">
-                        <span class="study-student-name">{gap.name}</span>
-                        <span class={`study-status is-${gap.mastery}`}>
-                          {MASTERY_LABELS[gap.mastery] ?? gap.mastery}
-                        </span>
-                        <span class="study-student-meta">
-                          {GAP_STATUS_LABELS[gap.status] ?? gap.status} · 第 {gap.attempts} 次提交
-                          {gap.hints > 0 ? ` · 看过 ${gap.hints} 次提示` : ""}
-                        </span>
-                        <Show when={gap.detail}>
-                          <span class="study-student-detail">{gap.detail}</span>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
+                  <For each={kc.gaps}>{(gap) => <StudentRow gap={gap} />}</For>
+                  <For each={kc.shaky}>{(gap) => <StudentRow gap={gap} />}</For>
                 </ul>
               </li>
             )}
@@ -73,5 +65,27 @@ export function MisconceptionPanel(props: { study: StudyPayload | null }) {
         </ul>
       </section>
     </Show>
+  );
+}
+
+function needsAttention(kc: { gaps: StudyGap[]; shaky: StudyGap[] }): boolean {
+  return kc.gaps.length + kc.shaky.length > 0;
+}
+
+function StudentRow(props: { gap: StudyGap }) {
+  return (
+    <li class="study-student">
+      <span class="study-student-name">{props.gap.name}</span>
+      <span class={`study-status is-${props.gap.mastery}`}>
+        {MASTERY_LABELS[props.gap.mastery] ?? props.gap.mastery}
+      </span>
+      <span class="study-student-meta">
+        {GAP_STATUS_LABELS[props.gap.status] ?? props.gap.status} · 第 {props.gap.attempts} 次提交
+        {props.gap.hints > 0 ? ` · 看过 ${props.gap.hints} 条提示` : ""}
+      </span>
+      <Show when={props.gap.detail}>
+        <span class="study-student-detail">{props.gap.detail}</span>
+      </Show>
+    </li>
   );
 }

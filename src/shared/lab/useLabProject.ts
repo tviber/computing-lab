@@ -298,12 +298,24 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const recordHint = (stageIndex: number, level: number) => {
     const opts = latestOptions();
     if (!opts.scopeId || !opts.ready) return;
+    // Count levels, not opens: re-reading the same hint is one hint asked for.
+    // The optimistic bump is corrected by the runtime's distinct count.
     setHintsByStage((current) => ({
       ...current,
-      [stageIndex]: (current[stageIndex] ?? 0) + 1,
+      [stageIndex]: Math.max(current[stageIndex] ?? 0, level),
     }));
     const pending = transport.hint?.(opts.scopeId, opts.labId, { stageIndex, level });
-    if (pending) void pending.catch(() => undefined);
+    if (!pending) return;
+    void pending
+      .then((result) => {
+        const hintsOpened = (result as { hintsOpened?: unknown } | null)?.hintsOpened;
+        if (typeof hintsOpened !== "number") return;
+        setHintsByStage((current) => ({
+          ...current,
+          [stageIndex]: Math.max(current[stageIndex] ?? 0, hintsOpened),
+        }));
+      })
+      .catch(() => undefined);
   };
 
   const resetControls: LabResetControlsProps = {

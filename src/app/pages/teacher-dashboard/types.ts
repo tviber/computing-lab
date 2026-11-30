@@ -52,6 +52,8 @@ export type StudyKc = {
   stageIndex: number;
   mastered: number;
   gaps: StudyGap[];
+  /** Demonstrated, but only after repeated attempts or several hints. */
+  shaky: StudyGap[];
 };
 
 export type StudyPayload = {

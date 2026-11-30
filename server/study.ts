@@ -12,10 +12,15 @@ import { newId } from "./db/client.ts";
 import { parseKcEvidence } from "./knowledge.ts";
 import type { KcEvidence } from "../src/shared/lab/knowledge.ts";
 
-const MAX_HINT_LEVEL = 12;
+/** Upper bound on a hint level; also enforced by the route for a 400 response. */
+export const MAX_HINT_LEVEL = 12;
 
-/** Append one hint disclosure open. Idempotent per (stage, level)? No — every
- *  open is an event; the report counts them. */
+/**
+ * Append one hint disclosure open. Every open is kept as an event — re-reading
+ * a hint is a real behaviour worth seeing — but the counts derived from them
+ * are distinct levels, so folding a disclosure shut and open again does not
+ * look like asking for a second hint.
+ */
 export function recordHint(
   db: DatabaseSync,
   project: { id: string; userId: string; labId: string },
@@ -25,18 +30,22 @@ export function recordHint(
   const safeLevel = Math.trunc(level);
   if (!Number.isInteger(stageIndex) || stageIndex < 1) return { recorded: false, hintsOpened: 0 };
   if (!Number.isFinite(safeLevel) || safeLevel < 1 || safeLevel > MAX_HINT_LEVEL) {
-    return { recorded: false, hintsOpened: hintCount(db, project.id, stageIndex) };
+    return { recorded: false, hintsOpened: hintLevels(db, project.id, stageIndex) };
   }
   db.prepare(
     `INSERT INTO hint_events (id, project_id, user_id, lab_id, stage_index, level)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(newId(), project.id, project.userId, project.labId, stageIndex, safeLevel);
-  return { recorded: true, hintsOpened: hintCount(db, project.id, stageIndex) };
+  return { recorded: true, hintsOpened: hintLevels(db, project.id, stageIndex) };
 }
 
-function hintCount(db: DatabaseSync, projectId: string, stageIndex: number): number {
+/** Distinct hint levels a student has opened on a stage. */
+function hintLevels(db: DatabaseSync, projectId: string, stageIndex: number): number {
   const row = db
-    .prepare("SELECT COUNT(*) AS count FROM hint_events WHERE project_id = ? AND stage_index = ?")
+    .prepare(
+      `SELECT COUNT(DISTINCT level) AS count
+       FROM hint_events WHERE project_id = ? AND stage_index = ?`,
+    )
     .get(projectId, stageIndex) as { count: number } | undefined;
   return row?.count ?? 0;
 }
@@ -57,7 +66,8 @@ export function studyPayload(
   const hintsByStage: Record<number, number> = {};
   for (const row of db
     .prepare(
-      "SELECT stage_index AS stageIndex, COUNT(*) AS count FROM hint_events WHERE project_id = ? GROUP BY stage_index",
+      `SELECT stage_index AS stageIndex, COUNT(DISTINCT level) AS count
+       FROM hint_events WHERE project_id = ? GROUP BY stage_index`,
     )
     .all(projectId) as { stageIndex: number; count: number }[]) {
     hintsByStage[row.stageIndex] = row.count;
@@ -91,7 +101,7 @@ export function studyMetaForSubmission(
   return {
     attemptNo: row.attemptNo,
     kcEvidence: parseKcEvidence(safeParse(row.kcEvidence)),
-    hintsOpened: hintCount(db, row.projectId, row.stageIndex),
+    hintsOpened: hintLevels(db, row.projectId, row.stageIndex),
   };
 }
 
@@ -111,7 +121,7 @@ export function latestStudyMeta(
 ): SubmissionStudy | undefined {
   const row = db
     .prepare(
-      "SELECT id FROM submissions WHERE project_id = ? AND stage_index = ? ORDER BY submitted_at DESC, rowid DESC LIMIT 1",
+      "SELECT id FROM submissions WHERE project_id = ? AND stage_index = ? ORDER BY attempt_no DESC LIMIT 1",
     )
     .get(projectId, stageIndex) as { id: string } | undefined;
   return row ? studyMetaForSubmission(db, row.id) : undefined;
