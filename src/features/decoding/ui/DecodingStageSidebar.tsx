@@ -121,7 +121,11 @@ export function DecodingStageSidebar(props: {
                       <span class="decoding-sidebar__stage-copy">
                         <strong>{item().title}</strong>
                         <Show
-                          fallback={<small>{item().unlocked ? "等待取证" : "先完成上一关"}</small>}
+                          fallback={
+                            <Show when={item().unlocked}>
+                              <small>待取证</small>
+                            </Show>
+                          }
                           when={item().passed}
                         >
                           <small>{evidence()?.takeaway ?? "证据已钉入"}</small>

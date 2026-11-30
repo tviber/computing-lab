@@ -49,10 +49,10 @@ export function BytePanel(props: {
   return (
     <section aria-label="原始字节流" class="decoding-byte-panel decoding-byte-microscope">
       <header>
-        <h3>原始字节流 · 字节流显微镜</h3>
+        <h3>字节流显微镜</h3>
         <div class="decoding-byte-panel__notes">
           <span class="decoding-byte-panel__field-label">{stageNotes(stageIndex())}</span>
-          <span>只读 / 数据始终不变</span>
+          <span>只读数据</span>
         </div>
       </header>
       <div class="decoding-byte-scroll" tabindex={0}>
