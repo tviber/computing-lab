@@ -8,6 +8,7 @@ import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { StageRail } from "../../../shared/lab/StageRail";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
+import { Icon } from "../../../shared/ui/Icon";
 import { HintDisclosure } from "../../../shared/ui/HintDisclosure";
 import { MathText } from "../../../shared/ui/MathFormula";
 import { Disclosure } from "../../../shared/ui/Disclosure";
@@ -669,9 +670,11 @@ export function LogisticRegressionLabPage() {
                     aria-label="打开右侧面板"
                     class="lr-dock-reopen"
                     onClick={() => setDockCollapsed(false)}
+                    title="打开右侧面板"
                     type="button"
                   >
-                    展开面板
+                    <Icon name="chevron-left" size={14} />
+                    <span>右栏</span>
                   </button>
                   <div
                     aria-hidden="true"

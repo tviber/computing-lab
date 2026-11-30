@@ -65,8 +65,7 @@ bun run bundle:check
 `typecheck` 会分别检查前端、Node API 和构建/测试配置；不要用根目录的空
 project-reference 配置替代这三个检查。
 
-测试并发默认按机器核数推导（`ceil(cores / 2)`，限制在 2–4）。机器吃紧时用
-`VITEST_MAX_WORKERS=2 PW_WORKERS=1 bun run test:run` 降速换稳定。
+测试并发交给运行器按机器核数决定，仓库不再设置 `maxWorkers` / `workers` 上限。
 
 实现过程中先运行与改动相关的测试和静态检查。涉及浏览器路由、认证、API/持久化
 边界或完整用户流程时，在 build 后运行一个相关 Playwright spec；完整的

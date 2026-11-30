@@ -73,8 +73,8 @@ bun run build
 bun run bundle:check
 bun run build:classroom
 bun run build:server
-bunx playwright test --config playwright.showcase.config.ts --workers=1
-bunx playwright test tests/e2e/routes.e2e.ts --workers=1
+bunx playwright test --config playwright.showcase.config.ts
+bunx playwright test tests/e2e/routes.e2e.ts
 ```
 
 展示版 E2E 只启动静态预览，检查全部实验匿名访问、无 `/api` 请求、草稿刷新恢复、

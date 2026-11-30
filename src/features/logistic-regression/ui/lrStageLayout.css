@@ -57,7 +57,7 @@
 }
 
 .lr-workspace.is-stage-only {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 
 .lr-workspace.is-stage-only .lr-dock,
@@ -630,25 +630,41 @@
   scrollbar-width: thin;
 }
 
+/* Collapsed dock: a narrow column beside the stage instead of a floating button,
+   which used to sit on top of the phone's footer. */
 .lr-dock-reopen {
-  position: fixed;
-  z-index: 30;
-  right: max(var(--page-gutter), 18px);
-  bottom: 22px;
   display: none;
-  min-height: 34px;
-  padding: 6px 12px;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--secondary);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 12px;
 }
 
+/* Only the label runs vertically; rotating the whole button would also rotate
+   the flex axis and push the chevron beside the text. */
+.lr-dock-reopen span {
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+}
+
+.lr-dock-reopen:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
+}
+
 .lr-workspace.is-stage-only .lr-dock-reopen {
-  display: block;
+  display: flex;
 }
 
 /* The handle follows the dock's *rendered* edge, which is the requested width
@@ -1045,7 +1061,22 @@
   }
 
   .lr-workspace.is-stage-only {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Stacked layout: the restore control sits under the stage, never on top. */
+  .lr-dock-reopen {
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  .lr-dock-reopen span {
+    letter-spacing: normal;
+    writing-mode: horizontal-tb;
   }
 
   .lr-workspace.is-bonus {

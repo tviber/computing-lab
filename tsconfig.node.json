@@ -18,8 +18,6 @@
     "playwright.config.ts",
     "playwright.preview.config.ts",
     "playwright.showcase.config.ts",
-    "scripts/testWorkers.ts",
-    "scripts/testWorkers.test.ts",
     "eslint.config.js"
   ]
 }

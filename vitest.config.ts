@@ -1,12 +1,6 @@
 import { defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
 import { fileURLToPath } from "node:url";
-import { resolveWorkerCount } from "./scripts/testWorkers.ts";
-
-// Default: ceil(cores / 2) clamped to [2, 4] — 4 on an 8-core laptop.
-// Override per machine, e.g. `VITEST_MAX_WORKERS=1 bun run test:run` on a
-// low-memory machine. CI leaves it unset and gets the derived default.
-const maxWorkers = resolveWorkerCount(process.env.VITEST_MAX_WORKERS);
 
 /**
  * jsdom tests cannot import `node:sqlite` directly, so the jsdom project maps it
@@ -32,7 +26,6 @@ export default defineConfig({
           include: ["src/**/*.test.{ts,tsx}"],
           setupFiles: "./src/test/setup.ts",
           env: { TZ: "Asia/Shanghai" },
-          maxWorkers,
           // Two app suites import `server/` modules that pull in `node:sqlite`.
           alias: { "node:sqlite": nodeSqliteShim },
         },
@@ -49,7 +42,6 @@ export default defineConfig({
           environment: "node",
           include: ["server/**/*.test.ts", "scripts/**/*.test.?(c|m)[jt]s?(x)"],
           env: { TZ: "Asia/Shanghai" },
-          maxWorkers,
         },
       },
     ],

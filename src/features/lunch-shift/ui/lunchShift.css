@@ -9,15 +9,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: var(--space-2) 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--border);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
   background: var(--subtle);
+  color: var(--secondary);
+  font-size: 13px;
 }
 .lunch-feedback.success {
   background: var(--success-soft);
-  border-color: var(--success-border);
+  border-left-color: var(--success);
 }
 
 .lunch-reference {
@@ -30,11 +32,11 @@
   color: var(--accent);
 }
 
+/* Flat inside the dock: the dock is already the card. */
 .lunch-result {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  padding: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .lunch-stat-row {
   display: flex;
@@ -46,7 +48,6 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--subtle);
   font-size: 12px;
