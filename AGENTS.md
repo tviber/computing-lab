@@ -19,8 +19,9 @@
   on the `node:sqlite` shim aliased in `vitest.config.ts`. Playwright specs
   (`tests/**/*.e2e.ts`) and `deploy/tests/*.sh` run through their own commands, not Vitest.
   - `app` (jsdom): `src/**/*.test.{ts,tsx}` — anything that renders Solid or touches DOM.
-  - `node` (node runtime): `server/**/*.test.ts` and `scripts/**/*.test.{ts,mjs}` — API/DB
-    code and root-level tooling, both extensions.
+  - `node` (node runtime): `server/**/*.test.ts` and `scripts/**/*.test.?(c|m)[jt]s?(x)` —
+    API/DB code and root-level tooling; the `scripts/` glob mirrors Vitest's default
+    pattern so a new `.cjs`/`.mts` suite cannot silently fall outside it.
 - `local/` holds gitignored local-only material. For deployment, start with
   `docs/deployment.md` and `deploy/` and check `local/deploy/` if provisioned.
 - Lunch-shift runs Python rules in the shared Pyodide worker; it has no embedding-model dependency.

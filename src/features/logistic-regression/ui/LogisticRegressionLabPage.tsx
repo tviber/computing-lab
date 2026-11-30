@@ -88,6 +88,26 @@ function readDockWidth(): number {
   return 400;
 }
 
+/**
+ * Widest the dock may get before the stage column drops below its own floor.
+ *
+ * `lrStageLayout.css` enforces that floor in the grid, so this is not what keeps
+ * the phone readable — it keeps the *stored* width equal to the *rendered* one,
+ * so the drag handle never detaches from the dock edge and a drag that hits the
+ * limit simply stops instead of being silently overridden by the grid.
+ *
+ * The floor and the gap are read back from the stylesheet so the two cannot
+ * drift apart.
+ */
+function dockWidthLimit(resizer: Element | null): number {
+  const workspace = resizer?.closest(".lr-workspace");
+  if (!(workspace instanceof HTMLElement)) return DOCK_MAX;
+  const style = getComputedStyle(workspace);
+  const stageMin = Number.parseFloat(style.getPropertyValue("--lr-stage-min")) || 0;
+  const gap = Number.parseFloat(style.columnGap) || 0;
+  return Math.max(DOCK_MIN, workspace.getBoundingClientRect().width - stageMin - gap);
+}
+
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -110,10 +130,11 @@ export function LogisticRegressionLabPage() {
     dragStart = { x: event.clientX, width: dockWidth() };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const onResizeMove = (event: PointerEvent) => {
+  const onResizeMove = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     if (!dragStart) return;
     const next = dragStart.width - (event.clientX - dragStart.x);
-    setDockWidth(Math.max(DOCK_MIN, Math.min(DOCK_MAX, Math.round(next))));
+    const limit = dockWidthLimit(event.currentTarget);
+    setDockWidth(Math.max(DOCK_MIN, Math.min(DOCK_MAX, limit, Math.round(next))));
   };
   const onResizeUp = () => {
     if (!dragStart) return;

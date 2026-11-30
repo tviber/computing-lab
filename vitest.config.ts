@@ -41,13 +41,13 @@ export default defineConfig({
         extends: true,
         test: {
           // Named for the runtime, not the directory: every suite that runs
-          // outside the browser lives here (server API/DB, root tooling).
-          // `scripts/` holds both `.ts` and `.mjs` suites, and the default
-          // `**/*.test.*` include no longer covers them once each project has an
-          // explicit include, so both extensions are listed.
+          // outside the browser lives here (server API/DB, root tooling). The
+          // `scripts/` glob is the same shape as Vitest's default include so a
+          // new `.cjs`/`.mts` suite cannot silently fall outside it (each project
+          // declares an explicit include, there is no default left to catch it).
           name: "node",
           environment: "node",
-          include: ["server/**/*.test.ts", "scripts/**/*.test.{ts,mjs}"],
+          include: ["server/**/*.test.ts", "scripts/**/*.test.?(c|m)[jt]s?(x)"],
           env: { TZ: "Asia/Shanghai" },
           maxWorkers,
         },

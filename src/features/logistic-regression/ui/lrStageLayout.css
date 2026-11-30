@@ -5,6 +5,10 @@
 .lr-lab {
   --lr-stage-pad: 12px;
   --lr-dock-w: 400px;
+  /* Narrowest stage column that can still host the desktop phone chrome: the
+     dynamic island (126) plus two 28px status insets plus the 77px icon cluster
+     need a 336px status strip, so the frame below it needs 368px. */
+  --lr-stage-min: 368px;
   min-height: 0;
 }
 
@@ -35,7 +39,15 @@
 .lr-workspace {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--lr-dock-w);
+  /* The stage column owns a floor and the dock yields the space instead. Without
+     it a wide dock squeezed the frame down to ~261px between 961 and 1051px,
+     where the centred dynamic island (126) ran into the right-aligned icon
+     cluster — the status strip needs ≥336px for both. `minmax(floor, 1fr)` keeps
+     the stage flexible, so the dock still grows to `--lr-dock-w` whenever the
+     workspace can afford it. In the 961–987px window the dock can end up a little
+     under its own 320px drag minimum (293px at 961px); that is measured to stay
+     readable and unclipped, and below 960px the media query below stacks. */
+  grid-template-columns: minmax(var(--lr-stage-min), 1fr) minmax(0, var(--lr-dock-w));
   gap: var(--space-4);
   width: 100%;
   height: 100%;
@@ -639,10 +651,12 @@
   display: block;
 }
 
+/* The handle follows the dock's *rendered* edge, which is the requested width
+   only while the grid can afford it (see the track floor on `.lr-workspace`). */
 .lr-resizer {
   position: absolute;
   top: 0;
-  right: calc(var(--lr-dock-w) - 3px);
+  right: calc(min(var(--lr-dock-w), 100% - var(--lr-stage-min) - var(--space-4)) - 3px);
   bottom: 0;
   z-index: 10;
   width: 7px;
