@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -668,6 +668,52 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           draft_revisions = json_remove(draft_revisions, '$."5"', '$."6"', '$."7"'),
           project_generation = project_generation + 1
         WHERE lab_id = 'logistic-regression';
+      `);
+    },
+  },
+  {
+    // v29 -> v30: teaching-effectiveness record. Submissions gain the KC
+    // evidence the judge derived and a 1-based attempt ordinal; hint opens
+    // become events of their own so help-seeking can be counted per stage.
+    // Old rows keep attempt_no = 1 until the backfill below recounts them.
+    targetVersion: 30,
+    apply(db) {
+      if (!hasColumn(db, "submissions", "attempt_no")) {
+        db.exec("ALTER TABLE submissions ADD COLUMN attempt_no INTEGER NOT NULL DEFAULT 1");
+      }
+      if (!hasColumn(db, "submissions", "kc_evidence")) {
+        db.exec("ALTER TABLE submissions ADD COLUMN kc_evidence TEXT NOT NULL DEFAULT '[]'");
+      }
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS hint_events (
+          id          TEXT PRIMARY KEY,
+          project_id  TEXT NOT NULL REFERENCES student_projects (id) ON DELETE CASCADE,
+          user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          lab_id      TEXT NOT NULL,
+          stage_index INTEGER NOT NULL CHECK (stage_index > 0),
+          level       INTEGER NOT NULL CHECK (level > 0),
+          opened_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_hint_events_project_stage
+          ON hint_events (project_id, stage_index);
+        CREATE INDEX IF NOT EXISTS idx_hint_events_lab_user
+          ON hint_events (lab_id, user_id, stage_index);
+        CREATE INDEX IF NOT EXISTS idx_submissions_study
+          ON submissions (user_id, lab_id, stage_index, attempt_no DESC);
+      `);
+      db.exec(`
+        UPDATE submissions SET attempt_no = (
+          SELECT COUNT(*) FROM submissions earlier
+          WHERE earlier.project_id = submissions.project_id
+            AND earlier.stage_index = submissions.stage_index
+            AND (
+              earlier.submitted_at < submissions.submitted_at
+              OR (
+                earlier.submitted_at = submissions.submitted_at
+                AND earlier.id <= submissions.id
+              )
+            )
+        );
       `);
     },
   },

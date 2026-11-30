@@ -52,6 +52,7 @@ export function evaluateStatsStage(
         stage: 1,
         passed,
         detail: `w=${roundTo(fit.slope, 2)}, b=${roundTo(fit.intercept, 1)}, MSE=${roundTo(fit.mse, 2)}`,
+        metrics: { mse: fit.mse, questionOk: qOk },
       },
     };
   }
@@ -86,6 +87,12 @@ export function evaluateStatsStage(
         stage: 2,
         passed,
         detail: `P(R)=${d.pRain || "?"}, P(R|F)=${d.pRainGivenForecast || "?"}, P(F|R)=${d.pForecastGivenRain || "?"}`,
+        metrics: {
+          pRain: v1,
+          pRainGivenForecast: v2,
+          pForecastGivenRain: v3,
+          questionOk: qOk,
+        },
       },
     };
   }
@@ -110,6 +117,7 @@ export function evaluateStatsStage(
         stage: 3,
         passed,
         detail: `p=${roundTo(d.p, 2)}`,
+        metrics: { p: d.p, questionOk: qOk },
       },
     };
   }
@@ -137,6 +145,7 @@ export function evaluateStatsStage(
       stage: 4,
       passed,
       detail: `w=${roundTo(fit.w, 2)}, b=${roundTo(fit.b, 2)}, acc=${Math.round(fit.accuracy * 100)}%, loss=${roundTo(fit.logLoss, 3)}`,
+      metrics: { curveMode: d.curveMode, accuracy: fit.accuracy, logLoss: fit.logLoss },
     },
   };
 }

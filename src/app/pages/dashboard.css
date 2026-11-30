@@ -232,6 +232,19 @@ button.cell-pass:hover {
   color: var(--muted);
 }
 
+.cell-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Submission ordinal next to a mark: ×3 means the pass took three attempts. */
+.cell-attempts {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
 .cell-score {
   padding: 2px 8px;
   border: 1px solid var(--warning-border);
@@ -426,4 +439,142 @@ button.cell-score:hover {
     padding-right: 16px;
     padding-left: 16px;
   }
+}
+
+/* Knowledge-component report: the matrix shows who passed, this shows why a
+   pass may not mean mastery. */
+.study-panel {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.study-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.study-panel-head h2 {
+  margin: 4px 0 0;
+  font-size: 1rem;
+}
+
+.study-panel-note,
+.study-panel-foot {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.study-panel-foot {
+  white-space: nowrap;
+}
+
+.study-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle, var(--surface));
+}
+
+.study-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.study-row-head strong {
+  font-size: 0.9375rem;
+}
+
+.study-stage {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(124, 58, 237, 0.12));
+  color: var(--accent, #6d28d9);
+  font-size: 11px;
+}
+
+.study-count {
+  color: var(--danger, #b42318);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.study-count.is-shaky {
+  color: var(--warning, #b45309);
+}
+
+.study-mastered {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.study-students {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-student {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.study-student-name {
+  min-width: 5.5em;
+  font-weight: 600;
+}
+
+.study-status {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-muted, rgba(15, 23, 42, 0.06));
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.study-status.is-gap {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.study-status.is-shaky {
+  background: var(--warning-soft, rgba(180, 83, 9, 0.12));
+  color: var(--warning, #b45309);
+}
+
+.study-student-meta,
+.study-student-detail {
+  color: var(--muted);
+}
+
+.study-student-detail {
+  flex-basis: 100%;
+  padding-left: calc(5.5em + 8px);
 }

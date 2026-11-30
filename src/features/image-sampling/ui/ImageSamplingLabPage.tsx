@@ -198,6 +198,8 @@ export function ImageSamplingLabPage() {
                     description={<MathText>{current().description}</MathText>}
                     hints={[<MathText>{current().hint}</MathText>]}
                     judgeNote={<MathText>{samplingJudgeNote(current())}</MathText>}
+                    attempts={project.attemptsOf(current().index)}
+                    onHintOpen={(level) => project.recordHint(current().index, level)}
                     passed={state().passedStages.includes(current().index)}
                     takeaway={<MathText>{current().takeaway}</MathText>}
                     task={<MathText>{current().mission}</MathText>}

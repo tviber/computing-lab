@@ -19,6 +19,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 import { judgeGalleryFor } from "./hiddenGallery.ts";
 
 export function judgeImageSubmission(
@@ -65,6 +66,7 @@ export function judgeImageSubmission(
       total,
       passed,
       testSummary,
+      evidence: judgeEvidence(project.labId, stageIndex, result),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextSamplingStage);

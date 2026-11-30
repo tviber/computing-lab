@@ -31,6 +31,8 @@ it("removes the duplicate evidence topbar and uses the left stage sidebar", () =
   expect(sidebar).toHaveTextContent("1 / 6");
   expect(screen.getByText("第一张密码纸")).toBeVisible();
   expect(screen.getByText("数字配上字符表，才变成文字。")).toBeVisible();
+  expect(sidebar).toHaveTextContent("待取证");
+  expect(sidebar).not.toHaveTextContent("先完成上一关");
   expect(screen.getByRole("button", { name: "收起关卡栏" })).toBeVisible();
 });
 

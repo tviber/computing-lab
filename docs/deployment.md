@@ -31,7 +31,9 @@ SQLite 账号数据相互独立。
 
 ## 校内课堂与服务端自托管（按需启用）
 
-前置条件：Node 24.15+ LTS、Bun 1.2.17、SQLite 数据目录的写权限。
+前置条件：Node 26 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.2.17（CI 用
+`.bun-version` 固定版本；发布脚本 `deploy/reconcile.sh` 仍要求生产机恰好 1.2.17）、
+SQLite 数据目录的写权限。
 
 ```sh
 bun install --frozen-lockfile
@@ -71,8 +73,8 @@ bun run build
 bun run bundle:check
 bun run build:classroom
 bun run build:server
-bunx playwright test --config playwright.showcase.config.ts --workers=1
-bunx playwright test tests/e2e/routes.e2e.ts --workers=1
+bunx playwright test --config playwright.showcase.config.ts
+bunx playwright test tests/e2e/routes.e2e.ts
 ```
 
 展示版 E2E 只启动静态预览，检查全部实验匿名访问、无 `/api` 请求、草稿刷新恢复、

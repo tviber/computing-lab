@@ -1,0 +1,15 @@
+# Cross-machine defaults. Prettier owns formatting (see .prettierrc); this file
+# keeps editors that open the repo without the Prettier plugin from writing CRLF
+# or tab-indented files into a repo whose CI checks `prettier --check .`.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false

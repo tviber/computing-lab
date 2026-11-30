@@ -175,6 +175,8 @@ export function ColorQuantizationLabPage() {
                   <StageBrief
                     description={current().description}
                     hints={[current().hint]}
+                    attempts={project.attemptsOf(current().index)}
+                    onHintOpen={(level) => project.recordHint(current().index, level)}
                     judgeNote={`判题图谱里每台机器人都按你的选择印一遍发出去，接收端凭印出的图认人，至少 ${Math.round(current().requiredAccuracy * 100)}% 能被认出才算通过${
                       current().mode === "pick"
                         ? `，且最多装 ${current().tonerSlots} 种粉（纸白不计）`

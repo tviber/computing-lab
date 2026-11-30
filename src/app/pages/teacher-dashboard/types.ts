@@ -19,6 +19,8 @@ export type MatrixCell = {
   passed: boolean;
   submissionId: string;
   submittedAt: string;
+  /** Submission ordinal: a pass on attempt 4 is weaker evidence. */
+  attempts?: number;
 };
 
 export type MatrixRow = {
@@ -31,6 +33,36 @@ export type MatrixRow = {
 };
 
 export type MatrixPayload = { classId: string; className: string; rows: MatrixRow[] };
+
+/** One student who did not demonstrate a KC on their latest attempt. */
+export type StudyGap = {
+  userId: string;
+  studentNo: string;
+  name: string;
+  status: "demonstrated" | "partial" | "missing";
+  detail?: string;
+  attempts: number;
+  hints: number;
+  mastery: "secure" | "shaky" | "gap" | "unknown";
+};
+
+export type StudyKc = {
+  kc: string;
+  label: string;
+  stageIndex: number;
+  mastered: number;
+  gaps: StudyGap[];
+  /** Demonstrated, but only after repeated attempts or several hints. */
+  shaky: StudyGap[];
+};
+
+export type StudyPayload = {
+  classId: string;
+  labId: string;
+  students: number;
+  hintTotal: number;
+  kcs: StudyKc[];
+};
 
 export type SubmissionDetail = {
   id: string;

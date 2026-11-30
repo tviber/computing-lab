@@ -9,6 +9,7 @@ import { OptionalChallengeGroup, StageLink } from "../../../shared/lab/StageRail
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
+import { Icon } from "../../../shared/ui/Icon";
 import type { CompensateLateOrder } from "../domain/compensate.ts";
 import { compensateLateOrdersFromRush } from "../domain/compensate.ts";
 import type {
@@ -326,17 +327,20 @@ export function LunchShiftLabPage() {
                 class={`lunch-stage-dock${dockHighlight() ? " is-highlighted" : ""}`}
               >
                 <header class="lunch-stage-dock-head">
-                  <div>
+                  <div class="lunch-stage-dock-head-row">
                     <strong>{stage()?.title ?? "餐馆系统"}</strong>
-                    <p>左边是店，右边写规则、看成绩。1 拍 = 0.1 秒。</p>
+                    <button
+                      aria-label="收起右栏，先看舞台"
+                      class="lunch-stage-dock-toggle"
+                      onClick={() => setDockCollapsed(true)}
+                      title="收起右栏，先看舞台"
+                      type="button"
+                    >
+                      收起
+                      <Icon name="chevron-right" size={14} />
+                    </button>
                   </div>
-                  <button
-                    class="lunch-stage-dock-toggle"
-                    onClick={() => setDockCollapsed(true)}
-                    type="button"
-                  >
-                    收起右栏，先看舞台
-                  </button>
+                  <p>左边是店，右边写规则、看成绩。1 拍 = 0.1 秒。</p>
                 </header>
                 <div class="lunch-stage-dock-scroll">
                   <div class="lunch-stage-dock-content">
@@ -346,6 +350,8 @@ export function LunchShiftLabPage() {
                           hints={current().hints ?? []}
                           judgeNoteTitle="怎么算过关"
                           judgeNote={current().judgeNote}
+                          attempts={project.attemptsOf(current().index)}
+                          onHintOpen={(level) => project.recordHint(current().index, level)}
                           passed={passedStages().includes(current().index)}
                           takeawayTitle="记住这句"
                           takeaway={current().takeaway}
@@ -483,11 +489,14 @@ export function LunchShiftLabPage() {
 
               <Show when={dockCollapsed()}>
                 <button
+                  aria-label="打开右栏"
                   class="lunch-stage-dock-reopen"
                   onClick={() => setDockCollapsed(false)}
+                  title="打开右栏"
                   type="button"
                 >
-                  打开右栏
+                  <Icon name="chevron-left" size={14} />
+                  <span>右栏</span>
                 </button>
               </Show>
             </main>

@@ -13,6 +13,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 
 export function latestPassedTraining(
   db: DatabaseSync,
@@ -56,6 +57,7 @@ export function judgeLogisticRegressionSubmission(
       total,
       passed,
       testSummary: result.testSummary,
+      evidence: judgeEvidence(project.labId, stageIndex, result),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextLogisticRegressionStage);
