@@ -25,41 +25,28 @@ export function DecodingStageSidebar(props: {
           <button
             aria-expanded="false"
             aria-label="展开关卡栏"
-            class="decoding-sidebar__toggle"
+            class="decoding-sidebar__toggle decoding-sidebar__collapsed-toggle"
             onClick={props.onToggle}
             title="展开关卡栏"
             type="button"
           >
-            <Icon name="panel-left-open" size={19} />
+            <Icon name="panel-left-open" size={20} />
+            <span class="decoding-sidebar__collapsed-copy">
+              <small>证据盘</small>
+              <strong>E–01</strong>
+            </span>
+            <span class="decoding-sidebar__collapsed-progress">
+              <strong>
+                {passedCount()} / {total()}
+              </strong>
+              <small>已取证</small>
+            </span>
+            <span class="decoding-sidebar__collapsed-action">
+              展开关卡
+              <Icon name="chevron-right" size={15} />
+            </span>
           </button>
-          <span class="decoding-sidebar__rail-label">E–01</span>
-          <ol class="decoding-sidebar__rail-list">
-            <For each={entries()}>
-              {(entry) => {
-                const item = () => entry.stage;
-                return (
-                  <li>
-                    <button
-                      aria-current={item().active ? "step" : undefined}
-                      aria-label={`第 ${item().index} 关 · ${item().title}`}
-                      class={item().passed ? "is-passed" : item().active ? "is-active" : undefined}
-                      disabled={!item().unlocked}
-                      onClick={() => props.onSelect(item().index)}
-                      title={item().title}
-                      type="button"
-                    >
-                      <span>{String(item().index).padStart(2, "0")}</span>
-                      <Icon
-                        name={item().passed ? "check" : item().unlocked ? "circle" : "lock"}
-                        size={11}
-                      />
-                    </button>
-                  </li>
-                );
-              }}
-            </For>
-          </ol>
-          <span class="decoding-sidebar__rail-progress">
+          <span class="decoding-sidebar__rail-progress" aria-hidden="true">
             {passedCount()}/{total()}
           </span>
           <Show when={complete()}>
@@ -128,7 +115,9 @@ export function DecodingStageSidebar(props: {
                           }
                           when={item().passed}
                         >
-                          <small>{evidence()?.takeaway ?? "证据已钉入"}</small>
+                          <small title={evidence()?.takeaway}>
+                            {evidence()?.takeaway ?? "证据已钉入"}
+                          </small>
                         </Show>
                       </span>
                       <span aria-hidden="true" class="decoding-sidebar__stage-mark">
