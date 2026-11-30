@@ -3,7 +3,7 @@
  * for the calculator lesson state machine. Pure transitions only.
  */
 
-import type { CaseResult } from "../domain/evaluate";
+import type { CaseResult } from "../domain/evaluate.ts";
 import {
   emptyGraph,
   gateInputPorts,
@@ -14,10 +14,10 @@ import {
   type ComponentDef,
   type NodeKind,
   type PortRef,
-} from "../domain/graph";
-import { getStage, stagePrerequisites, type StageDef } from "../domain/stages";
+} from "../domain/graph.ts";
+import { getStage, stagePrerequisites, type StageDef } from "../domain/stages.ts";
 
-export type { SaveStatus } from "../../../shared/lab/contracts";
+export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
   markSaveStatus,
   type SaveStatusByStage,

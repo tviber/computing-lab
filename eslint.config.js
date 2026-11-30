@@ -64,6 +64,27 @@ export default tseslint.config(
       ],
       "no-restricted-syntax": [
         "error",
+        // These modules are also loaded directly by Node (the API and judge),
+        // where extensionless relative imports do not resolve. Keep the
+        // browser build unconstrained, but make the shared boundary explicit.
+        {
+          selector:
+            "ImportDeclaration[source.value=/^\\.\\.?\\//]:not([source.value=/\\.(ts|tsx|json)$/])",
+          message:
+            "Use an explicit .ts/.tsx extension in relative imports; these modules also run under Node ESM.",
+        },
+        {
+          selector:
+            "ExportNamedDeclaration[source.value=/^\\.\\.?\\//]:not([source.value=/\\.(ts|tsx|json)$/])",
+          message:
+            "Use an explicit .ts/.tsx extension in relative re-exports; these modules also run under Node ESM.",
+        },
+        {
+          selector:
+            "ExportAllDeclaration[source.value=/^\\.\\.?\\//]:not([source.value=/\\.(ts|tsx|json)$/])",
+          message:
+            "Use an explicit .ts/.tsx extension in relative re-exports; these modules also run under Node ESM.",
+        },
         {
           selector:
             "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",

@@ -10,6 +10,9 @@
   `docs/deployment.md` and `deploy/` and check `local/deploy/` if provisioned.
 - Lunch-shift runs Python rules in the shared Pyodide worker; it has no embedding-model dependency.
   `postinstall` syncs the pinned Pyodide runtime into `public/vendor/`.
+- `src/features/<lab>/{domain,lesson}` is also loaded by the Node API. Every relative import
+  there must carry an explicit `.ts`/`.tsx` extension; ESLint and `tsconfig.server.json`
+  (`NodeNext`) enforce this before it can fail at runtime.
 
 ## Boundaries
 
@@ -41,3 +44,15 @@ Prefer explicit formulas and observable state. A scenario may be encoded in the 
 - Keep the full test suite, build, and Playwright out of the edit/repair loop. Fix issues with focused feedback first; do not repeat a passing expensive check unless relevant code changed afterward.
 - After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build`. On the development Mac, check resource pressure before each heavy command, run them serially with `nice -n 10`, use one worker for Vitest and Playwright, and stop on crashes or sustained hangs.
 - For changes to browser routes, authentication, API/persistence boundaries, or complete user flows, run one relevant Playwright spec after build. Reserve the full `bun run test:e2e` suite for CI, release validation, or an explicit request.
+
+## Commits and pull requests
+
+- Write Conventional Commits (`type(scope): subject`); `commitlint` runs in the
+  `commit-msg` hook (`bun run hooks:install`) and in CI. Keep the type and scope in
+  English and use one language within a subject.
+- Branch from `staging` and open PRs against `staging`. `main` and `staging` are
+  protected: no direct pushes, required CI checks, and no force pushes.
+  See `docs/branch-protection.md`.
+- Do not commit model weights, checkpoints, or other large binaries.
+  `bun run check:large-files` rejects tracked files over 2 MiB; see
+  `docs/repository-hygiene.md`.

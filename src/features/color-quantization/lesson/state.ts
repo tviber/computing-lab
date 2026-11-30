@@ -13,7 +13,7 @@ import {
   type QuantStageDef,
 } from "../domain/stages.ts";
 
-export type { SaveStatus } from "../../../shared/lab/contracts";
+export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
   markSaveStatus,
   markSyncConflict,

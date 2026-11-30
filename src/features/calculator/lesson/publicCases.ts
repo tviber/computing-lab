@@ -4,9 +4,9 @@
  * necessary but not sufficient — Submit runs the hidden vectors server-side.
  */
 
-import { intToPins } from "../domain/evaluate";
-import type { JudgeCase } from "../domain/evaluate";
-import type { Bit } from "../domain/graph";
+import { intToPins } from "../domain/evaluate.ts";
+import type { JudgeCase } from "../domain/evaluate.ts";
+import type { Bit } from "../domain/graph.ts";
 
 const nib = (prefix: string, value: number): Record<string, Bit> =>
   intToPins(prefix, value & 0xf, 4);

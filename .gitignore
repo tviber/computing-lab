@@ -26,5 +26,11 @@ local/
 # Pyodide runtime vendored from node_modules by scripts/sync-pyodide.mjs
 public/vendor/pyodide-*/
 
+# Model weights and checkpoints stay out of the repository (see docs/repository-hygiene.md)
+public/vendor/models/
+*.onnx
+*.safetensors
+*.gguf
+
 # Playwright MCP scratch artifacts
 .playwright-mcp/

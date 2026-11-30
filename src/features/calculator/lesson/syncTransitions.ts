@@ -16,8 +16,8 @@ import {
   markSyncConflict,
   statusForStage,
 } from "../../../shared/lab/saveStatus.ts";
-import { emptyGraph, type CircuitGraph } from "../domain/graph";
-import { getStage, nextMainlineStage, stagePrerequisites } from "../domain/stages";
+import { emptyGraph, type CircuitGraph } from "../domain/graph.ts";
+import { getStage, nextMainlineStage, stagePrerequisites } from "../domain/stages.ts";
 import {
   graphOf,
   withScaffold,
