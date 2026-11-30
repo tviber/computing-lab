@@ -1,7 +1,6 @@
 import { LabRuntimeError, type LabTransport } from "../../shared/lab/contracts";
 import { LAB_IDS, type LabId } from "../../shared/lab/labMetadata";
 import type { LabRuntime } from "../../shared/lab/runtime";
-import { localEvidence } from "./knowledge";
 import type { LocalProject } from "./specs";
 
 export const LOCAL_LEARNER_ID = "local-learner-v1";
@@ -58,6 +57,9 @@ export function createLocalTransport(storage: Storage): LabTransport {
     if (!LAB_IDS.includes(lab as LabId)) throw new LabRuntimeError("unknown-lab");
     const labId = lab as LabId;
     const { localSpecs } = await import("./specs");
+    // KC catalogs are per-lab teaching copy, not boot data: load them with the
+    // first judgement so none of the seven catalogs sits in the entry chunk.
+    const evidenceOf = operation === "judge" ? (await import("./knowledge")).localEvidence : null;
     const spec = localSpecs[labId];
     const run = () => {
       const project = read(storage, labId);
@@ -187,7 +189,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
       // record the server writes, so both runtimes can answer "was this mastered?"
       const attemptNo = (project.attempts?.[stage] ?? 0) + 1;
       project.attempts = { ...(project.attempts ?? {}), [stage]: attemptNo };
-      const kcEvidence = localEvidence(labId, stage, outcome);
+      const kcEvidence = evidenceOf ? evidenceOf(labId, stage, outcome) : [];
       persist();
       return {
         ...outcome,
