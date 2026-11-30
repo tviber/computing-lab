@@ -20,7 +20,8 @@ bun run vite preview
 
 浏览器存储按实验隔离，刷新后可继续。清除网站数据会清除本地进度，设备间不会自动同步。
 本地模式使用公开练习数据。校内模式使用服务端隐藏用例，两者复用相同判题函数与关卡规则。
-Pyodide 与 AI 模型均随静态站点发布，不依赖校内服务。
+Pyodide 运行时由 `postinstall` 同步到 `public/vendor/` 并随静态站点发布，不依赖校内服务；
+仓库不再内置 AI 模型。
 
 ## 校内课堂与服务端自托管（可选）
 
@@ -88,3 +89,11 @@ bun run test:caddy
 详细说明见 [docs/architecture.md](docs/architecture.md)。
 首屏、实验路由与重资源预算见 [docs/bundle-budget.md](docs/bundle-budget.md)。
 历史调研过程稿统一归档在 [docs/archive/](docs/archive/README.md)，不作为现行契约。
+
+## 参与开发
+
+功能分支从 `staging` 切出，提交使用 Conventional Commits，PR 默认合入 `staging`；
+`main` 与 `staging` 受分支保护，只接受通过 CI 的 PR。运行 `bun run hooks:install`
+启用本地提交信息校验。模型权重和超过 2 MiB 的大文件不进入主库，
+规则与仓库体积说明见 [docs/repository-hygiene.md](docs/repository-hygiene.md)，
+完整流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。

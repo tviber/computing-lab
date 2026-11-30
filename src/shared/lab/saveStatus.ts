@@ -1,4 +1,4 @@
-import type { SaveStatus } from "./contracts";
+import type { SaveStatus } from "./contracts.ts";
 
 /**
  * Autosave flags kept per stage. Save timers are armed per stage, so a save
