@@ -1,109 +1,257 @@
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
-import { expect, it } from "vitest";
-import { encodeBmp, type PixelMatrix } from "../domain/bmp.ts";
+import { flush } from "solid-js";
+import { expect, it, vi } from "vitest";
+import { encodeBmp, type Pixel, type PixelMatrix } from "../domain/bmp.ts";
+import { defaultControls } from "../domain/forensics.ts";
+import { generatePayload } from "../domain/payload.ts";
+import { getDecodingStage } from "../domain/stages.ts";
+import type { DecodingFocus } from "./decodingFocus.ts";
 import { BytePanel } from "./BytePanel.tsx";
-import { SampleBytes } from "./SampleBytes.tsx";
 
 const pixels: PixelMatrix = [
   Array.from({ length: 4 }, () => [11, 12, 13]),
   Array.from({ length: 4 }, () => [21, 22, 23]),
 ];
-const bytes = encodeBmp(pixels);
 
-it("locates a four-byte field across rows without inserting labels or losing the tail", () => {
-  render(() => <BytePanel payload={{ kind: "bmp", bytes, width: 4, height: 2 }} />);
-  const table = screen.getByRole("table", { name: /BMP 字节/ });
-  const visibleBytes = () =>
+function clickFirst(name: RegExp | string) {
+  fireEvent.click(screen.getAllByRole("button", { name })[0]);
+}
+
+it("maps the LAB crib to live shifted characters and the ASCII zones", () => {
+  const focus: DecodingFocus[] = [];
+  render(() => (
+    <BytePanel
+      controls={{ ...defaultControls(1), shift: 6 }}
+      onFocus={(next) => focus.push(next)}
+      payload={{ kind: "codes", codes: [70, 59, 60, 65, 66, 67] }}
+      stageIndex={1}
+    />
+  ));
+
+  const crib = screen.getByLabelText("前 3 个字节的换算");
+  expect(within(crib).getAllByText("70").length).toBeGreaterThan(0);
+  expect(within(crib).getByLabelText("解出字符 L")).toBeVisible();
+  expect(within(crib).getByLabelText("解出字符 A")).toBeVisible();
+  expect(within(crib).getByLabelText("解出字符 B")).toBeVisible();
+  expect(screen.getByLabelText("ASCII 关注区间")).toHaveTextContent("65–90 A–Z");
+  expect(screen.getByLabelText("ASCII 关注区间")).toHaveTextContent("32 空格");
+
+  fireEvent.click(screen.getByRole("button", { name: /第 1 个字节 70/ }));
+  expect(focus.at(-1)).toMatchObject({ kind: "range", start: 0, end: 1 });
+});
+
+it("chunks the bit stream live and highlights the space group", () => {
+  const view = render(() => (
+    <BytePanel
+      controls={{
+        ...defaultControls(2),
+        bitOffset: 0,
+        bitOrder: "msb",
+        groupSize: 8,
+      }}
+      payload={{ kind: "bits", groups: ["00100000"] }}
+      stageIndex={2}
+    />
+  ));
+
+  expect(screen.queryByLabelText("连续二进制流")).toBeNull();
+  expect(view.container.querySelector("pre")).toBeNull();
+  const groups = screen.getByRole("list", { name: "按当前边界切分的字节组" });
+  expect(within(groups).getByLabelText(/第 1 组.*十进制 32.*字符/)).toBeVisible();
+  expect(within(groups).getByText("32")).toBeVisible();
+  expect(within(groups).getAllByRole("listitem")[0]).toHaveClass("is-space");
+});
+
+it("dims skipped leading bits and reveals each group's decimal value", () => {
+  render(() => (
+    <BytePanel
+      controls={{ ...defaultControls(2), bitOffset: 1, bitOrder: "msb", groupSize: 8 }}
+      payload={{ kind: "bits", groups: ["001001000"] }}
+      stageIndex={2}
+    />
+  ));
+  expect(screen.getByLabelText("被跳过的位")).toHaveTextContent("0");
+  expect(screen.getByLabelText(/第 1 组.*二进制 01001000.*十进制 72.*字符 H/)).toBeVisible();
+});
+
+it("explains a BMP header field and fills the manual instrument", () => {
+  const fill = vi.fn<(patch: Partial<ReturnType<typeof defaultControls>>) => void>();
+  const focus: DecodingFocus[] = [];
+  const bytes = encodeBmp(pixels, {
+    pixelOffset: 58,
+    paddingBytes: [0xde, 0xad, 0xbe, 0xef],
+  });
+  const view = render(() => (
+    <BytePanel
+      controls={defaultControls(3)}
+      onFillControl={fill}
+      onFocus={(next) => focus.push(next)}
+      payload={{ kind: "bmp", bytes, width: 4, height: 2 }}
+      stageIndex={3}
+    />
+  ));
+
+  const table = screen.getByRole("table", { name: "BMP 字节" });
+  expect(
     within(table)
       .getAllByRole("cell")
-      .map((cell) => Number(cell.textContent));
-  expect(visibleBytes()).toEqual(bytes.slice(0, 60));
-  fireEvent.click(screen.getByRole("radio", { name: /^宽/ }));
+      .map((cell) => Number(cell.textContent)),
+  ).toEqual(bytes);
+  expect(table.querySelectorAll("td.is-offset")).toHaveLength(4);
+  expect(table.querySelectorAll("td.is-pixels").length).toBeGreaterThan(0);
+
+  const offsetCard = screen
+    .getAllByRole("button")
+    .find(
+      (button) =>
+        button.textContent?.includes("像素起点 Offset") &&
+        button.textContent.includes("bytes[10..13]"),
+    );
+  if (!offsetCard) throw new Error("missing offset field card");
+  fireEvent.click(offsetCard);
   flush();
-  expect(screen.getByRole("radio", { name: /^宽/ })).toHaveAttribute("aria-checked", "true");
-  expect(
-    [...table.querySelectorAll(".is-field")].map((cell) => cell.getAttribute("title")),
-  ).toEqual(["data[18]", "data[19]", "data[20]", "data[21]"]);
-  const moreButton = screen.getByRole("button", { name: /展开其余/ });
-  const moreChevron = moreButton.querySelector(".disclosure-chevron")!;
-  expect(moreChevron).toHaveAttribute("data-open", "false");
-  expect(moreChevron).toHaveAttribute("data-expand-direction", "up");
-  fireEvent.click(moreButton);
+  const bubble = screen.getByLabelText("像素起点 Offset 解码");
+  expect(bubble).toHaveTextContent(/58 \+ 0×256/);
+  clickFirst("填入仪器");
   flush();
-  expect(visibleBytes()).toEqual(bytes);
-  expect(
-    screen.getByRole("button", { name: /收起后续/ }).querySelector(".disclosure-chevron"),
-  ).toHaveAttribute("data-open", "true");
-  fireEvent.click(screen.getByRole("button", { name: /收起后续/ }));
-  flush();
-  expect(visibleBytes()).toEqual(bytes.slice(0, 60));
+  expect(fill).toHaveBeenLastCalledWith({ offset: 58 });
+
+  clickFirst("填入整套读法");
+  expect(fill).toHaveBeenLastCalledWith({
+    offset: 58,
+    width: 4,
+    bottomUp: true,
+    channels: "bgr",
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: /像素 x1 y1/ }));
+  expect(focus.at(-1)).toMatchObject({
+    kind: "pixel",
+    pixelIndex: 0,
+    start: 58 + 12,
+    end: 58 + 15,
+  });
+
+  const widthCell = view.container.querySelector(
+    'button[aria-label="data[18]，字节值 4，宽度 Width"]',
+  );
+  expect(widthCell).not.toBeNull();
 });
 
-it("shows the sample's bottom row first and its BGR channels without changing raw input", () => {
-  const [samplePixels, setSamplePixels] = createSignal<PixelMatrix | null>(pixels);
-  const [raw, setRaw] = createSignal(JSON.stringify(bytes));
-  render(() => <SampleBytes pixels={samplePixels()} raw={raw()} />);
-  const blue = screen.getByRole("rowheader", { name: "B" }).closest("tr")!;
-  expect(within(blue).getAllByRole("cell")[0]).toHaveTextContent("23");
-  fireEvent.change(screen.getByLabelText("按文件顺序查看像素行"), { target: { value: "1" } });
-  flush();
-  expect(within(blue).getAllByRole("cell")[0]).toHaveTextContent("13");
-  setSamplePixels(null);
-  setRaw("不是字节列表");
-  flush();
-  expect(screen.getByText("不是字节列表")).toBeVisible();
-});
+it("shows stage four as a bounded fingerprint probe, never a 32k table", () => {
+  const payload = generatePayload(getDecodingStage(4)!, 7).payload;
+  if (payload.kind !== "files") throw new Error("missing files payload");
+  const audio = payload.files.find((file) => file.bytes.length === 32_000);
+  if (!audio) throw new Error("missing audio fixture");
 
-it("lets the learner retry a field and a number independently, then return to the original view", async () => {
-  render(() => (
-    <BytePanel allowHeightPractice payload={{ kind: "bmp", bytes, width: 4, height: 2 }} />
+  const focus: DecodingFocus[] = [];
+  const view = render(() => (
+    <BytePanel
+      controls={defaultControls(4)}
+      onFocus={(next) => focus.push(next)}
+      payload={payload}
+      stageIndex={4}
+    />
   ));
-  fireEvent.click(screen.getByRole("radio", { name: /^宽/ }));
-  fireEvent.click(screen.getByRole("button", { name: /展开其余/ }));
-  fireEvent.click(screen.getByRole("button", { name: "试读图像高度" }));
+  expect(view.container.querySelectorAll(".decoding-byte-table")).toHaveLength(0);
+  expect(screen.queryByRole("table")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(audio.id) }));
   flush();
-  expect(screen.queryByRole("button", { name: /^高 #/ })).toBeNull();
-  const practice = await screen.findByRole("form", { name: "试读图像高度" });
-  const feedback = within(practice).getByRole("status");
-  const count = screen.getByRole("textbox", { name: /图像高度/ });
-  const check = screen.getByRole("button", { name: "核对读数" });
-  expect(feedback).toBeEmptyDOMElement();
-  fireEvent.click(check);
+  expect(focus.at(-1)).toMatchObject({
+    kind: "range",
+    label: audio.id,
+    sampleIndex: payload.files.indexOf(audio),
+  });
+  expect(screen.getAllByText(/32,000/).length).toBeGreaterThan(0);
+  expect(screen.getByText(/可见字符占比/)).toBeVisible();
+  expect(view.container.querySelectorAll(".decoding-ascii-slice > span")).toHaveLength(128);
+
+  fireEvent.click(screen.getByRole("button", { name: /RGB 色块/ }));
   flush();
-  expect(feedback).toHaveTextContent(/先在表里点选/);
-  fireEvent.click(screen.getByRole("radio", { name: /^从 #18 开始/ }));
-  fireEvent.click(check);
+  expect(screen.getByLabelText("RGB 色块视角")).toBeVisible();
+  expect(view.container.querySelectorAll(".decoding-rgb-swatches > span").length).toBeGreaterThan(
+    0,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /波形采样/ }));
   flush();
-  expect(feedback).toHaveTextContent(/选中了宽度字段/);
-  fireEvent.click(screen.getByRole("radio", { name: /^从 #22 开始/ }));
-  flush();
-  expect(feedback).toBeEmptyDOMElement();
-  fireEvent.click(check);
-  flush();
-  expect(count).toHaveAttribute("aria-invalid", "true");
-  fireEvent.change(count, { target: { value: "4" } });
-  flush();
-  expect(count).toHaveAttribute("aria-invalid", "false");
-  fireEvent.click(check);
-  flush();
-  expect(feedback).toHaveTextContent(/位置找对了/);
-  fireEvent.change(count, { target: { value: "2" } });
-  fireEvent.click(check);
-  flush();
-  expect(feedback).toHaveTextContent(/还原 2 行像素/);
-  fireEvent.click(screen.getByRole("button", { name: "返回字段导览" }));
-  flush();
-  expect(screen.queryByRole("form", { name: "试读图像高度" })).toBeNull();
-  expect(screen.getByRole("radio", { name: /^宽/ })).toHaveAttribute("aria-checked", "true");
-  expect(screen.getByRole("button", { name: /收起后续/ })).toBeVisible();
+  expect(screen.getByLabelText("围绕 128 的字节波形")).toBeVisible();
+  expect(screen.getByText(/围绕 128 平滑上下摆动/)).toBeVisible();
 });
 
-it("only works through the first binary group on request", () => {
-  render(() => <BytePanel payload={{ kind: "bits", groups: ["01001000", "01001001"] }} />);
-  const clue = screen.getByText(/64 \+ 8 = 72/).closest(".math-formula")!;
-  expect(clue).not.toBeVisible();
-  fireEvent.click(screen.getByText("试读第一组"));
-  flush();
-  expect(clue).toBeVisible();
+it("assembles the hidden LSB byte from eight pixels", () => {
+  const messageBits = "01001000";
+  const carrier: PixelMatrix = Array.from({ length: 8 }, (_, y) =>
+    Array.from({ length: 8 }, (_, x) => {
+      const index = y * 8 + x;
+      const bit = index < 8 ? Number(messageBits[index]) : 0;
+      return [bit, 96, 160] as Pixel;
+    }),
+  );
+  const bytes = encodeBmp(carrier);
+  const focus: DecodingFocus[] = [];
+  const view = render(() => (
+    <BytePanel
+      controls={{ ...defaultControls(5), channel: "r", bitPlane: 0 }}
+      onFocus={(next) => focus.push(next)}
+      payload={{ kind: "bmp", bytes, width: 8, height: 8 }}
+      stageIndex={5}
+    />
+  ));
+
+  expect(screen.getByLabelText("8 个像素的 RGB 二进制字节")).toBeVisible();
+  expect(screen.getByLabelText("拼出的隐藏字节")).toHaveTextContent("01001000");
+  expect(screen.getByLabelText("拼出的隐藏字节")).toHaveTextContent("72");
+  expect(view.container.querySelectorAll(".decoding-lsb-bits .is-lsb")).toHaveLength(8);
+
+  fireEvent.click(screen.getByRole("button", { name: "透视前 8 个像素" }));
+  expect(focus.at(-1)).toMatchObject({ kind: "pixel", pixelIndex: 0 });
+});
+
+it("compares the three repair headers and focuses the clicked sample", () => {
+  const topDown = encodeBmp(pixels, { topDown: true });
+  const focus: DecodingFocus[] = [];
+  render(() => (
+    <BytePanel
+      controls={defaultControls(6)}
+      onFocus={(next) => focus.push(next)}
+      payload={{
+        kind: "repair",
+        samples: [
+          {
+            id: "offset",
+            bytes: encodeBmp(pixels, { pixelOffset: 58, paddingBytes: [0, 0, 0, 0] }),
+            width: 4,
+            height: 2,
+            offset: 58,
+          },
+          {
+            id: "channels",
+            bytes: encodeBmp(pixels),
+            width: 4,
+            height: 2,
+            offset: 54,
+          },
+          {
+            id: "height",
+            bytes: topDown,
+            width: 4,
+            height: -2,
+            offset: 54,
+          },
+        ],
+      }}
+      stageIndex={6}
+    />
+  ));
+
+  const table = screen.getByRole("table", { name: "三张猫图文件头对比" });
+  expect(table).toHaveTextContent("58 + 0×256");
+  expect(table).toHaveTextContent("补码 → -2");
+  expect(table).toHaveTextContent("负高度：文件从上往下存行");
+  expect(screen.queryByRole("table", { name: "BMP 字节" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: /行序猫/ }));
+  expect(focus.at(-1)).toMatchObject({ kind: "range", sampleIndex: 2 });
 });

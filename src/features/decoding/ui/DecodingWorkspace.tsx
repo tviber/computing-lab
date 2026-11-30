@@ -1,350 +1,595 @@
 import { Button } from "@ui-sdk/solid/button";
-import { For, Show } from "solid-js";
-import { LabPageShell } from "../../../shared/lab/LabPageShell";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
+import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
+import {
+  buildRepairCode,
+  defaultRepairSlotValues,
+  repairSlotValuesFromCode,
+  type RepairSlotId,
+  type RepairSlotValues,
+} from "../domain/repairCode.ts";
 import { BytePanel } from "./BytePanel.tsx";
-import { ConceptPanel } from "./ConceptPanel.tsx";
-import { DecodeEditor } from "./DecodeEditor.tsx";
-import { DecodingStageRail } from "./DecodingStageRail.tsx";
-import { FilesPanel } from "./FilesPanel.tsx";
-import { PixelCanvas } from "./PixelCanvas.tsx";
-import { SampleBytes } from "./SampleBytes.tsx";
-import { StageBrief } from "./StageBrief.tsx";
-import { TextResult } from "./TextResult.tsx";
-import "./decoding.css";
+import { DecodingConsole } from "./DecodingConsole.tsx";
+import type { DecodingFocus } from "./decodingFocus.ts";
+import { DecodingStageSidebar } from "./DecodingStageSidebar.tsx";
+import { ExtractionCodeFill } from "./ExtractionCodeFill.tsx";
+import { ForensicInstrument } from "./ForensicInstrument.tsx";
+import { ForensicIntro } from "./ForensicIntro.tsx";
+import { RepairCodeBlocks } from "./RepairCodeBlocks.tsx";
+import "./decoding-workbench.css";
+
+const PythonEditor = lazy(() =>
+  import("../../../shared/ui/PythonEditor").then((module) => ({ default: module.PythonEditor })),
+);
+
+const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
+const SIDEBAR_KEY = "computing-lab:decoding:sidebar-collapsed";
+const DRAWER_MIN_WIDTH = 360;
+const DRAWER_MAX_WIDTH = 760;
+const RESIZER_KEYBOARD_STEP = 24;
+const REPAIR_INITIAL_RUN_DELAY_MS = 250;
+
+function storedDrawerWidth(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = Number(window.sessionStorage.getItem(DRAWER_WIDTH_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberDrawerWidth(width: number | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (width === null) window.sessionStorage.removeItem(DRAWER_WIDTH_KEY);
+    else window.sessionStorage.setItem(DRAWER_WIDTH_KEY, String(Math.round(width)));
+  } catch {
+    // Storage can be unavailable in private/embedded contexts.
+  }
+}
+
+function storedSidebarCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberSidebarCollapsed(collapsed: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Storage can be unavailable in private/embedded contexts.
+  }
+}
 
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
+  const [drawerOpen, setDrawerOpen] = createSignal(false);
+  const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
+  const [introStage, setIntroStage] = createSignal<number | null>(null);
+  const [pulse, setPulse] = createSignal(false);
+  const [hintOpen, setHintOpen] = createSignal(false);
+  const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
+  const [sidebarCollapsed, setSidebarCollapsed] = createSignal(storedSidebarCollapsed());
+  const [focus, setFocus] = createSignal<DecodingFocus>(null);
+  const [extractionChannel, setExtractionChannel] = createSignal<0 | 1 | 2>(0);
+  const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
+  const [repairSlots, setRepairSlots] = createSignal<RepairSlotValues>({
+    ...defaultRepairSlotValues(),
+  });
+  const [viewportWidth, setViewportWidth] = createSignal(
+    typeof window === "undefined" ? 1440 : window.innerWidth,
+  );
+  let pulseUsed = false;
+  let instrument: HTMLDivElement | undefined;
+  let extractionInitialized = false;
+  let repairInitialized = false;
+  let repairRunTimer: ReturnType<typeof setTimeout> | null = null;
   const stage = () => props.model.stage;
-  const feedback = () => props.model.feedback;
-  const payload = () => props.model.payload;
-  const editor = () => props.model.editor;
-  const output = () => props.model.output;
-  const sample = () => props.model.output?.sample ?? null;
-  const concepts = () => props.model.concepts;
-  const submission = () => props.model.submission;
-  const judge = () => props.model.judge;
+  const stageIndex = createMemo(() => stage()?.index);
+  const extracting = createMemo(() => stageIndex() === 5 && Boolean(props.model.editor));
+  const codeTabActive = createMemo(() => drawerTab() === "code" && Boolean(props.model.editor));
+  const items = () => props.model.rail.core.map((entry) => entry.stage);
+  const passed = () =>
+    items()
+      .filter((item) => item.passed)
+      .map((item) => item.index);
+  const caseComplete = createMemo(
+    () => props.model.evidence.length === 6 && props.model.evidence.every((item) => item.passed),
+  );
+  const next = () => props.model.judge?.nextStageIndex;
+  const passedNow = () => props.model.judge?.outcome.passed ?? false;
+  const drawerMax = () =>
+    Math.max(DRAWER_MIN_WIDTH, Math.min(DRAWER_MAX_WIDTH, viewportWidth() - 380));
+  const clampDrawerWidth = (width: number) =>
+    Math.round(Math.min(drawerMax(), Math.max(DRAWER_MIN_WIDTH, width)));
+  const resolvedDrawerWidth = () =>
+    clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
+  const narrowLayout = createMemo(() => viewportWidth() <= 960);
+  const drawerPressure = createMemo(
+    () => drawerOpen() && viewportWidth() - resolvedDrawerWidth() < 820,
+  );
+  const autoCollapseSidebar = createMemo(() => narrowLayout() || drawerPressure());
+
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed();
+    setSidebarCollapsed(next);
+    if (!autoCollapseSidebar()) rememberSidebarCollapsed(next);
+  };
+
+  const setDrawerSize = (width: number, remember = true) => {
+    const nextWidth = clampDrawerWidth(width);
+    setDrawerWidth(nextWidth);
+    if (remember) rememberDrawerWidth(nextWidth);
+  };
+
+  const clearRepairRunTimer = () => {
+    if (repairRunTimer === null) return;
+    clearTimeout(repairRunTimer);
+    repairRunTimer = null;
+  };
+
+  const queueRepairRun = (delay = REPAIR_INITIAL_RUN_DELAY_MS) => {
+    clearRepairRunTimer();
+    repairRunTimer = setTimeout(() => {
+      repairRunTimer = null;
+      props.actions.run();
+    }, delay);
+  };
+
+  createEffect(
+    () => stageIndex() === 5 && Boolean(props.model.editor),
+    (ready) => {
+      if (!ready) {
+        extractionInitialized = false;
+        return;
+      }
+      if (extractionInitialized) return;
+      extractionInitialized = true;
+      const source = props.model.editor?.source ?? "";
+      const channel = extractionChannelFromCode(source) ?? 0;
+      setExtractionChannel(channel);
+      const code = buildExtractionCode(channel);
+      if (source !== code) props.actions.setCode(code);
+    },
+  );
+
+  createEffect(
+    () => stageIndex() === 6 && Boolean(props.model.editor),
+    (ready) => {
+      if (!ready) {
+        repairInitialized = false;
+        clearRepairRunTimer();
+        return;
+      }
+      if (repairInitialized) return;
+      repairInitialized = true;
+      const source = props.model.editor?.source ?? "";
+      const parsed = repairSlotValuesFromCode(source);
+      const values = parsed ?? { ...defaultRepairSlotValues() };
+      setRepairSlots(values);
+      setRepairMode("blocks");
+      const code = buildRepairCode(values);
+      if (source !== code) props.actions.setCode(code);
+      queueRepairRun();
+    },
+  );
+  onCleanup(clearRepairRunTimer);
+
+  const updateRepairSlot = (id: RepairSlotId, value: string) => {
+    const next = { ...repairSlots(), [id]: value };
+    setRepairSlots(next);
+    props.actions.setCode(buildRepairCode(next));
+  };
+
+  const updateExtractionChannel = (channel: 0 | 1 | 2) => {
+    setExtractionChannel(channel);
+    props.actions.setCode(buildExtractionCode(channel));
+  };
+
+  const setFreeRepairMode = (free: boolean) => {
+    clearRepairRunTimer();
+    setRepairMode(free ? "free" : "blocks");
+    if (free) return;
+    props.actions.setCode(buildRepairCode(repairSlots()));
+    queueRepairRun(180);
+  };
+
+  createEffect(stageIndex, (index) => {
+    setIntroStage(index ?? null);
+    setDrawerOpen(index === 6);
+    setDrawerTab(index === 6 ? "code" : "notes");
+    setHintOpen(false);
+    setPulse(false);
+    setFocus(null);
+  });
+  createEffect(autoCollapseSidebar, (forced) => {
+    setSidebarCollapsed(forced ? true : storedSidebarCollapsed());
+  });
+  createEffect(extracting, (enabled) => {
+    if (enabled) {
+      setDrawerOpen(true);
+      setDrawerTab("code");
+    }
+  });
+  createEffect(hintOpen, (open) => {
+    if (!open) return;
+    const timer = window.setTimeout(() => setHintOpen(false), 6500);
+    return () => window.clearTimeout(timer);
+  });
+  createEffect(
+    () => 0,
+    () => {
+      const onResize = () => {
+        setViewportWidth(window.innerWidth);
+        if (drawerWidth() !== null) setDrawerSize(drawerWidth()!, false);
+      };
+      window.addEventListener("resize", onResize);
+      onCleanup(() => window.removeEventListener("resize", onResize));
+    },
+  );
+
+  const beginResize = (event: PointerEvent) => {
+    event.preventDefault();
+    const onMove = (moveEvent: PointerEvent) => {
+      setDrawerSize(window.innerWidth - moveEvent.clientX - 8);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      rememberDrawerWidth(drawerWidth());
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const resizeWithKeyboard = (event: KeyboardEvent) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setDrawerSize(resolvedDrawerWidth() + RESIZER_KEYBOARD_STEP);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setDrawerSize(resolvedDrawerWidth() - RESIZER_KEYBOARD_STEP);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setDrawerSize(DRAWER_MIN_WIDTH);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setDrawerSize(drawerMax());
+    }
+  };
+
+  const start = () => {
+    setIntroStage(null);
+    if (stage()?.index === 1 && !pulseUsed) {
+      pulseUsed = true;
+      setPulse(true);
+    }
+    queueMicrotask(() => instrument?.querySelector<HTMLElement>("button, input, select")?.focus());
+  };
 
   return (
-    <LabPageShell
-      collapsedLabel={stage() ? `第 ${stage()!.index} 关` : undefined}
-      labId="decoding"
-      rail={<DecodingStageRail model={props.model.rail} onSelect={props.actions.selectStage} />}
-      railWidth={220}
-      resetControls={props.resetControls}
-    >
-      <main aria-label="解码实验区" class="decoding-workspace">
-        <Show when={stage()}>
-          {(currentStage) => <StageBrief passed={props.model.stagePassed} stage={currentStage()} />}
-        </Show>
-
-        <Show when={feedback().message}>
-          {(msg) => (
-            <p class="test-error" role="alert">
-              {msg()}
-              <Button
-                aria-label="关闭"
-                onClick={() => props.actions.dismissMessage()}
+    <main aria-label="解码实验区" class="page-content decoding-workbench">
+      <div
+        class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
+          codeTabActive() ? " decoding-drawer-code" : ""
+        }${sidebarCollapsed() ? " decoding-sidebar-collapsed" : ""}`}
+        style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
+      >
+        <DecodingStageSidebar
+          collapsed={sidebarCollapsed()}
+          model={props.model}
+          onSelect={props.actions.selectStage}
+          onToggle={toggleSidebar}
+          resetControls={props.resetControls}
+        />
+        <section aria-label="破译工作台" class="decoding-stage">
+          <header class="decoding-stage-heading">
+            <div>
+              <p>证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关</p>
+              <h2>{stage()?.title ?? "正在读取证据盘…"}</h2>
+            </div>
+            <div class="decoding-heading-actions">
+              <button
+                aria-expanded={hintOpen() ? "true" : "false"}
+                class="decoding-quiet-button"
+                onClick={() => setHintOpen(!hintOpen())}
                 type="button"
               >
-                <Icon name="x" size={12} />
-              </Button>
-            </p>
-          )}
-        </Show>
-        <Show when={feedback().error}>
-          {(err) => (
-            <p class="test-error" role="alert">
-              {err()}
-            </p>
-          )}
-        </Show>
-
-        <Show when={stage() && payload() ? { stage: stage()!, payload: payload()! } : null}>
-          {(ready) => (
-            <>
-              <Show
-                fallback={
-                  <Show
-                    when={editor() && output() ? { editor: editor()!, output: output()! } : null}
-                  >
-                    {(consoleData) => (
-                      <div class="decoder-console">
-                        <Show keyed when={ready().stage.id}>
-                          {(_) => (
-                            <BytePanel
-                              allowHeightPractice={ready().stage.id === "rescue-bmp"}
-                              payload={ready().payload}
-                            />
-                          )}
-                        </Show>
-                        <DecodeEditor
-                          code={consoleData().editor.template}
-                          fills={consoleData().editor.fills}
-                          onFill={props.actions.setFill}
-                          onPrintExample={props.actions.printExample}
-                          onRun={props.actions.run}
-                          onSampleFill={props.actions.setSampleFill}
-                          running={consoleData().editor.running}
-                          sampleFills={consoleData().editor.sampleFills}
-                          stage={ready().stage}
-                        />
-                        <section aria-label="解码结果" class="decode-output">
-                          <div class="decoding-panel-heading">
-                            <h3>解码结果</h3>
-                            <Show when={ready().stage.kind === "bmp-script"}>
-                              <Button
-                                class="button button-ghost"
-                                disabled={consoleData().editor.running}
-                                onClick={() => props.actions.runPreview()}
-                                type="button"
-                              >
-                                先预览这张图
-                              </Button>
-                            </Show>
-                          </div>
-                          <Show when={ready().stage.example && sample()}>
-                            {(sampleData) => (
-                              <div class="decode-example-output">
-                                <Show
-                                  fallback={
-                                    <>
-                                      <h4>样例输出</h4>
-                                      <pre>
-                                        <code>
-                                          {sampleData().printout ??
-                                            ready().stage.example?.output ??
-                                            "运行样例后显示"}
-                                        </code>
-                                      </pre>
-                                    </>
-                                  }
-                                  when={
-                                    ready().stage.example?.run &&
-                                    (ready().stage.kind === "bmp" ||
-                                      ready().stage.kind === "bmp-script")
-                                  }
-                                >
-                                  <Show
-                                    fallback={
-                                      <>
-                                        <h4>样例输入</h4>
-                                        <p class="decode-example-empty">
-                                          点左边 ▶ 运行「输入生成器」后显示
-                                        </p>
-                                      </>
-                                    }
-                                    when={sampleData().printout !== null}
-                                  >
-                                    <SampleBytes
-                                      pixels={sampleData().pixels}
-                                      raw={sampleData().printout!}
-                                    />
-                                  </Show>
-                                  <h4>样例输出</h4>
-                                  <Show
-                                    fallback={
-                                      <p class="decode-example-empty">
-                                        这份样例 data 按 BMP 约定解出的图案
-                                      </p>
-                                    }
-                                    when={sampleData().pixels}
-                                  >
-                                    {(samplePixels) => (
-                                      <>
-                                        <PixelCanvas
-                                          ariaLabel="样例输出图案"
-                                          onPixelHover={props.actions.setSampleHover}
-                                          pixels={samplePixels()}
-                                        />
-                                        <p class="decode-example-hover">
-                                          {sampleData().hover
-                                            ? `y=${sampleData().hover!.y} x=${sampleData().hover!.x} → [${sampleData().hover!.rgb.join(", ")}]`
-                                            : "把鼠标移到图上，可查看每个像素的 y、x 和 [R, G, B]"}
-                                        </p>
-                                      </>
-                                    )}
-                                  </Show>
-                                </Show>
-                                <Show when={sampleData().error}>
-                                  {(sampleErr) => (
-                                    <p class="decode-example-error" role="alert">
-                                      {sampleErr()}
-                                    </p>
-                                  )}
-                                </Show>
-                              </div>
-                            )}
-                          </Show>
-                          <Show when={consoleData().output.runError}>
-                            {(runErr) => (
-                              <pre class="python-error" role="alert">
-                                {runErr()}
-                              </pre>
-                            )}
-                          </Show>
-                          <Show when={consoleData().output.preview}>
-                            {(previewPixels) => (
-                              <div class="preview-block">
-                                <PixelCanvas ariaLabel="图片预览" pixels={previewPixels()} />
-                                <p class="decoding-preview-note">
-                                  按 BMP 约定读是一张正常图片。但传入的数值里似乎不只是颜色。
-                                </p>
-                              </div>
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              consoleData().output.lastRun &&
-                              "text" in consoleData().output.lastRun!
-                                ? (consoleData().output.lastRun as { text: string }).text
-                                : null
-                            }
-                          >
-                            {(decodedText) => (
-                              <TextResult stage={ready().stage} text={decodedText()} />
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              ready().stage.kind === "bmp"
-                                ? consoleData().output.targetPixels
-                                : null
-                            }
-                          >
-                            {(targetPixels) => (
-                              <div class="pixel-compare">
-                                <figure>
-                                  <PixelCanvas ariaLabel="目标图案" pixels={targetPixels()} />
-                                  <figcaption>目标图案</figcaption>
-                                </figure>
-                                <figure>
-                                  <Show
-                                    fallback={<div class="pixel-compare-empty">?</div>}
-                                    when={
-                                      consoleData().output.lastRun &&
-                                      "pixels" in consoleData().output.lastRun!
-                                        ? consoleData().output.lastRun
-                                        : null
-                                    }
-                                  >
-                                    {(pixelRun) => (
-                                      <PixelCanvas
-                                        ariaLabel="你的解码结果"
-                                        diffAgainst={targetPixels()}
-                                        pixels={
-                                          (
-                                            pixelRun() as {
-                                              pixels: ReturnType<typeof targetPixels>;
-                                            }
-                                          ).pixels
-                                        }
-                                      />
-                                    )}
-                                  </Show>
-                                  <figcaption>
-                                    你的解码结果
-                                    {consoleData().output.pixelDiff !== null
-                                      ? ` · ${consoleData().output.pixelDiff} 个像素不同`
-                                      : ""}
-                                  </figcaption>
-                                </figure>
-                              </div>
-                            )}
-                          </Show>
-                          <Show
-                            when={
-                              !consoleData().output.lastRun &&
-                              !consoleData().output.runError &&
-                              !consoleData().output.preview &&
-                              ready().stage.kind !== "bmp"
-                            }
-                          >
-                            <p class="output-empty">运行 decode 后，结果会出现在这里。</p>
-                          </Show>
-                        </section>
-                      </div>
-                    )}
-                  </Show>
-                }
-                when={(() => {
-                  const payload = ready().payload;
-                  return payload.kind === "files" ? payload : null;
-                })()}
+                提示
+              </button>
+              <button
+                aria-controls="decoding-tools"
+                aria-expanded={drawerOpen() ? "true" : "false"}
+                class="decoding-quiet-button"
+                onClick={() => setDrawerOpen(!drawerOpen())}
+                type="button"
               >
-                {(filesPayload) => (
-                  <FilesPanel
-                    onVerdict={(fileIndex, verdict, expectDecoder) =>
-                      props.actions.setVerdict(fileIndex, verdict, expectDecoder)
-                    }
-                    payload={filesPayload()}
-                    verdicts={props.model.verdicts}
-                  />
+                <Icon name="panel-left" size={15} /> 工具
+              </button>
+            </div>
+          </header>
+          <Show when={hintOpen()}>
+            <p class="decoding-hint" role="status">
+              {stage()?.hint}
+            </p>
+          </Show>
+          <Show when={props.model.payload}>
+            {(payload) => (
+              <BytePanel
+                controls={props.model.controls}
+                focus={focus()}
+                onFillControl={(patch) => props.actions.setControls(patch)}
+                onFocus={setFocus}
+                payload={payload()}
+                stageIndex={stage()?.index}
+              />
+            )}
+          </Show>
+          <div
+            class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
+            inert={introStage() !== null}
+            onChange={() => setPulse(false)}
+            onInput={() => setPulse(false)}
+            onClick={() => setPulse(false)}
+            ref={(el) => {
+              instrument = el;
+            }}
+          >
+            <Show keyed when={stage()?.index}>
+              {(_) => (
+                <ForensicInstrument
+                  actions={props.actions}
+                  focus={focus()}
+                  model={props.model}
+                  onFocus={setFocus}
+                />
+              )}
+            </Show>
+          </div>
+          <Show when={caseComplete() && sidebarCollapsed()}>
+            <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
+              <Icon name="check" size={13} />
+              E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
+            </p>
+          </Show>
+          <footer class="decoding-stage-footer">
+            <div class="decoding-stage-status" aria-live="polite">
+              <Show when={props.model.feedback.error}>
+                {(error) => <p role="alert">{error()}</p>}
+              </Show>
+              <Show when={stage()?.index !== 6 && props.model.output?.runError}>
+                {(error) => <p role="alert">{error()}</p>}
+              </Show>
+              <Show
+                when={props.model.judge}
+                fallback={
+                  <p>{props.model.submission.blocker ?? "读法准备好了，把还原的证据交上来。"}</p>
+                }
+              >
+                {(judge) => (
+                  <p class={judge().outcome.passed ? "decoding-success" : "decoding-failure"}>
+                    {judge().outcome.passed
+                      ? `证据已钉入 · ${stage()?.takeaway ?? ""}`
+                      : (judge().outcome.parts.find((part) => !part.ok)?.detail ??
+                        "结果还没对齐，试着换一个读法。")}
+                  </p>
                 )}
               </Show>
-
-              <ConceptPanel
-                answered={concepts().answered}
-                onAnswer={props.actions.answerPrompt}
-                stage={ready().stage}
-                wrongPick={concepts().wrongPick}
-              />
-
-              <div class="submit-row">
+              <Show when={passedNow() && next()}>
+                <small>
+                  {props.model.rail.core.find((item) => item.stage.index === next())?.stage.title} ·
+                  继续追查下一份证据。
+                </small>
+              </Show>
+            </div>
+            <Show
+              fallback={
                 <Button
                   class="button button-primary"
-                  disabled={submission().submitting || submission().blocker !== null}
+                  disabled={
+                    props.model.submission.submitting || props.model.submission.blocker !== null
+                  }
                   onClick={() => void props.actions.submit()}
                   type="button"
                 >
-                  {submission().submitting ? "判定中…" : "提交判定"}
+                  {props.model.submission.submitting ? "正在核对…" : "提交本关"}
                 </Button>
-                <span class="submit-note">
-                  {submission().blocker ?? "提交你还原出的结果，检查是否符合本关要求。"}
-                </span>
-              </div>
-
-              <Show when={judge()}>
-                {(j) => (
-                  <section
-                    aria-label="判定结果"
-                    class={`judge-result${j().outcome.passed ? " is-passed" : ""}`}
+              }
+              when={passedNow() && next()}
+            >
+              <Button
+                class="button button-primary"
+                onClick={() => props.actions.selectStage(next()!)}
+                type="button"
+              >
+                下一关 <Icon name="arrow-right" />
+              </Button>
+            </Show>
+          </footer>
+          <Show keyed when={introStage() !== null ? stage() : null}>
+            {(currentStage) => <ForensicIntro stage={currentStage} onStart={start} />}
+          </Show>
+        </section>
+        <Show when={drawerOpen()}>
+          <div
+            aria-label="调整代码面板宽度"
+            aria-orientation="vertical"
+            aria-valuemax={drawerMax()}
+            aria-valuemin={DRAWER_MIN_WIDTH}
+            aria-valuenow={resolvedDrawerWidth()}
+            aria-valuetext={`右侧工具面板宽 ${resolvedDrawerWidth()} 像素`}
+            class="decoding-resizer"
+            onDblClick={() => {
+              setDrawerWidth(null);
+              rememberDrawerWidth(null);
+            }}
+            onKeyDown={resizeWithKeyboard}
+            onPointerDown={beginResize}
+            role="separator"
+            tabindex="0"
+            title="拖动调整宽度，双击恢复默认"
+          >
+            <span aria-hidden="true" />
+          </div>
+          <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
+            <header>
+              <div aria-label="工具内容" class="decoding-tool-tabs">
+                <Show when={props.model.editor}>
+                  <button
+                    aria-pressed={drawerTab() === "code" ? "true" : "false"}
+                    onClick={() => setDrawerTab("code")}
+                    type="button"
                   >
-                    <h3>
-                      {j().outcome.passed ? (
-                        <>
-                          判定通过 <Icon name="check" size={13} />
-                        </>
-                      ) : (
-                        "判定未通过"
+                    代码
+                  </button>
+                </Show>
+                <button
+                  aria-pressed={drawerTab() === "notes" ? "true" : "false"}
+                  onClick={() => setDrawerTab("notes")}
+                  type="button"
+                >
+                  破案笔记
+                </button>
+              </div>
+              <button
+                aria-label="收起工具"
+                class="decoding-quiet-button"
+                onClick={() => setDrawerOpen(false)}
+                type="button"
+              >
+                <Icon name="x" />
+              </button>
+            </header>
+            <Show
+              fallback={
+                <div class="decoding-notes">
+                  <p class="decoding-tool-label">E–01 / 已确认的线索</p>
+                  <Show
+                    when={passed().length > 0}
+                    fallback={<p>先拨动读法。每还原一份证据，这里就会多一条线索。</p>}
+                  >
+                    <For each={props.model.evidence.filter((item) => item.passed)}>
+                      {(item) => (
+                        <article>
+                          <strong>
+                            {String(item.stageIndex).padStart(2, "0")} · {item.title}
+                          </strong>
+                          <p>{item.takeaway}</p>
+                        </article>
                       )}
-                    </h3>
-                    <Show when={j().outcome.passed && j().nextStageIndex !== null}>
-                      <Button
-                        class="button button-primary judge-next"
-                        onClick={() => props.actions.selectStage(j().nextStageIndex!)}
-                        type="button"
-                      >
-                        前往下一关 →
-                      </Button>
-                    </Show>
-                    <ol>
-                      <For each={j().outcome.parts}>
-                        {(part) => (
-                          <li class={part.ok ? "is-ok" : "is-bad"}>
-                            <strong>{part.label}</strong>
-                            <span>{part.detail}</span>
-                          </li>
-                        )}
-                      </For>
-                    </ol>
-                  </section>
-                )}
-              </Show>
-            </>
-          )}
+                    </For>
+                  </Show>
+                </div>
+              }
+              when={drawerTab() === "code" && props.model.editor}
+            >
+              <div
+                class={`decoding-code-tool${
+                  stageIndex() === 6
+                    ? " decoding-code-tool--blocks"
+                    : stageIndex() === 5
+                      ? " decoding-code-tool--extraction"
+                      : ""
+                }`}
+              >
+                <div class="decoding-code-tool__heading">
+                  <p class="decoding-tool-label">
+                    {stageIndex() === 6
+                      ? repairMode() === "blocks"
+                        ? "三张图，共用一个 decode(data)"
+                        : "自由编辑 · 三张图共用一个 decode(data)"
+                      : stageIndex() === 5
+                        ? "把 X 光里发现的通道填进真实 Python"
+                        : "把手动找到的规律交给 Python"}
+                  </p>
+                  <Show when={stageIndex() === 6}>
+                    <label class="decoding-code-mode">
+                      <input
+                        aria-label="自由编辑模式（可选）"
+                        checked={repairMode() === "free"}
+                        onChange={(event) => setFreeRepairMode(event.currentTarget.checked)}
+                        role="switch"
+                        type="checkbox"
+                      />
+                      <span>自由编辑模式（可选）</span>
+                    </label>
+                  </Show>
+                </div>
+                <Show when={stageIndex() === 5}>
+                  <ExtractionCodeFill
+                    channel={extractionChannel()}
+                    onChange={updateExtractionChannel}
+                    onAutoRun={props.actions.run}
+                    running={props.model.editor?.running ?? false}
+                  />
+                </Show>
+                <Show when={stageIndex() !== 5}>
+                  <Show
+                    when={stageIndex() === 6 && repairMode() === "blocks"}
+                    fallback={
+                      <>
+                        <div class="decoding-editor-frame">
+                          <Loading fallback={<p>正在打开编辑器…</p>}>
+                            <PythonEditor
+                              ariaLabel="Python 解码器"
+                              height="100%"
+                              onChange={props.actions.setCode}
+                              value={props.model.editor?.source ?? ""}
+                            />
+                          </Loading>
+                        </div>
+                        <div class="decoding-run-row">
+                          <Button
+                            class="button button-ghost"
+                            disabled={props.model.editor?.running}
+                            onClick={props.actions.run}
+                            type="button"
+                          >
+                            {props.model.editor?.running ? "解码中…" : "运行解码"}
+                          </Button>
+                          <span>
+                            {stage()?.index === 6
+                              ? "自由编辑后手动运行；结果会出现在下方"
+                              : "运行结果会出现在下方"}
+                          </span>
+                        </div>
+                      </>
+                    }
+                  >
+                    <RepairCodeBlocks
+                      onChange={updateRepairSlot}
+                      onAutoRun={props.actions.run}
+                      running={props.model.editor?.running ?? false}
+                      values={repairSlots()}
+                    />
+                  </Show>
+                </Show>
+                <Show when={stageIndex() === 6}>
+                  <DecodingConsole model={props.model} />
+                </Show>
+              </div>
+            </Show>
+          </aside>
         </Show>
-      </main>
-    </LabPageShell>
+      </div>
+    </main>
   );
 }

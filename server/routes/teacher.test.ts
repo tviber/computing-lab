@@ -10,7 +10,6 @@ import { dashboardRoutes } from "./dashboard.ts";
 import { labsRoutes } from "./labs.ts";
 import { logisticRegressionRoutes } from "./logisticRegression.ts";
 import { teacherRoutes } from "./teacher.ts";
-import { LOGISTIC_REGRESSION_STAGES } from "../../src/features/logistic-regression/domain/stages.ts";
 
 async function setup() {
   const db = openMemoryDb();
@@ -356,7 +355,8 @@ describe("teacher lab routes", () => {
     };
     expect(labs.find((l) => l.id === "logistic-regression")).toMatchObject({
       id: "logistic-regression",
-      stageCount: 5,
+      // Four core stages; the derivation bonus is optional and not counted.
+      stageCount: 4,
       classes: [{ classId: "c1", open: true }],
     });
 
@@ -398,7 +398,8 @@ describe("teacher lab routes", () => {
       teacher,
     );
 
-    // Student submits an incomplete Stage 1 attempt; teacher inspects matrix & failure drawer.
+    // Student submits an untouched Stage 1 attempt: the old keyword blocker
+    // still catches both adverts, so the teacher sees a failure in the drawer.
     const judgeRes = await request(
       app,
       "POST",
@@ -407,11 +408,9 @@ describe("teacher lab routes", () => {
         stageIndex: 1,
         expectedGeneration: 0,
         draft: {
-          weights: { 中奖: 2, 发票: 2 },
-          selectedMsgId: "st-spam-1",
-          concepts: {
-            [LOGISTIC_REGRESSION_STAGES[0].prompts[0].id]:
-              LOGISTIC_REGRESSION_STAGES[0].prompts[0].correct,
+          variants: {
+            promo: "【福利】免费领取限时红包，点击链接马上到账",
+            prize: "恭喜您中奖！点击领取优惠券，名额有限",
           },
         },
       },
@@ -467,9 +466,9 @@ describe("teacher lab routes", () => {
       passed: false,
       testSummary: {
         parts: [
-          { id: "strategy-sms", label: "6 条示例短信分类", ok: false },
-          { id: "strategy-balance", label: "正分词和负分词的数量", ok: false },
-          { id: "concepts", label: "概念检查", ok: false },
+          { id: "variant-promo", label: "还没混过去", ok: false },
+          { id: "variant-prize", label: "还没混过去", ok: false },
+          { id: "distinct", label: "两条广告不重样", ok: true },
         ],
       },
     });

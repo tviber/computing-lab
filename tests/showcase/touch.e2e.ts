@@ -22,8 +22,8 @@ test("coarse pointer keeps deck tabs and chart epochs tappable", async ({ page }
       JSON.stringify({
         userId: "local-learner-v1",
         labId: "logistic-regression",
-        currentStage: 4,
-        passedStages: [1, 2, 3],
+        currentStage: 3,
+        passedStages: [1, 2],
         drafts: {},
         draftRevisions: {},
         projectGeneration: 0,
@@ -32,7 +32,7 @@ test("coarse pointer keeps deck tabs and chart epochs tappable", async ({ page }
       }),
     );
   });
-  await page.goto("/labs/logistic-regression?stage=4");
+  await page.goto("/labs/logistic-regression?stage=3");
   const point = page.getByRole("button", { name: /^查看第 1 轮，验证损失/ });
   await expect(point).toBeVisible();
   const hitArea = point.locator(".logistic-regression-epoch-hit-area");

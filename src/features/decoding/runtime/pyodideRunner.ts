@@ -27,6 +27,11 @@ export type DecodeRunOptions = {
   timeoutMs?: number;
 };
 
+export type DecodeRunWithStdout = {
+  result: unknown;
+  stdout: string;
+};
+
 /**
  * Run `call` (default `decode(data)`) after optional preamble + student code.
  * `data` is the stage payload — a list of ints, a list of bit strings, or a
@@ -51,6 +56,38 @@ export async function runDecode(
   return payload.result;
 }
 
+/**
+ * Run student code while also returning everything it printed. The worker
+ * wraps stdout next to the raw Python result; validate that envelope here so a
+ * protocol drift becomes a visible run error instead of a silent empty panel.
+ */
+export async function runDecodeWithStdout(
+  code: string,
+  data: unknown,
+  options: Omit<DecodeRunOptions, "captureStdout"> = {},
+): Promise<DecodeRunWithStdout> {
+  const payload = await client.run<{ result: unknown }>(
+    {
+      code,
+      data,
+      preamble: options.preamble,
+      call: options.call,
+      useCodeData: options.useCodeData,
+      captureStdout: true,
+    },
+    options.timeoutMs,
+  );
+  const envelope = payload.result;
+  if (!envelope || typeof envelope !== "object") {
+    throw new Error("Python 运行结果缺少 stdout 信封，请重新运行。");
+  }
+  const stdout = (envelope as { stdout?: unknown }).stdout;
+  if (typeof stdout !== "string") {
+    throw new Error("Python 运行结果缺少 stdout 文本，请重新运行。");
+  }
+  return { result: (envelope as { result?: unknown }).result, stdout };
+}
+
 // ---------- provided-decoder preambles (kept identical to domain semantics) ----------
 
 /**
@@ -60,18 +97,40 @@ export async function runDecode(
 export const BMP_HELPER = `def decode_bmp(data):
     width = data[18] + data[19] * 256 + data[20] * 65536 + data[21] * 16777216
     height = data[22] + data[23] * 256 + data[24] * 65536 + data[25] * 16777216
+    if height >= 2147483648:
+        height -= 4294967296
+    top_down = height < 0
+    height = abs(height)
+    stride = (width * 3 + 3) // 4 * 4
     offset = data[10] + data[11] * 256 + data[12] * 65536 + data[13] * 16777216
-    body = data[offset:]
     pixels = []
     for y in range(height):
         row = []
         for x in range(width):
-            i = (y * width + x) * 3
-            b, g, r = body[i], body[i + 1], body[i + 2]
+            i = offset + y * stride + x * 3
+            b, g, r = data[i], data[i + 1], data[i + 2]
             row.append([r, g, b])
         pixels.append(row)
-    pixels.reverse()
+    if not top_down:
+        pixels.reverse()
     return pixels
+`;
+
+/**
+ * Stage 6: focused integer reader for BMP header fields. Keeping this in the
+ * preamble lets the slot template read little-endian values without exposing
+ * `int.from_bytes(bytes(...))` noise to beginners.
+ */
+export const REPAIR_HELPER = `def read_int(data, start, signed=False):
+    value = (
+        data[start]
+        + data[start + 1] * 256
+        + data[start + 2] * 65536
+        + data[start + 3] * 16777216
+    )
+    if signed and value >= 2147483648:
+        value -= 4294967296
+    return value
 `;
 
 /**

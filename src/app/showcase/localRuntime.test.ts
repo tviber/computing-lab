@@ -25,10 +25,10 @@ import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
 import { priorityIndex, PRIORITY_TABLE_SIZE } from "../../features/lunch-shift/domain/priority";
 import {
-  LOGISTIC_REGRESSION_STAGES,
-  TOKENIZE_PUZZLE_ITEMS,
-} from "../../features/logistic-regression/domain/stages";
-import { SGD_REFERENCE_CODE } from "../../features/logistic-regression/domain/sgdCode";
+  CHAIN_RULE_STEPS,
+  LIKELIHOOD_STEPS,
+  LOGARITHM_STEPS,
+} from "../../features/logistic-regression/domain/derivation";
 
 const STORAGE_PREFIX = "computing-lab:project:v1:";
 
@@ -310,6 +310,169 @@ describe("browser lab host", () => {
     ).toEqual(DINNER_SCENARIO.orders.map(({ id, request }) => ({ id, request })));
   });
 
+  it("migrates legacy decoding once and fences old-tab writes while resetting all six stages", async () => {
+    const transport = createLocalTransport(localStorage);
+    const fresh = await transport.load<LocalProject>("browser", "decoding");
+    expect(fresh).toMatchObject({ decodingRulesVersion: 3, projectGeneration: 0 });
+    seedProject("decoding", {
+      ...fresh,
+      decodingRulesVersion: undefined,
+      currentStage: 7,
+      passedStages: [1, 2, 3, 4, 5, 6],
+      drafts: {
+        1: { code: "chr", conceptAnswers: { encoding: 0 } },
+        2: { fills: { 1: "chr(n)" } },
+        3: { code: "bmp" },
+        4: { verdicts: [{ decoder: "image" }] },
+        5: { code: "old hidden text" },
+        6: { code: "single image" },
+      },
+      draftRevisions: { 1: 2, 2: 4, 3: 6, 4: 8, 5: 10, 6: 12 },
+      projectGeneration: 7,
+      runSummaries: { s1: { passed: true }, s4: { passed: true }, s6: { passed: true } },
+    });
+    const calculator = await transport.load<LocalProject>("browser", "calculator");
+    seedProject("calculator", { ...calculator, passedStages: [1], currentStage: 2 });
+    const unaffected = localStorage.getItem(STORAGE_PREFIX + "calculator");
+
+    const loaded = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    const expected = {
+      decodingRulesVersion: 3,
+      currentStage: 1,
+      passedStages: [],
+      drafts: {},
+      draftRevisions: {},
+      projectGeneration: 8,
+      runSummaries: {},
+    };
+    expect(loaded).toMatchObject(expected);
+    expect(loaded.drafts).toEqual(expected.drafts);
+    expect(loaded.draftRevisions).toEqual(expected.draftRevisions);
+    expect(loaded.runSummaries).toEqual(expected.runSummaries);
+    expect(loaded.draftNotices).toEqual([expect.stringContaining("六关")]);
+    expect(storedProject("decoding")).toMatchObject(expected);
+    const again = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    expect(again).toMatchObject(expected);
+    expect(again.draftNotices).toBeUndefined();
+    expect(localStorage.getItem(STORAGE_PREFIX + "calculator")).toBe(unaffected);
+    expect(
+      await transport.save("browser", "decoding", {
+        stageIndex: 6,
+        draft: { code: "stale single image" },
+        expectedGeneration: 7,
+        expectedRevision: 12,
+      }),
+    ).toMatchObject({ applied: false, projectGeneration: 8 });
+    await expect(
+      transport.judge("browser", "decoding", { stageIndex: 4, expectedGeneration: 7 }),
+    ).rejects.toMatchObject({ code: "stale-project-generation" });
+    expect(storedProject("decoding")).toMatchObject(expected);
+  });
+
+  it.each(["save", "judge", "reset"] as const)(
+    "migrates pass-only decoding before a stale %s without requiring a load",
+    async (operation) => {
+      const transport = createLocalTransport(localStorage);
+      const fresh = await transport.load<LocalProject>("browser", "decoding");
+      seedProject("decoding", {
+        ...fresh,
+        decodingRulesVersion: undefined,
+        passedStages: [1, 3, 4, 5, 6],
+        currentStage: 7,
+        projectGeneration: 4,
+      });
+      const result = transport[operation]("browser", "decoding", {
+        stageIndex: 6,
+        scope: "lab",
+        draft: { code: "old" },
+        expectedGeneration: 4,
+        expectedRevision: 0,
+      });
+      if (operation === "save")
+        expect(await result).toMatchObject({ applied: false, projectGeneration: 5 });
+      else await expect(result).rejects.toMatchObject({ code: "stale-project-generation" });
+      expect(storedProject("decoding")).toMatchObject({
+        decodingRulesVersion: 3,
+        passedStages: [],
+        currentStage: 1,
+        drafts: {},
+        projectGeneration: 5,
+      });
+    },
+  );
+
+  it("reconciles primitive legacy decoding drafts and missing summaries without crashing", async () => {
+    localStorage.setItem(
+      STORAGE_PREFIX + "decoding",
+      JSON.stringify({
+        userId: LOCAL_LEARNER_ID,
+        labId: "decoding",
+        passedStages: [1, 4],
+        currentStage: 5,
+        drafts: { 1: "old", 2: null, 3: 42, 4: { verdicts: [] } },
+        draftRevisions: { 1: 1, 4: 2 },
+        projectGeneration: 0,
+        unlockedSubmodules: [],
+      }),
+    );
+    expect(await createLocalTransport(localStorage).load("browser", "decoding")).toMatchObject({
+      decodingRulesVersion: 3,
+      passedStages: [],
+      currentStage: 1,
+      drafts: {},
+      draftRevisions: {},
+      runSummaries: {},
+      projectGeneration: 1,
+    });
+  });
+
+  it("migrates decoding v2 by resetting stage six and keeping the first five", async () => {
+    const transport = createLocalTransport(localStorage);
+    const fresh = await transport.load<LocalProject>("browser", "decoding");
+    seedProject("decoding", {
+      ...fresh,
+      decodingRulesVersion: 2,
+      currentStage: 7,
+      passedStages: [1, 2, 3, 4, 5, 6],
+      drafts: {
+        1: { code: "kept one" },
+        5: { code: "kept five" },
+        6: { code: "retired stride decoder" },
+      },
+      draftRevisions: { 1: 2, 5: 6, 6: 8 },
+      projectGeneration: 9,
+      runSummaries: { s5: { passed: true }, s6: { passed: true } },
+    });
+    const loaded = await transport.load<LocalProject & { draftNotices?: string[] }>(
+      "browser",
+      "decoding",
+    );
+    expect(loaded).toMatchObject({
+      decodingRulesVersion: 3,
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
+      drafts: { 1: { code: "kept one" }, 5: { code: "kept five" } },
+      draftRevisions: { 1: 2, 5: 6 },
+      projectGeneration: 10,
+      runSummaries: { s5: { passed: true } },
+      draftNotices: [expect.stringContaining("第 6 关")],
+    });
+    expect(
+      await transport.save("browser", "decoding", {
+        stageIndex: 6,
+        draft: { code: "stale stride decoder" },
+        expectedGeneration: 9,
+        expectedRevision: 8,
+      }),
+    ).toMatchObject({ applied: false, projectGeneration: 10 });
+  });
+
   it("stores lunch-shift stage-1 summaries without a literal undefined key", async () => {
     const transport = createLocalTransport(localStorage);
     const outcome = (await transport.judge("browser", "lunch-shift", {
@@ -421,54 +584,39 @@ describe("browser lab host", () => {
     });
   });
 
-  it("completes logistic regression including persisted training and the optional code stage", async () => {
+  it("completes logistic regression including persisted training and the staged derivation bonuses", async () => {
     const transport = createLocalTransport(localStorage);
-    const concepts = (stage: number) =>
-      Object.fromEntries(
-        LOGISTIC_REGRESSION_STAGES.find((entry) => entry.index === stage)!.prompts.map((prompt) => [
-          prompt.id,
-          prompt.correct,
-        ]),
-      );
+    const solved = (steps: typeof LIKELIHOOD_STEPS) =>
+      Object.fromEntries(steps.map((step) => [step.id, step.correct]));
     const drafts = [
       {
-        weights: {
-          中奖: 2,
-          发票: 1,
-          退款: 1,
-          优惠: 1,
-          妈妈: -2,
-          开会: -1,
-          老师: -1,
-          今天: 0,
-          明天: 0,
-          通知: 0,
+        variants: {
+          promo: "限时名额开抢了，老客户专享优惠，回我一声",
+          prize: "恭喜您被选中，专属折扣等你领取，详情私信",
         },
-        concepts: concepts(1),
-      },
-      {
-        classifications: Object.fromEntries(
-          TOKENIZE_PUZZLE_ITEMS.map((item) => [item.id, item.expected]),
-        ),
-        concepts: concepts(2),
       },
       {
         weights: {
-          免费: 2.2,
-          领取: 2,
-          点击: 2,
-          退订: 2,
-          优惠: 2,
-          同学: -2,
-          明天: -1.6,
-          一起: -1.6,
+          限时: 1.8,
+          名额: 1.8,
+          优惠: 1.8,
+          领取: 1.8,
+          兑换: 1.8,
+          同学: -3,
+          明天: -3,
+          一起: -3,
         },
-        bias: -1,
-        concepts: concepts(3),
+        bias: -0.6,
+        selectedMsgId: "spam-1",
       },
       { eta: 0.1, epochs: 12 },
-      { activity: "sms-classification", exampleId: "promotion", prediction: 1 },
-      { code: SGD_REFERENCE_CODE, concepts: concepts(6) },
+      {
+        spam: "限时名额优惠领取兑换",
+        ham: "关于活动详情，请回复确认，促销特价咨询",
+      },
+      { yCase: 1, ...solved(LIKELIHOOD_STEPS) },
+      solved(LOGARITHM_STEPS),
+      { ...solved(CHAIN_RULE_STEPS), cancelled: true },
     ];
     for (const [index, draft] of drafts.entries())
       expect(
@@ -481,7 +629,8 @@ describe("browser lab host", () => {
     expect(
       await createLocalTransport(localStorage).load("browser", "logistic-regression"),
     ).toMatchObject({
-      passedStages: [1, 2, 3, 4, 5, 6],
+      passedStages: [1, 2, 3, 4, 5, 6, 7],
+      currentStage: 7,
       trainedSettings: { eta: 0.1, epochs: 12 },
     });
   });

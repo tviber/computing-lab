@@ -149,8 +149,10 @@ describe("decoding routes", () => {
     expect(outcome.currentStage).toBe(2);
   });
 
-  it("fails a submission whose concept checks are missing, with per-prompt parts", async () => {
+  it("accepts a correct artifact without requiring concept checks", async () => {
     const { app, classId, studentId, cookieFor } = await setup();
+    const stage = getDecodingStage(1)!;
+    const { expected } = generatePayload(stage, seedFor(studentId, "decoding", 1));
     const res = await app.fetch(
       new Request(url(classId, "/judge"), {
         method: "POST",
@@ -158,7 +160,7 @@ describe("decoding routes", () => {
         body: JSON.stringify({
           stageIndex: 1,
           expectedGeneration: 0,
-          artifact: { text: "WHATEVER" },
+          artifact: expected,
         }),
       }),
     );
@@ -167,7 +169,7 @@ describe("decoding routes", () => {
       passed: boolean;
       parts: { id: string; ok: boolean }[];
     };
-    expect(outcome.passed).toBe(false);
-    expect(outcome.parts.some((p) => p.id.startsWith("prompt-") && !p.ok)).toBe(true);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.parts.some((p) => p.id.startsWith("prompt-") && !p.ok)).toBe(false);
   });
 });

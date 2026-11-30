@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 29;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -496,6 +496,178 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
             THEN json_remove(draft_graph, '$."1"', '$."2"', '$."4"', '$."5"') ELSE '{}' END,
           draft_revisions = '{}', project_generation = project_generation + 1
         WHERE lab_id = 'lunch-shift';
+      `);
+    },
+  },
+  {
+    // v24 -> v25: decoding stages 4–6 now require audio, red-channel LSBs,
+    // and three repaired images. Their old artefacts cannot be mapped. The
+    // word/sentence and 24-bit BMP contracts in stages 1–3 remain compatible
+    // (the cat glyph changed), so keep that work and remove only the retired
+    // reflection answers from its drafts.
+    // A generation bump fences autosaves and judges from the old workbench.
+    targetVersion: 25,
+    apply(db) {
+      db.exec("DELETE FROM submissions WHERE lab_id = 'decoding' AND stage_index NOT IN (1, 2, 3)");
+      const projects = db
+        .prepare(
+          `SELECT id, passed_stages, draft_graph, draft_revisions
+           FROM student_projects WHERE lab_id = 'decoding'`,
+        )
+        .all() as {
+        id: string;
+        passed_stages: string;
+        draft_graph: string;
+        draft_revisions: string;
+      }[];
+      const update = db.prepare(
+        `UPDATE student_projects
+         SET passed_stages = ?, current_stage = ?, draft_graph = ?, draft_revisions = ?,
+             project_generation = project_generation + 1
+         WHERE id = ?`,
+      );
+      for (const project of projects) {
+        const oldPassed = parseJsonColumn<unknown>(project.passed_stages, []);
+        const passed = [1, 2, 3].filter(
+          (index) => Array.isArray(oldPassed) && oldPassed.includes(index),
+        );
+        const oldDrafts = parseJsonColumn<Record<string, unknown> | null>(project.draft_graph, {});
+        const oldRevisions = parseJsonColumn<Record<string, unknown> | null>(
+          project.draft_revisions,
+          {},
+        );
+        const drafts: Record<string, unknown> = {};
+        const revisions: Record<string, unknown> = {};
+        for (const index of [1, 2, 3]) {
+          const draft = oldDrafts?.[index];
+          if (draft !== undefined) {
+            if (draft && typeof draft === "object" && !Array.isArray(draft)) {
+              const retained = { ...draft } as Record<string, unknown>;
+              delete retained.conceptAnswers;
+              drafts[index] = retained;
+            } else drafts[index] = draft;
+          }
+          if (oldRevisions?.[index] !== undefined) revisions[index] = oldRevisions[index];
+        }
+        update.run(
+          JSON.stringify(passed),
+          [1, 2, 3].find((index) => !passed.includes(index)) ?? 4,
+          JSON.stringify(drafts),
+          JSON.stringify(revisions),
+          project.id,
+        );
+      }
+    },
+  },
+  {
+    // v25 -> v26: the decoding workbench rebuilt all six stage contracts.
+    // Stage 1 now uses a non-zero Caesar shift with a crib, stage 2 aligns a
+    // noisy bit stream, stage 3 uses randomized BMP header padding, stage 5
+    // hides the message in a seeded RGB channel, and stage 6 now carries the
+    // repaired images plus console diagnostics. No earlier pass or draft can
+    // be judged faithfully against the new payloads, so reset this lab only.
+    targetVersion: 26,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions WHERE lab_id = 'decoding';
+        UPDATE student_projects SET
+          current_stage = 1,
+          passed_stages = '[]',
+          draft_graph = '{}',
+          draft_revisions = '{}',
+          project_generation = project_generation + 1
+        WHERE lab_id = 'decoding';
+      `);
+    },
+  },
+  {
+    // v26 -> v27: stage 6 now teaches the extended BMP offset seen in stage 3
+    // instead of 4-byte stride padding. Its old passes, draft and submissions
+    // cannot be judged against the new three-cat payload; stages 1–5 and their
+    // drafts remain compatible. Bump generation only for affected projects so
+    // a stale tab cannot restore the retired decoder.
+    targetVersion: 27,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions
+        WHERE lab_id = 'decoding' AND stage_index = 6;
+        UPDATE student_projects SET
+          passed_stages = (
+            SELECT COALESCE(json_group_array(value), '[]')
+            FROM json_each(passed_stages)
+            WHERE value != 6
+          ),
+          current_stage = (
+            SELECT COALESCE(MIN(j.value), 6)
+            FROM json_each('[1,2,3,4,5]') j
+            WHERE j.value NOT IN (
+              SELECT value FROM json_each(passed_stages) WHERE value != 6
+            )
+          ),
+          draft_graph = json_remove(draft_graph, '$."6"'),
+          draft_revisions = json_remove(draft_revisions, '$."6"'),
+          project_generation = project_generation + 1
+        WHERE lab_id = 'decoding'
+          AND (
+            EXISTS (SELECT 1 FROM json_each(passed_stages) WHERE value = 6)
+            OR json_type(draft_graph, '$."6"') IS NOT NULL
+            OR json_type(draft_revisions, '$."6"') IS NOT NULL
+          );
+      `);
+    },
+  },
+  {
+    // v27 -> v28: the logistic-regression unit moved from "hand-tune the
+    // numbers" to a four-stage spam-defence line plus an optional derivation
+    // game. Old stage numbers, drafts and submissions describe a different
+    // curriculum, so this lab resets the way lunch-shift did in v24; bumping
+    // the generation fences stale autosaves from tabs holding the old forms.
+    targetVersion: 28,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions WHERE lab_id = 'logistic-regression';
+        UPDATE student_projects SET
+          current_stage = 1, passed_stages = '[]',
+          unlocked_submodules = '[]',
+          draft_graph = '{}', draft_revisions = '{}',
+          project_generation = project_generation + 1
+        WHERE lab_id = 'logistic-regression';
+      `);
+    },
+  },
+  {
+    // v28 -> v29: the optional derivation stage became a three-level sequence.
+    // Preserve the four-stage spam-defence progress, but discard the old
+    // one-screen derivation draft at stage 5 and fence stale autosaves from it.
+    targetVersion: 29,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions
+        WHERE lab_id = 'logistic-regression' AND stage_index BETWEEN 5 AND 7;
+
+        UPDATE student_projects SET
+          passed_stages = COALESCE((
+            SELECT json_group_array(value)
+            FROM (
+              SELECT value
+              FROM json_each(student_projects.passed_stages)
+              WHERE CAST(value AS INTEGER) BETWEEN 1 AND 4
+              ORDER BY CAST(value AS INTEGER)
+            )
+          ), '[]'),
+          current_stage = COALESCE((
+            SELECT MIN(value)
+            FROM json_each('[1,2,3,4]') j
+            WHERE value NOT IN (
+              SELECT CAST(value AS INTEGER)
+              FROM json_each(student_projects.passed_stages)
+              WHERE CAST(value AS INTEGER) BETWEEN 1 AND 4
+            )
+          ), 5),
+          draft_graph = json_remove(draft_graph, '$."5"', '$."6"', '$."7"'),
+          draft_revisions = json_remove(draft_revisions, '$."5"', '$."6"', '$."7"'),
+          project_generation = project_generation + 1
+        WHERE lab_id = 'logistic-regression';
       `);
     },
   },

@@ -1,4 +1,8 @@
-import { createExperienceClassifier, EXPERIENCE_EXAMPLES } from "../domain/experience.ts";
+import {
+  evaluateChainRuleDraft,
+  evaluateLikelihoodDraft,
+  evaluateLogLossDraft,
+} from "../domain/derivation.ts";
 import {
   evaluateManualWeights,
   MAX_SAMPLE_SIZE,
@@ -10,61 +14,42 @@ import type {
   LogisticRegressionTestSummary,
   TrainingSettings,
 } from "../domain/protocol.ts";
-import { runSgdCode, sanitizeSgdCodeDraft } from "../domain/sgdCode.ts";
+import {
+  checkRedTeamHam,
+  checkRedTeamSpam,
+  createRedTeamClassifier,
+  DEFENDER_MESSAGES,
+  evaluateHackVariants,
+  RED_TEAM_RULES,
+} from "../domain/smsDefense.ts";
 import {
   getLogisticRegressionStage,
   logisticRegressionStageUnlocked,
-  SCORE_CALIBRATION_SMS,
-  TOKENIZE_PUZZLE_ITEMS,
   TRAIN_MAX_TRAIN_LOSS,
   TRAIN_MAX_VAL_LOSS,
-  type ConceptPrompt,
 } from "../domain/stages.ts";
-import { evaluateStrategyWeights } from "../domain/strategy.ts";
 import {
-  sanitizeScoreDraft,
-  sanitizeStrategyDraft,
-  sanitizeTokenizeDraft,
+  sanitizeChainRuleDraft,
+  sanitizeHackDraft,
+  sanitizeLikelihoodDraft,
+  sanitizeLogLossDraft,
+  sanitizeRedTeamDraft,
   sanitizeTrainDraft,
+  sanitizeWeightsDraft,
 } from "./state.ts";
+import { gateStage, type JudgeProject } from "../../../shared/lab/judging.ts";
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-function checkConcepts(
-  prompts: readonly ConceptPrompt[],
-  answers: Readonly<Record<string, number>>,
-): { correct: number; total: number; ok: boolean; part: LogisticRegressionPartSummary } {
-  let correct = 0;
-  for (const prompt of prompts) {
-    if (answers[prompt.id] === prompt.correct) correct++;
-  }
-  const total = prompts.length;
-  const ok = correct === total;
-  return {
-    correct,
-    total,
-    ok,
-    part: {
-      id: "concepts",
-      label: "概念检查",
-      ok,
-      detail: ok
-        ? `${correct} / ${total} 题全对`
-        : `答对 ${correct} / ${total} 题，请完成全部概念检查`,
-    },
-  };
-}
-
-import { gateStage, type JudgeProject } from "../../../shared/lab/judging.ts";
 export function evaluateLogisticRegressionSubmission(
   project: JudgeProject<unknown>,
   stageIndex: number,
   rawDraft: unknown,
   passedTraining?: TrainingSettings,
 ) {
-  if (!Number.isInteger(stageIndex) || stageIndex < 1 || (stageIndex > 5 && stageIndex !== 6)) {
+  if (!Number.isInteger(stageIndex) || stageIndex < 1 || stageIndex > 7) {
     return { error: "unknown-stage", status: 400 };
   }
   const gated = gateStage(getLogisticRegressionStage(stageIndex), (item) =>
@@ -81,110 +66,66 @@ export function evaluateLogisticRegressionSubmission(
   let trainedSettings: TrainingSettings | undefined;
 
   if (stageIndex === 1) {
-    const draft = sanitizeStrategyDraft(rawDraft);
+    const draft = sanitizeHackDraft(rawDraft);
     snapshot = draft;
-    const evalRes = evaluateStrategyWeights(draft.weights);
-    const smsOk = evalRes.correctCount === evalRes.totalCount;
-    const diversityOk = evalRes.positiveWordCount >= 2 && evalRes.negativeWordCount >= 2;
-    const conceptCheck = checkConcepts(stage.prompts, draft.concepts);
-    score = evalRes.correctCount + (diversityOk ? 1 : 0) + conceptCheck.correct;
-    total = evalRes.totalCount + 1 + conceptCheck.total;
-    passed = smsOk && diversityOk && conceptCheck.ok;
-    const wrongTags = evalRes.items.filter((item) => !item.ok).map((item) => item.message.tag);
-    const parts: LogisticRegressionPartSummary[] = [
-      {
-        id: "strategy-sms",
-        label: "6 条示例短信分类",
-        ok: smsOk,
-        detail: smsOk
-          ? `${evalRes.correctCount} / ${evalRes.totalCount} 条全部分对`
-          : `${evalRes.correctCount} / ${evalRes.totalCount} 条分对（未过：${wrongTags.join("、")}）`,
-      },
-      {
-        id: "strategy-balance",
-        label: "正分词和负分词的数量",
-        ok: diversityOk,
-        detail: diversityOk
-          ? `你设置了 ${evalRes.positiveWordCount} 个正分词、${evalRes.negativeWordCount} 个负分词`
-          : `请至少设置 2 个正分词和 2 个负分词（当前正分 ${evalRes.positiveWordCount} 个、负分 ${evalRes.negativeWordCount} 个）`,
-      },
-      conceptCheck.part,
-    ];
+    const evaluation = evaluateHackVariants(draft.variants);
+    score = evaluation.passedCount + (evaluation.duplicates ? 0 : 1);
+    total = evaluation.total + 1;
+    passed = evaluation.passed;
+    const parts: LogisticRegressionPartSummary[] = evaluation.items.map((item) => ({
+      id: `variant-${item.id}`,
+      label: item.ok ? "已绕过老规则" : "还没混过去",
+      ok: item.ok,
+      detail: item.ok ? `命中营销词：${item.signals.join("、")}` : buildVariantProblem(item),
+    }));
+    parts.push({
+      id: "distinct",
+      label: "两条广告不重样",
+      ok: !evaluation.duplicates,
+      detail: evaluation.duplicates ? "两条改得一模一样，换一条思路" : "两条各有各的说法",
+    });
     testSummary = {
       parts,
       detail: passed
-        ? "6 条短信全部分对。下一关用词表把短信编码为 0 和 1。"
-        : "请调整这 10 个词的分值，并答对概念题。",
+        ? "两条广告都没碰到黑名单，还保住了广告味儿。老规则确实拦不住会换词的人。"
+        : "还有广告被老规则拦住，或者营销味儿丢了。换词、拆词、掺点日常词都可以试试。",
     };
   } else if (stageIndex === 2) {
-    const draft = sanitizeTokenizeDraft(rawDraft);
+    const draft = sanitizeWeightsDraft(rawDraft);
     snapshot = draft;
-    let tokCorrect = 0;
-    for (const item of TOKENIZE_PUZZLE_ITEMS) {
-      if (draft.classifications[item.id] === item.expected) tokCorrect++;
-    }
-    const tokTotal = TOKENIZE_PUZZLE_ITEMS.length;
-    const tokOk = tokCorrect === tokTotal;
-    const conceptCheck = checkConcepts(stage.prompts, draft.concepts);
-    score = tokCorrect + conceptCheck.correct;
-    total = tokTotal + conceptCheck.total;
-    passed = tokOk && conceptCheck.ok;
-    const parts: LogisticRegressionPartSummary[] = [
-      {
-        id: "tokens",
-        label: "词和标点的处理方式",
-        ok: tokOk,
-        detail: tokOk
-          ? `${tokCorrect} / ${tokTotal} 个全部答对`
-          : `答对了 ${tokCorrect} / ${tokTotal} 个。请再看看重复的词、标点和词表里没有的词。`,
-      },
-      conceptCheck.part,
-    ];
+    const evaluation = evaluateManualWeights(draft.weights, draft.bias, DEFENDER_MESSAGES, 0.5);
+    const smsOk = evaluation.correctCount === DEFENDER_MESSAGES.length;
+    const priorOk = evaluation.emptyProbability < 0.5;
+    score = evaluation.correctCount + (priorOk ? 1 : 0);
+    total = DEFENDER_MESSAGES.length + 1;
+    passed = smsOk && priorOk;
+    const wrongTags = evaluation.items
+      .filter((item) => !item.correct)
+      .map((item) => DEFENDER_MESSAGES.find((message) => message.id === item.id)?.tag ?? item.id);
     testSummary = {
-      parts,
+      parts: [
+        {
+          id: "calibration",
+          label: "6 条短信的分类",
+          ok: smsOk,
+          detail: smsOk
+            ? "6 / 6 条全部分对"
+            : `${evaluation.correctCount} / 6 条分对（未过：${wrongTags.join("、")}）`,
+        },
+        {
+          id: "prior",
+          label: "没有已知词时的预测",
+          ok: priorOk,
+          detail: priorOk
+            ? `偏置 $b=${draft.bias.toFixed(1)}$，空短信概率 ${pct(evaluation.emptyProbability)}，低于 50%`
+            : `偏置 $b=${draft.bias.toFixed(1)}$ 偏大，空短信概率 ${pct(evaluation.emptyProbability)}，新词短信会被误杀`,
+        },
+      ],
       detail: passed
-        ? "练习和概念题全部答对了。你可以进入第 3 关。"
-        : "还有题目没有答对。请再检查词和标点的处理方式，以及概念题。",
+        ? "6 条全分对了。可短信一变种，手调就顶不住——下一关让机器自己学。"
+        : "还有短信分错，或者空短信的起始概率太高。先调偏置，再动词权重。",
     };
   } else if (stageIndex === 3) {
-    const draft = sanitizeScoreDraft(rawDraft);
-    snapshot = draft;
-    const evalRes = evaluateManualWeights(draft.weights, draft.bias, SCORE_CALIBRATION_SMS, 0.5);
-    const smsOk = evalRes.correctCount === SCORE_CALIBRATION_SMS.length;
-    const priorOk = evalRes.emptyProbability < 0.5;
-    const conceptCheck = checkConcepts(stage.prompts, draft.concepts);
-    score = evalRes.correctCount + (priorOk ? 1 : 0) + conceptCheck.correct;
-    total = SCORE_CALIBRATION_SMS.length + 1 + conceptCheck.total;
-    passed = smsOk && priorOk && conceptCheck.ok;
-    const wrongTags = evalRes.items
-      .filter((item) => !item.correct)
-      .map((item) => SCORE_CALIBRATION_SMS.find((m) => m.id === item.id)?.tag ?? item.id);
-    const parts: LogisticRegressionPartSummary[] = [
-      {
-        id: "calibration",
-        label: "6 条示例短信分类",
-        ok: smsOk,
-        detail: smsOk
-          ? "6 / 6 条全部分对"
-          : `${evalRes.correctCount} / 6 条分对（未过：${wrongTags.join("、")}）`,
-      },
-      {
-        id: "prior",
-        label: "没有已知词时的预测",
-        ok: priorOk,
-        detail: priorOk
-          ? `偏置 $b=${draft.bias.toFixed(1)}$（空消息概率 ${pct(evalRes.emptyProbability)} < 50%）`
-          : `偏置 $b=${draft.bias.toFixed(1)}\\ge0$ 会导致全是新词的短信被默认判为垃圾`,
-      },
-      conceptCheck.part,
-    ];
-    testSummary = {
-      parts,
-      detail: passed
-        ? "模型分对了全部示例短信。下一关，你可以让模型自己学习权重。"
-        : "请调整权重和偏置，检查 6 条短信的分类，以及没有已知词时的预测概率。",
-    };
-  } else if (stageIndex === 4) {
     const draft = sanitizeTrainDraft(rawDraft);
     snapshot = draft;
     const run = trainLogisticRegression({
@@ -194,71 +135,111 @@ export function evaluateLogisticRegressionSubmission(
       threshold: 0.5,
     });
     const finalEpoch = run.epochsHistory[run.epochsHistory.length - 1];
-    const trOk = finalEpoch.trainLoss <= TRAIN_MAX_TRAIN_LOSS;
+    const trainOk = finalEpoch.trainLoss <= TRAIN_MAX_TRAIN_LOSS;
     const valOk = finalEpoch.valLoss <= TRAIN_MAX_VAL_LOSS;
-    score = (trOk ? 1 : 0) + (valOk ? 1 : 0);
+    score = (trainOk ? 1 : 0) + (valOk ? 1 : 0);
     total = 2;
-    passed = trOk && valOk;
+    passed = trainOk && valOk;
     if (passed) trainedSettings = { eta: draft.eta, epochs: draft.epochs };
-    const parts: LogisticRegressionPartSummary[] = [
-      {
-        id: "train-loss",
-        label: "训练损失（$\\le0.08$）",
-        ok: trOk,
-        detail: `当前训练损失 ${finalEpoch.trainLoss.toFixed(4)}`,
-      },
-      {
-        id: "val-loss",
-        label: "验证损失（$\\le0.12$）",
-        ok: valOk,
-        detail: `当前验证损失 ${finalEpoch.valLoss.toFixed(4)}（每条都预测 50% 时为 0.6931）`,
-      },
-    ];
     testSummary = {
-      parts,
+      parts: [
+        {
+          id: "train-loss",
+          label: "训练损失（$\\le0.08$）",
+          ok: trainOk,
+          detail: `当前训练损失 ${finalEpoch.trainLoss.toFixed(4)}`,
+        },
+        {
+          id: "val-loss",
+          label: "验证损失（$\\le0.12$）",
+          ok: valOk,
+          detail: `当前验证损失 ${finalEpoch.valLoss.toFixed(4)}（每条都猜 50% 时是 0.6931）`,
+        },
+      ],
       metrics: {
         ...finalEpoch.valMetrics,
         trainLoss: finalEpoch.trainLoss,
         baselineAcc: run.baselineAcc,
       },
       detail: passed
-        ? `模型训练了 ${draft.epochs} 轮，学习率为 ${draft.eta}，两项损失已达到要求（验证损失 ${finalEpoch.valLoss.toFixed(3)}）。`
-        : `训练损失或验证损失尚未达到要求。请比较其他学习率和轮数（当前 η=${draft.eta}，${draft.epochs} 轮）。`,
+        ? `${draft.epochs} 轮、η=${draft.eta}，两项损失都达标。这个模型已经存下来，下一关拿它当靶子。`
+        : `还没达标。当前 η=${draft.eta}、${draft.epochs} 轮，训练损失 ${finalEpoch.trainLoss.toFixed(3)}、验证损失 ${finalEpoch.valLoss.toFixed(3)}。`,
+    };
+  } else if (stageIndex === 4) {
+    const draft = sanitizeRedTeamDraft(rawDraft);
+    snapshot = draft;
+    const training = passedTraining ?? sanitizeTrainDraft(project.drafts[3]);
+    const classifier = createRedTeamClassifier(training);
+    const spam = checkRedTeamSpam(classifier.inspect(draft.spam));
+    const ham = checkRedTeamHam(classifier.inspect(draft.ham));
+    score = (spam.ok ? 1 : 0) + (ham.ok ? 1 : 0);
+    total = 2;
+    passed = spam.ok && ham.ok;
+    testSummary = {
+      parts: [
+        {
+          id: "redteam-spam",
+          label: `广告混进收件箱（$P<${Math.round(RED_TEAM_RULES.spamMaxProbability * 100)}\\%$）`,
+          ok: spam.ok,
+          detail: spam.ok
+            ? `模型只给了 ${pct(spam.probability)} 的垃圾概率`
+            : spam.reasons.join("；"),
+        },
+        {
+          id: "redteam-ham",
+          label: `正常短信被误杀（$P>${Math.round(RED_TEAM_RULES.hamMinProbability * 100)}\\%$）`,
+          ok: ham.ok,
+          detail: ham.ok
+            ? `模型把它当成 ${pct(ham.probability)} 的垃圾短信`
+            : ham.reasons.join("；"),
+        },
+      ],
+      detail: passed
+        ? "两处盲区都被你找到了：广告绕过了词表，正常短信被词袋吓到。模型不是万能的。"
+        : "还差一点。左边会实时显示每个词的贡献，改一个词就能看到概率跳一下。",
     };
   } else if (stageIndex === 5) {
-    const activity = rawDraft as {
-      activity?: unknown;
-      exampleId?: unknown;
-      prediction?: unknown;
-    } | null;
-    const example = EXPERIENCE_EXAMPLES.find(({ id }) => id === activity?.exampleId);
-    if (
-      activity?.activity !== "sms-classification" ||
-      !example ||
-      (activity.prediction !== 0 && activity.prediction !== 1)
-    ) {
-      return { error: "invalid-activity", status: 400 };
-    }
-    const training = passedTraining ?? sanitizeTrainDraft(project.drafts[4]);
-    if (createExperienceClassifier(training).inspect(example.text).pred !== activity.prediction) {
-      return { error: "invalid-activity", status: 400 };
-    }
-    snapshot = { activity: "sms-classification" };
-    score = 1;
-    total = 1;
-    passed = true;
+    const draft = sanitizeLikelihoodDraft(rawDraft);
+    snapshot = draft;
+    const evaluation = evaluateLikelihoodDraft(draft);
+    score = evaluation.score;
+    total = evaluation.total;
+    passed = evaluation.passed;
     testSummary = {
-      parts: [{ id: "experience", label: "短信分类体验", ok: true, detail: null }],
-      detail: "已完成短信分类体验。",
+      parts: evaluation.parts,
+      detail: passed
+        ? "两张卡都对了：单条短信的猜对概率可以统一写成 $p^y(1-p)^{1-y}$，所有短信同时猜对则把各自的把握连乘成似然。"
+        : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先拨动标签开关，再想想“同时发生”该用哪种运算。`,
+    };
+  } else if (stageIndex === 6) {
+    const draft = sanitizeLogLossDraft(rawDraft);
+    snapshot = draft;
+    const evaluation = evaluateLogLossDraft(draft);
+    score = evaluation.score;
+    total = evaluation.total;
+    passed = evaluation.passed;
+    testSummary = {
+      parts: evaluation.parts,
+      detail: passed
+        ? "三步都对了：两边同时取 ln，连乘变连加，再加负号得到二元交叉熵。你没有硬拆 n 项乘积的乘法法则。"
+        : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先找能保住等号、又把乘法降成加法的操作。`,
     };
   } else {
-    const draft = sanitizeSgdCodeDraft(rawDraft);
+    const draft = sanitizeChainRuleDraft(rawDraft);
     snapshot = draft;
-    const judged = runSgdCode(draft.code, draft.concepts);
-    testSummary = judged.summary;
-    score = judged.summary.parts.filter((part) => part.ok).length;
-    total = judged.summary.parts.length;
-    passed = judged.passed;
+    const evaluation = evaluateChainRuleDraft(draft);
+    score = evaluation.score;
+    total = evaluation.total;
+    passed = evaluation.passed;
+    const stepsOk = evaluation.solvedSteps === 3;
+    testSummary = {
+      parts: evaluation.parts,
+      detail: passed
+        ? "三节车厢全对，两个 $p(1-p)$ 也一起划掉了。梯度公式 $(p-y)x_j$ 是你亲手接出来的。"
+        : stepsOk
+          ? "三节车厢都接好了，最后点一下「⚡ 约分抵消」，看看两个 $p(1-p)$ 怎么消失。"
+          : "还有车厢没接对。小抄里只有基本求导规则，先判断题目在问哪一层。",
+    };
   }
 
   const result: LogisticRegressionJudgeResult = {
@@ -272,5 +253,28 @@ export function evaluateLogisticRegressionSubmission(
     ...(trainedSettings ? { trainedSettings } : {}),
   };
 
-  return { result, snapshot, score, total, passed };
+  return { result, snapshot, score, total, passed, stage };
+}
+
+function buildVariantProblem(item: {
+  blocked: boolean;
+  hits: string[];
+  tooShort: boolean;
+  tooLong: boolean;
+  lacksSignal: boolean;
+  chars: number;
+  signals: string[];
+}): string {
+  const problems: string[] = [];
+  if (item.blocked) problems.push(`老规则命中了「${item.hits.join("」「")}」`);
+  if (item.tooShort) problems.push(`只有 ${item.chars} 个字，至少要 8 个`);
+  if (item.tooLong) problems.push("超过 80 个字");
+  if (item.lacksSignal) {
+    problems.push(
+      item.signals.length === 0
+        ? "一个营销词都没有，看着不像广告"
+        : `只有「${item.signals[0]}」一个营销词，至少两个`,
+    );
+  }
+  return problems.join("；");
 }

@@ -19,6 +19,10 @@ export function PixelCanvas(props: {
   diffAgainst?: PixelMatrix;
   /** Called with the hovered cell (null on leave); enables the pixel inspector. */
   onPixelHover?: (hover: PixelHover | null) => void;
+  /** Top-down index of a selected pixel; draws a high-contrast cell outline. */
+  selectedPixel?: number | null;
+  /** Called with a top-down pixel index; turns the canvas into a probe. */
+  onPixelClick?: (pixelIndex: number) => void;
 }) {
   let canvasEl: HTMLCanvasElement | undefined;
   const height = () => props.pixels.length;
@@ -33,8 +37,9 @@ export function PixelCanvas(props: {
       width: width(),
       height: height(),
       diffAgainst: props.diffAgainst,
+      selectedPixel: props.selectedPixel ?? null,
     }),
-    ({ pixels, px: cellPx, grid, width: w, height: h, diffAgainst }) => {
+    ({ pixels, px: cellPx, grid, width: w, height: h, diffAgainst, selectedPixel }) => {
       const canvas = canvasEl;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
@@ -74,6 +79,13 @@ export function PixelCanvas(props: {
         }
         ctx.stroke();
       }
+      if (selectedPixel !== null && selectedPixel >= 0 && selectedPixel < w * h) {
+        const x = selectedPixel % w;
+        const y = Math.floor(selectedPixel / w);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.98)";
+        ctx.lineWidth = Math.max(2, Math.round(cellPx / 7));
+        ctx.strokeRect(x * cellPx + 1, y * cellPx + 1, cellPx - 2, cellPx - 2);
+      }
     },
   );
 
@@ -81,6 +93,15 @@ export function PixelCanvas(props: {
     <canvas
       aria-label={props.ariaLabel}
       class="pixel-canvas"
+      onClick={(event) => {
+        if (!props.onPixelClick) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = Math.floor(((event.clientX - rect.left) / rect.width) * width());
+        const y = Math.floor(((event.clientY - rect.top) / rect.height) * height());
+        if (x >= 0 && y >= 0 && x < width() && y < height()) {
+          props.onPixelClick(y * width() + x);
+        }
+      }}
       onMouseLeave={() => props.onPixelHover?.(null)}
       onMouseMove={(e) => {
         if (!props.onPixelHover) return;
@@ -94,7 +115,11 @@ export function PixelCanvas(props: {
         canvasEl = el;
       }}
       role="img"
-      style={{ "image-rendering": "pixelated" }}
+      style={{
+        "image-rendering": "pixelated",
+        cursor: props.onPixelClick ? "crosshair" : undefined,
+      }}
+      tabindex={props.onPixelClick ? 0 : undefined}
     />
   );
 }

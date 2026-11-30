@@ -363,7 +363,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
     db.prepare(
       `INSERT INTO student_projects
       (id, user_id, class_id, lab_id, current_stage, passed_stages, draft_graph, draft_revisions)
-      VALUES (?, ?, ?, ?, 6, '[1,2,3,4,5]', '{"1":{},"2":{},"4":{}}', '{"1":8,"2":2,"4":4}')`,
+      VALUES (?, ?, ?, ?, 5, '[1,2,3,4,5]', '{"1":{},"2":{},"4":{}}', '{"1":8,"2":2,"4":4}')`,
     ).run(projectId, studentId, classId, labId);
     for (const stage of [1, 2, 4, 7]) {
       db.prepare(
@@ -384,7 +384,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       });
     expect((await reset({ scope: "stage", stageIndex: 2 }, "")).status).toBe(401);
     expect((await reset({})).status).toBe(400);
-    for (const stageIndex of [null, true, "2", 0, 1.5, 7]) {
+    for (const stageIndex of [null, true, "2", 0, 1.5, 8]) {
       expect((await reset({ scope: "stage", stageIndex })).status).toBe(400);
     }
     expect((await reset({ scope: "lab", userId: studentId }, cookieFor(teacherId))).status).toBe(
@@ -406,6 +406,45 @@ describe("shared staff privilege abstraction across all registered labs", () => 
         .all(projectId);
       expect(rows).toEqual([{ stage: 1 }]);
     }
+  });
+
+  it("resets the bonus chain from a chosen bonus while preserving earlier bonus levels", async () => {
+    const { db, classId, studentId, app, cookieFor } = await setupEnv();
+    const projectId = newId();
+    db.prepare(
+      `INSERT INTO student_projects
+      (id, user_id, class_id, lab_id, current_stage, passed_stages, draft_graph, draft_revisions)
+      VALUES (?, ?, ?, 'logistic-regression', 7, '[1,2,3,4,5,6]',
+        '{"1":{},"2":{},"3":{},"4":{},"5":{},"6":{}}',
+        '{"1":8,"2":2,"3":3,"4":4,"5":2,"6":1}')`,
+    ).run(projectId, studentId, classId);
+    for (const stage of [1, 2, 3, 4, 5, 6]) {
+      db.prepare(
+        `INSERT INTO submissions
+        (id, project_id, user_id, lab_id, stage_index, snapshot_graph, score, total, passed, test_summary)
+        VALUES (?, ?, ?, 'logistic-regression', ?, '{}', 1, 1, 1, '{}')`,
+      ).run(newId(), projectId, studentId, stage);
+    }
+
+    const response = await app.request(labUrl(classId, "logistic-regression", "/reset"), {
+      method: "POST",
+      headers: { cookie: cookieFor(studentId), "content-type": "application/json" },
+      body: JSON.stringify({ scope: "stage", stageIndex: 6, expectedGeneration: 0 }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
+      drafts: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
+      draftRevisions: { 1: 8, 2: 2, 3: 3, 4: 4, 5: 2 },
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT stage_index AS stage FROM submissions WHERE project_id = ? ORDER BY stage_index",
+        )
+        .all(projectId),
+    ).toEqual([{ stage: 1 }, { stage: 2 }, { stage: 3 }, { stage: 4 }, { stage: 5 }]);
   });
 
   it.each([

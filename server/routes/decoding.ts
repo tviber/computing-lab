@@ -38,7 +38,7 @@ export function decodingRoutes() {
       _expectedComponents,
       expectedGeneration,
     ) =>
-      saveStageDraft(db, project, stageIndex, sanitizeDraft(body.draft ?? {}), {
+      saveStageDraft(db, project, stageIndex, sanitizeDraft(body.draft ?? {}, stageIndex), {
         expectedRevision,
         expectedGeneration,
       }),
@@ -46,23 +46,6 @@ export function decodingRoutes() {
       const key = `${project.userId}|decoding|${stageIndex}`;
       if (judgeLimiter.exceeded(key)) return { error: "rate-limited", status: 429 };
       judgeLimiter.hit(key);
-      const rawAnswers = body.conceptAnswers;
-      const stage = DECODING_STAGES.find((s) => s.index === stageIndex);
-      const validPromptIds = new Set(stage?.prompts?.map((p) => p.id) ?? []);
-      const conceptAnswers: Record<string, number> = {};
-      if (rawAnswers && typeof rawAnswers === "object") {
-        // Whitelist to this stage's prompt ids — bounded size by construction.
-        for (const [key, value] of Object.entries(rawAnswers as Record<string, unknown>)) {
-          if (
-            validPromptIds.has(key) &&
-            typeof value === "number" &&
-            Number.isInteger(value) &&
-            value >= 0
-          ) {
-            conceptAnswers[key] = value;
-          }
-        }
-      }
       return judgeDecodingSubmission(
         db,
         project,
@@ -70,7 +53,7 @@ export function decodingRoutes() {
         {
           artifact: body.artifact,
           code: body.code,
-          conceptAnswers,
+          controls: body.controls,
         },
         { bypassLock: staff },
       );

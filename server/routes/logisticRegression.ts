@@ -4,7 +4,10 @@ import type {
   LogisticRegressionRunSummaries,
   LogisticRegressionTestSummary,
 } from "../../src/features/logistic-regression/domain/protocol.ts";
-import { LOGISTIC_REGRESSION_CORE_STAGES } from "../../src/features/logistic-regression/domain/stages.ts";
+import {
+  LOGISTIC_REGRESSION_CORE_STAGES,
+  LOGISTIC_REGRESSION_OPTIONAL_INDEXES,
+} from "../../src/features/logistic-regression/domain/stages.ts";
 import { sanitizeLogisticRegressionDraft } from "../../src/features/logistic-regression/lesson/state.ts";
 import { SlidingWindowLimiter } from "../auth/rateLimit.ts";
 import { parseJsonColumn } from "../db/client.ts";
@@ -22,6 +25,7 @@ const SUMMARY_KEYS: Record<number, keyof LogisticRegressionRunSummaries> = {
   4: "s4",
   5: "s5",
   6: "s6",
+  7: "s7",
 };
 
 function latestRunSummaries(
@@ -32,7 +36,7 @@ function latestRunSummaries(
     .prepare(
       `SELECT stage_index AS stageIndex, test_summary AS testSummary
        FROM submissions
-       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index BETWEEN 1 AND 6
+       WHERE project_id = ? AND lab_id = 'logistic-regression' AND stage_index BETWEEN 1 AND 7
        ORDER BY submitted_at DESC, rowid DESC`,
     )
     .all(projectId) as { stageIndex: number; testSummary: string }[];
@@ -43,6 +47,7 @@ function latestRunSummaries(
     s4: null,
     s5: null,
     s6: null,
+    s7: null,
   };
   for (const row of rows) {
     const key = SUMMARY_KEYS[row.stageIndex];
@@ -58,7 +63,7 @@ export function logisticRegressionRoutes() {
   return labRoutes<LogisticRegressionDraft, LogisticRegressionJudgeResult>({
     labId: "logistic-regression",
     stageCount: LOGISTIC_REGRESSION_CORE_STAGES.length,
-    optionalStageIndexes: [6],
+    optionalStageIndexes: [...LOGISTIC_REGRESSION_OPTIONAL_INDEXES],
     staffNavigation: false,
     projectExtras: (db, project) => {
       const trainedSettings = latestPassedTraining(db, project.id);
@@ -76,7 +81,6 @@ export function logisticRegressionRoutes() {
       _expectedComponents,
       expectedGeneration,
     ) => {
-      if (stageIndex === 5) return { error: "invalid-stage", status: 400 };
       return saveStageDraft(
         db,
         project,

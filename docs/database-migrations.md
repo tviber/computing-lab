@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v23**.
+  **v1 through v28**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,7 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v23 path intact.
+upgrade.** The current policy keeps every v1-v28 path intact.
 
 ## Layout
 
@@ -55,6 +55,56 @@ Resetting a lab's progress is allowed only when its stored stage indices or
 draft payload no longer have a faithful mapping. Record the reason in the step
 comment and test both the affected lab and an unaffected lab. If a mapping is
 possible, migrate the data instead of discarding it.
+
+## Decoding workbench upgrades (v25-v27)
+
+Stages 1–3 retain compatible word, sentence and 24-bit BMP contracts. The seeded
+word and sentence are unchanged; the cat glyph changed within the same 8×8 BMP
+format. Their passes, submissions, drafts and draft revisions are retained;
+retired `conceptAnswers` are removed from those drafts. Historical submissions
+keep their original artefact and grading record.
+
+Stages 4–6 have incompatible artefacts: the blind files now include audio,
+hidden text uses red-channel least-significant bits, and the repair stage
+returns three images instead of one. The migration removes their passes,
+drafts, draft revisions and submissions. It recomputes `current_stage` as the
+first unpassed stage among 1–3, or stage 4 when all three were passed.
+
+Every decoding project's generation increases once, so an old open tab cannot
+restore an incompatible draft or judge against the previous contract. Other
+labs and classroom/account records are unchanged. The showcase applies the
+same reconciliation using `decodingRulesVersion`, before either loading or
+writing the local project; new local projects start at the current version
+with generation 0.
+
+The second decoding rebuild (v26) changes every remaining stage contract:
+stage 1 now uses a non-zero Caesar shift and a known-plaintext crib, stage 2
+adds leading noise bits and all four grouping widths, stage 3 randomizes the
+BMP pixel offset and starts from neutral controls, stage 5 hides the message
+in a seeded RGB channel, and stage 6 adds captured stdout plus per-cat repair
+diagnostics. No old pass or draft can be judged faithfully, so v26 resets all
+decoding passed stages, drafts, revisions and submissions and increments the
+project generation once. The showcase uses `decodingRulesVersion: 2` for the
+same full reset.
+
+The v27 stage-6 rebuild replaces 4-byte stride padding with the extended BMP
+pixel offset already taught in stage 3. The three cats now use standard 8×8
+images; only stage 6's pass, submissions and draft become stale. The server
+removes that pass/submission/draft and advances the project generation for
+affected projects while preserving stages 1–5. The showcase performs the same
+targeted reset by moving `decodingRulesVersion` from 2 to 3.
+
+## Logistic-regression staged bonus (v29)
+
+The four-stage spam-defence mainline keeps its contracts and progress. The
+single optional derivation stage is split into three sequential levels: the
+likelihood product, log-likelihood/BCE, and chain rule. The old one-screen
+`DerivationDraft` cannot be judged against any of the new level drafts, so v29
+removes the old stage-5 pass, its draft/revision and all optional-stage
+submissions. Core stages 1–4, their drafts/revisions/submissions and
+`currentStage` at the first unfinished core stage are preserved. Every
+logistic-regression project generation increases so a stale open tab cannot
+restore the old derivation draft.
 
 ## Verification
 
