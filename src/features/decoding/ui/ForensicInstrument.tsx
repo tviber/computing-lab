@@ -36,46 +36,6 @@ const faultCopy: Record<string, string> = {
 
 const CHANNEL_INDEX = { r: 0, g: 1, b: 2 } as const;
 
-function FillNumber(props: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix: string;
-  hint?: string;
-  onChange: (value: number) => void;
-}) {
-  const commit = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10);
-    if (!Number.isFinite(parsed)) return;
-    props.onChange(Math.min(props.max, Math.max(props.min, parsed)));
-  };
-  return (
-    <label class="decoding-fill-number" for={props.id}>
-      <span class="decoding-fill-number__label">{props.label}</span>
-      <span class="decoding-fill-number__field">
-        <input
-          aria-label={props.label}
-          id={props.id}
-          inputmode="numeric"
-          max={props.max}
-          min={props.min}
-          onFocus={(event) => event.currentTarget.select()}
-          onInput={(event) => commit(event.currentTarget.value)}
-          step="1"
-          type="number"
-          value={props.value}
-        />
-        <span>{props.suffix}</span>
-      </span>
-      <Show when={props.hint}>
-        <small>{props.hint}</small>
-      </Show>
-    </label>
-  );
-}
-
 function hiddenTextAtChannel(pixels: PixelMatrix, channelIndex: number): string | null {
   const flat = pixels.flat();
   const values: number[] = [];
@@ -143,9 +103,7 @@ export function ForensicInstrument(props: Props) {
     return current && "clue" in current && typeof current.clue === "string" ? current.clue : null;
   };
   const [fileIndex, setFileIndex] = createSignal(0);
-  const [fileChoices, setFileChoices] = createSignal<(DecoderChoice | null)[]>(
-    props.model.verdicts.map((verdict) => verdict?.decoder ?? null),
-  );
+  const [decoder, setDecoder] = createSignal<DecoderChoice>("text");
   const [isPlaying, setIsPlaying] = createSignal(false);
   const [muted, setMuted] = createSignal(false);
   const [audioError, setAudioError] = createSignal<string | null>(null);
@@ -153,13 +111,6 @@ export function ForensicInstrument(props: Props) {
   let audioContext: AudioContext | undefined;
   let audioSource: AudioBufferSourceNode | undefined;
   let audioGain: GainNode | undefined;
-
-  createEffect(
-    () => props.model.verdicts,
-    (verdicts) => {
-      setFileChoices(verdicts.map((verdict) => verdict?.decoder ?? null));
-    },
-  );
 
   const stopPlayback = () => {
     const source = audioSource;
@@ -183,7 +134,7 @@ export function ForensicInstrument(props: Props) {
     const currentPayload = payload();
     if (currentPayload?.kind !== "files") return;
     const file = currentPayload.files[fileIndex()];
-    if (!file || fileChoices()[fileIndex()] !== "audio") return;
+    if (!file || decoder() !== "audio") return;
     stopPlayback();
     setAudioError(null);
     const failPlayback = () => {
@@ -230,9 +181,7 @@ export function ForensicInstrument(props: Props) {
 
   // Solid 2 effects rerun on any upstream invalidation; memo equality keeps
   // draft saves and adoption updates from interrupting the same sample.
-  const playbackKey = createMemo(
-    () => `${stage()?.index ?? ""}:${fileIndex()}:${fileChoices()[fileIndex()] ?? ""}`,
-  );
+  const playbackKey = createMemo(() => `${stage()?.index ?? ""}:${fileIndex()}:${decoder()}`);
   createEffect(playbackKey, () => stopPlayback());
   onCleanup(stopPlayback);
 
@@ -242,23 +191,16 @@ export function ForensicInstrument(props: Props) {
     return value?.kind === "files" ? value.files : [];
   });
   const currentFile = createMemo(() => files()[fileIndex()]);
-  const selectedChoice = createMemo(() => fileChoices()[fileIndex()] ?? null);
   const fileReadout = createMemo(() => {
     const file = currentFile();
-    const choice = selectedChoice();
-    return file && choice ? decodeFile(file.bytes, choice) : null;
+    return file ? decodeFile(file.bytes, decoder()) : null;
   });
-  const chooseFileDecoder = (index: number, choice: DecoderChoice) => {
-    const file = files()[index];
-    if (!file) return;
-    setFileChoices((previous) => {
-      const next = [...previous];
-      next[index] = choice;
-      return next;
-    });
-    setFileIndex(index);
-    props.actions.setVerdict(index, decodeFile(file.bytes, choice));
-  };
+  const fileAdopted = createMemo(() => {
+    const verdict = props.model.verdicts[fileIndex()];
+    const readout = fileReadout();
+    if (!verdict || !readout || verdict.decoder !== readout.decoder) return false;
+    return JSON.stringify(verdict) === JSON.stringify(readout);
+  });
 
   const manualPixels = createMemo(() => {
     const currentPayload = payload();
@@ -466,69 +408,61 @@ export function ForensicInstrument(props: Props) {
         <Show when={stage()?.index === 4}>
           <div class="decoding-instrument__group decoding-instrument__group--files">
             <p class="decoding-instrument__eyebrow">文件法医 / FILE FORENSICS</p>
-            <h2>把三份文件的读法填完</h2>
-            <p class="decoding-instrument__worksheet-cue">
-              每份文件先观察字节，再点一枚读法芯片。填对一份，右边就出现它真正的产物。
-            </p>
-            <div aria-label="文件读法工作纸" class="decoding-file-sheet">
+            <h2>同一串 bytes，三种读法</h2>
+            <div aria-label="选择证据文件" class="decoding-instrument__file-tabs">
               <For each={files()}>
                 {(file, index) => (
-                  <article
-                    class={`decoding-file-sheet__row${
-                      fileIndex() === index() ? " is-selected" : ""
-                    }`}
+                  <button
+                    aria-pressed={fileIndex() === index() ? "true" : "false"}
+                    onClick={() => setFileIndex(index())}
+                    type="button"
                   >
-                    <button
-                      aria-label={`查看文件 ${file.id}`}
-                      aria-pressed={fileIndex() === index() ? "true" : "false"}
-                      class="decoding-file-sheet__file"
-                      onClick={() => setFileIndex(index())}
-                      type="button"
-                    >
-                      <span>
-                        {String(index() + 1).padStart(2, "0")} · {file.id}
-                      </span>
-                      <small>{file.meta}</small>
-                    </button>
-                    <div aria-label={`${file.id} 的读法填空`} class="decoding-file-sheet__choices">
-                      <For each={DECODERS}>
-                        {(item) => (
-                          <button
-                            aria-label={`${file.id} 读作 ${item.mark} ${item.title}`}
-                            aria-pressed={fileChoices()[index()] === item.id ? "true" : "false"}
-                            onClick={() => chooseFileDecoder(index(), item.id)}
-                            type="button"
-                          >
-                            <small>{item.mark}</small>
-                            {item.title}
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </article>
+                    <span>{String(index() + 1).padStart(2, "0")}</span>
+                    {file.id}
+                  </button>
                 )}
               </For>
             </div>
-            <p class="decoding-instrument__worksheet-status" aria-live="polite">
-              {fileChoices().filter(Boolean).length} / {files().length} 份读法已填
-            </p>
+            <div aria-label="解码器插槽" class="decoding-instrument__slot-tabs">
+              <For each={DECODERS}>
+                {(item) => (
+                  <button
+                    aria-pressed={decoder() === item.id ? "true" : "false"}
+                    onClick={() => setDecoder(item.id)}
+                    type="button"
+                  >
+                    <small>{item.mark}</small>
+                    {item.title}
+                  </button>
+                )}
+              </For>
+            </div>
+            <p class="decoding-instrument__clue">{currentFile()?.meta}</p>
           </div>
         </Show>
 
         <Show when={stage()?.index === 5}>
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">X-RAY / BIT PLANE</p>
-            <h2>补齐 X 光参数</h2>
-            <FillNumber
-              hint="最低位是 Bit 0；先把 X 光逐层往下调。"
-              id={`${controlId}-plane`}
-              label="位平面"
-              max={7}
-              min={0}
-              onChange={(bitPlane) => set({ bitPlane })}
-              suffix="bit"
-              value={controls().bitPlane}
-            />
+            <h2>把光线降到最低位</h2>
+            <label class="decoding-instrument__dial" for={`${controlId}-plane`}>
+              <span>
+                <span>位平面</span>
+                <strong>
+                  Bit {controls().bitPlane}
+                  {controls().bitPlane === 0 ? " · LSB" : ""}
+                </strong>
+              </span>
+              <input
+                aria-label="位平面"
+                id={`${controlId}-plane`}
+                max="7"
+                min="0"
+                onInput={(event) => set({ bitPlane: Number(event.currentTarget.value) })}
+                type="range"
+                value={controls().bitPlane}
+              />
+            </label>
             <fieldset class="decoding-instrument__channels">
               <legend>通道滤镜</legend>
               <For each={["r", "g", "b"] as const}>
@@ -545,14 +479,14 @@ export function ForensicInstrument(props: Props) {
             </fieldset>
             <Show when={hiddenSignal()}>
               <p class="decoding-instrument__clue">
-                隐藏字形浮出来了。把刚才看到的通道填进右侧代码，一次读完整段密文。
+                字形浮出来了。把这条线索交给 Python，一次读完整段密文。
               </p>
               <button
                 class="decoding-instrument__link"
                 onClick={() => set({ extraction: true })}
                 type="button"
               >
-                用代码提取 →
+                切换到批量提取 →
               </button>
             </Show>
           </div>
@@ -633,21 +567,9 @@ export function ForensicInstrument(props: Props) {
           <div class="decoding-instrument__file-output">
             <p class="decoding-instrument__file-label">
               {currentFile()?.id}{" "}
-              <span>
-                ·{" "}
-                {selectedChoice()
-                  ? `${DECODERS.find((item) => item.id === selectedChoice())?.title}读法`
-                  : "等待填写读法"}
-              </span>
+              <span>· {DECODERS.find((item) => item.id === decoder())?.title} 槽</span>
             </p>
-            <Show
-              fallback={
-                <p class="decoding-instrument__file-empty">
-                  在左边的读法填空里点一枚芯片，看看这串字节会变成什么。
-                </p>
-              }
-              when={fileReadout()}
-            >
+            <Show when={fileReadout()}>
               {(readout) => (
                 <>
                   <Show when={readout().decoder === "text"}>
@@ -701,7 +623,22 @@ export function ForensicInstrument(props: Props) {
                       )}
                     </Show>
                   </Show>
-                  <p class="decoding-instrument__worksheet-status">读法已填入 · 继续看下一份文件</p>
+                  <div class="decoding-instrument__adopt-row">
+                    <button
+                      class="decoding-instrument__action"
+                      onClick={() => {
+                        const file = currentFile();
+                        const artifact = file ? decodeFile(file.bytes, decoder()) : null;
+                        if (artifact) props.actions.setVerdict(fileIndex(), artifact);
+                      }}
+                      type="button"
+                    >
+                      {fileAdopted() ? "已采用此读法 ✓" : "采用这个读法"}
+                    </button>
+                    <Show when={fileAdopted()}>
+                      <span>证据已钉入，换下一份文件</span>
+                    </Show>
+                  </div>
                 </>
               )}
             </Show>

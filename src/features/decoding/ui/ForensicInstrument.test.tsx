@@ -158,33 +158,6 @@ it("renders the BMP repair feedback only once beneath the live image", () => {
   expect(screen.getAllByText("猫回来了。你修好的是读法，一个字节没改。")).toHaveLength(1);
 });
 
-it("fills every mystery file by choosing a read method chip", () => {
-  const act = actions();
-  render(() => <ForensicInstrument actions={act} model={stageModel()} />);
-  fireEvent.click(screen.getByRole("button", { name: "E-01-A 读作 PCM 声音" }));
-  flush();
-  expect(act.setVerdict).toHaveBeenCalledWith(
-    0,
-    expect.objectContaining({ decoder: "audio", fingerprint: expect.any(Array) }),
-  );
-  expect(screen.getByText("1 / 1 份读法已填")).toBeVisible();
-  expect(screen.getByRole("button", { name: "E-01-A 读作 PCM 声音" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-});
-
-it("uses a bit-plane blank and channel chips for the x-ray scan", () => {
-  const act = actions();
-  render(() => <ForensicInstrument actions={act} model={stageModel(5)} />);
-  fireEvent.input(screen.getByRole("spinbutton", { name: "位平面" }), {
-    target: { value: "0" },
-  });
-  expect(act.setControls).toHaveBeenCalledWith({ bitPlane: 0 });
-  fireEvent.click(screen.getByRole("button", { name: /^G$/ }));
-  expect(act.setControls).toHaveBeenCalledWith({ channel: "g" });
-});
-
 it("requires a click, caps samples, and stops audio when the decoder slot changes", async () => {
   const audio = audioMock();
   render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
