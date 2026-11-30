@@ -144,6 +144,10 @@ describe("ColorTerritoryPanel", () => {
     // indigo and rosewood; without magenta they split between blue and red.
     expect(withMagenta.container.textContent).toContain("靛青 与 紫檀");
     expect(withMagenta.container.querySelector(".coding-merged.has-merge")).not.toBeNull();
+    // Magenta also swallows the only difference some cards had: the lamp goes
+    // red because the receiver can no longer tell those cards apart.
+    expect(withMagenta.container.querySelector(".coding-merged.is-collision")).not.toBeNull();
+    expect(withMagenta.container.textContent).toContain("接收端已经分不清了");
     withMagenta.unmount();
 
     const withoutMagenta = render(() => (
@@ -152,6 +156,11 @@ describe("ColorTerritoryPanel", () => {
     expect(withoutMagenta.container.textContent).not.toContain("靛青 与 紫檀");
     expect(withoutMagenta.container.textContent).toContain("靛青 → 靛蓝");
     expect(withoutMagenta.container.textContent).toContain("紫檀 → 红");
+    // Three pairs still share a cartridge, yet every card keeps a distinct
+    // shape: the lamp stays amber and says so instead of crying failure.
+    expect(withoutMagenta.container.querySelector(".coding-merged.has-merge")).not.toBeNull();
+    expect(withoutMagenta.container.querySelector(".coding-merged.is-collision")).toBeNull();
+    expect(withoutMagenta.container.textContent).toContain("形状仍可区分");
   });
 
   it("stops accepting cartridges once the four slots are full", () => {

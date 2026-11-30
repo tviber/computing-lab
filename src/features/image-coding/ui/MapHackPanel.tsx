@@ -9,7 +9,10 @@
 
 import { createMemo, For, Show } from "solid-js";
 import { SOURCE_COLORS, TO_PAPER, tonerColor } from "../domain/palette.ts";
+import { publicBadges } from "../domain/fixtures.ts";
 import { countOverrides, nnTable, type MappingTable } from "../domain/quantize.ts";
+import { judgeGallery } from "../domain/recognize.ts";
+import { signatureKey, tonerSignature } from "../domain/signature.ts";
 import { mergedColorPairs } from "../domain/territories.ts";
 import type { CodingStageDef } from "../domain/stages.ts";
 
@@ -29,6 +32,12 @@ export function MapHackPanel(props: MapHackPanelProps) {
   const remaining = () => Math.max(0, budget() - overrides());
   const targets = createMemo(() => [...loadout(), TO_PAPER].sort((left, right) => left - right));
   const merged = createMemo(() => mergedColorPairs(effective()));
+  const gallery = publicBadges();
+  const report = createMemo(() =>
+    judgeGallery(gallery, (entry) => signatureKey(tonerSignature(entry.badge, effective()))),
+  );
+  /** Merged inks only cost colour contrast; shape can still separate the cards. */
+  const shapesHold = () => report().identified === report().total;
 
   const label = (target: number) => (target === TO_PAPER ? "纸白" : tonerColor(target).name);
 
@@ -119,7 +128,15 @@ export function MapHackPanel(props: MapHackPanelProps) {
         <p class="coding-note">当前是打印机默认的“最近色”表，还没改动。</p>
       </Show>
 
-      <div class={`coding-merged${merged().length > 0 ? " has-merge" : ""}`}>
+      <div
+        class={
+          merged().length === 0
+            ? "coding-merged"
+            : shapesHold()
+              ? "coding-merged has-merge"
+              : "coding-merged has-merge is-collision"
+        }
+      >
         <h4>
           <span class="coding-lamp" />
           仍被合并的颜色对：{merged().length}
@@ -139,6 +156,11 @@ export function MapHackPanel(props: MapHackPanelProps) {
               )}
             </For>
           </ul>
+          <p class={`coding-note${shapesHold() ? "" : " is-bad"}`}>
+            {shapesHold()
+              ? "形状仍可区分：颜色并块只抹掉颜色差异，证件靠形状仍分得清。"
+              : "接收端已经分不清了：有证件印出来完全一样。"}
+          </p>
         </Show>
       </div>
     </section>

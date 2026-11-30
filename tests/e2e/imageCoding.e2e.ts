@@ -90,7 +90,7 @@ for (const { width, asStudent } of [
 
     const verdict = page.getByRole("region", { name: "判定结果" });
     await expect(verdict).toBeVisible();
-    await expect(verdict.getByRole("heading", { name: "通过" })).toBeVisible();
+    await expect(verdict.getByRole("heading", { name: "通过", exact: true })).toBeVisible();
     await expect(verdict).toContainText("接收端认出");
     await verdict.screenshot({ path: testInfo.outputPath("stage-1-pass.png") });
 

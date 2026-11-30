@@ -248,6 +248,9 @@ describe("stage 3 loadout: swapping a cartridge re-lights the merge lamp", () =>
     expect(screen.getByText(/紫檀 → 红/)).toBeInTheDocument();
     expect(screen.getByText(/朱砂 与 紫檀/)).toBeInTheDocument();
     expect(screen.queryByText(/靛青 与 紫檀/)).toBeNull();
+    // Merged inks, but the shapes still separate every card: amber, not red.
+    expect(document.querySelector(".coding-merged.is-collision")).toBeNull();
+    expect(screen.getByText(/形状仍可区分/)).toBeInTheDocument();
 
     // Four slots are welded: magenta cannot be loaded until one is removed.
     expect(screen.getByRole("button", { name: /洋红/ })).toBeDisabled();
@@ -270,12 +273,16 @@ describe("stage 3 loadout: swapping a cartridge re-lights the merge lamp", () =>
     expect(screen.getByText(/靛青 → 洋红/)).toBeInTheDocument();
     expect(screen.queryByText(/朱砂 与 紫檀/)).toBeNull();
     expect(document.querySelector(".coding-merged.has-merge")).not.toBeNull();
+    // This merge eats real cards, so the lamp turns red — the receiver is lost.
+    expect(document.querySelector(".coding-merged.is-collision")).not.toBeNull();
+    expect(screen.getByText(/接收端已经分不清了/)).toBeInTheDocument();
   });
 
   it("splits the trap pair again when magenta is unloaded", () => {
     render(() => <TerritoryHarness initial={[0, 1, 6, 7]} />);
     expect(screen.getByText(/靛青 与 紫檀/)).toBeInTheDocument();
     expect(screen.getByText(/紫檀 → 洋红/)).toBeInTheDocument();
+    expect(document.querySelector(".coding-merged.is-collision")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /洋红/ }));
     flush();
@@ -283,6 +290,10 @@ describe("stage 3 loadout: swapping a cartridge re-lights the merge lamp", () =>
     expect(screen.queryByText(/靛青 与 紫檀/)).toBeNull();
     expect(screen.getByText(/紫檀 → 红/)).toBeInTheDocument();
     expect(screen.getByText(/朱砂 与 紫檀/)).toBeInTheDocument();
+    // Six pairs still share cartridges, yet every card keeps its own shape:
+    // the lamp cools back to amber and the note says the receiver is fine.
+    expect(document.querySelector(".coding-merged.is-collision")).toBeNull();
+    expect(screen.getByText(/形状仍可区分/)).toBeInTheDocument();
   });
 });
 
@@ -292,6 +303,8 @@ describe("stage 4 mapping table: the row you click is the row that changes", () 
     expect(printCell("玄墨")).toBe("黑");
     expect(printCell("靛青")).toBe("靛蓝");
     expect(printCell("竹青")).toBe("青");
+    // The default table folds four pairs together and loses cards: red.
+    expect(document.querySelector(".coding-merged.is-collision")).not.toBeNull();
 
     fireEvent.click(tonerChip("靛青", "黑"));
     flush();
@@ -304,6 +317,9 @@ describe("stage 4 mapping table: the row you click is the row that changes", () 
     expect(mapRow("玄墨").className).not.toContain("is-overridden");
     expect(mapRow("竹青").className).not.toContain("is-overridden");
     expect(document.querySelector(".coding-quota")?.textContent).toContain("已改 1");
+    // One rewrite is enough: every card prints its own shape again.
+    expect(document.querySelector(".coding-merged.is-collision")).toBeNull();
+    expect(screen.getByText(/形状仍可区分/)).toBeInTheDocument();
   });
 
   it("lets the last row (素白) change too", () => {

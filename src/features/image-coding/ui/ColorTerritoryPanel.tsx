@@ -19,6 +19,9 @@ import {
   sourcePoint,
   tonerColor,
 } from "../domain/palette.ts";
+import { publicBadges } from "../domain/fixtures.ts";
+import { judgeGallery } from "../domain/recognize.ts";
+import { signatureKey, tonerSignature } from "../domain/signature.ts";
 import { mergedColorPairs, territoryGrid } from "../domain/territories.ts";
 import type { CodingStageDef } from "../domain/stages.ts";
 import { nnTable, type MappingTable } from "../domain/quantize.ts";
@@ -47,6 +50,12 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
   const table = createMemo<MappingTable>(() => props.table ?? nnTable(props.toners));
   const merged = createMemo(() => mergedColorPairs(table()));
   const full = () => props.toners.length >= slots();
+  const gallery = publicBadges();
+  const report = createMemo(() =>
+    judgeGallery(gallery, (entry) => signatureKey(tonerSignature(entry.badge, table()))),
+  );
+  /** Merged inks only cost colour contrast; shape can still separate the cards. */
+  const shapesHold = () => report().identified === report().total;
 
   let canvas: HTMLCanvasElement | undefined;
 
@@ -166,7 +175,15 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
         </ul>
       </div>
 
-      <div class={`coding-merged${merged().length > 0 ? " has-merge" : ""}`}>
+      <div
+        class={
+          merged().length === 0
+            ? "coding-merged"
+            : shapesHold()
+              ? "coding-merged has-merge"
+              : "coding-merged has-merge is-collision"
+        }
+      >
         <h4>
           <span class="coding-lamp" />
           被合并的颜色对：{merged().length}
@@ -185,6 +202,11 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
               )}
             </For>
           </ul>
+          <p class={`coding-note${shapesHold() ? "" : " is-bad"}`}>
+            {shapesHold()
+              ? "形状仍可区分：颜色并块只抹掉颜色差异，证件靠形状仍分得清。"
+              : "接收端已经分不清了：有证件印出来完全一样。"}
+          </p>
         </Show>
       </div>
     </section>

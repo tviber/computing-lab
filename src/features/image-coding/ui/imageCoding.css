@@ -338,7 +338,15 @@
   width: 0.5rem;
 }
 
+/* Merged inks are an amber heads-up: colour contrast is gone, but as long as
+   the shapes still separate every card the stage is not in trouble. */
 .coding-merged.has-merge .coding-lamp {
+  background: #b54708;
+  box-shadow: 0 0 6px rgba(181, 71, 8, 0.55);
+}
+
+/* Red only when a merge actually makes two cards print identically. */
+.coding-merged.is-collision .coding-lamp {
   background: #b42318;
   box-shadow: 0 0 6px rgba(180, 35, 24, 0.7);
 }
