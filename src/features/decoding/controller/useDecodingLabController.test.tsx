@@ -171,6 +171,37 @@ describe("decoding forensic controller", () => {
     expect(runDecode).toHaveBeenCalledTimes(1);
   });
 
+  it("submits three adopted file verdicts through the unchanged judge contract", async () => {
+    let body: Record<string, unknown> | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown, init?: RequestInit) => {
+        if (String(url).includes("/judge")) {
+          body = JSON.parse(String(init?.body));
+          return judgeResponse(4);
+        }
+        return projectResponse({ currentStage: 4, passedStages: [1, 2, 3] });
+      }),
+    );
+    const result = await loaded();
+    expect(result.model.stage?.index).toBe(4);
+    expect(result.model.submission.blocker).not.toBeNull();
+
+    const expected = generatePayload(
+      getDecodingStage(4)!,
+      seedFor(context.userId, "decoding", 4),
+    ).expected;
+    if (!("verdicts" in expected)) throw new Error("missing file verdict fixture");
+    expected.verdicts.forEach((verdict, index) => {
+      result.actions.setVerdict(index, verdict);
+    });
+    flush();
+
+    expect(result.model.submission.blocker).toBeNull();
+    await result.actions.submit();
+    expect(body?.artifact).toEqual({ verdicts: expected.verdicts });
+  });
+
   it("returns three legal repair matrices together for visual feedback and submits their code", async () => {
     let body: Record<string, unknown> | undefined;
     vi.stubGlobal(

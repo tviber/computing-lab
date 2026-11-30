@@ -1,68 +1,123 @@
-import { createMemo, For, Show } from "solid-js";
-import type { LabPayload } from "../domain/protocol.ts";
-import { ByteTable } from "./ByteTable.tsx";
+import { createMemo, Match, Switch } from "solid-js";
+import { defaultControls } from "../domain/forensics.ts";
+import type { DecodingControls, LabPayload } from "../domain/protocol.ts";
+import {
+  BitsMicroscope,
+  BmpMicroscope,
+  CodesMicroscope,
+  FilesMicroscope,
+  PixelLsbMicroscope,
+  RepairHeadersMicroscope,
+} from "./ByteMicroscopeViews.tsx";
+import type { DecodingFocus } from "./decodingFocus.ts";
+import "./decoding-microscope.css";
 
-function isBmp(bytes: readonly number[]): boolean {
-  return bytes[0] === 66 && bytes[1] === 77;
+type CodesPayload = Extract<LabPayload, { kind: "codes" }>;
+type BitsPayload = Extract<LabPayload, { kind: "bits" }>;
+type BmpPayload = Extract<LabPayload, { kind: "bmp" }>;
+type FilesPayload = Extract<LabPayload, { kind: "files" }>;
+type RepairPayload = Extract<LabPayload, { kind: "repair" }>;
+
+function inferredStage(payload: LabPayload): number {
+  if (payload.kind === "codes") return 1;
+  if (payload.kind === "bits") return 2;
+  if (payload.kind === "files") return 4;
+  if (payload.kind === "repair") return 6;
+  return 3;
 }
 
-function bmpPixelOffset(bytes: readonly number[]): number | null {
-  if (!isBmp(bytes) || bytes.length < 14) return null;
-  const offset =
-    (bytes[10] ?? 0) +
-    ((bytes[11] ?? 0) << 8) +
-    ((bytes[12] ?? 0) << 16) +
-    ((bytes[13] ?? 0) << 24);
-  return offset >= 54 && offset <= bytes.length ? offset : null;
+function stageNotes(stageIndex: number): string {
+  if (stageIndex === 1) return "原始字节 × 字符表 · 前 3 字节高亮";
+  if (stageIndex === 2) return "随偏移 / 位宽 / 位序实时切块";
+  if (stageIndex === 3) return "BMP 文件头字段可点开 · 像素色标可联动";
+  if (stageIndex === 4) return "元信息 + 前 128 字节 + 三种指纹探针";
+  if (stageIndex === 5) return "8 个像素 × RGB = 24 个字节 · 只读 LSB";
+  return "三张病猫的文件头并排对比";
 }
 
-export function BytePanel(props: { payload: LabPayload }) {
-  const sources = createMemo(() => {
-    const payload = props.payload;
-    if (payload.kind === "codes") return [{ label: "密码纸原始数值", bytes: payload.codes }];
-    if (payload.kind === "bits") return [];
-    if (payload.kind === "bmp") return [{ label: "BMP 字节", bytes: payload.bytes }];
-    if (payload.kind === "files")
-      return payload.files.map((file, index) => ({
-        label: `文件 ${index + 1} 字节`,
-        bytes: file.bytes,
-      }));
-    return payload.samples.map((sample, index) => ({
-      label: `影像 ${index + 1} BMP 字节`,
-      bytes: sample.bytes,
-    }));
-  });
-  const hasBmpField = createMemo(() => sources().some((source) => isBmp(source.bytes)));
+export function BytePanel(props: {
+  payload: LabPayload;
+  stageIndex?: number;
+  controls?: DecodingControls;
+  focus?: DecodingFocus;
+  onFocus?: (focus: DecodingFocus) => void;
+  onFillControl?: (patch: Partial<DecodingControls>) => void;
+}) {
+  const stageIndex = createMemo(() => props.stageIndex ?? inferredStage(props.payload));
+  const controls = createMemo(() => props.controls ?? defaultControls(stageIndex()));
+
   return (
-    <section aria-label="原始字节流" class="decoding-byte-panel">
+    <section aria-label="原始字节流" class="decoding-byte-panel decoding-byte-microscope">
       <header>
-        <h3>原始字节流</h3>
+        <h3>原始字节流 · 字节流显微镜</h3>
         <div class="decoding-byte-panel__notes">
-          <Show when={hasBmpField()}>
-            <span class="decoding-byte-panel__field-label">bytes[10..13] · 像素起点字段</span>
-          </Show>
+          <span class="decoding-byte-panel__field-label">{stageNotes(stageIndex())}</span>
           <span>只读 / 数据始终不变</span>
         </div>
       </header>
       <div class="decoding-byte-scroll" tabindex={0}>
-        <Show when={props.payload.kind === "bits" ? props.payload : null}>
-          {(payload) => (
-            <pre aria-label="连续二进制流" class="decoding-bit-stream">
-              {payload().groups.join("")}
-            </pre>
-          )}
-        </Show>
-        <For each={sources()}>
-          {(source) => (
-            <ByteTable
-              bytes={source.bytes}
-              fieldLabel={isBmp(source.bytes) ? "像素起点字段" : undefined}
-              fieldStart={isBmp(source.bytes) ? 10 : undefined}
-              label={source.label}
-              headerLength={bmpPixelOffset(source.bytes) ?? 0}
+        <Switch>
+          <Match when={props.payload.kind === "codes"}>
+            <CodesMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as CodesPayload}
+              stageIndex={stageIndex()}
             />
-          )}
-        </For>
+          </Match>
+          <Match when={props.payload.kind === "bits"}>
+            <BitsMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as BitsPayload}
+              stageIndex={stageIndex()}
+            />
+          </Match>
+          <Match when={props.payload.kind === "bmp" && stageIndex() === 5}>
+            <PixelLsbMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as BmpPayload}
+              stageIndex={stageIndex()}
+            />
+          </Match>
+          <Match when={props.payload.kind === "bmp"}>
+            <BmpMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as BmpPayload}
+              stageIndex={stageIndex()}
+            />
+          </Match>
+          <Match when={props.payload.kind === "files"}>
+            <FilesMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as FilesPayload}
+              stageIndex={stageIndex()}
+            />
+          </Match>
+          <Match when={props.payload.kind === "repair"}>
+            <RepairHeadersMicroscope
+              controls={controls()}
+              focus={props.focus}
+              onFillControl={props.onFillControl}
+              onFocus={props.onFocus}
+              payload={props.payload as RepairPayload}
+              stageIndex={stageIndex()}
+            />
+          </Match>
+        </Switch>
       </div>
     </section>
   );
