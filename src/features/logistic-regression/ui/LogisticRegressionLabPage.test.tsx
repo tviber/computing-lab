@@ -315,6 +315,11 @@ describe("LogisticRegressionLabPage", () => {
     flush();
     expect(referenceChevron).toHaveAttribute("data-open", "true");
     expect(screen.getByText("三层变化，串起来相乘")).toBeInTheDocument();
+    const referencePanel = reference.closest(".lr-bonus-reference");
+    expect(referencePanel?.querySelectorAll(".lr-bonus-rule")).toHaveLength(8);
+    expect(referencePanel?.querySelector(".katex-error")).toBeNull();
+    expect(screen.getByText("偏导记号 ∂ 读作 partial")).toBeInTheDocument();
+    expect(screen.getByText(/与普通求导完全一样/)).toBeInTheDocument();
 
     const given = screen.getByLabelText("损失原式");
     expect(given.querySelector("math")).not.toBeNull();
