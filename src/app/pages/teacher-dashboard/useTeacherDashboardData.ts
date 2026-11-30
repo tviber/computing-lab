@@ -4,7 +4,7 @@ import type { AuthState } from "../../../shared/auth";
 import type { AssignmentSummary } from "../../../features/task-sheets/ui/TaskDashboard";
 import type { LabId } from "../../../shared/lab/labMetadata";
 import { createLatestRequest } from "./latestRequest";
-import type { DashKind, MatrixPayload, MatrixRow, SubmissionDetail } from "./types";
+import type { DashKind, MatrixPayload, MatrixRow, StudyPayload, SubmissionDetail } from "./types";
 
 export type TeacherDashboardDataOptions = {
   authStatus: () => AuthState["status"];
@@ -15,6 +15,7 @@ export type TeacherDashboardDataOptions = {
 
 export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
   const [matrix, setMatrix] = createSignal<{ labId: LabId; payload: MatrixPayload } | null>(null);
+  const [study, setStudy] = createSignal<StudyPayload | null>(null);
   const [assignments, setAssignments] = createSignal<AssignmentSummary[]>([]);
   const [error, setError] = createSignal<string | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
@@ -22,6 +23,7 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
   const [detail, setDetail] = createSignal<SubmissionDetail | null>(null);
   const [detailError, setDetailError] = createSignal<string | null>(null);
   const matrixRequest = createLatestRequest();
+  const studyRequest = createLatestRequest();
   const assignmentsRequest = createLatestRequest();
   const detailRequest = createLatestRequest();
 
@@ -39,6 +41,17 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
     } else if (result.status === "error") {
       setError(describeApiError(result.error));
     }
+  };
+
+  /** KC/misconception report; a failed load just leaves the panel out. */
+  const loadStudy = async () => {
+    const classId = untrack(options.classId);
+    const labId = untrack(options.labId);
+    if (!classId) return;
+    const result = await studyRequest.run(() =>
+      api.get<StudyPayload>(`/api/classes/${classId}/dashboard/study?lab=${labId}`),
+    );
+    if (result.status === "applied") setStudy(result.value);
   };
 
   const loadAssignments = async () => {
@@ -66,15 +79,20 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
   createEffect(loadKey, (key) => {
     if (!key) {
       matrixRequest.cancel();
+      studyRequest.cancel();
+      setStudy(null);
       assignmentsRequest.cancel();
       return;
     }
     if (key.startsWith("task:")) {
       matrixRequest.cancel();
+      studyRequest.cancel();
+      setStudy(null);
       void loadAssignments();
     } else {
       assignmentsRequest.cancel();
       void loadMatrix();
+      void loadStudy();
     }
   });
 
@@ -139,6 +157,7 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
 
   return {
     matrix,
+    study,
     assignments,
     error,
     notice,

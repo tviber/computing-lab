@@ -1,6 +1,7 @@
 import type { ReconcileDrafts } from "../../src/shared/lab/judging.ts";
 export { gateStage } from "../../src/shared/lab/judging.ts";
 export type { ReconcileDrafts } from "../../src/shared/lab/judging.ts";
+import type { KcEvidence } from "../../src/shared/lab/knowledge.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { newId, parseJsonColumn, withTransaction } from "../db/client.ts";
 
@@ -197,13 +198,20 @@ export function insertSubmission(
     total: number;
     passed: boolean;
     testSummary: unknown;
+    /** Which KCs this attempt demonstrated; see server/knowledge.ts. */
+    evidence?: readonly KcEvidence[];
   },
 ): string {
   const submissionId = newId();
+  const previous = db
+    .prepare("SELECT COUNT(*) AS count FROM submissions WHERE project_id = ? AND stage_index = ?")
+    .get(entry.projectId, entry.stageIndex) as { count: number } | undefined;
+  const attemptNo = (previous?.count ?? 0) + 1;
   db.prepare(
     `INSERT INTO submissions
-       (id, project_id, user_id, lab_id, stage_index, snapshot_graph, score, total, passed, test_summary)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, project_id, user_id, lab_id, stage_index, snapshot_graph, score, total, passed,
+        test_summary, attempt_no, kc_evidence)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     submissionId,
     entry.projectId,
@@ -215,6 +223,8 @@ export function insertSubmission(
     entry.total,
     entry.passed ? 1 : 0,
     JSON.stringify(entry.testSummary),
+    attemptNo,
+    JSON.stringify(entry.evidence ?? []),
   );
   return submissionId;
 }

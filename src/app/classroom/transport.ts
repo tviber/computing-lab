@@ -20,6 +20,7 @@ export const classroomTransport: LabTransport = {
   save: (scopeId, labId, body) => translate(api.put(`${path(scopeId, labId)}/draft`, body)),
   judge: (scopeId, labId, body) => translate(api.post(`${path(scopeId, labId)}/judge`, body)),
   reset: (scopeId, labId, body) => translate(api.post(`${path(scopeId, labId)}/reset`, body)),
+  hint: (scopeId, labId, body) => translate(api.post(`${path(scopeId, labId)}/hint`, body)),
   acknowledgeGuide: (scopeId) =>
     translate(api.post(`${path(scopeId, "calculator")}/guide/full-adder/acknowledge`)),
 };

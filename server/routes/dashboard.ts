@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { jsonError, requireMembership, type AppVariables } from "../http/context.ts";
 import { parseJsonColumn } from "../db/client.ts";
 import { isLabOpenToClass, labInfo } from "../labs.ts";
+import { allKnowledge, parseKcEvidence } from "../knowledge.ts";
+import { masteryOf } from "../../src/shared/lab/knowledge.ts";
 
 type MatrixCell = {
   stageIndex: number;
@@ -10,6 +12,8 @@ type MatrixCell = {
   passed: boolean;
   submissionId: string;
   submittedAt: string;
+  /** 1-based ordinal: a pass on attempt 4 is weaker evidence than attempt 1. */
+  attempts: number;
 };
 
 export type MatrixRow = {
@@ -50,12 +54,12 @@ export function dashboardRoutes() {
     const latest = db
       .prepare(
         `SELECT s.user_id AS userId, s.stage_index AS stageIndex, s.score, s.total, s.passed,
-                s.id AS submissionId, s.submitted_at AS submittedAt
+                s.id AS submissionId, s.submitted_at AS submittedAt, s.attempt_no AS attemptNo
          FROM submissions s
          JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
          WHERE s.lab_id = ? AND s.stage_index BETWEEN 1 AND ?
-           AND s.submitted_at = (
-             SELECT MAX(x.submitted_at) FROM submissions x
+           AND s.attempt_no = (
+             SELECT MAX(x.attempt_no) FROM submissions x
              WHERE x.user_id = s.user_id AND x.stage_index = s.stage_index AND x.lab_id = s.lab_id
            )`,
       )
@@ -67,6 +71,7 @@ export function dashboardRoutes() {
       passed: number;
       submissionId: string;
       submittedAt: string;
+      attemptNo: number;
     }[];
 
     const projects = db
@@ -89,6 +94,7 @@ export function dashboardRoutes() {
         passed: row.passed === 1,
         submissionId: row.submissionId,
         submittedAt: row.submittedAt,
+        attempts: row.attemptNo,
       };
       cellsByUser.set(row.userId, cells);
       const prev = lastByUser.get(row.userId);
@@ -112,6 +118,144 @@ export function dashboardRoutes() {
     }));
 
     return c.json({ classId, className: auth.membership.className, labId, rows });
+  });
+
+  /**
+   * Knowledge-component report: group the class by the concept they are stuck
+   * on, not by whether they passed. A stage pass on attempt 6 with three hints
+   * is exactly the case the matrix cannot show.
+   */
+  app.get("/study", (c) => {
+    const auth = requireMembership(c, "teacher");
+    if ("error" in auth) return jsonError(c, auth.status, auth.error);
+    const labId = c.req.query("lab") ?? DEFAULT_LAB_ID;
+    const lab = labInfo(labId);
+    if (!lab) return jsonError(c, 404, "unknown-lab");
+    const db = c.get("db");
+    if (auth.user.role !== "admin" && !isLabOpenToClass(db, labId, auth.membership.classId)) {
+      return jsonError(c, 403, "lab-not-available");
+    }
+    const classId = auth.membership.classId;
+
+    const students = db
+      .prepare(
+        `SELECT u.student_no AS studentNo, u.name, u.id AS userId
+         FROM class_members m JOIN users u ON u.id = m.user_id
+         WHERE m.class_id = ? AND m.role = 'student'`,
+      )
+      .all(classId) as { studentNo: string; name: string; userId: string }[];
+    const byUser = new Map(students.map((student) => [student.userId, student]));
+
+    const latest = db
+      .prepare(
+        `SELECT s.user_id AS userId, s.stage_index AS stageIndex,
+                s.kc_evidence AS kcEvidence, s.attempt_no AS attemptNo, s.passed
+         FROM submissions s
+         JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
+         WHERE s.lab_id = ?
+           AND s.attempt_no = (
+             SELECT MAX(x.attempt_no) FROM submissions x
+             WHERE x.user_id = s.user_id AND x.stage_index = s.stage_index AND x.lab_id = s.lab_id
+           )`,
+      )
+      .all(classId, labId) as {
+      userId: string;
+      stageIndex: number;
+      kcEvidence: string;
+      attemptNo: number;
+      passed: number;
+    }[];
+
+    const hintRows = db
+      .prepare(
+        `SELECT h.user_id AS userId, h.stage_index AS stageIndex, COUNT(*) AS count
+         FROM hint_events h
+         JOIN class_members m ON m.user_id = h.user_id AND m.class_id = ?
+         WHERE h.lab_id = ?
+         GROUP BY h.user_id, h.stage_index`,
+      )
+      .all(classId, labId) as { userId: string; stageIndex: number; count: number }[];
+    const hintsByUserStage = new Map<string, number>();
+    let hintTotal = 0;
+    for (const row of hintRows) {
+      hintsByUserStage.set(`${row.userId}:${row.stageIndex}`, row.count);
+      hintTotal += row.count;
+    }
+
+    const buckets = new Map<
+      string,
+      {
+        kc: string;
+        label: string;
+        stageIndex: number;
+        gaps: {
+          userId: string;
+          studentNo: string;
+          name: string;
+          status: string;
+          detail?: string;
+          attempts: number;
+          hints: number;
+          mastery: string;
+        }[];
+        mastered: number;
+      }
+    >();
+
+    for (const claim of allKnowledge(labId)) {
+      for (const kc of claim.kcs) {
+        buckets.set(`${claim.stageIndex}:${kc.id}`, {
+          kc: kc.id,
+          label: kc.label,
+          stageIndex: claim.stageIndex,
+          gaps: [],
+          mastered: 0,
+        });
+      }
+    }
+
+    for (const row of latest) {
+      const evidence = parseKcEvidence(parseJsonColumn(row.kcEvidence, []));
+      if (evidence.length === 0) continue;
+      const student = byUser.get(row.userId);
+      if (!student) continue;
+      const hints = hintsByUserStage.get(`${row.userId}:${row.stageIndex}`) ?? 0;
+      const mastery = masteryOf(evidence, { attempts: row.attemptNo, hintsOpened: hints });
+      for (const item of evidence) {
+        const bucket = buckets.get(`${row.stageIndex}:${item.kc}`);
+        if (!bucket) continue;
+        if (item.status === "demonstrated") {
+          bucket.mastered += 1;
+          continue;
+        }
+        bucket.gaps.push({
+          userId: row.userId,
+          studentNo: student.studentNo,
+          name: student.name,
+          status: item.status,
+          ...(item.detail ? { detail: item.detail } : {}),
+          attempts: row.attemptNo,
+          hints,
+          mastery,
+        });
+      }
+    }
+
+    const kcs = [...buckets.values()]
+      .filter((bucket) => bucket.gaps.length > 0 || bucket.mastered > 0)
+      .sort((left, right) => right.gaps.length - left.gaps.length)
+      .map((bucket) => ({
+        ...bucket,
+        gaps: bucket.gaps.sort((left, right) => left.studentNo.localeCompare(right.studentNo)),
+      }));
+
+    return c.json({
+      classId,
+      labId,
+      students: students.length,
+      hintTotal,
+      kcs,
+    });
   });
 
   app.get("/submissions/:submissionId", (c) => {

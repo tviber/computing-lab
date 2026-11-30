@@ -346,6 +346,8 @@ export function LunchShiftLabPage() {
                           hints={current().hints ?? []}
                           judgeNoteTitle="怎么算过关"
                           judgeNote={current().judgeNote}
+                          attempts={project.attemptsOf(current().index)}
+                          onHintOpen={(level) => project.recordHint(current().index, level)}
                           passed={passedStages().includes(current().index)}
                           takeawayTitle="记住这句"
                           takeaway={current().takeaway}

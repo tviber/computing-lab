@@ -1,6 +1,7 @@
 import { LabRuntimeError, type LabTransport } from "../../shared/lab/contracts";
 import { LAB_IDS, type LabId } from "../../shared/lab/labMetadata";
 import type { LabRuntime } from "../../shared/lab/runtime";
+import { localEvidence } from "./knowledge";
 import type { LocalProject } from "./specs";
 
 export const LOCAL_LEARNER_ID = "local-learner-v1";
@@ -17,8 +18,12 @@ function read(storage: Storage, labId: LabId): LocalProject {
         value.drafts &&
         value.draftRevisions &&
         Number.isInteger(value.projectGeneration)
-      )
+      ) {
+        // Projects written before the study record existed have no counters.
+        value.attempts ??= {};
+        value.hintsOpened ??= {};
         return value;
+      }
     } catch {
       throw new LabRuntimeError(
         "invalid-local-project",
@@ -39,13 +44,15 @@ function read(storage: Storage, labId: LabId): LocalProject {
     projectGeneration: 0,
     unlockedSubmodules: [],
     runSummaries: {},
+    attempts: {},
+    hintsOpened: {},
   };
 }
 
 export function createLocalTransport(storage: Storage): LabTransport {
   async function operate<T>(
     lab: string,
-    operation: "load" | "save" | "judge" | "reset" | "guide",
+    operation: "load" | "save" | "judge" | "reset" | "guide" | "hint",
     body: Record<string, unknown> = {},
   ): Promise<T> {
     if (!LAB_IDS.includes(lab as LabId)) throw new LabRuntimeError("unknown-lab");
@@ -54,7 +61,13 @@ export function createLocalTransport(storage: Storage): LabTransport {
     const spec = localSpecs[labId];
     const run = () => {
       const project = read(storage, labId);
-      const payload = () => ({ ...project, staffFreeNavigation: false, ...spec.extras?.(project) });
+      const payload = () => ({
+        ...project,
+        staffFreeNavigation: false,
+        attemptsByStage: project.attempts ?? {},
+        hintsByStage: project.hintsOpened ?? {},
+        ...spec.extras?.(project),
+      });
       const persist = () => {
         try {
           storage.setItem(prefix + labId, JSON.stringify(project));
@@ -90,8 +103,6 @@ export function createLocalTransport(storage: Storage): LabTransport {
           projectGeneration: project.projectGeneration,
         };
       }
-      if (body.expectedGeneration !== project.projectGeneration)
-        throw new LabRuntimeError("stale-project-generation", "进度已在另一页面重置，请重新载入。");
 
       const stage = Number(body.stageIndex);
       if (
@@ -99,6 +110,22 @@ export function createLocalTransport(storage: Storage): LabTransport {
         !spec.stages.some((entry) => entry.index === stage)
       )
         throw new LabRuntimeError("invalid-stage");
+
+      // Hints are append-only events, not progress: a stale tab may still
+      // record that a student opened a disclosure after a reset elsewhere.
+      if (operation === "hint") {
+        const level = Number(body.level);
+        if (!Number.isInteger(level) || level < 1) throw new LabRuntimeError("invalid-hint-level");
+        project.hintsOpened = {
+          ...(project.hintsOpened ?? {}),
+          [stage]: (project.hintsOpened?.[stage] ?? 0) + 1,
+        };
+        persist();
+        return { recorded: true, hintsOpened: project.hintsOpened[stage] };
+      }
+
+      if (body.expectedGeneration !== project.projectGeneration)
+        throw new LabRuntimeError("stale-project-generation", "进度已在另一页面重置，请重新载入。");
 
       if (operation === "save") {
         const revision = project.draftRevisions[stage] ?? 0;
@@ -156,12 +183,20 @@ export function createLocalTransport(storage: Storage): LabTransport {
         const summaryKey = spec.summaryKeys?.[stage];
         if (summaryKey) project.runSummaries[summaryKey] = outcome.testSummary;
       }
+      // Attempt ordinal + KC evidence: the local copy keeps the same study
+      // record the server writes, so both runtimes can answer "was this mastered?"
+      const attemptNo = (project.attempts?.[stage] ?? 0) + 1;
+      project.attempts = { ...(project.attempts ?? {}), [stage]: attemptNo };
+      const kcEvidence = localEvidence(labId, stage, outcome);
       persist();
       return {
         ...outcome,
         submissionId: crypto.randomUUID(),
         currentStage: project.currentStage,
         passedStages: project.passedStages,
+        attemptNo,
+        kcEvidence,
+        hintsOpened: project.hintsOpened?.[stage] ?? 0,
         ...spec.extras?.(project),
       };
     };
@@ -177,6 +212,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
     load: (_scope, lab) => operate(lab, "load"),
     save: (_scope, lab, body) => operate(lab, "save", body),
     judge: (_scope, lab, body) => operate(lab, "judge", body),
+    hint: (_scope, lab, body) => operate(lab, "hint", body),
     reset: (_scope, lab, body) => operate(lab, "reset", body),
     acknowledgeGuide: async () => {
       const { localSpecs } = await import("./specs");

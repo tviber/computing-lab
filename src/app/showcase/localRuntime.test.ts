@@ -81,6 +81,31 @@ describe("browser lab host", () => {
     fetch.mockRestore();
   });
 
+  it("keeps the same study record as the server: attempt ordinals, KC evidence, hint opens", async () => {
+    const transport = createLocalTransport(localStorage);
+    const body = { stageIndex: 1, graph: wireGraph(), expectedGeneration: 0 };
+    const first = await transport.judge<{
+      attemptNo: number;
+      kcEvidence: { kc: string; status: string }[];
+    }>("browser", "calculator", body);
+    expect(first.attemptNo).toBe(1);
+    expect(first.kcEvidence.length).toBeGreaterThan(0);
+    expect(first.kcEvidence.every((item) => item.kc.startsWith("calculator."))).toBe(true);
+
+    expect(await transport.hint?.("browser", "calculator", { stageIndex: 1, level: 1 })).toEqual({
+      recorded: true,
+      hintsOpened: 1,
+    });
+    const project = await transport.load<
+      LocalProject & {
+        attemptsByStage?: Record<number, number>;
+        hintsByStage?: Record<number, number>;
+      }
+    >("browser", "calculator");
+    expect(project.attemptsByStage).toEqual({ 1: 1 });
+    expect(project.hintsByStage).toEqual({ 1: 1 });
+  });
+
   it("persists drafts and passes across host recreation; rejects stale revisions and reset generations", async () => {
     const transport = createLocalTransport(localStorage);
     const body = { stageIndex: 1, graph: wireGraph(), expectedGeneration: 0, expectedRevision: 0 };

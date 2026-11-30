@@ -62,6 +62,10 @@ export type LocalProject = JudgeProject & {
   draftRevisions: Record<string, number>;
   projectGeneration: number;
   runSummaries: Record<string, unknown>;
+  /** Submissions per stage; the value is the 1-based attempt ordinal. */
+  attempts?: Record<number, number>;
+  /** Hint disclosures opened per stage. */
+  hintsOpened?: Record<number, number>;
   trainedSettings?: TrainingSettings;
   fullAdderGuideAcknowledged?: boolean;
   lunchRulesVersion?: number;

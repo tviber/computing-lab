@@ -176,6 +176,8 @@ export function StatsFoundationsLabPage() {
                       <MathText>{hint}</MathText>
                     ))}
                     judgeNote={<MathText>{currentStage.judgeNote}</MathText>}
+                    attempts={project.attemptsOf(currentStage.index)}
+                    onHintOpen={(level) => project.recordHint(currentStage.index, level)}
                     passed={passed()}
                     takeaway={<MathText>{currentStage.takeaway}</MathText>}
                     task={<MathText>{currentStage.task}</MathText>}

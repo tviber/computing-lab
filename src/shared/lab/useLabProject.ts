@@ -35,6 +35,12 @@ export function useLabProject<TDraft, TExtras, TAction>(
   ) => Promise<JudgeSubmissionResult<TOutcome>>;
   invalidateJudge: () => void;
   readonly submittingJudge: boolean;
+  /** Submissions already made on a stage (1-based count, 0 before the first). */
+  readonly attemptsOf: (stageIndex: number) => number;
+  /** Hint disclosures already opened on a stage. */
+  readonly hintsOf: (stageIndex: number) => number;
+  /** Record one hint open for the study record; failures stay silent. */
+  recordHint: (stageIndex: number, level: number) => void;
   resetProject: (scope: LabResetScope) => Promise<boolean>;
   readonly resetting: boolean;
   readonly resetError: string | null;
@@ -51,6 +57,8 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const [submittingJudge, setSubmittingJudge] = createSignal(false);
   const [projectGeneration, setProjectGeneration] = createSignal(0);
   const [saveGeneration, setSaveGeneration] = createSignal(0);
+  const [attemptsByStage, setAttemptsByStage] = createSignal<Record<number, number>>({});
+  const [hintsByStage, setHintsByStage] = createSignal<Record<number, number>>({});
 
   let requestSeq = 0;
   let resetSeq = 0;
@@ -100,6 +108,8 @@ export function useLabProject<TDraft, TExtras, TAction>(
         setProjectGeneration(gen);
         const opts = latestOptions();
         opts.dispatch(opts.toAction(project, { isReset: false }));
+        setAttemptsByStage(project.attemptsByStage ?? {});
+        setHintsByStage(project.hintsByStage ?? {});
         setProjectLoaded(true);
       })
       .catch((error) => {
@@ -246,6 +256,19 @@ export function useLabProject<TDraft, TExtras, TAction>(
         !resettingRef &&
         (judgeOptions?.isStillCurrent?.() ?? true);
       if (!current) return { status: "stale" };
+      const meta = outcome as { attemptNo?: unknown; hintsOpened?: unknown } | null;
+      if (meta && typeof meta.attemptNo === "number") {
+        const stageIndex = Number(body.stageIndex);
+        if (Number.isInteger(stageIndex)) {
+          setAttemptsByStage((current) => ({ ...current, [stageIndex]: meta.attemptNo as number }));
+          if (typeof meta.hintsOpened === "number") {
+            setHintsByStage((current) => ({
+              ...current,
+              [stageIndex]: meta.hintsOpened as number,
+            }));
+          }
+        }
+      }
       return { status: "applied", outcome };
     } catch (error) {
       if (contextSeq !== ctx || judgeSeq !== ticket || resettingRef) {
@@ -263,6 +286,24 @@ export function useLabProject<TDraft, TExtras, TAction>(
         setSubmittingJudge(false);
       }
     }
+  };
+
+  const attemptsOf = (stageIndex: number) => attemptsByStage()[stageIndex] ?? 0;
+  const hintsOf = (stageIndex: number) => hintsByStage()[stageIndex] ?? 0;
+
+  /**
+   * Optimistic hint counter + a fire-and-forget write. A lost hint event is
+   * acceptable noise; blocking a disclosure on the network is not.
+   */
+  const recordHint = (stageIndex: number, level: number) => {
+    const opts = latestOptions();
+    if (!opts.scopeId || !opts.ready) return;
+    setHintsByStage((current) => ({
+      ...current,
+      [stageIndex]: (current[stageIndex] ?? 0) + 1,
+    }));
+    const pending = transport.hint?.(opts.scopeId, opts.labId, { stageIndex, level });
+    if (pending) void pending.catch(() => undefined);
   };
 
   const resetControls: LabResetControlsProps = {
@@ -295,6 +336,9 @@ export function useLabProject<TDraft, TExtras, TAction>(
     get submittingJudge() {
       return submittingJudge();
     },
+    attemptsOf,
+    hintsOf,
+    recordHint,
     resetProject,
     get resetting() {
       return resetting();
