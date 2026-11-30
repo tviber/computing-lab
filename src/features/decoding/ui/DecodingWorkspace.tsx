@@ -305,7 +305,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
             <div>
               <p>
                 证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关
-                {(props.attempts ?? 0) > 1 ? ` · 第 ${props.attempts} 次提交` : ""}
+                {(props.attempts ?? 0) > 1 ? ` · 已提交 ${props.attempts} 次` : ""}
               </p>
               <h2>{stage()?.title ?? "正在读取证据盘…"}</h2>
             </div>

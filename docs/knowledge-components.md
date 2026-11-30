@@ -68,7 +68,15 @@ src/features/<lab>/domain/knowledgeComponents.ts
 每次展开提示调用 `project.recordHint(stage, level)`，本地先加计数，再尽力上报
 `POST /api/classes/:classId/labs/:labId/hint`。上报失败不阻塞阅读。
 
-本地优先运行时（`localRuntime`）写同样的记录：`attempts`、`hintsOpened` 存在
+本地计数按**已打开过的 level 集合**去重，而不是取最大 level：学生跳过第 1 条直接
+打开第 2 条，是「看了一条提示」，不是两条。服务端返回的 `hintsOpened` 更准，回来
+后直接覆盖本地值（切换班级/实验后的迟到响应按 `contextSeq` 丢弃）。已通过的关卡
+不再上报（逻辑回归的提示保留可见，供复盘）。
+
+`level` 的合法范围是 `MAX_HINT_LEVEL`（`src/shared/lab/knowledge.ts`，当前 12），
+课堂路由、浏览器运行时、`recordHint` 三处用同一个常量，超出即 400 / 本地异常。
+
+本地优先运行时（`localRuntime`）写同样的记录：`attempts`、`hintLevels` 存在
 `localStorage` 的 project 里，判题返回同样的 `attemptNo` / `kcEvidence` / `hintsOpened`。
 
 ## 教师端
@@ -88,8 +96,10 @@ src/features/<lab>/domain/knowledgeComponents.ts
 `mastered` 会让最该看的那批人从报告里消失。`mastered` 只数干净通过的人。
 
 `hints` 是**不同提示的条数**（`COUNT(DISTINCT level)`），不是展开次数：反复折叠
-同一条提示不该让人看起来更需要帮助。`hintTotal` 仍是展开总次数，用于判断班里
-整体求助行为的量。
+同一条提示不该让人看起来更需要帮助。只看**判题那一刻之前**打开的提示——
+通关后回头翻提示是复盘，不是求助，不该把「掌握」改写成「勉强通过」。
+被重置的关卡会同时删掉 `hint_events`，否则重开一关、一次过关仍会因为旧提示记成 shaky。
+`hintTotal` 是全班提示展开总次数，不做这个时间过滤，用来判断整体求助行为的量。
 
 只取每位学生每关的**最新一次**提交（按 `attempt_no` 最大值），按卡住人数降序。
 看板在完成矩阵下方渲染「知识点卡点」面板，先显示概念，再显示名字。

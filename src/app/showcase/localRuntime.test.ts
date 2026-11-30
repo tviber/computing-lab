@@ -106,6 +106,33 @@ describe("browser lab host", () => {
     expect(project.hintsByStage).toEqual({ 1: 1 });
   });
 
+  it("rejects the same hint levels the server route rejects", async () => {
+    const transport = createLocalTransport(localStorage);
+    // level 13 is beyond any stage's hints: the classroom runtime answers 400,
+    // so the browser runtime must refuse it too instead of storing it.
+    await expect(
+      transport.hint?.("browser", "calculator", { stageIndex: 1, level: 13 }),
+    ).rejects.toThrow("invalid-hint-level");
+    await expect(
+      transport.hint?.("browser", "calculator", { stageIndex: 1, level: 0 }),
+    ).rejects.toThrow("invalid-hint-level");
+    // Nothing was persisted for the rejected levels…
+    expect(localStorage.getItem(STORAGE_PREFIX + "calculator")).toBeNull();
+    // …and a level inside the range still records normally.
+    expect(await transport.hint?.("browser", "calculator", { stageIndex: 1, level: 1 })).toEqual({
+      recorded: true,
+      hintsOpened: 1,
+    });
+  });
+
+  it("counts a skipped hint level as one hint, not as its ordinal", async () => {
+    const transport = createLocalTransport(localStorage);
+    expect(await transport.hint?.("browser", "calculator", { stageIndex: 1, level: 2 })).toEqual({
+      recorded: true,
+      hintsOpened: 1,
+    });
+  });
+
   it("persists drafts and passes across host recreation; rejects stale revisions and reset generations", async () => {
     const transport = createLocalTransport(localStorage);
     const body = { stageIndex: 1, graph: wireGraph(), expectedGeneration: 0, expectedRevision: 0 };

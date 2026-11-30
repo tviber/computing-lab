@@ -490,13 +490,19 @@ export function LogisticRegressionLabPage() {
    * readable, every further hint waits for one more failed submission. Reporting
    * opens through `onOpenChange` is what feeds the teacher dashboard's
    * help-seeking counts.
+   *
+   * After the stage is passed the hints stay readable for review but are no
+   * longer recorded: reading them back is not help-seeking, and counting it
+   * would turn a "掌握" into a "勉强通过" after the fact.
    */
   const visibleHints = () => {
     const all = stage()?.hints ?? [];
+    if (activePassed()) return all;
     const unlocked = Math.min(all.length, 1 + Math.max(0, project.attemptsOf(activeIndex())));
     return all.slice(0, unlocked);
   };
-  const lockedHints = () => Math.max(0, (stage()?.hints?.length ?? 0) - visibleHints().length);
+  const lockedHints = () =>
+    activePassed() ? 0 : Math.max(0, (stage()?.hints?.length ?? 0) - visibleHints().length);
 
   const hints = () => (
     <div class="lr-hint-stack">
@@ -504,7 +510,7 @@ export function LogisticRegressionLabPage() {
         {(hint, index) => (
           <HintDisclosure
             onOpenChange={(open) => {
-              if (open) project.recordHint(activeIndex(), index() + 1);
+              if (open && !activePassed()) project.recordHint(activeIndex(), index() + 1);
             }}
           >
             <ul class="lr-hint-list">

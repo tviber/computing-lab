@@ -696,6 +696,8 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
         );
         CREATE INDEX IF NOT EXISTS idx_hint_events_project_stage
           ON hint_events (project_id, stage_index);
+        CREATE INDEX IF NOT EXISTS idx_hint_events_lab_user
+          ON hint_events (lab_id, user_id, stage_index);
         CREATE INDEX IF NOT EXISTS idx_submissions_study
           ON submissions (user_id, lab_id, stage_index, attempt_no DESC);
       `);

@@ -184,6 +184,8 @@ CREATE INDEX IF NOT EXISTS idx_submissions_study
   ON submissions (user_id, lab_id, stage_index, attempt_no DESC);
 CREATE INDEX IF NOT EXISTS idx_hint_events_project_stage
   ON hint_events (project_id, stage_index);
+CREATE INDEX IF NOT EXISTS idx_hint_events_lab_user
+  ON hint_events (lab_id, user_id, stage_index);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_class_members_user ON class_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_task_sheets_owner ON task_sheets (owner_user_id);

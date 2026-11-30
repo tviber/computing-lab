@@ -10,10 +10,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { newId } from "./db/client.ts";
 import { parseKcEvidence } from "./knowledge.ts";
-import type { KcEvidence } from "../src/shared/lab/knowledge.ts";
+import { MAX_HINT_LEVEL, type KcEvidence } from "../src/shared/lab/knowledge.ts";
 
-/** Upper bound on a hint level; also enforced by the route for a 400 response. */
-export const MAX_HINT_LEVEL = 12;
+export { MAX_HINT_LEVEL };
 
 /**
  * Append one hint disclosure open. Every open is kept as an event — re-reading

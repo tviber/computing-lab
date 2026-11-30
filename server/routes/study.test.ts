@@ -80,6 +80,20 @@ function projectFor(db: ReturnType<typeof openMemoryDb>, userId: string, labId: 
   return id;
 }
 
+/**
+ * Pin a project's event time so "hint before submission" is a fact of the test
+ * rather than a race with the millisecond clock.
+ */
+function backdate(
+  db: ReturnType<typeof openMemoryDb>,
+  table: "submissions" | "hint_events",
+  projectId: string,
+  iso: string,
+) {
+  const column = table === "submissions" ? "submitted_at" : "opened_at";
+  db.prepare(`UPDATE ${table} SET ${column} = ? WHERE project_id = ?`).run(iso, projectId);
+}
+
 type StudyResponse = {
   hintTotal: number;
   kcs: {
@@ -230,6 +244,11 @@ describe("study record", () => {
     });
 
     // 李四: passes on the second attempt after reading two hints.
+    // The hints are recorded first and backdated so the test does not depend on
+    // the millisecond clock: help-seeking only counts before the submission.
+    recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 1);
+    recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 2);
+    backdate(ctx.db, "hint_events", s2Project, "2026-01-01T00:00:00.000Z");
     for (let attempt = 0; attempt < 2; attempt += 1) {
       insertSubmission(ctx.db, {
         projectId: s2Project,
@@ -252,8 +271,7 @@ describe("study record", () => {
         }),
       });
     }
-    recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 1);
-    recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 2);
+    backdate(ctx.db, "submissions", s2Project, "2026-01-02T00:00:00.000Z");
 
     const response = await call(
       ctx.app,
@@ -293,5 +311,74 @@ describe("study record", () => {
     // 张三 did demonstrate the bias prior even though the stage as a whole failed.
     expect(prior).toMatchObject({ mastered: 1, gaps: [] });
     expect(prior.shaky).toHaveLength(1);
+  });
+
+  it("does not count hints opened after the pass, so review cannot undo mastery", async () => {
+    const labId = "logistic-regression";
+    const projectId = projectFor(ctx.db, "s1", labId);
+    const submissionId = insertSubmission(ctx.db, {
+      projectId,
+      userId: "s1",
+      labId,
+      stageIndex: 2,
+      snapshot: {},
+      score: 2,
+      total: 2,
+      passed: true,
+      testSummary: {},
+      evidence: judgeEvidence(labId, 2, {
+        passed: true,
+        testSummary: {
+          parts: [
+            { id: "calibration", ok: true },
+            { id: "prior", ok: true },
+          ],
+        },
+      }),
+    });
+    ctx.db
+      .prepare("UPDATE submissions SET submitted_at = ? WHERE id = ?")
+      .run("2026-01-02T00:00:00.000Z", submissionId);
+    // The student passed first try, then went back and read the hints.
+    recordHint(ctx.db, { id: projectId, userId: "s1", labId }, 2, 1);
+    recordHint(ctx.db, { id: projectId, userId: "s1", labId }, 2, 2);
+
+    const response = await call(
+      ctx.app,
+      "GET",
+      `/api/classes/${CLASS_ID}/dashboard/study?lab=${labId}`,
+      undefined,
+      ctx.teacherCookie,
+    );
+    const payload = (await response.json()) as StudyResponse;
+    const weights = payload.kcs.find((kc) => kc.kc === "logistic-regression.weight-calibration")!;
+    expect(weights).toMatchObject({ mastered: 1 });
+    expect(weights.shaky).toHaveLength(0);
+    expect(weights.gaps).toHaveLength(0);
+  });
+
+  it("drops a stage's hint events on reset so a fresh attempt starts clean", async () => {
+    const labId = "decoding";
+    const path = `/api/classes/${CLASS_ID}/labs/${labId}`;
+    await call(ctx.app, "POST", `${path}/hint`, { stageIndex: 1, level: 1 }, ctx.s1Cookie);
+    await call(ctx.app, "POST", `${path}/hint`, { stageIndex: 2, level: 1 }, ctx.s1Cookie);
+    await call(ctx.app, "POST", `${path}/hint`, { stageIndex: 2, level: 2 }, ctx.s1Cookie);
+
+    const reset = await call(
+      ctx.app,
+      "POST",
+      `${path}/reset`,
+      { scope: "stage", stageIndex: 2, expectedGeneration: 0 },
+      ctx.s1Cookie,
+    );
+    expect(reset.status).toBe(200);
+
+    const rows = ctx.db
+      .prepare("SELECT stage_index AS stageIndex, level FROM hint_events ORDER BY stage_index")
+      .all() as { stageIndex: number; level: number }[];
+    // Stage 1 is preserved; stage 2 starts over with no help-seeking history.
+    expect(rows).toEqual([{ stageIndex: 1, level: 1 }]);
+    const payload = (await reset.json()) as { hintsByStage: Record<string, number> };
+    expect(payload.hintsByStage).toEqual({ 1: 1 });
   });
 });

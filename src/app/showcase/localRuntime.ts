@@ -1,4 +1,5 @@
 import { LabRuntimeError, type LabTransport } from "../../shared/lab/contracts";
+import { MAX_HINT_LEVEL } from "../../shared/lab/knowledge";
 import { LAB_IDS, type LabId } from "../../shared/lab/labMetadata";
 import type { LabRuntime } from "../../shared/lab/runtime";
 import type { LocalProject } from "./specs";
@@ -135,7 +136,10 @@ export function createLocalTransport(storage: Storage): LabTransport {
       // record that a student opened a disclosure after a reset elsewhere.
       if (operation === "hint") {
         const level = Number(body.level);
-        if (!Number.isInteger(level) || level < 1) throw new LabRuntimeError("invalid-hint-level");
+        // Same bound as the server route: a level no stage declares must be
+        // rejected here too, or the two runtimes disagree on what is valid.
+        if (!Number.isInteger(level) || level < 1 || level > MAX_HINT_LEVEL)
+          throw new LabRuntimeError("invalid-hint-level");
         const opened = project.hintLevels?.[stage] ?? [];
         project.hintLevels = {
           ...(project.hintLevels ?? {}),

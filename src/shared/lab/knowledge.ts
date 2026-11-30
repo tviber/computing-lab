@@ -186,6 +186,13 @@ export const KC_STATUS_LABELS: Record<KcStatus, string> = {
   missing: "未达成",
 };
 
+/**
+ * Highest hint level a stage may declare. Shared so the server route, the
+ * local-first runtime and the unlock rule all reject the same out-of-range
+ * value instead of one of them quietly accepting level 13.
+ */
+export const MAX_HINT_LEVEL = 12;
+
 /** KCs a stage claims; empty when the stage is not annotated yet. */
 export function stageClaim(
   catalog: KcCatalog,

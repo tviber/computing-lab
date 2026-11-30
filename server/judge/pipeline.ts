@@ -337,6 +337,12 @@ export function resetLabProject<TDraft = unknown>(
       projectId,
       ...preservedStages,
     );
+    // Hint events belong to the attempt being reset: keeping them would mark a
+    // student who restarts a stage and passes it first try as "勉强通过" forever.
+    db.prepare(`DELETE FROM hint_events WHERE project_id = ?${stageFilter}`).run(
+      projectId,
+      ...preservedStages,
+    );
     db.prepare(`DELETE FROM cpu_guided_first_answers WHERE project_id = ?${stageFilter}`).run(
       projectId,
       ...preservedStages,

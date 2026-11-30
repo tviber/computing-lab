@@ -1,4 +1,4 @@
-import { render, screen } from "@solidjs/testing-library";
+import { render, screen, within } from "@solidjs/testing-library";
 import { describe, expect, it } from "vitest";
 import { MisconceptionPanel } from "./MisconceptionPanel";
 import type { StudyGap, StudyPayload } from "./types";
@@ -38,6 +38,14 @@ function payload(): StudyPayload {
         gaps: [],
         shaky: [],
       },
+      {
+        kc: "lr.derivation",
+        label: "推导化简",
+        stageIndex: 3,
+        mastered: 0,
+        gaps: [],
+        shaky: [gap("王五", "shaky"), gap("赵六", "shaky")],
+      },
     ],
   };
 }
@@ -50,10 +58,21 @@ describe("MisconceptionPanel", () => {
     expect(screen.getByText("1 人卡住")).toBeInTheDocument();
     expect(screen.getByText("1 人勉强通过")).toBeInTheDocument();
     // The shaky student is visible by name, with the reason they are flagged.
-    expect(screen.getByText("李四")).toBeInTheDocument();
-    expect(screen.getByText(/第 4 次提交 · 看过 2 条提示/)).toBeInTheDocument();
+    const row = screen.getByText("李四").closest("li.study-row");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText(/第 4 次提交 · 看过 2 条提示/)).toBeInTheDocument();
     // A KC with no gaps and no shaky passes is not a row at all.
     expect(screen.queryByText("偏置先验")).toBeNull();
+  });
+
+  it("drops a count instead of printing 0 人卡住", () => {
+    render(() => <MisconceptionPanel study={payload()} />);
+
+    // 「推导化简」has shaky passes only, so the gap count is not rendered at all.
+    expect(screen.getByText("推导化简")).toBeInTheDocument();
+    expect(screen.getByText("2 人勉强通过")).toBeInTheDocument();
+    expect(screen.queryByText("0 人卡住")).toBeNull();
+    expect(screen.queryByText("0 人勉强通过")).toBeNull();
   });
 
   it("hides itself when the report has nothing to act on", () => {

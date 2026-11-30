@@ -1,6 +1,7 @@
 import { useLabRuntime } from "./runtime";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { LabRuntimeError, describeRuntimeError, type LabProjectPayload } from "./contracts";
+import { MAX_HINT_LEVEL } from "./knowledge";
 import type { LabResetControlsProps, LabResetScope } from "./LabPageShell";
 import type { FlushPreservedDrafts } from "./useAutosaveDraft";
 
@@ -60,6 +61,13 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const [attemptsByStage, setAttemptsByStage] = createSignal<Record<number, number>>({});
   const [hintsByStage, setHintsByStage] = createSignal<Record<number, number>>({});
 
+  /**
+   * Hint levels opened from this client, per stage. The optimistic count has to
+   * come from the levels, not from the highest level: a student who skips hint 1
+   * and opens hint 2 has asked for one hint, not two.
+   */
+  let openedLevels = new Map<number, Set<number>>();
+
   let requestSeq = 0;
   let resetSeq = 0;
   let contextSeq = 0;
@@ -110,6 +118,9 @@ export function useLabProject<TDraft, TExtras, TAction>(
         opts.dispatch(opts.toAction(project, { isReset: false }));
         setAttemptsByStage(project.attemptsByStage ?? {});
         setHintsByStage(project.hintsByStage ?? {});
+        // The server's counts are authoritative; forget what this tab had
+        // opened so the next optimistic bump starts from the right set.
+        openedLevels = new Map();
         setProjectLoaded(true);
       })
       .catch((error) => {
@@ -216,6 +227,12 @@ export function useLabProject<TDraft, TExtras, TAction>(
       setSaveGeneration((g) => g + 1);
       const currentOpts = latestOptions();
       currentOpts.dispatch(currentOpts.toAction(fresh, { isReset: true }));
+      // A reset deletes the stage's submissions and hint events, so the
+      // counters have to come back from the payload instead of staying at
+      // "shaky forever" for a student who just started the stage over.
+      setAttemptsByStage(fresh.attemptsByStage ?? {});
+      setHintsByStage(fresh.hintsByStage ?? {});
+      openedLevels = new Map();
       currentOpts.onResetSuccess?.();
       setProjectLoaded(true);
       setLoadError(null);
@@ -298,22 +315,31 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const recordHint = (stageIndex: number, level: number) => {
     const opts = latestOptions();
     if (!opts.scopeId || !opts.ready) return;
-    // Count levels, not opens: re-reading the same hint is one hint asked for.
-    // The optimistic bump is corrected by the runtime's distinct count.
+    if (!Number.isInteger(level) || level < 1 || level > MAX_HINT_LEVEL) return;
+    const ctx = contextSeq;
+    const levels = openedLevels.get(stageIndex) ?? new Set<number>();
+    openedLevels.set(stageIndex, levels);
+    // Re-reading the same hint is one hint asked for, and nothing to send.
+    if (levels.has(level)) return;
+    levels.add(level);
     setHintsByStage((current) => ({
       ...current,
-      [stageIndex]: Math.max(current[stageIndex] ?? 0, level),
+      // Local knowledge can undercount hints opened on another device, so this
+      // is a floor; the server's answer below replaces it exactly.
+      [stageIndex]: Math.max(current[stageIndex] ?? 0, levels.size),
     }));
     const pending = transport.hint?.(opts.scopeId, opts.labId, { stageIndex, level });
     if (!pending) return;
     void pending
       .then((result) => {
+        // A different lab or scope means this answer describes state that is no
+        // longer on screen.
+        if (contextSeq !== ctx || resettingRef) return;
         const hintsOpened = (result as { hintsOpened?: unknown } | null)?.hintsOpened;
         if (typeof hintsOpened !== "number") return;
-        setHintsByStage((current) => ({
-          ...current,
-          [stageIndex]: Math.max(current[stageIndex] ?? 0, hintsOpened),
-        }));
+        // Trust the server: it owns the distinct-level count, and `Math.max`
+        // here would pin an optimistic 2 in place even after it says 1.
+        setHintsByStage((current) => ({ ...current, [stageIndex]: hintsOpened }));
       })
       .catch(() => undefined);
   };

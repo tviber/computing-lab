@@ -51,8 +51,12 @@ export function MisconceptionPanel(props: { study: StudyPayload | null }) {
                 <div class="study-row-head">
                   <span class="study-stage">第 {kc.stageIndex} 关</span>
                   <strong>{kc.label}</strong>
-                  <span class="study-count">{kc.gaps.length} 人卡住</span>
-                  <span class="study-count is-shaky">{kc.shaky.length} 人勉强通过</span>
+                  <Show when={kc.gaps.length > 0}>
+                    <span class="study-count">{kc.gaps.length} 人卡住</span>
+                  </Show>
+                  <Show when={kc.shaky.length > 0}>
+                    <span class="study-count is-shaky">{kc.shaky.length} 人勉强通过</span>
+                  </Show>
                   <span class="study-mastered">已掌握 {kc.mastered} 人</span>
                 </div>
                 <ul class="study-students">

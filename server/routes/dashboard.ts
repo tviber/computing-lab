@@ -149,7 +149,8 @@ export function dashboardRoutes() {
     const latest = db
       .prepare(
         `SELECT s.user_id AS userId, s.stage_index AS stageIndex,
-                s.kc_evidence AS kcEvidence, s.attempt_no AS attemptNo, s.passed
+                s.kc_evidence AS kcEvidence, s.attempt_no AS attemptNo, s.passed,
+                s.submitted_at AS submittedAt
          FROM submissions s
          JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
          WHERE s.lab_id = ?
@@ -164,30 +165,44 @@ export function dashboardRoutes() {
       kcEvidence: string;
       attemptNo: number;
       passed: number;
+      submittedAt: string;
     }[];
 
     const hintRows = db
       .prepare(
-        `SELECT h.user_id AS userId, h.stage_index AS stageIndex,
-                COUNT(*) AS opens, COUNT(DISTINCT h.level) AS levels
+        `SELECT h.user_id AS userId, h.stage_index AS stageIndex, h.level AS level,
+                h.opened_at AS openedAt
          FROM hint_events h
          JOIN class_members m ON m.user_id = h.user_id AND m.class_id = ?
          WHERE h.lab_id = ?
-         GROUP BY h.user_id, h.stage_index`,
+         ORDER BY h.opened_at`,
       )
       .all(classId, labId) as {
       userId: string;
       stageIndex: number;
-      opens: number;
-      levels: number;
+      level: number;
+      openedAt: string;
     }[];
-    // Mastery counts distinct hints, not re-opens: re-reading one hint is not
-    // the same help-seeking as opening three.
-    const hintsByUserStage = new Map<string, number>();
+
+    const judgedAt = new Map<string, string>();
+    for (const row of latest) judgedAt.set(`${row.userId}:${row.stageIndex}`, row.submittedAt);
+
+    /**
+     * Mastery counts distinct hint levels, not opens: re-reading one hint is not
+     * the same help-seeking as opening three. It also only counts hints opened
+     * before the submission being judged — reading them back after passing is
+     * review, and counting it would rewrite a "掌握" into a "勉强通过".
+     */
+    const levelsByUserStage = new Map<string, Set<number>>();
     let hintTotal = 0;
     for (const row of hintRows) {
-      hintsByUserStage.set(`${row.userId}:${row.stageIndex}`, row.levels);
-      hintTotal += row.opens;
+      hintTotal += 1;
+      const key = `${row.userId}:${row.stageIndex}`;
+      const cutoff = judgedAt.get(key);
+      if (cutoff !== undefined && row.openedAt > cutoff) continue;
+      const levels = levelsByUserStage.get(key) ?? new Set<number>();
+      levels.add(row.level);
+      levelsByUserStage.set(key, levels);
     }
 
     type StudyStudent = {
@@ -231,7 +246,8 @@ export function dashboardRoutes() {
       if (evidence.length === 0) continue;
       const student = byUser.get(row.userId);
       if (!student) continue;
-      const hints = hintsByUserStage.get(`${row.userId}:${row.stageIndex}`) ?? 0;
+      const key = `${row.userId}:${row.stageIndex}`;
+      const hints = levelsByUserStage.get(key)?.size ?? 0;
       const mastery = masteryOf(evidence, { attempts: row.attemptNo, hintsOpened: hints });
       for (const item of evidence) {
         const bucket = buckets.get(`${row.stageIndex}:${item.kc}`);
