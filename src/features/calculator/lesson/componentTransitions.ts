@@ -9,8 +9,8 @@ import {
   editComponentPorts,
   expandComponentNode,
   isValidComponentIdentifier,
-} from "../domain/componentize";
-import { availableGraphSequence, type CircuitGraph } from "../domain/graph";
+} from "../domain/componentize.ts";
+import { availableGraphSequence, type CircuitGraph } from "../domain/graph.ts";
 import {
   appendPast,
   graphOf,

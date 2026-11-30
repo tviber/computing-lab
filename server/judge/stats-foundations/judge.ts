@@ -18,6 +18,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 
 export function judgeStatsFoundationsSubmission(
   db: DatabaseSync,
@@ -47,6 +48,7 @@ export function judgeStatsFoundationsSubmission(
       passed,
       score: passed ? 1 : 0,
       total: 1,
+      evidence: judgeEvidence("stats-foundations", stageIndex, { passed, summary, feedback }),
       testSummary: {
         ...summary,
         parts: [

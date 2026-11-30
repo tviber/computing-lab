@@ -250,6 +250,82 @@ describe("useLabProject", () => {
     expect(onResetSuccess).not.toHaveBeenCalled();
   });
 
+  it("counts a skipped hint level as one hint asked for", async () => {
+    const dispatch = vi.fn();
+    const { result } = mountLabProject(base({ dispatch }));
+    calls[0].done.resolve(payload("lab"));
+    await settle();
+    expect(result.hintsOf(2)).toBe(0);
+
+    // The student ignores hint 1 and opens hint 2: one hint asked for, not two.
+    result.recordHint(2, 2);
+    flush();
+    expect(result.hintsOf(2)).toBe(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toBe("/api/classes/class-1/labs/lab/hint");
+
+    calls[1].done.resolve(
+      new Response(JSON.stringify({ recorded: true, hintsOpened: 1 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await settle();
+    // The server's distinct count wins; Math.max would have pinned the
+    // optimistic 2 in place.
+    expect(result.hintsOf(2)).toBe(1);
+  });
+
+  it("sends one hint event when the same disclosure is opened twice", async () => {
+    const dispatch = vi.fn();
+    const { result } = mountLabProject(base({ dispatch }));
+    calls[0].done.resolve(payload("lab"));
+    await settle();
+
+    result.recordHint(2, 1);
+    result.recordHint(2, 1);
+    flush();
+    expect(calls).toHaveLength(2);
+    expect(result.hintsOf(2)).toBe(1);
+  });
+
+  it("ignores hint levels the stages cannot have", async () => {
+    const dispatch = vi.fn();
+    const { result } = mountLabProject(base({ dispatch }));
+    calls[0].done.resolve(payload("lab"));
+    await settle();
+
+    result.recordHint(2, 13);
+    result.recordHint(2, 0);
+    flush();
+    expect(calls).toHaveLength(1);
+    expect(result.hintsOf(2)).toBe(0);
+  });
+
+  it("drops a hint response that lands after the student switched class", async () => {
+    const dispatch = vi.fn();
+    const { result, rerender } = mountLabProject(base({ dispatch }));
+    calls[0].done.resolve(payload("lab"));
+    await settle();
+
+    result.recordHint(2, 1);
+    flush();
+    rerender(base({ scopeId: "class-2", dispatch }));
+    calls[2].done.resolve(payload("lab"));
+    await settle();
+    expect(result.hintsOf(2)).toBe(0);
+
+    calls[1].done.resolve(
+      new Response(JSON.stringify({ recorded: true, hintsOpened: 1 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await settle();
+    // The old scope's answer must not leak into the new class's counters.
+    expect(result.hintsOf(2)).toBe(0);
+  });
+
   it("attaches expectedGeneration on postJudge, drops stale judge responses on reset, and blocks submit during reset", async () => {
     const dispatch = vi.fn();
     const onResetSuccess = vi.fn();

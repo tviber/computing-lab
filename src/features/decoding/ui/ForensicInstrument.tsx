@@ -574,10 +574,14 @@ export function ForensicInstrument(props: Props) {
                 : "先看上方三种字节指纹：可见字符、RGB 色块、128 中线波形。"}
             </p>
             <div class="decoding-instrument__verify-row">
-              <button class="decoding-instrument__action" onClick={verifyCurrentFile} type="button">
+              <button
+                class="decoding-instrument__verify-button"
+                onClick={verifyCurrentFile}
+                type="button"
+              >
                 通电验证 / 接入解码器
               </button>
-              <span>阶段二</span>
+              <span class="decoding-instrument__phase-badge">阶段二 · 验证</span>
             </div>
             <Show when={verifyNotice()}>
               {(notice) => (
@@ -764,7 +768,7 @@ export function ForensicInstrument(props: Props) {
                 <div class="decoding-instrument__file-empty">
                   <strong>阶段一：先凭字节指纹判断</strong>
                   <p>
-                    上方字节流只展示元信息、前 128
+                    上方字节流只展示元信息、前 64
                     字节和三种探针。贴好标签后按「通电验证」，才会真正接上解码器。
                   </p>
                 </div>
@@ -969,7 +973,6 @@ export function ForensicInstrument(props: Props) {
                           {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
                         </strong>
                         <span>{header()}</span>
-                        <small>{repaired() ? "文件头规则已对上" : "看文件头，不要猜像素"}</small>
                       </figcaption>
                     </figure>
                   );

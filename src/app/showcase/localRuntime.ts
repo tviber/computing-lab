@@ -1,4 +1,5 @@
 import { LabRuntimeError, type LabTransport } from "../../shared/lab/contracts";
+import { MAX_HINT_LEVEL } from "../../shared/lab/knowledge";
 import { LAB_IDS, type LabId } from "../../shared/lab/labMetadata";
 import type { LabRuntime } from "../../shared/lab/runtime";
 import type { LocalProject } from "./specs";
@@ -17,8 +18,25 @@ function read(storage: Storage, labId: LabId): LocalProject {
         value.drafts &&
         value.draftRevisions &&
         Number.isInteger(value.projectGeneration)
-      )
+      ) {
+        // Projects written before the study record existed have no counters.
+        value.attempts ??= {};
+        if (!value.hintLevels) {
+          // Older copies only counted opens; treat them as distinct levels so
+          // the same student does not suddenly look like a hint abuser.
+          value.hintLevels = {};
+          for (const [stage, count] of Object.entries(value.hintsOpened ?? {})) {
+            const opened = Number(count);
+            if (Number.isInteger(opened) && opened > 0) {
+              value.hintLevels[Number(stage)] = Array.from(
+                { length: opened },
+                (_, index) => index + 1,
+              );
+            }
+          }
+        }
         return value;
+      }
     } catch {
       throw new LabRuntimeError(
         "invalid-local-project",
@@ -39,22 +57,38 @@ function read(storage: Storage, labId: LabId): LocalProject {
     projectGeneration: 0,
     unlockedSubmodules: [],
     runSummaries: {},
+    attempts: {},
+    hintLevels: {},
   };
 }
 
 export function createLocalTransport(storage: Storage): LabTransport {
   async function operate<T>(
     lab: string,
-    operation: "load" | "save" | "judge" | "reset" | "guide",
+    operation: "load" | "save" | "judge" | "reset" | "guide" | "hint",
     body: Record<string, unknown> = {},
   ): Promise<T> {
     if (!LAB_IDS.includes(lab as LabId)) throw new LabRuntimeError("unknown-lab");
     const labId = lab as LabId;
     const { localSpecs } = await import("./specs");
+    // KC catalogs are per-lab teaching copy, not boot data: load them with the
+    // first judgement so none of the seven catalogs sits in the entry chunk.
+    const evidenceOf = operation === "judge" ? (await import("./knowledge")).localEvidence : null;
     const spec = localSpecs[labId];
     const run = () => {
       const project = read(storage, labId);
-      const payload = () => ({ ...project, staffFreeNavigation: false, ...spec.extras?.(project) });
+      const payload = () => ({
+        ...project,
+        staffFreeNavigation: false,
+        attemptsByStage: project.attempts ?? {},
+        hintsByStage: Object.fromEntries(
+          Object.entries(project.hintLevels ?? {}).map(([stage, levels]) => [
+            Number(stage),
+            levels.length,
+          ]),
+        ),
+        ...spec.extras?.(project),
+      });
       const persist = () => {
         try {
           storage.setItem(prefix + labId, JSON.stringify(project));
@@ -90,8 +124,6 @@ export function createLocalTransport(storage: Storage): LabTransport {
           projectGeneration: project.projectGeneration,
         };
       }
-      if (body.expectedGeneration !== project.projectGeneration)
-        throw new LabRuntimeError("stale-project-generation", "进度已在另一页面重置，请重新载入。");
 
       const stage = Number(body.stageIndex);
       if (
@@ -99,6 +131,26 @@ export function createLocalTransport(storage: Storage): LabTransport {
         !spec.stages.some((entry) => entry.index === stage)
       )
         throw new LabRuntimeError("invalid-stage");
+
+      // Hints are append-only events, not progress: a stale tab may still
+      // record that a student opened a disclosure after a reset elsewhere.
+      if (operation === "hint") {
+        const level = Number(body.level);
+        // Same bound as the server route: a level no stage declares must be
+        // rejected here too, or the two runtimes disagree on what is valid.
+        if (!Number.isInteger(level) || level < 1 || level > MAX_HINT_LEVEL)
+          throw new LabRuntimeError("invalid-hint-level");
+        const opened = project.hintLevels?.[stage] ?? [];
+        project.hintLevels = {
+          ...(project.hintLevels ?? {}),
+          [stage]: opened.includes(level) ? opened : [...opened, level].sort((a, b) => a - b),
+        };
+        persist();
+        return { recorded: true, hintsOpened: project.hintLevels[stage].length };
+      }
+
+      if (body.expectedGeneration !== project.projectGeneration)
+        throw new LabRuntimeError("stale-project-generation", "进度已在另一页面重置，请重新载入。");
 
       if (operation === "save") {
         const revision = project.draftRevisions[stage] ?? 0;
@@ -156,12 +208,20 @@ export function createLocalTransport(storage: Storage): LabTransport {
         const summaryKey = spec.summaryKeys?.[stage];
         if (summaryKey) project.runSummaries[summaryKey] = outcome.testSummary;
       }
+      // Attempt ordinal + KC evidence: the local copy keeps the same study
+      // record the server writes, so both runtimes can answer "was this mastered?"
+      const attemptNo = (project.attempts?.[stage] ?? 0) + 1;
+      project.attempts = { ...(project.attempts ?? {}), [stage]: attemptNo };
+      const kcEvidence = evidenceOf ? evidenceOf(labId, stage, outcome) : [];
       persist();
       return {
         ...outcome,
         submissionId: crypto.randomUUID(),
         currentStage: project.currentStage,
         passedStages: project.passedStages,
+        attemptNo,
+        kcEvidence,
+        hintsOpened: project.hintLevels?.[stage]?.length ?? 0,
         ...spec.extras?.(project),
       };
     };
@@ -177,6 +237,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
     load: (_scope, lab) => operate(lab, "load"),
     save: (_scope, lab, body) => operate(lab, "save", body),
     judge: (_scope, lab, body) => operate(lab, "judge", body),
+    hint: (_scope, lab, body) => operate(lab, "hint", body),
     reset: (_scope, lab, body) => operate(lab, "reset", body),
     acknowledgeGuide: async () => {
       const { localSpecs } = await import("./specs");

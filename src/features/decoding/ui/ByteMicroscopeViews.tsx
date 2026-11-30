@@ -20,12 +20,14 @@ import type { DecodingControls, LabFile, LabPayload, RepairSampleId } from "../d
 import type { DecodingFocus } from "./decodingFocus.ts";
 import { focusContainsByte, pixelFocus, rangeFocus } from "./decodingFocus.ts";
 import { ByteTable, type ByteRangeTone } from "./ByteTable.tsx";
+import { byteText, type ByteDetail } from "./byteDetail.ts";
 
 export type MicroscopeViewProps = {
   payload: LabPayload;
   stageIndex: number;
   controls: DecodingControls;
   focus?: DecodingFocus;
+  onInspect?: (detail: ByteDetail | null) => void;
   onFocus?: (focus: DecodingFocus) => void;
   onFillControl?: (patch: Partial<DecodingControls>) => void;
 };
@@ -33,21 +35,13 @@ export type MicroscopeViewProps = {
 const CHANNEL_INDEX = { r: 0, g: 1, b: 2 } as const;
 const STORED_CHANNEL_INDEX = { b: 0, g: 1, r: 2 } as const;
 const REPAIR_NAMES: Record<RepairSampleId, string> = {
-  offset: "像素起点猫",
-  channels: "颜色通道猫",
+  offset: "起点猫",
+  channels: "通道猫",
   height: "行序猫",
 };
 
-function byteText(code: number): string {
-  return code >= 32 && code <= 126 ? String.fromCharCode(code) : "·";
-}
-
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-function binary(value: number): string {
-  return (value & 0xff).toString(2).padStart(8, "0");
 }
 
 export function CodesMicroscope(
@@ -102,32 +96,16 @@ export function CodesMicroscope(
           <span class="is-lower">97–122 a–z</span>
           <span class="is-rest">其余可见符号</span>
         </div>
-        <div class="decoding-ascii-ruler__markers" aria-live="polite">
-          <For each={crib()}>
-            {(row, index) => (
-              <span
-                class={
-                  inSpaceZone(row.shifted)
-                    ? "is-space"
-                    : inUpperZone(row.shifted)
-                      ? "is-upper"
-                      : row.printable
-                        ? "is-visible"
-                        : "is-garbage"
-                }
-              >
-                {index() + 1}: {row.shifted}
-                {row.space ? " 空格" : row.printable ? ` ${row.char}` : " 不可读"}
-              </span>
-            )}
-          </For>
-        </div>
       </div>
 
       <section aria-label="密码纸字节切片" class="decoding-code-strip">
         <div class="decoding-microscope__section-title">
           <strong>整串字节</strong>
-          <span>前 24 个 · 共 {props.payload.codes.length} 个</span>
+          <span>
+            {rows().length < props.payload.codes.length
+              ? `前 ${rows().length} / ${props.payload.codes.length} 个`
+              : `${rows().length} 个字节`}
+          </span>
         </div>
         <div class="decoding-code-strip__cells">
           <For each={rows()}>
@@ -150,12 +128,11 @@ export function CodesMicroscope(
                     rangeFocus(row.index, row.index + 1, `第 ${row.index + 1} 个字节`),
                   )
                 }
-                title={`${row.raw} → ${row.shifted} → ${row.char}`}
+                title={`${row.raw} ${effectiveShift() >= 0 ? "+" : ""}${effectiveShift()} → ${row.char}`}
                 type="button"
               >
                 <span>{row.raw}</span>
                 <strong>{row.char}</strong>
-                <small>{row.shifted}</small>
               </button>
             )}
           </For>
@@ -378,9 +355,10 @@ export function BmpMicroscope(
     bmpPixelGroups(
       props.payload.bytes,
       0,
-      Math.max(1, Math.min(64, (pixels()[0]?.length ?? 8) * (pixels().length || 1))),
+      Math.max(1, Math.min(16, (pixels()[0]?.length ?? 8) * (pixels().length || 1))),
     ),
   );
+  const visibleBytes = createMemo(() => props.payload.bytes.slice(0, 32));
 
   const chooseField = (tone: ByteRangeTone) => {
     if (tone === "magic" || tone === "offset" || tone === "width" || tone === "height") {
@@ -462,30 +440,22 @@ export function BmpMicroscope(
         )}
       </Show>
 
-      <div aria-label="BMP 字节区块图例" class="decoding-range-legend">
-        <For each={ranges()}>
-          {(range) => (
-            <button
-              class={`is-${range.tone}`}
-              onClick={() => chooseField(range.tone)}
-              type="button"
-            >
-              <span aria-hidden="true" />
-              {range.label} · {range.start}–{range.end - 1}
-            </button>
-          )}
-        </For>
-      </div>
-
-      <ByteTable
-        bytes={props.payload.bytes}
-        columns={16}
-        focus={props.focus}
-        label="BMP 字节"
-        onSelectByte={chooseByte}
-        onSelectRange={chooseField}
-        ranges={ranges()}
-      />
+      <section aria-label="BMP 字节切片" class="decoding-probe-view">
+        <div class="decoding-microscope__section-title">
+          <strong>关键文件头 + 前 32 字节</strong>
+          <span>悬停查看 HEX / BIN / 字符</span>
+        </div>
+        <ByteTable
+          bytes={visibleBytes()}
+          columns={16}
+          focus={props.focus}
+          label="BMP 字节"
+          onInspect={props.onInspect}
+          onSelectByte={chooseByte}
+          onSelectRange={chooseField}
+          ranges={ranges()}
+        />
+      </section>
 
       <section aria-label="BMP 像素色标" class="decoding-pixel-strip">
         <div class="decoding-microscope__section-title">
@@ -525,13 +495,15 @@ export function BmpMicroscope(
 }
 
 const PROBES: { id: FingerprintProbe; label: string; note: string }[] = [
-  { id: "ascii", label: "ASCII 区间", note: "看可见字符与空格落在哪里" },
-  { id: "rgb", label: "RGB 色块", note: "每 3 字节并成一个像素色块" },
-  { id: "wave", label: "波形采样", note: "看数值是否围绕 128 平滑摆动" },
+  { id: "ascii", label: "ASCII 区间", note: "字符 / 空格密度" },
+  { id: "rgb", label: "RGB 色块", note: "三字节成一块" },
+  { id: "wave", label: "波形采样", note: "围绕 128 摆动" },
 ];
 
+const FILE_SLICE_SIZE = 64;
+
 function fileMeta(file: LabFile): string {
-  return `${file.bytes.length.toLocaleString("en-US")} 字节`;
+  return `${file.bytes.length.toLocaleString("en-US")} B`;
 }
 
 export function FilesMicroscope(
@@ -542,14 +514,14 @@ export function FilesMicroscope(
   const selected = () => props.focus?.sampleIndex ?? localSelected();
   const file = createMemo(() => props.payload.files[selected()] ?? props.payload.files[0]);
   const fingerprint = createMemo(() => (file() ? fileFingerprint(file().bytes) : null));
-  const slice = createMemo(() => file()?.bytes.slice(0, 128) ?? []);
+  const slice = createMemo(() => file()?.bytes.slice(0, FILE_SLICE_SIZE) ?? []);
   const spaces = createMemo(() => slice().filter((byte) => byte === 32).length);
 
   return (
     <div class="decoding-microscope decoding-microscope--files">
       <div class="decoding-microscope__summary">
-        <span>先凭字节指纹贴标签；这里不会替你下结论</span>
-        <span class="decoding-microscope__chip">只看前 128 字节，不摊开整份文件</span>
+        <span>先看字节指纹，再通电验证。</span>
+        <span class="decoding-microscope__chip">前 {FILE_SLICE_SIZE} 字节</span>
       </div>
 
       <div aria-label="选择指纹文件" class="decoding-file-tabs">
@@ -569,7 +541,6 @@ export function FilesMicroscope(
             >
               <span>{item.id}</span>
               <strong>{fileMeta(item)}</strong>
-              <small>{item.meta}</small>
             </button>
           )}
         </For>
@@ -580,19 +551,19 @@ export function FilesMicroscope(
           <>
             <div class="decoding-fingerprint-meta">
               <span>
-                <small>字节长度</small>
+                <small>长度</small>
                 <strong>{fp().length.toLocaleString("en-US")}</strong>
               </span>
               <span>
-                <small>不同字节</small>
+                <small>不同值</small>
                 <strong>{fp().uniqueBytes}</strong>
               </span>
               <span>
-                <small>128 字节里的空格</small>
+                <small>空格</small>
                 <strong>{spaces()}</strong>
               </span>
               <span>
-                <small>围绕 128 的平滑度</small>
+                <small>128 平滑度</small>
                 <strong>{percent(fp().smoothness)}</strong>
               </span>
             </div>
@@ -616,7 +587,7 @@ export function FilesMicroscope(
               <section aria-label="ASCII 区间视角" class="decoding-probe-view">
                 <div class="decoding-microscope__section-title">
                   <strong>ASCII 区间视角</strong>
-                  <span>32–122 高亮 · 32 是空格</span>
+                  <span>前 {FILE_SLICE_SIZE} 字节 · 悬停看字符</span>
                 </div>
                 <div class="decoding-ascii-slice">
                   <For each={slice()}>
@@ -632,10 +603,17 @@ export function FilesMicroscope(
                               ? "is-printable"
                               : "is-binary"
                         }
+                        onMouseEnter={() =>
+                          props.onInspect?.({
+                            value: byte,
+                            offset: index(),
+                            label: "ASCII 字节",
+                            context: `${file()?.id ?? "文件"} · 第 ${index() + 1} 个`,
+                          })
+                        }
                         title={`${byte} · ${byteText(byte)}`}
                       >
                         <code>{byte}</code>
-                        <small>{byteText(byte)}</small>
                       </span>
                     )}
                   </For>
@@ -714,39 +692,32 @@ export function PixelLsbMicroscope(
   const start = () => Math.floor(selectedPixel() / 8) * 8;
   const groups = createMemo(() => bmpPixelGroups(props.payload.bytes, start(), 8));
   const channel = () => CHANNEL_INDEX[props.controls.channel];
-  const storedChannel = () => STORED_CHANNEL_INDEX[props.controls.channel];
+  const channelName = () => props.controls.channel.toUpperCase();
   const assembled = createMemo(() => lsbByteForPixels(pixels(), start(), channel()));
 
   return (
     <div class="decoding-microscope decoding-microscope--lsb">
       <div class="decoding-microscope__summary">
-        <span>
-          8 个像素 × R/G/B = 24 个字节。只看 {props.controls.channel.toUpperCase()} 通道的{" "}
-          <strong>Bit 0</strong>，就能拼回 1 个密文字节。
-        </span>
-        <button
-          class="decoding-lsb-quick"
-          onClick={() => props.onFocus?.(pixelFocus(0, "前 8 个像素"))}
-          type="button"
-        >
-          透视前 8 个像素
-        </button>
+        <span>只看当前通道的 Bit 0，8 个像素拼回 1 个密文字节。</span>
+        <div class="decoding-microscope__actions">
+          <button
+            class="decoding-lsb-quick"
+            onClick={() => props.onFocus?.(pixelFocus(0, "前 8 个像素"))}
+            type="button"
+          >
+            透视前 8 个像素
+          </button>
+        </div>
       </div>
 
       <div class="decoding-lsb-summary">
-        <span>
+        <span class="decoding-lsb-summary__range">
           像素 #{start() + 1}–#{start() + Math.max(1, groups().length)}
         </span>
-        <span>{props.controls.channel.toUpperCase()} 通道 · Bit 0 / LSB</span>
+        <span>{channelName()} 通道 · Bit 0</span>
         <span class="decoding-lsb-summary__assembled">
-          拼出 <code>{assembled().bitString}</code> = <strong>{assembled().value}</strong>{" "}
-          <span>
-            {start() === 0
-              ? "（第 1 个密文字节；通道正确时就是长度）"
-              : assembled().printable
-                ? `（'${assembled().char}'）`
-                : ""}
-          </span>
+          → <strong>{assembled().value}</strong>
+          <Show when={start() === 0}> · 长度字节</Show>
         </span>
       </div>
 
@@ -768,57 +739,56 @@ export function PixelLsbMicroscope(
                     }),
                   )
                 }
+                title={`像素 #${group.pixelIndex + 1} · (${group.x + 1}, ${group.y + 1})`}
                 type="button"
               >
                 <span aria-hidden="true" style={{ background: `rgb(${group.rgb.join(",")})` }} />
                 <strong>#{group.pixelIndex + 1}</strong>
-                <small>
-                  {group.x + 1},{group.y + 1}
-                </small>
               </button>
-              <div class="decoding-lsb-grid__bytes">
-                <For each={["B", "G", "R"] as const}>
-                  {(storedName, storedIndex) => {
-                    const value = () => group.stored[storedIndex()];
-                    const selected = () => storedIndex() === storedChannel();
+              <div class="decoding-lsb-channels">
+                <For each={["R", "G", "B"] as const}>
+                  {(name, index) => {
+                    const value = () => group.rgb[index()];
+                    const storedIndex = () =>
+                      STORED_CHANNEL_INDEX[name.toLowerCase() as "r" | "g" | "b"];
+                    const selected = () => name.toLowerCase() === props.controls.channel;
+                    const inspect = () =>
+                      props.onInspect?.({
+                        value: value(),
+                        offset: group.offsets[storedIndex()],
+                        label: `${name} 通道`,
+                        context: `像素 #${group.pixelIndex + 1} · (${group.x + 1}, ${group.y + 1})`,
+                      });
                     return (
                       <button
-                        aria-label={`像素 ${group.pixelIndex + 1} ${storedName} 字节 ${value()}，二进制 ${binary(
-                          value(),
-                        )}${selected() ? "，当前通道 LSB" : ""}`}
-                        class={selected() ? "is-selected-channel" : ""}
-                        onClick={() =>
+                        aria-label={`像素 ${group.pixelIndex + 1} ${name} 通道 ${value()}，最低位 ${
+                          value() & 1
+                        }${selected() ? "，当前通道" : ""}`}
+                        aria-pressed={selected() ? "true" : "false"}
+                        class={
+                          selected()
+                            ? "decoding-lsb-channel is-selected-channel"
+                            : "decoding-lsb-channel"
+                        }
+                        onClick={() => {
+                          inspect();
+                          props.onFillControl?.({ channel: name.toLowerCase() as "r" | "g" | "b" });
                           props.onFocus?.(
                             pixelFocus(group.pixelIndex, `像素 ${group.pixelIndex + 1}`, {
                               start: group.offsets[storedIndex()],
                               end: group.offsets[storedIndex()] + 1,
                             }),
-                          )
-                        }
+                          );
+                        }}
+                        onFocus={inspect}
+                        onMouseEnter={inspect}
                         type="button"
                       >
-                        <small>
-                          {storedName}@{group.offsets[storedIndex()]}
-                        </small>
-                        <span class="decoding-lsb-bits">
-                          <For each={[...binary(value())]}>
-                            {(bit, bitIndex) => (
-                              <span
-                                class={
-                                  bitIndex() === 7 && selected()
-                                    ? "is-lsb is-one"
-                                    : bitIndex() === 7
-                                      ? "is-lsb-muted"
-                                      : bit === "1"
-                                        ? "is-one"
-                                        : ""
-                                }
-                              >
-                                {bit}
-                              </span>
-                            )}
-                          </For>
-                        </span>
+                        <span>{name}</span>
+                        <Show when={selected()}>
+                          <strong>{value()}</strong>
+                          <em class={value() & 1 ? "is-one" : ""}>{value() & 1}</em>
+                        </Show>
                       </button>
                     );
                   }}
@@ -830,15 +800,29 @@ export function PixelLsbMicroscope(
       </div>
 
       <div aria-label="拼出的隐藏字节" class="decoding-lsb-assembled">
-        <For each={assembled().bits}>
-          {(bit, index) => (
-            <span class={bit === 1 ? "is-one" : ""} title={`像素 ${start() + index() + 1}`}>
-              {bit}
-            </span>
-          )}
-        </For>
-        <strong>= {assembled().value}</strong>
-        <span>{assembled().printable ? `'${assembled().char}'` : "非可见字符"}</span>
+        <div class="decoding-lsb-assembled__bits decoding-lsb-bits">
+          <For each={assembled().bits}>
+            {(bit, index) => (
+              <span
+                class={bit === 1 ? "is-one is-lsb" : "is-lsb"}
+                title={`像素 ${start() + index() + 1}`}
+              >
+                {bit}
+              </span>
+            )}
+          </For>
+        </div>
+        <div class="decoding-lsb-assembled__readout">
+          <strong>{assembled().value}</strong>
+          <span>DEC</span>
+          <code>0b{assembled().bitString}</code>
+          <span class="decoding-lsb-assembled__char">
+            {assembled().printable ? `'${assembled().char}' ASCII` : "不可打印"}
+          </span>
+          <Show when={start() === 0}>
+            <span class="decoding-lsb-assembled__tag">长度字节</span>
+          </Show>
+        </div>
       </div>
       <p class="decoding-microscope__note">
         改最低位只会让颜色变动 1/255，肉眼几乎看不出来；但按固定顺序读 8
@@ -875,18 +859,32 @@ export function RepairHeadersMicroscope(
   return (
     <div class="decoding-microscope decoding-microscope--repair">
       <div class="decoding-microscope__summary">
-        <span>三张病猫的关键文件头字段并排放在一起，差异比像素更早暴露问题</span>
-        <span class="decoding-microscope__chip">字节值始终不变 · 只换读法芯片</span>
+        <span>同一组字段并排看差异，再换右侧读法芯片。</span>
+        <span class="decoding-microscope__chip">字节值不变</span>
       </div>
       <div class="decoding-repair-scroll">
-        <table aria-label="三张猫图文件头对比" class="decoding-repair-compare">
+        <table aria-label="三张猫图文件头对比" class="decoding-repair-table">
           <thead>
             <tr>
               <th scope="col">字段</th>
               <For each={readouts()}>
                 {(entry, index) => (
-                  <th class={activeSample() === index() ? "is-focus" : ""} scope="col">
+                  <th
+                    class={activeSample() === index() ? "is-focus" : ""}
+                    onMouseEnter={() =>
+                      props.onInspect?.({
+                        value: entry.offset.bytes[0],
+                        offset: 10,
+                        label: REPAIR_NAMES[entry.sample.id],
+                        context: "像素起点首字节",
+                      })
+                    }
+                    scope="col"
+                  >
                     <button
+                      aria-label={`${String(index() + 1).padStart(2, "0")} · ${
+                        REPAIR_NAMES[entry.sample.id]
+                      }`}
                       onClick={() =>
                         props.onFocus?.(
                           rangeFocus(10, 14, `第 ${index() + 1} 张猫的文件头`, {
@@ -897,7 +895,7 @@ export function RepairHeadersMicroscope(
                       type="button"
                     >
                       <span>0{index() + 1}</span>
-                      {REPAIR_NAMES[entry.sample.id]}
+                      <strong>{REPAIR_NAMES[entry.sample.id]}</strong>
                     </button>
                   </th>
                 )}
@@ -907,21 +905,21 @@ export function RepairHeadersMicroscope(
           <tbody>
             <tr>
               <th scope="row">
-                像素起点
-                <small>bytes[10..13]</small>
+                起点 <small>bytes[10..13]</small>
               </th>
               <For each={readouts()}>
-                {(entry, index) => (
-                  <td class={activeSample() === index() ? "is-focus" : ""}>
-                    <code class="decoding-repair-compare__raw">{entry.offset.bytes.join(" ")}</code>
-                    <span class="decoding-repair-compare__formula">
-                      {entry.offset.bytes[0]} + {entry.offset.bytes[1]}×256 +{" "}
-                      {entry.offset.bytes[2]}×65536 = <strong>{entry.sample.offset}</strong>
+                {(entry) => (
+                  <td>
+                    <strong>{entry.sample.offset}</strong>
+                    <code>{entry.offset.bytes.join(" ")}</code>
+                    <span>
+                      {entry.offset.bytes[0]} + {entry.offset.bytes[1]}×256 ={" "}
+                      {entry.offset.bytes[0] + entry.offset.bytes[1] * 256}
                     </span>
                     <small>
                       {entry.sample.offset === 54
-                        ? "标准 54 · 像素紧跟文件头"
-                        : `偏移 ${entry.sample.offset} · 中间还有扩展区`}
+                        ? "标准 54 · 紧跟文件头"
+                        : `偏移 ${entry.sample.offset} · 有扩展区`}
                     </small>
                   </td>
                 )}
@@ -929,21 +927,20 @@ export function RepairHeadersMicroscope(
             </tr>
             <tr>
               <th scope="row">
-                有符号高度
-                <small>bytes[22..25]</small>
+                高度 <small>bytes[22..25]</small>
               </th>
               <For each={readouts()}>
-                {(entry, index) => (
-                  <td class={activeSample() === index() ? "is-focus" : ""}>
-                    <code class="decoding-repair-compare__raw">{entry.height.bytes.join(" ")}</code>
-                    <span class="decoding-repair-compare__formula">
+                {(entry) => (
+                  <td>
+                    <strong>
                       {entry.height.negative ? "补码 → " : "正数 → "}
-                      <strong>{entry.height.signed}</strong>
-                    </span>
+                      {entry.height.signed}
+                    </strong>
+                    <code>{entry.height.bytes.join(" ")}</code>
                     <small>
                       {entry.height.negative
-                        ? "负高度：文件从上往下存行"
-                        : "正高度：文件从下往上存行，需翻转"}
+                        ? "负高度：从上往下存行"
+                        : "正高度：从下往上存行，需翻转"}
                     </small>
                   </td>
                 )}
@@ -951,49 +948,14 @@ export function RepairHeadersMicroscope(
             </tr>
             <tr>
               <th scope="row">
-                宽度
-                <small>bytes[18..21]</small>
+                宽度 <small>bytes[18..21]</small>
               </th>
               <For each={readouts()}>
-                {(entry, index) => (
-                  <td class={activeSample() === index() ? "is-focus" : ""}>
-                    <code class="decoding-repair-compare__raw">{entry.width.bytes.join(" ")}</code>
-                    <span class="decoding-repair-compare__formula">
-                      <strong>{entry.width.unsigned}</strong> 像素 / 行
-                    </span>
-                  </td>
-                )}
-              </For>
-            </tr>
-            <tr>
-              <th scope="row">
-                开头 32 字节
-                <small>只读切片</small>
-              </th>
-              <For each={readouts()}>
-                {(entry, index) => (
-                  <td class={activeSample() === index() ? "is-focus" : ""}>
-                    <div class="decoding-repair-slice">
-                      <For each={entry.sample.bytes.slice(0, 32)}>
-                        {(byte, byteIndex) => (
-                          <span
-                            class={
-                              byteIndex() >= 10 && byteIndex() < 14
-                                ? "is-offset"
-                                : byteIndex() >= 22 && byteIndex() < 26
-                                  ? "is-height"
-                                  : byteIndex() >= 18 && byteIndex() < 22
-                                    ? "is-width"
-                                    : ""
-                            }
-                            title={`data[${byteIndex()}] = ${byte}`}
-                          >
-                            {byte}
-                          </span>
-                        )}
-                      </For>
-                    </div>
-                    <small>蓝=宽度 · 黄=起点 · 红=高度</small>
+                {(entry) => (
+                  <td>
+                    <strong>{entry.width.unsigned}</strong>
+                    <code>{entry.width.bytes.join(" ")}</code>
+                    <small>像素 / 行</small>
                   </td>
                 )}
               </For>
@@ -1002,8 +964,7 @@ export function RepairHeadersMicroscope(
         </table>
       </div>
       <p class="decoding-microscope__note">
-        第一列看像素起点（54 还是扩展偏移），第三列看高度是否变成负数；颜色不对时，
-        文件头通常一样，问题在右侧的通道芯片。
+        起点、高度、宽度是同一组字节的不同读法；颜色不对时，问题通常在右侧通道芯片。
       </p>
     </div>
   );

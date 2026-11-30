@@ -691,6 +691,12 @@ p {
   gap: var(--space-1);
 }
 
+.stage-brief-hints-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .concept-checklist {
   display: grid;
   gap: var(--space-3);

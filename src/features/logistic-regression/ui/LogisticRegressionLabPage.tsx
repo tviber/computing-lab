@@ -507,18 +507,46 @@ export function LogisticRegressionLabPage() {
     </>
   );
 
+  /**
+   * Progressive disclosure, same rule as `StageBrief`: the first hint is always
+   * readable, every further hint waits for one more failed submission. Reporting
+   * opens through `onOpenChange` is what feeds the teacher dashboard's
+   * help-seeking counts.
+   *
+   * After the stage is passed the hints stay readable for review but are no
+   * longer recorded: reading them back is not help-seeking, and counting it
+   * would turn a "掌握" into a "勉强通过" after the fact.
+   */
+  const visibleHints = () => {
+    const all = stage()?.hints ?? [];
+    if (activePassed()) return all;
+    const unlocked = Math.min(all.length, 1 + Math.max(0, project.attemptsOf(activeIndex())));
+    return all.slice(0, unlocked);
+  };
+  const lockedHints = () =>
+    activePassed() ? 0 : Math.max(0, (stage()?.hints?.length ?? 0) - visibleHints().length);
+
   const hints = () => (
-    <HintDisclosure>
-      <ul class="lr-hint-list">
-        <For each={stage()?.hints ?? []}>
-          {(hint) => (
-            <li>
-              <MathText>{hint}</MathText>
-            </li>
-          )}
-        </For>
-      </ul>
-    </HintDisclosure>
+    <div class="lr-hint-stack">
+      <For each={visibleHints()}>
+        {(hint, index) => (
+          <HintDisclosure
+            onOpenChange={(open) => {
+              if (open && !activePassed()) project.recordHint(activeIndex(), index() + 1);
+            }}
+          >
+            <ul class="lr-hint-list">
+              <li>
+                <MathText>{hint}</MathText>
+              </li>
+            </ul>
+          </HintDisclosure>
+        )}
+      </For>
+      <Show when={lockedHints() > 0}>
+        <p class="lr-panel-note">还有 {lockedHints()} 条提示，提交判定后逐条解锁。</p>
+      </Show>
+    </div>
   );
 
   return (

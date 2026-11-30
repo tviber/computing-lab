@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+
+exec bunx commitlint --edit "$1"

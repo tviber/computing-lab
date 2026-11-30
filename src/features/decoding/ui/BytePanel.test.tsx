@@ -96,9 +96,8 @@ it("explains a BMP header field and fills the manual instrument", () => {
     within(table)
       .getAllByRole("cell")
       .map((cell) => Number(cell.textContent)),
-  ).toEqual(bytes);
+  ).toEqual(bytes.slice(0, 32));
   expect(table.querySelectorAll("td.is-offset")).toHaveLength(4);
-  expect(table.querySelectorAll("td.is-pixels").length).toBeGreaterThan(0);
 
   const offsetCard = screen
     .getAllByRole("button")
@@ -165,7 +164,7 @@ it("shows stage four as a bounded fingerprint probe, never a 32k table", () => {
   });
   expect(screen.getAllByText(/32,000/).length).toBeGreaterThan(0);
   expect(screen.getByText(/可见字符占比/)).toBeVisible();
-  expect(view.container.querySelectorAll(".decoding-ascii-slice > span")).toHaveLength(128);
+  expect(view.container.querySelectorAll(".decoding-ascii-slice > span")).toHaveLength(64);
 
   fireEvent.click(screen.getByRole("button", { name: /RGB 色块/ }));
   flush();
@@ -204,6 +203,9 @@ it("assembles the hidden LSB byte from eight pixels", () => {
   expect(screen.getByLabelText("拼出的隐藏字节")).toHaveTextContent("01001000");
   expect(screen.getByLabelText("拼出的隐藏字节")).toHaveTextContent("72");
   expect(view.container.querySelectorAll(".decoding-lsb-bits .is-lsb")).toHaveLength(8);
+  fireEvent.click(screen.getByRole("button", { name: /像素 1 R 通道 0/ }));
+  flush();
+  expect(screen.getByLabelText("字节详情")).toHaveTextContent("0x00");
 
   fireEvent.click(screen.getByRole("button", { name: "透视前 8 个像素" }));
   expect(focus.at(-1)).toMatchObject({ kind: "pixel", pixelIndex: 0 });
@@ -246,10 +248,10 @@ it("compares the three repair headers and focuses the clicked sample", () => {
     />
   ));
 
-  const table = screen.getByRole("table", { name: "三张猫图文件头对比" });
-  expect(table).toHaveTextContent("58 + 0×256");
-  expect(table).toHaveTextContent("补码 → -2");
-  expect(table).toHaveTextContent("负高度：文件从上往下存行");
+  const comparison = screen.getByRole("table", { name: "三张猫图文件头对比" });
+  expect(comparison).toHaveTextContent("58 + 0×256");
+  expect(comparison).toHaveTextContent("补码 → -2");
+  expect(comparison).toHaveTextContent("负高度：从上往下存行");
   expect(screen.queryByRole("table", { name: "BMP 字节" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /行序猫/ }));

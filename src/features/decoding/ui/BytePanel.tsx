@@ -1,4 +1,4 @@
-import { createMemo, Match, Switch } from "solid-js";
+import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
 import { defaultControls } from "../domain/forensics.ts";
 import type { DecodingControls, LabPayload } from "../domain/protocol.ts";
 import {
@@ -9,7 +9,9 @@ import {
   PixelLsbMicroscope,
   RepairHeadersMicroscope,
 } from "./ByteMicroscopeViews.tsx";
+import { ByteInspector } from "./ByteInspector.tsx";
 import type { DecodingFocus } from "./decodingFocus.ts";
+import type { ByteDetail } from "./byteDetail.ts";
 import "./decoding-microscope.css";
 
 type CodesPayload = Extract<LabPayload, { kind: "codes" }>;
@@ -29,9 +31,9 @@ function inferredStage(payload: LabPayload): number {
 function stageNotes(stageIndex: number): string {
   if (stageIndex === 1) return "原始字节 × 字符表 · 前 3 字节高亮";
   if (stageIndex === 2) return "随偏移 / 位宽 / 位序实时切块";
-  if (stageIndex === 3) return "BMP 文件头字段可点开 · 像素色标可联动";
-  if (stageIndex === 4) return "元信息 + 前 128 字节 + 三种指纹探针";
-  if (stageIndex === 5) return "8 个像素 × RGB = 24 个字节 · 只读 LSB";
+  if (stageIndex === 3) return "点文件头字段，或悬停字节查看十六进制";
+  if (stageIndex === 4) return "元信息 + 短切片 + 三种指纹探针";
+  if (stageIndex === 5) return "8 个像素 × RGB · 只读最低位";
   return "三张病猫的文件头并排对比";
 }
 
@@ -45,15 +47,26 @@ export function BytePanel(props: {
 }) {
   const stageIndex = createMemo(() => props.stageIndex ?? inferredStage(props.payload));
   const controls = createMemo(() => props.controls ?? defaultControls(stageIndex()));
+  const [inspect, setInspect] = createSignal<ByteDetail | null>(null);
 
   return (
-    <section aria-label="原始字节流" class="decoding-byte-panel decoding-byte-microscope">
+    <section
+      aria-label="原始字节流"
+      class={`decoding-byte-panel decoding-byte-microscope is-stage-${stageIndex()}`}
+    >
       <header>
-        <h3>原始字节流 · 字节流显微镜</h3>
-        <div class="decoding-byte-panel__notes">
-          <span class="decoding-byte-panel__field-label">{stageNotes(stageIndex())}</span>
-          <span>只读 / 数据始终不变</span>
-        </div>
+        <h3>字节流显微镜</h3>
+        <Show
+          fallback={
+            <div class="decoding-byte-panel__notes">
+              <span class="decoding-byte-panel__field-label">{stageNotes(stageIndex())}</span>
+              <span>只读数据</span>
+            </div>
+          }
+          when={stageIndex() >= 3 ? inspect() : null}
+        >
+          {(detail) => <ByteInspector detail={detail()} />}
+        </Show>
       </header>
       <div class="decoding-byte-scroll" tabindex={0}>
         <Switch>
@@ -61,6 +74,7 @@ export function BytePanel(props: {
             <CodesMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as CodesPayload}
@@ -71,6 +85,7 @@ export function BytePanel(props: {
             <BitsMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as BitsPayload}
@@ -81,6 +96,7 @@ export function BytePanel(props: {
             <PixelLsbMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as BmpPayload}
@@ -91,6 +107,7 @@ export function BytePanel(props: {
             <BmpMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as BmpPayload}
@@ -101,6 +118,7 @@ export function BytePanel(props: {
             <FilesMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as FilesPayload}
@@ -111,6 +129,7 @@ export function BytePanel(props: {
             <RepairHeadersMicroscope
               controls={controls()}
               focus={props.focus}
+              onInspect={setInspect}
               onFillControl={props.onFillControl}
               onFocus={props.onFocus}
               payload={props.payload as RepairPayload}
