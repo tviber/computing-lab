@@ -213,20 +213,33 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
   {
     id: "sigmoid",
     eyebrow: "车厢 ② · 概率对分数",
-    question: String.raw`$p=\sigma(z)$。Sigmoid 的导数 $\dfrac{\partial p}{\partial z}$ 是什么？`,
-    correct: "p1p",
-    cheat: String.raw`$\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)=p(1-p)$。`,
+    question: String.raw`把 $p=\sigma(z)$ 看成复合函数。按条件中的链式法则展开，哪张卡正确写出了两层导数？`,
+    correct: "chain-expanded",
+    cheat: String.raw`先把 $p$ 写成 $g(f(z))$：外层 $g(u)=u^{-1}$，内层 $f(z)=1+e^{-z}$。分别求两层导数再相乘，注意两个负号。`,
+    given: {
+      label: "复合函数与链式法则",
+      tex: String.raw`\begin{aligned}
+p&=g(f(z)), & g(u)&=\frac{1}{u},\\
+f(z)&=1+e^{-z},\\[2pt]
+\frac{dp}{dz}&=g'(f(z))\,f'(z).
+\end{aligned}`,
+      note: "这里对 z 求导：先求外层 g 在内层取值处的导数，再乘内层 f 的导数。",
+    },
     options: [
-      { id: "p1p", tex: String.raw`p(1-p)` },
       {
-        id: "psq",
-        tex: String.raw`p^{2}`,
-        note: "p=0.5 时碰巧都是 0.25；换到 p=0.9，真实斜率只有 0.09，而 p² 给 0.81。",
+        id: "chain-expanded",
+        tex: String.raw`\left(-u^{-2}\right)\left(-e^{-z}\right)`,
+        note: "外层导数与内层导数的负号相乘得正；再代回 u 并化简，就是下一步要接的局部导数。",
       },
       {
-        id: "inv",
-        tex: String.raw`\frac{1}{1+p}`,
-        note: "p=0.5 时它给出 0.67，Sigmoid 在中间的斜率只有 0.25。",
+        id: "inner-sign",
+        tex: String.raw`\left(-u^{-2}\right)\left(e^{-z}\right)`,
+        note: "外层导数带负号，但内层 1+e^{-z} 的导数也有负号；这里漏掉了一个。",
+      },
+      {
+        id: "outer-sign",
+        tex: String.raw`\left(u^{-2}\right)\left(-e^{-z}\right)`,
+        note: "内层导数对，但外层 1/u 的导数还会带回一个负号。",
       },
     ],
   },

@@ -131,6 +131,11 @@ test("other formula-heavy labs preserve data and render their teaching math", as
           await expect(page.locator(".lr-bonus-reference .lr-bonus-rule")).toHaveCount(8);
           await expect(page.getByText(/与普通求导完全一样/)).toBeVisible();
           await expect(page.getByLabel("损失原式")).toBeVisible();
+          await page.locator(".lr-bonus-step .quiz-choice-card").first().click();
+          const compositeRule = page.getByLabel("复合函数与链式法则");
+          await expect(compositeRule).toBeVisible();
+          await expect(compositeRule.locator(".katex-error")).toHaveCount(0);
+          await expect(page.locator(".lr-bonus-step")).not.toContainText("p(1-p)");
         }
       }
       for (const width of [1440, 320]) {
