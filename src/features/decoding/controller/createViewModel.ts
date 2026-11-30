@@ -167,7 +167,7 @@ function submitBlocker(
     case "files":
       return payload.files.every((_, index) => Boolean(draft.verdicts[index]))
         ? null
-        : "给三个文件各点选一种读法芯片，再提交本关。";
+        : "给三个文件各选一种读法，再提交本关。";
     case "repair":
       return lastRun && "images" in lastRun && lastRun.images.length === payload.samples.length
         ? null

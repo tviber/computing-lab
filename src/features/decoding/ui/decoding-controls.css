@@ -99,63 +99,6 @@
   font-size: 11px;
 }
 
-.decoding-fill-number {
-  display: grid;
-  width: min(100%, 310px);
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--secondary);
-  font-size: 11px;
-}
-
-.decoding-fill-number__label {
-  font-weight: 600;
-}
-
-.decoding-fill-number__field {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--muted);
-  font: 600 10px/1 var(--font-mono);
-}
-
-.decoding-fill-number__field:focus-within {
-  border-color: color-mix(in srgb, var(--topic-encoding), white 48%);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--topic-encoding), transparent 88%);
-}
-
-.decoding-fill-number__field input {
-  width: 58px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--primary);
-  font: 700 13px/1 var(--font-mono);
-  text-align: right;
-}
-
-.decoding-fill-number__field input::-webkit-inner-spin-button,
-.decoding-fill-number__field input::-webkit-outer-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.decoding-fill-number small {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.45;
-}
-
 .decoding-instrument__select {
   width: min(100%, 310px);
 }
@@ -296,98 +239,6 @@
 
 .decoding-instrument__file-tabs button[aria-pressed="true"] span,
 .decoding-instrument__slot-tabs button[aria-pressed="true"] small {
-  color: #9ed5c8;
-}
-
-.decoding-instrument__worksheet-cue {
-  margin: 0;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.decoding-instrument__worksheet-status {
-  margin: 0;
-  color: var(--accent-ink);
-  font-size: 10px;
-  font-family: var(--font-mono);
-  line-height: 1.55;
-}
-
-.decoding-file-sheet {
-  display: grid;
-  gap: 7px;
-}
-
-.decoding-file-sheet__row {
-  display: grid;
-  gap: 7px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  transition:
-    border-color 120ms ease,
-    background 120ms ease;
-}
-
-.decoding-file-sheet__row.is-selected {
-  border-color: color-mix(in srgb, var(--topic-encoding), white 50%);
-  background: color-mix(in srgb, var(--topic-encoding), white 96%);
-}
-
-.decoding-file-sheet__file {
-  display: grid;
-  gap: 2px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--primary);
-  cursor: pointer;
-  font: 650 11px/1.35 var(--font-mono);
-  text-align: left;
-}
-
-.decoding-file-sheet__file small {
-  overflow: hidden;
-  color: var(--muted);
-  font: 500 9px/1.4 var(--font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.decoding-file-sheet__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.decoding-file-sheet__choices button {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: 5px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-mini);
-  background: var(--surface);
-  color: var(--secondary);
-  cursor: pointer;
-  font: 600 10px/1 var(--font-body);
-}
-
-.decoding-file-sheet__choices button small {
-  color: var(--muted);
-  font: 700 8px/1 var(--font-mono);
-}
-
-.decoding-file-sheet__choices button[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: white;
-}
-
-.decoding-file-sheet__choices button[aria-pressed="true"] small {
   color: #9ed5c8;
 }
 
@@ -640,15 +491,6 @@
   font-size: 10px;
 }
 
-.decoding-instrument__file-empty {
-  max-width: 420px;
-  margin: 0;
-  color: #90aaa8;
-  font-size: 11px;
-  line-height: 1.6;
-  text-align: center;
-}
-
 .decoding-instrument__audio-error {
   margin: 0;
   color: #ffc4b9;
@@ -764,7 +606,6 @@
 @media (pointer: coarse) {
   .decoding-instrument__segmented button,
   .decoding-instrument__channels button,
-  .decoding-file-sheet__choices button,
   .decoding-instrument__file-tabs button,
   .decoding-instrument__slot-tabs button,
   .decoding-instrument__link,

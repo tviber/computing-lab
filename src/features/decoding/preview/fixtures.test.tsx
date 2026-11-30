@@ -30,9 +30,7 @@ describe("decoding fixed forensic scenes", () => {
 
   it("gates submission by complete artifacts", () => {
     expect(scene("initial").submission.blocker).toBeNull();
-    expect(scene("files-stage").submission.blocker).toBe(
-      "给三个文件各点选一种读法芯片，再提交本关。",
-    );
+    expect(scene("files-stage").submission.blocker).toBe("给三个文件各选一种读法，再提交本关。");
     expect(scene("repair-stage").submission.blocker).toBe("运行解码，让三张猫图一起接受检查。");
     expect(scene("plane-stage").editor).toBeNull();
   });

@@ -214,40 +214,29 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);
 
-  // 4. Three neutral files become a read-method worksheet. Choosing a chip
-  // immediately adopts the verdict and shows the decoded artifact.
+  // 4. Neutral metadata and device-rate audio playback for three mystery files.
   const stage4 = fixture(4);
   if (stage4.payload.kind !== "files" || !("verdicts" in stage4.expected))
     throw new Error("missing files fixture");
-  const decoderLabel = { text: "TXT 文字", image: "IMG 图像", audio: "PCM 声音" } as const;
-  await expect(page.getByRole("button", { name: "采用这个读法" })).toHaveCount(0);
   for (const [index, file] of stage4.payload.files.entries()) {
-    const row = page.locator(".decoding-file-sheet__row").nth(index);
-    const meta = await row.locator(".decoding-file-sheet__file small").innerText();
+    await page.getByRole("button", { name: new RegExp(file.id) }).click();
+    const meta = await page.locator(".decoding-instrument__clue").innerText();
     expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
-    const expected = stage4.expected.verdicts[index];
-    const chip = page.getByRole("button", {
-      name: `${file.id} 读作 ${decoderLabel[expected.decoder]}`,
-      exact: true,
-    });
-    await chip.click();
-    await expect(chip).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".decoding-instrument__file-label")).toContainText(file.id);
-    if (expected.decoder === "text") {
-      await expect(page.locator(".decoding-instrument__decoded-text")).toHaveText(
-        expected.text ?? "",
-      );
-    } else if (expected.decoder === "image") {
-      await expect(page.getByRole("img", { name: "图像槽解码结果" })).toBeVisible();
-    } else {
-      await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
-      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
-      await page.getByRole("button", { name: /播放声音/ }).click();
-      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
-      await page.getByRole("button", { name: "停止", exact: true }).click();
-    }
+    for (const slot of [/TXT.*文字/, /IMG.*图像/, /PCM.*声音/])
+      await page.getByRole("button", { name: slot }).click();
+    await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: /播放声音/ }).click();
+    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: /TXT.*文字/ }).click();
+    await page.getByRole("button", { name: /PCM.*声音/ }).click();
+    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
+    const decoder = stage4.expected.verdicts[index].decoder;
+    const slot = { text: /TXT.*文字/, image: /IMG.*图像/, audio: /PCM.*声音/ }[decoder];
+    await page.getByRole("button", { name: slot }).click();
+    await page.getByRole("button", { name: "采用这个读法", exact: true }).click();
+    await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
   }
-  await expect(page.getByText("3 / 3 份读法已填")).toBeVisible();
   await submitAndContinue(page, 4);
 
   // 5. Scan all three channels, find the glyph, then fill the channel slot in
@@ -256,18 +245,18 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   if (!("text" in stage5.expected)) throw new Error("missing stage-5 fixture");
   const hiddenChannel = hiddenChannelIndexForSeed(stageSeed(5));
   await expect(page.locator(".python-editor")).toHaveCount(0);
-  await page.getByRole("spinbutton", { name: "位平面" }).fill("0");
+  await slider(page.getByRole("slider", { name: "位平面", exact: true }), 0);
   for (const [index, channel] of (["r", "g", "b"] as const).entries()) {
     await page.getByRole("button", { name: channel.toUpperCase(), exact: true }).click();
     if (index === hiddenChannel) {
       await expect(page.getByText(/隐藏字形浮出来了/).first()).toBeVisible();
-      await expect(page.getByRole("button", { name: /用代码提取/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: /用代码提取/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /切换到批量提取/ })).toHaveCount(0);
     }
   }
   await page.screenshot({ path: shot("xray") });
-  await page.getByRole("button", { name: /用代码提取/ }).click();
+  await page.getByRole("button", { name: /切换到批量提取/ }).click();
   const tools = page.getByRole("complementary", { name: "取证工具抽屉" });
   await expect(tools).toBeVisible();
   const toolBox = await tools.boundingBox();
