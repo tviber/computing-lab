@@ -126,6 +126,41 @@ function LegacyMlIntroClassRedirect() {
   return null;
 }
 
+/** Redirect factory for labs that were merged into another one. */
+function legacyLabEntryRedirect(target: string) {
+  return function LegacyLabEntryRedirect() {
+    const navigate = useNavigate();
+    const location = useLocation();
+    createEffect(
+      () => location.search,
+      (search) => {
+        navigate(`/labs/${target}${search}`, { replace: true });
+      },
+    );
+    return null;
+  };
+}
+
+function legacyLabClassRedirect(target: string) {
+  return function LegacyLabClassRedirect() {
+    const navigate = useNavigate();
+    const location = useLocation();
+    const params = useParams<{ classId: string }>();
+    const href = createMemo(() => `/classes/${params.classId}/labs/${target}${location.search}`);
+    createEffect(href, (value) => {
+      navigate(value, { replace: true });
+    });
+    return null;
+  };
+}
+
+// `image-sampling` and `color-quantization` were merged into `image-coding`;
+// their old URLs keep working instead of 404ing on a stale bookmark.
+const LegacyImageSamplingEntryRedirect = legacyLabEntryRedirect("image-coding");
+const LegacyImageSamplingClassRedirect = legacyLabClassRedirect("image-coding");
+const LegacyColorQuantEntryRedirect = legacyLabEntryRedirect("image-coding");
+const LegacyColorQuantClassRedirect = legacyLabClassRedirect("image-coding");
+
 const LoginPage = lazy(() => import("./pages/LoginPage"), { export: "LoginPage" });
 const ProfilePage = lazy(() => import("./pages/ProfilePage"), { export: "ProfilePage" });
 const AdminPage = lazy(() => import("./pages/AdminPage"), { export: "AdminPage" });
@@ -208,6 +243,10 @@ export const appRoutes = defineRoutes([
   ...labRoutes,
   { path: "/labs/ml-intro", component: LegacyMlIntroEntryRedirect },
   { path: "/classes/:classId/labs/ml-intro", component: LegacyMlIntroClassRedirect },
+  { path: "/labs/image-sampling", component: LegacyImageSamplingEntryRedirect },
+  { path: "/classes/:classId/labs/image-sampling", component: LegacyImageSamplingClassRedirect },
+  { path: "/labs/color-quantization", component: LegacyColorQuantEntryRedirect },
+  { path: "/classes/:classId/labs/color-quantization", component: LegacyColorQuantClassRedirect },
   {
     path: "/classes/:classId/dashboard",
     component: TeacherDashboardPage,

@@ -1,8 +1,7 @@
 import { lazy, type Component } from "solid-js";
 import { CALCULATOR_STAGES, coreStages } from "../features/calculator/domain/stages";
-import { COLOR_QUANT_STAGES } from "../features/color-quantization/domain/stages";
 import { DECODING_CORE_STAGES, DECODING_STAGES } from "../features/decoding/domain/stages";
-import { IMAGE_SAMPLING_STAGES } from "../features/image-sampling/domain/stages";
+import { IMAGE_CODING_STAGES } from "../features/image-coding/domain/stages";
 import { LOGISTIC_REGRESSION_DASHBOARD_STAGES } from "../features/logistic-regression/domain/dashboardStages";
 import { LUNCH_STAGES } from "../features/lunch-shift/domain/stages";
 import { STATS_FOUNDATIONS_STAGES } from "../features/stats-foundations/domain/stages";
@@ -70,18 +69,11 @@ export const APP_LABS = {
       export: "LogisticRegressionLabPage",
     }),
   },
-  "image-sampling": {
-    dashboardStages: IMAGE_SAMPLING_STAGES,
+  "image-coding": {
+    dashboardStages: IMAGE_CODING_STAGES,
     homeProgressStages: null,
-    component: lazy(() => import("../features/image-sampling/ui/ImageSamplingLabPage"), {
-      export: "ImageSamplingLabPage",
-    }),
-  },
-  "color-quantization": {
-    dashboardStages: COLOR_QUANT_STAGES,
-    homeProgressStages: null,
-    component: lazy(() => import("../features/color-quantization/ui/ColorQuantizationLabPage"), {
-      export: "ColorQuantizationLabPage",
+    component: lazy(() => import("../features/image-coding/ui/ImageCodingLabPage"), {
+      export: "ImageCodingLabPage",
     }),
   },
 } satisfies Record<LabId, AppLabEntry>;

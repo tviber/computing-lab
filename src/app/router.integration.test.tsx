@@ -102,10 +102,10 @@ describe("application router integration", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("lets teachers enter an open image-sampling lab", async () => {
-    const { router } = await renderAppAt("/labs/image-sampling", { auth: teacherAuthState });
+  it("lets teachers enter an open image-coding lab", async () => {
+    const { router } = await renderAppAt("/labs/image-coding", { auth: teacherAuthState });
 
-    await waitFor(() => expect(router.location.pathname).toBe("/classes/c1/labs/image-sampling"));
+    await waitFor(() => expect(router.location.pathname).toBe("/classes/c1/labs/image-coding"));
     expect(screen.queryByText(/仅对管理员开放预览/)).not.toBeInTheDocument();
   });
 

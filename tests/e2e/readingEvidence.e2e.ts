@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [1440, 390]) {
-  test(`read a header, inspect a sample, and compare color distances at ${width}px`, async ({
+  test(`read a header, inspect a sample, and compare print territories at ${width}px`, async ({
     page,
   }, testInfo) => {
     test.setTimeout(30_000);
@@ -38,28 +38,35 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("img", { name: "BMP 实时解码图像" })).toBeVisible();
     await reader.screenshot({ path: testInfo.outputPath("byte-reader.png") });
 
-    await page.goto(`${labs}/image-sampling?stage=1`);
+    // Stage 1 evidence: a colliding pair, the box where the two originals differ,
+    // and the receiver's grid that no longer tells them apart.
+    await page.goto(`${labs}/image-coding?stage=1`);
     await expect(page.getByRole("button", { name: "重置进度" })).toBeEnabled();
-    const receiver = page.getByRole("button", { name: /接收端看到的/ });
-    await receiver.press("Enter");
-    const inspector = page.getByRole("status").filter({ has: page.locator(".bitmap-canvas") });
-    await expect(inspector.locator("strong annotation")).toHaveText("(0,0)");
-    await expect(inspector).toContainText("不到一半。内置规则发 0");
-    await receiver.press("ArrowRight");
-    await expect(inspector.locator("strong annotation")).toHaveText("(1,0)");
-    await page
-      .locator(".cell-inspector")
-      .screenshot({ path: testInfo.outputPath("sample-cell.png") });
+    const side = page.getByRole("spinbutton", { name: "正方形边长 n" });
+    await side.fill("4");
+    const pairs = page.locator(".coding-pair-list li button");
+    expect(await pairs.count()).toBeGreaterThan(0);
+    await pairs.first().click();
+    const detail = page.locator(".coding-pair-detail");
+    await expect(detail.locator(".coding-pair-grids figure")).toHaveCount(3);
+    await expect(detail.locator(".sample-grid-region")).toHaveCount(1);
+    await expect(detail.locator(".coding-note").first()).toContainText("格");
+    await expect(page.locator(".sampling-result figcaption")).toContainText("接收端所见 4×4");
+    await detail.screenshot({ path: testInfo.outputPath("sample-cell.png") });
 
-    await page.goto(`${labs}/color-quantization?stage=1`);
-    const rack = page.getByRole("radiogroup", { name: "crimson 的候选色" });
-    await rack.getByRole("radio", { name: /black/ }).click();
-    await expect(page.getByText("你选了 black，red 更近。")).toBeVisible();
+    // Stage 2 evidence: the 8×8 pass code, the difference counter, and the
+    // painted board that produced both.
+    await page.goto(`${labs}/image-coding?stage=2`);
+    const board = page.getByRole("grid", { name: "16×16 证件画板" });
+    await expect(board).toBeVisible();
+    await expect(page.getByText("官方 8×8 通行码")).toBeVisible();
+    await expect(page.getByText("你的 8×8 通行码")).toBeVisible();
+    const cells = board.getByRole("gridcell");
+    for (let index = 0; index < 8; index += 1) await cells.nth(index).click();
+    await expect(page.locator(".coding-meters")).toContainText("与原图差异：8");
     await page
-      .locator(".quant-prediction")
+      .locator(".coding-panel.forge-board")
       .screenshot({ path: testInfo.outputPath("color-distances.png") });
-    await rack.getByRole("radio", { name: /red/ }).click();
-    await expect(page.getByText("猜中了，这是最短距离。")).toBeVisible();
     await expect(page.locator("vite-error-overlay")).toHaveCount(0);
     expect(errors).toEqual([]);
   });

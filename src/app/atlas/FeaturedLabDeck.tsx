@@ -6,7 +6,7 @@ import { AtlasPlate } from "./AtlasPlate";
 
 const FEATURED_LABS: readonly LabId[] = [
   "calculator",
-  "image-sampling",
+  "image-coding",
   "lunch-shift",
   "logistic-regression",
 ];

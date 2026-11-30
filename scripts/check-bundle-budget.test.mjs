@@ -37,15 +37,14 @@ describe("bundle budget checks", () => {
     expect(evaluateBundleReport(report, budgets)).toContain("entry JS: 2 B gzip > 1 B budget");
   });
 
-  it("finds the Vite entry and all seven lab route keys", () => {
+  it("finds the Vite entry and all six lab route keys", () => {
     const manifest = {
       "index.html": { file: "assets/index.js", isEntry: true },
       ...Object.fromEntries(
         [
           ["calculator", "CalculatorLabPage"],
-          ["color-quantization", "ColorQuantizationLabPage"],
           ["decoding", "DecodingLabPage"],
-          ["image-sampling", "ImageSamplingLabPage"],
+          ["image-coding", "ImageCodingLabPage"],
           ["logistic-regression", "LogisticRegressionLabPage"],
           ["lunch-shift", "LunchShiftLabPage"],
           ["stats-foundations", "StatsFoundationsLabPage"],
@@ -56,7 +55,7 @@ describe("bundle budget checks", () => {
       ),
     };
     expect(findEntryKey(manifest)).toBe("index.html");
-    expect([...findRouteKeys(manifest).keys()]).toHaveLength(7);
+    expect([...findRouteKeys(manifest).keys()]).toHaveLength(6);
     expect(
       collectStaticClosure(manifest, "src/features/calculator/ui/CalculatorLabPage.tsx"),
     ).toEqual(new Set(["src/features/calculator/ui/CalculatorLabPage.tsx"]));

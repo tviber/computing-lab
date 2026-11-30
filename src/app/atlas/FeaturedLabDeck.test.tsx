@@ -10,7 +10,7 @@ describe("featured lab deck", () => {
   it("keeps extra cards in the back and wraps spatial roles around the selected card", () => {
     const { container } = render(() => (
       <FeaturedLabDeck
-        labs={["calculator", "image-sampling", "lunch-shift", "logistic-regression", "decoding"]}
+        labs={["calculator", "image-coding", "lunch-shift", "logistic-regression", "decoding"]}
       />
     ));
     const cards = () => Array.from(container.querySelectorAll(".featured-lab-card"));
@@ -36,7 +36,7 @@ describe("featured lab deck", () => {
   });
 
   it("resets the selection when the provided lab list changes", () => {
-    const initial = makeLabs("calculator", "image-sampling", "lunch-shift", "logistic-regression");
+    const initial = makeLabs("calculator", "image-coding", "lunch-shift", "logistic-regression");
     const [labs, setLabs] = createSignal(initial);
     render(() =>
       createComponent(FeaturedLabDeck, {
@@ -49,17 +49,17 @@ describe("featured lab deck", () => {
     expect(screen.getByRole("figure")).toHaveTextContent("实现ALU");
 
     setLabs(
-      makeLabs("decoding", "calculator", "image-sampling", "lunch-shift", "logistic-regression"),
+      makeLabs("decoding", "calculator", "image-coding", "lunch-shift", "logistic-regression"),
     );
     flush();
     expect(screen.getByRole("figure")).toHaveTextContent("实现ALU");
 
-    setLabs(makeLabs("decoding", "image-sampling", "lunch-shift", "logistic-regression"));
+    setLabs(makeLabs("decoding", "image-coding", "lunch-shift", "logistic-regression"));
     flush();
     expect(screen.getByRole("figure")).toHaveTextContent("解码侦探");
 
     setLabs(
-      makeLabs("decoding", "calculator", "image-sampling", "lunch-shift", "logistic-regression"),
+      makeLabs("decoding", "calculator", "image-coding", "lunch-shift", "logistic-regression"),
     );
     flush();
     expect(screen.getByRole("figure")).toHaveTextContent("解码侦探");

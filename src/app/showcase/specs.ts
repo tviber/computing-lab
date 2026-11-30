@@ -14,22 +14,10 @@ import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
 import { evaluateDecodingSubmission } from "../../features/decoding/lesson/judge";
 import { sanitizeDraft as sanitizeDecoding } from "../../features/decoding/lesson/state";
-import { evaluateImageSubmission } from "../../features/image-sampling/lesson/judge";
-import { sanitizeDraft as sanitizeSampling } from "../../features/image-sampling/lesson/state";
-import {
-  IMAGE_SAMPLING_STAGES,
-  getSamplingStage,
-  nextSamplingStage,
-} from "../../features/image-sampling/domain/stages";
-import { publicGalleryFor as samplingGallery } from "../../features/image-sampling/domain/fixtures";
-import { evaluateQuantSubmission } from "../../features/color-quantization/lesson/judge";
-import { sanitizeDraft as sanitizeQuant } from "../../features/color-quantization/lesson/state";
-import {
-  COLOR_QUANT_STAGES,
-  getQuantStage,
-  nextQuantStage,
-} from "../../features/color-quantization/domain/stages";
-import { publicGalleryFor as quantGallery } from "../../features/color-quantization/domain/fixtures";
+import { evaluateImageCodingSubmission } from "../../features/image-coding/lesson/judge";
+import { sanitizeDraft as sanitizeCoding } from "../../features/image-coding/lesson/state";
+import { IMAGE_CODING_STAGES, nextCodingStage } from "../../features/image-coding/domain/stages";
+import { publicBadges } from "../../features/image-coding/domain/fixtures";
 import { evaluateLunchShiftSubmission } from "../../features/lunch-shift/lesson/judge";
 import { sanitizeLunchDraft } from "../../features/lunch-shift/lesson/state";
 import { DINNER_SCENARIO } from "../../features/lunch-shift/domain/dinnerScenario";
@@ -204,35 +192,14 @@ export const localSpecs: Record<LabId, LocalSpec> = {
       ),
     }),
   },
-  "image-sampling": {
-    stages: IMAGE_SAMPLING_STAGES,
-    sanitize: (_stage, body) => sanitizeSampling(body.draft),
+  "image-coding": {
+    stages: IMAGE_CODING_STAGES,
+    sanitize: (_stage, body) => sanitizeCoding(body.draft),
+    // The browser demo grades against the public eight only; the server adds the
+    // hidden eight, so a showcase pass is necessary but not sufficient.
     evaluate: (project, stage, body) =>
-      verdict(
-        evaluateImageSubmission(
-          project,
-          stage,
-          body,
-          body.code,
-          samplingGallery(getSamplingStage(stage)!.category),
-        ),
-      ),
-    next: nextSamplingStage,
-  },
-  "color-quantization": {
-    stages: COLOR_QUANT_STAGES,
-    sanitize: (_stage, body) => sanitizeQuant(body.draft),
-    evaluate: (project, stage, body) =>
-      verdict(
-        evaluateQuantSubmission(
-          project,
-          stage,
-          body,
-          body.code,
-          quantGallery(getQuantStage(stage)!.category),
-        ),
-      ),
-    next: nextQuantStage,
+      verdict(evaluateImageCodingSubmission(project, stage, body, publicBadges())),
+    next: nextCodingStage,
   },
   "lunch-shift": {
     stages: LUNCH_STAGES,

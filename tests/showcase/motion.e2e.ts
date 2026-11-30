@@ -92,7 +92,7 @@ test("reduced motion leaves the deck, catalog and changed sampling result visibl
   ).toBe(0);
   await page.getByRole("link", { name: "进入实验", exact: true }).last().focus();
   await expect(page.locator(".home-catalog-reveal")).toHaveCSS("opacity", "1");
-  await page.goto("/labs/image-sampling");
+  await page.goto("/labs/image-coding");
   const width = page.getByRole("spinbutton", { name: "正方形边长 n" });
   await width.fill("16");
   await expect(width).toHaveValue("16");
@@ -103,20 +103,21 @@ test("reduced motion leaves the deck, catalog and changed sampling result visibl
   );
 });
 
-test("sampling feedback keeps the focused cell inspector and updates only the result", async ({
-  page,
-}) => {
+test("changing the side keeps focus and only repaints the receiver grid", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/labs/image-sampling");
+  await page.goto("/labs/image-coding");
   const size = page.getByRole("spinbutton", { name: "正方形边长 n" });
   await size.fill("12");
   await expect(size).toBeFocused();
   const grid = page.getByRole("button", { name: "接收端看到的 12×12 格子图", exact: true });
   await expect(grid).toBeVisible();
+  await expect(page.locator(".sampling-result figcaption")).toContainText("接收端所见 12×12");
   await grid.focus();
-  await grid.press("ArrowRight");
   await expect(grid).toBeFocused();
-  await expect(page.locator(".cell-inspector")).toContainText("格子");
+  await size.fill("6");
+  await expect(
+    page.getByRole("button", { name: "接收端看到的 6×6 格子图", exact: true }),
+  ).toBeVisible();
   await expect
     .poll(() => page.locator(".sampling-result").evaluate((el) => el.getAnimations().length))
     .toBe(0);

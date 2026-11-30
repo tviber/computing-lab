@@ -17,13 +17,13 @@ src/features/<lab>/{domain,lesson} ← server/judge (hidden fixtures + transacti
 
 两个 HTML 入口由 Vite 构建目标选择，分别输出 `dist/` 和 `dist-classroom/`。
 默认入口的完整依赖图（包括 lazy imports）不得包含校内页面、认证、API 客户端、任务单或服务端。
-实验元数据唯一来源为 `shared/lab/labMetadata.ts`，七个实验均在默认展示版开放。
+实验元数据唯一来源为 `shared/lab/labMetadata.ts`，六个实验均在默认展示版开放。
 
 `LabRuntime` 提供不带班级语义的 scope、学习者种子、就绪状态、自由导航能力，
 以及加载、保存、判题、重置和引导确认操作。实验 UI 不访问认证 Context 或班级路径参数。
 `AppTopbar` 只渲染宿主注入的账号插槽，默认宿主不注入账号 UI。
 
-公开与校内判题共享 `features/<lab>/lesson/judge.ts` 的纯函数；采样、量化和电路
+公开与校内判题共享 `features/<lab>/lesson/judge.ts` 的纯函数；传图、解码和电路
 使用宿主提供的测试数据，餐馆终局使用注入的场景。服务端隐藏数据仍留在 `server/judge/`，
 不会进入展示版。本地餐馆终局使用公开练习订单，因此不把校内隐藏答案发布到静态资源中。
 
@@ -88,11 +88,12 @@ POST judge 跑隐藏用例并推进 `passedStages`。每个实验只提供 spec�
 
 ## 删除决策
 
-除当前保留的 `calculator`、`decoding`、`lunch-shift`、`stats-foundations`、`logistic-regression`、`image-sampling` 和
-`color-quantization` 七个实验外，其他旧实验（包括已退役的 `cpu`、`is-sim`、`audio-encoding` 等）
+除当前保留的 `calculator`、`decoding`、`lunch-shift`、`stats-foundations`、`logistic-regression` 和
+`image-coding` 六个实验外，其他旧实验（包括已退役的 `cpu`、`is-sim`、`audio-encoding` 等）
 的 feature 目录、路由、实验 API、专属资产、e2e/单测和 Slidev
 构建/编辑链路都已退役。数据库仍保留历史兼容的字段与迁移脚本，以便维持旧部署数据的可读性，
 但当前应用不会再读取或写入已删除实验的记录；本次没有做破坏性数据迁移。
+`image-sampling` 与 `color-quantization` 已合并为 `image-coding`：旧路由由前端重定向到新实验，旧进度记录不再读取，但保留可读。
 
 被移除实验的教学问题和重新实现门槛见 [retired-labs.md](retired-labs.md)。该记录不
 是运行时契约，也不要求恢复任何通用 `LessonRuntime`、`Stepper`、`ScenarioCodec` 或
