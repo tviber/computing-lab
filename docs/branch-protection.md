@@ -17,7 +17,7 @@
 `main` 与 `staging` 使用同一组设置：
 
 - Require a pull request before merging（审批数 0，单维护者仓库）。
-- Require status checks to pass：上表五项；分支不要求先更新到最新。
+- Require status checks to pass：上面列出的五项；分支不要求先更新到最新。
 - Require conversation resolution before merging。
 - 禁止 force push 和分支删除。
 - 启用 Include administrators：管理员同样不能绕过。
@@ -38,7 +38,11 @@ for branch in main staging; do
     "contexts": ["checks", "commits", "e2e-showcase", "e2e-classroom", "e2e-base-path"]
   },
   "enforce_admins": true,
-  "required_pull_request_reviews": null,
+  "required_pull_request_reviews": {
+    "dismiss_stale_reviews": false,
+    "require_code_owner_reviews": false,
+    "required_approving_review_count": 0
+  },
   "restrictions": null,
   "required_linear_history": false,
   "allow_force_pushes": false,
