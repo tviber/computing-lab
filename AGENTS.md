@@ -2,10 +2,25 @@
 
 ## Runtime
 
-- Use Bun `1.2.17` and `bun install --frozen-lockfile`.
+- Use Bun `>=1.2.17 <2.0.0` and `bun install --frozen-lockfile`. Any 1.x Bun works
+  locally; CI installs the exact version in `.bun-version` and nothing else pins it,
+  so a newer local Bun never blocks development.
 - Keep repository as one Vite package. Do not add workspace packages.
 - Run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build` before handoff.
-- Avoid spawning too many Node processes in parallel on this machine: test runners are capped at 2 workers (`maxWorkers: 2` in `vitest.config.ts`, `workers: 2` in `playwright.config.ts`); keep it that way and do not run several heavy scripts at once.
+- Test concurrency is machine-derived, not hard-coded: Vitest and Playwright default to
+  `ceil(cores / 2)` workers clamped to 2–4 (4 on an 8-core laptop). Override per machine
+  with `VITEST_MAX_WORKERS` / `PW_WORKERS`; on a resource-tight host run
+  `VITEST_MAX_WORKERS=2 PW_WORKERS=1 bun run test:run` and do not run several heavy
+  scripts at once.
+- Vitest runs two projects and each declares an explicit `include`; there is no fallback
+  `**/*.test.*` glob, so a suite outside these globs silently never runs. New suites go in
+  the matching project, inside its glob. The `node` suite imports `node:sqlite`, which a
+  jsdom environment cannot bundle, and the two `app` suites that touch `server/` code rely
+  on the `node:sqlite` shim aliased in `vitest.config.ts`. Playwright specs
+  (`tests/**/*.e2e.ts`) and `deploy/tests/*.sh` run through their own commands, not Vitest.
+  - `app` (jsdom): `src/**/*.test.{ts,tsx}` — anything that renders Solid or touches DOM.
+  - `node` (node runtime): `server/**/*.test.ts` and `scripts/**/*.test.{ts,mjs}` — API/DB
+    code and root-level tooling, both extensions.
 - `local/` holds gitignored local-only material. For deployment, start with
   `docs/deployment.md` and `deploy/` and check `local/deploy/` if provisioned.
 - Lunch-shift runs Python rules in the shared Pyodide worker; it has no embedding-model dependency.
@@ -39,5 +54,5 @@ Prefer explicit formulas and observable state. A scenario may be encoded in the 
 
 - During implementation, use the narrowest relevant tests and changed-file lint/format checks. Run typecheck when types or contracts change, or when the feature is complete.
 - Keep the full test suite, build, and Playwright out of the edit/repair loop. Fix issues with focused feedback first; do not repeat a passing expensive check unless relevant code changed afterward.
-- After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build`. On the development Mac, check resource pressure before each heavy command, run them serially with `nice -n 10`, use one worker for Vitest and Playwright, and stop on crashes or sustained hangs.
+- After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build`. On a resource-tight machine, check resource pressure before each heavy command, run them serially with `nice -n 10`, cap concurrency with `VITEST_MAX_WORKERS=1 PW_WORKERS=1`, and stop on crashes or sustained hangs.
 - For changes to browser routes, authentication, API/persistence boundaries, or complete user flows, run one relevant Playwright spec after build. Reserve the full `bun run test:e2e` suite for CI, release validation, or an explicit request.

@@ -1,13 +1,15 @@
 import { defineConfig } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveWorkerCount } from "./scripts/testWorkers.ts";
 
 /** A separate Vite-only harness: no seed, database or API process. */
 export default defineConfig({
   testDir: "./tests/ui-preview",
   outputDir: join(tmpdir(), "computing-lab-ui-preview-results"),
   testMatch: /.*\.e2e\.ts/,
-  workers: 2,
+  // Shared worker budget; `PW_WORKERS=1` when the host is memory-constrained.
+  workers: resolveWorkerCount(process.env.PW_WORKERS),
   timeout: 60_000,
   retries: 0,
   reporter: "list",

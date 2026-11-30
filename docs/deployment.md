@@ -31,7 +31,9 @@ SQLite 账号数据相互独立。
 
 ## 校内课堂与服务端自托管（按需启用）
 
-前置条件：Node 24.15+ LTS、Bun 1.2.17、SQLite 数据目录的写权限。
+前置条件：Node 26 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.2.17（CI 用
+`.bun-version` 固定版本；发布脚本 `deploy/reconcile.sh` 仍要求生产机恰好 1.2.17）、
+SQLite 数据目录的写权限。
 
 ```sh
 bun install --frozen-lockfile
