@@ -20,6 +20,12 @@ export type DerivationStep = {
   question: string;
   correct: string;
   cheat: string;
+  /** Formula context that should stay beside the question while it is open. */
+  given?: {
+    label: string;
+    tex: string;
+    note: string;
+  };
   options: DerivationOption[];
 };
 
@@ -37,6 +43,14 @@ export type DerivationEvaluation = {
   passed: boolean;
   solvedSteps: number;
 };
+
+export const LIKELIHOOD_CASES_TEX = String.raw`P_i(y_i)=
+\begin{cases}
+p_i, & y_i=1,\\
+1-p_i, & y_i=0.
+\end{cases}`;
+
+export const BCE_SAMPLE_TEX = String.raw`L(p,y)=-\left[y\ln p+(1-y)\ln(1-p)\right]`;
 
 export const LIKELIHOOD_STEPS: DerivationStep[] = [
   {
@@ -173,6 +187,11 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
     question: String.raw`先求 $\dfrac{\partial L}{\partial p}$。哪一张卡才是对的？`,
     correct: "quotient",
     cheat: String.raw`$(\ln u)'=u'/u$，而且 $(1-p)$ 对 $p$ 求导会翻出一个负号。`,
+    given: {
+      label: "损失原式",
+      tex: BCE_SAMPLE_TEX,
+      note: "先只看一条样本：y 是真实标签，p 是模型给出的垃圾概率。",
+    },
     options: [
       {
         id: "quotient",
@@ -334,19 +353,25 @@ export function evaluateDerivationStage(
   }
 }
 
-export function likelihoodCard(draft: LikelihoodDraft): {
+export function likelihoodBranch(draft: LikelihoodDraft): {
   tex: string;
   caption: string;
 } {
   if (draft.yCase === 1) {
-    return { tex: String.raw`p^{1}(1-p)^{0}=p`, caption: "y = 1：后一项的指数是 0，整项消失" };
+    return {
+      tex: String.raw`P_i=p_i`,
+      caption: "y = 1：真实为垃圾，猜对就是模型给出的垃圾概率。",
+    };
   }
-  return { tex: String.raw`p^{0}(1-p)^{1}=1-p`, caption: "y = 0：前一项的指数是 0，只剩 1-p" };
+  return {
+    tex: String.raw`P_i=1-p_i`,
+    caption: "y = 0：真实为正常，猜对是模型没有把它判成垃圾的概率。",
+  };
 }
 
 export const BCE_TEX = String.raw`L_{\mathrm{BCE}}=-\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`;
 
-export const CHAIN_TEX = String.raw`\frac{\partial L}{\partial w_j}=\underbrace{\frac{\partial L}{\partial p}}_{\text{①}}\cdot\underbrace{\frac{\partial p}{\partial z}}_{\text{②}}\cdot\underbrace{\frac{\partial z}{\partial w_j}}_{\text{③}}`;
+export const CHAIN_TEX = String.raw`\frac{\partial L}{\partial w_j}=\underbrace{\frac{\partial L}{\partial p}}_{\text{损失}}\cdot\underbrace{\frac{\partial p}{\partial z}}_{\text{概率}}\cdot\underbrace{\frac{\partial z}{\partial w_j}}_{\text{权重}}`;
 
 export const GRADIENT_TEX = String.raw`\frac{\partial L}{\partial w_j}=(p-y)\,x_j`;
 
