@@ -25,6 +25,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 import { judgeGalleryFor } from "./hiddenSet.ts";
 
 export function judgeQuantSubmission(
@@ -72,6 +73,7 @@ export function judgeQuantSubmission(
       total,
       passed,
       testSummary,
+      evidence: judgeEvidence(project.labId, stageIndex, result),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextQuantStage);

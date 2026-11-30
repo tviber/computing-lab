@@ -5,9 +5,10 @@ import { builtinModules } from "node:module";
 import tseslint from "typescript-eslint";
 
 const pureInfrastructureImports = {
-  // Only saveStatus is a runtime dependency; infrastructure contracts stay type-only.
+  // saveStatus is a runtime dependency; judging and knowledge are the two
+  // contract modules domain/lesson code is allowed to import.
   regex:
-    "(?:^|/)shared/(?:api|auth|layout)(?:/|$)|(?:^|/)shared/lab(?:$|/(?!(?:saveStatus|judging)(?:\\.ts)?$))",
+    "(?:^|/)shared/(?:api|auth|layout)(?:/|$)|(?:^|/)shared/lab(?:$|/(?!(?:saveStatus|judging|knowledge)(?:\\.ts)?$))",
   allowTypeImports: true,
 };
 
@@ -308,9 +309,12 @@ export default tseslint.config(
             { group: ["**/controller/**"] },
             { group: ["**/preview/**"] },
             { group: ["**/shared/auth/**"] },
-            // labMetadata is pure catalog data shared with the server; the rest
-            // of shared/lab holds SolidJS hooks/UI and stays off-limits here.
-            { regex: "(?:^|/)shared/lab(?:$|/(?!(?:labMetadata|judging)(?:\\.ts)?$))" },
+            // labMetadata is pure catalog data shared with the server; judging
+            // and knowledge are the two contract modules judges derive from.
+            // The rest of shared/lab holds SolidJS hooks/UI and stays off-limits.
+            {
+              regex: "(?:^|/)shared/lab(?:$|/(?!(?:labMetadata|judging|knowledge)(?:\\.ts)?$))",
+            },
           ],
         },
       ],

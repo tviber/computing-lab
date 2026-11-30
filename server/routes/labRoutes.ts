@@ -19,6 +19,13 @@ import {
   type ReconcileDrafts,
 } from "../judge/pipeline.ts";
 import { canAccessLab } from "../labs.ts";
+import {
+  latestStudyMeta,
+  MAX_HINT_LEVEL,
+  recordHint,
+  studyMetaForSubmission,
+  studyPayload,
+} from "../study.ts";
 
 type LabContext = Context<{ Variables: AppVariables }>;
 type LabAuth = { user: SessionUser; membership: Membership };
@@ -92,6 +99,7 @@ export function labRoutes<TDraft, TOutcome extends object>(
       draftRevisions: project.draftRevisions,
       projectGeneration: project.projectGeneration,
       staffFreeNavigation: staff,
+      ...studyPayload(db, project.id),
       ...(spec.projectExtras?.(db, project, { staff }) ?? {}),
     };
   };
@@ -232,6 +240,26 @@ export function labRoutes<TDraft, TOutcome extends object>(
     });
   });
 
+  app.post("/hint", async (c) => {
+    const auth = requireAccess(c);
+    if ("error" in auth) return jsonError(c, auth.status, auth.error);
+    const body = await readJsonObject(c);
+    const stageIndex = stageIndexOf(body);
+    if (stageIndex === null || !body) return jsonError(c, 400, "invalid-stage");
+    const level = body.level;
+    if (
+      typeof level !== "number" ||
+      !Number.isInteger(level) ||
+      level < 1 ||
+      level > MAX_HINT_LEVEL
+    ) {
+      return jsonError(c, 400, "invalid-hint-level");
+    }
+    const db = c.get("db");
+    const project = projectOf(db, auth);
+    return c.json(recordHint(db, project, stageIndex, level));
+  });
+
   app.post("/judge", async (c) => {
     const auth = requireAccess(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -251,7 +279,14 @@ export function labRoutes<TDraft, TOutcome extends object>(
     if ("error" in outcome) {
       return jsonError(c, (outcome as LabJudgeError).status, (outcome as LabJudgeError).error);
     }
-    return c.json(outcome);
+    // Attach the study record the judge just wrote: which attempts this was,
+    // which KCs it demonstrated, and how much help it took.
+    const submissionId = (outcome as { submissionId?: unknown }).submissionId;
+    const study =
+      typeof submissionId === "string" && submissionId
+        ? studyMetaForSubmission(db, submissionId)
+        : latestStudyMeta(db, project.id, stageIndex);
+    return c.json({ ...outcome, ...(study ?? {}) });
   });
 
   return app;

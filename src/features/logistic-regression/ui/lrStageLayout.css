@@ -688,6 +688,12 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+.lr-hint-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .lr-hint-list {
   display: flex;
   flex-direction: column;

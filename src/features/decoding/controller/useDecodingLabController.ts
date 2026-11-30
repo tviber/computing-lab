@@ -290,6 +290,12 @@ export function useDecodingLabController(
     get model() {
       return model();
     },
+    /** Getter, not a snapshot: attempts change as the student submits. */
+    get attempts() {
+      return project.attemptsOf(state().stageIndex);
+    },
+    /** Decoding stages carry a single hint, so the level is always 1. */
+    onHintOpen: (level: number) => project.recordHint(state().stageIndex, level),
     actions,
     resetControls: project.resetControls,
   };
