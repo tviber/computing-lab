@@ -24,7 +24,11 @@ import { DECODING_STAGES } from "../../features/decoding/domain/stages";
 import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
 import { priorityIndex, PRIORITY_TABLE_SIZE } from "../../features/lunch-shift/domain/priority";
-import { DERIVATION_STEPS } from "../../features/logistic-regression/domain/derivation";
+import {
+  CHAIN_RULE_STEPS,
+  LIKELIHOOD_STEPS,
+  LOGARITHM_STEPS,
+} from "../../features/logistic-regression/domain/derivation";
 
 const STORAGE_PREFIX = "computing-lab:project:v1:";
 
@@ -580,9 +584,10 @@ describe("browser lab host", () => {
     });
   });
 
-  it("completes logistic regression including persisted training and the optional derivation stage", async () => {
+  it("completes logistic regression including persisted training and the staged derivation bonuses", async () => {
     const transport = createLocalTransport(localStorage);
-    const solved = Object.fromEntries(DERIVATION_STEPS.map((step) => [step.id, step.correct]));
+    const solved = (steps: typeof LIKELIHOOD_STEPS) =>
+      Object.fromEntries(steps.map((step) => [step.id, step.correct]));
     const drafts = [
       {
         variants: {
@@ -609,7 +614,9 @@ describe("browser lab host", () => {
         spam: "限时名额优惠领取兑换",
         ham: "关于活动详情，请回复确认，促销特价咨询",
       },
-      { yCase: 1, ...solved, cancelled: true },
+      { yCase: 1, ...solved(LIKELIHOOD_STEPS) },
+      solved(LOGARITHM_STEPS),
+      { ...solved(CHAIN_RULE_STEPS), cancelled: true },
     ];
     for (const [index, draft] of drafts.entries())
       expect(
@@ -622,7 +629,8 @@ describe("browser lab host", () => {
     expect(
       await createLocalTransport(localStorage).load("browser", "logistic-regression"),
     ).toMatchObject({
-      passedStages: [1, 2, 3, 4, 5],
+      passedStages: [1, 2, 3, 4, 5, 6, 7],
+      currentStage: 7,
       trainedSettings: { eta: 0.1, epochs: 12 },
     });
   });

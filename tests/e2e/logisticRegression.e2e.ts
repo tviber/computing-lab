@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { DERIVATION_STEPS } from "../../src/features/logistic-regression/domain/derivation.ts";
+import {
+  CHAIN_RULE_STEPS,
+  LIKELIHOOD_STEPS,
+  LOGARITHM_STEPS,
+} from "../../src/features/logistic-regression/domain/derivation.ts";
 import {
   HACK_TARGETS,
   KEYWORD_BLACKLIST,
@@ -81,6 +85,18 @@ async function submitStage(page: Page, stageIndex: number) {
   await page.getByRole("button", { name: `提交第 ${stageIndex} 关判定` }).click();
   expect((await judged).status()).toBe(200);
   await expect(page.getByText("通过本关判定")).toBeVisible();
+}
+
+async function solveBonusStep(
+  page: Page,
+  step: (typeof LIKELIHOOD_STEPS)[number],
+  expectedCards: number,
+) {
+  const group = page.getByRole("group", { name: step.eyebrow });
+  await expect(group).toBeVisible();
+  const cards = group.getByRole("button");
+  await expect(cards).toHaveCount(expectedCards);
+  await cards.nth(step.options.findIndex((option) => option.id === step.correct)).click();
 }
 
 async function createStudent(
@@ -214,36 +230,45 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   await submitStage(page, 4);
 
-  // ------------------------------------------------------------------ bonus
+  // ---------------------------------------------------------------- bonus 1
   await page.goto("labs/logistic-regression?stage=5", { waitUntil: "networkidle" });
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 公式消消乐", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - Bonus 1 · 猜对的概率", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
-  const cancel = page.getByRole("button", { name: /约分抵消/ });
-  await expect(cancel).toBeDisabled();
+  for (const step of LIKELIHOOD_STEPS) await solveBonusStep(page, step, 3);
+  await expect(page.getByText("似然已经搭好")).toBeVisible();
+  await submitStage(page, 5);
+  await page.getByRole("button", { name: /进入下一关/ }).click();
+  await dismissIntro(page);
 
-  for (const step of DERIVATION_STEPS) {
-    const card = page
-      .locator(".lr-derive-step")
-      .filter({ hasText: step.eyebrow })
-      .locator(".lr-derive-card")
-      .nth(step.options.findIndex((option) => option.id === step.correct));
-    await card.click();
-    await expect(card).toHaveAttribute("aria-pressed", "true");
-  }
-  await expect(page.getByText("已选对 6 / 6")).toBeVisible();
+  // ---------------------------------------------------------------- bonus 2
+  await expect(
+    page.getByRole("heading", { name: "逻辑回归 - Bonus 2 · 连乘变连加", exact: true }),
+  ).toBeVisible();
+  for (const step of LOGARITHM_STEPS) await solveBonusStep(page, step, 3);
+  await expect(page.getByText("交叉熵已经出现")).toBeVisible();
+  await submitStage(page, 6);
+  await page.getByRole("button", { name: /进入下一关/ }).click();
+  await dismissIntro(page);
+
+  // ---------------------------------------------------------------- bonus 3
+  await expect(
+    page.getByRole("heading", { name: "逻辑回归 - Bonus 3 · 链式法则", exact: true }),
+  ).toBeVisible();
+  for (const step of CHAIN_RULE_STEPS) await solveBonusStep(page, step, 3);
+  const cancel = page.getByRole("button", { name: /约分抵消/ });
   await expect(cancel).toBeEnabled();
   await cancel.click();
   await expect(page.getByText("w[j] -= eta * (p - y) * x[j]")).toBeVisible();
 
-  await submitStage(page, 5);
+  await submitStage(page, 7);
 
   // page.request carries the student's session; the `request` fixture is admin.
   const project = await page.request.get(
     `/api/classes/${classId}/labs/logistic-regression/project`,
   );
-  expect((await project.json()).passedStages).toEqual([1, 2, 3, 4, 5]);
+  expect((await project.json()).passedStages).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(failures).toEqual([]);
 });
 

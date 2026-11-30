@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { newId, openMemoryDb } from "../../db/client.ts";
 import { getOrCreateProject } from "../pipeline.ts";
 import { judgeLogisticRegressionSubmission } from "./judge.ts";
-import { DERIVATION_STEPS } from "../../../src/features/logistic-regression/domain/derivation.ts";
+import {
+  CHAIN_RULE_STEPS,
+  LIKELIHOOD_STEPS,
+  LOGARITHM_STEPS,
+} from "../../../src/features/logistic-regression/domain/derivation.ts";
 import { HACK_TARGETS } from "../../../src/features/logistic-regression/domain/smsDefense.ts";
 
 const LAB_ID = "logistic-regression";
@@ -40,9 +44,19 @@ const GOOD_WEIGHTS = {
   selectedMsgId: "spam-1",
 };
 
-const SOLVED_DERIVATION = {
+function solvedFrom(steps: typeof LIKELIHOOD_STEPS): Record<string, string> {
+  return Object.fromEntries(steps.map((step) => [step.id, step.correct]));
+}
+
+const SOLVED_LIKELIHOOD = {
   yCase: 1,
-  ...Object.fromEntries(DERIVATION_STEPS.map((step) => [step.id, step.correct])),
+  ...solvedFrom(LIKELIHOOD_STEPS),
+};
+
+const SOLVED_LOG_LOSS = solvedFrom(LOGARITHM_STEPS);
+
+const SOLVED_CHAIN_RULE = {
+  ...solvedFrom(CHAIN_RULE_STEPS),
   cancelled: true,
 };
 
@@ -53,9 +67,13 @@ describe("logistic-regression judge", () => {
       error: "stage-locked",
       status: 409,
     });
-    expect(judgeLogisticRegressionSubmission(db, project, 6, {})).toMatchObject({
+    expect(judgeLogisticRegressionSubmission(db, project, 8, {})).toMatchObject({
       error: "unknown-stage",
       status: 400,
+    });
+    expect(judgeLogisticRegressionSubmission(db, project, 5, {})).toMatchObject({
+      error: "stage-locked",
+      status: 409,
     });
   });
 
@@ -168,28 +186,58 @@ describe("logistic-regression judge", () => {
     expect(pass.currentStage).toBe(5);
   });
 
-  it("judges the derivation bonus without touching core completion", () => {
+  it("judges the three derivation bonuses in order without touching core completion", () => {
     const { db, project } = setupProject([1, 2, 3, 4]);
 
     const partial = judgeLogisticRegressionSubmission(db, project, 5, {
-      ...SOLVED_DERIVATION,
-      cancelled: false,
+      ...SOLVED_LIKELIHOOD,
+      product: "sum",
     });
     if (!("error" in partial)) {
       expect(partial.passed).toBe(false);
-      expect(partial.total).toBe(7);
+      expect(partial.total).toBe(2);
     }
 
-    const pass = judgeLogisticRegressionSubmission(db, project, 5, SOLVED_DERIVATION);
-    expect("error" in pass).toBe(false);
-    if ("error" in pass) return;
-    expect(pass.passed).toBe(true);
-    expect(pass.passedStages).toEqual([1, 2, 3, 4, 5]);
-    expect(pass.currentStage).toBe(5);
+    const lockedSix = judgeLogisticRegressionSubmission(db, project, 6, {});
+    expect(lockedSix).toMatchObject({ error: "stage-locked", status: 409 });
+
+    const passFive = judgeLogisticRegressionSubmission(db, project, 5, SOLVED_LIKELIHOOD);
+    expect("error" in passFive).toBe(false);
+    if ("error" in passFive) return;
+    expect(passFive.passed).toBe(true);
+    expect(passFive.testSummary.parts).toHaveLength(2);
+    expect(passFive.passedStages).toEqual([1, 2, 3, 4, 5]);
+    expect(passFive.currentStage).toBe(6);
+
+    const passSix = judgeLogisticRegressionSubmission(
+      db,
+      { ...project, passedStages: passFive.passedStages, currentStage: passFive.currentStage },
+      6,
+      SOLVED_LOG_LOSS,
+    );
+    expect("error" in passSix).toBe(false);
+    if ("error" in passSix) return;
+    expect(passSix.passed).toBe(true);
+    expect(passSix.testSummary.parts).toHaveLength(3);
+    expect(passSix.passedStages).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(passSix.currentStage).toBe(7);
+
+    const passSeven = judgeLogisticRegressionSubmission(
+      db,
+      { ...project, passedStages: passSix.passedStages, currentStage: passSix.currentStage },
+      7,
+      SOLVED_CHAIN_RULE,
+    );
+    expect("error" in passSeven).toBe(false);
+    if ("error" in passSeven) return;
+    expect(passSeven.passed).toBe(true);
+    expect(passSeven.testSummary.parts).toHaveLength(4);
+    expect(passSeven.passedStages).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(passSeven.currentStage).toBe(7);
 
     const snapshot = db
       .prepare(
-        "SELECT snapshot_graph FROM submissions WHERE stage_index = 5 ORDER BY rowid DESC LIMIT 1",
+        "SELECT snapshot_graph FROM submissions WHERE stage_index = 7 ORDER BY rowid DESC LIMIT 1",
       )
       .get() as { snapshot_graph: string };
     expect(JSON.parse(snapshot.snapshot_graph)).toMatchObject({ cancelled: true });

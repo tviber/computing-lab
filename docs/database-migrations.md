@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v27**.
+  **v1 through v28**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,7 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v27 path intact.
+upgrade.** The current policy keeps every v1-v28 path intact.
 
 ## Layout
 
@@ -93,6 +93,18 @@ images; only stage 6's pass, submissions and draft become stale. The server
 removes that pass/submission/draft and advances the project generation for
 affected projects while preserving stages 1–5. The showcase performs the same
 targeted reset by moving `decodingRulesVersion` from 2 to 3.
+
+## Logistic-regression staged bonus (v29)
+
+The four-stage spam-defence mainline keeps its contracts and progress. The
+single optional derivation stage is split into three sequential levels: the
+likelihood product, log-likelihood/BCE, and chain rule. The old one-screen
+`DerivationDraft` cannot be judged against any of the new level drafts, so v29
+removes the old stage-5 pass, its draft/revision and all optional-stage
+submissions. Core stages 1–4, their drafts/revisions/submissions and
+`currentStage` at the first unfinished core stage are preserved. Every
+logistic-regression project generation increases so a stale open tab cannot
+restore the old derivation draft.
 
 ## Verification
 

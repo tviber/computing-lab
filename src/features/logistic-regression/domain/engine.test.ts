@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getPublicCorpus } from "./corpus.ts";
 import { TRAIN_ROWS, VAL_ROWS } from "./corpusData.ts";
-import { DERIVATION_STEPS, evaluateDerivation, likelihoodCard } from "./derivation.ts";
+import {
+  CHAIN_RULE_STEPS,
+  LIKELIHOOD_STEPS,
+  LOGARITHM_STEPS,
+  evaluateChainRuleDraft,
+  evaluateLikelihoodDraft,
+  evaluateLogLossDraft,
+  likelihoodCard,
+} from "./derivation.ts";
 import { evaluateManualWeights } from "./manualEvaluation.ts";
 import { alwaysZeroBaseline, BLIND_GUESS_LOSS, classifyEtaRegime, sigmoid } from "./math.ts";
 import {
@@ -11,7 +19,7 @@ import {
   SLICE_WORD_OPTIONS,
   stepSliceWeight,
 } from "./lossSlice.ts";
-import type { DerivationDraft } from "./protocol.ts";
+import type { ChainRuleDraft, LikelihoodDraft, LogLossDraft } from "./protocol.ts";
 import {
   checkRedTeamHam,
   checkRedTeamSpam,
@@ -109,35 +117,55 @@ describe("logistic-regression domain engine", () => {
     expect(DEFENDER_WORDS).toHaveLength(8);
   });
 
-  it("ships a complete derivation key and refuses half-finished attempts", () => {
-    for (const step of DERIVATION_STEPS) {
+  it("ships a staged derivation key without leaking later steps into earlier stages", () => {
+    for (const step of [...LIKELIHOOD_STEPS, ...LOGARITHM_STEPS, ...CHAIN_RULE_STEPS]) {
       expect(step.options.filter((option) => option.id === step.correct)).toHaveLength(1);
       expect(step.options).toHaveLength(3);
     }
-    const solved = new Map(DERIVATION_STEPS.map((step) => [step.id, step.correct]));
-    const complete: DerivationDraft = {
+
+    expect(LIKELIHOOD_STEPS).toHaveLength(2);
+    expect(LOGARITHM_STEPS).toHaveLength(3);
+    expect(CHAIN_RULE_STEPS).toHaveLength(3);
+    expect(JSON.stringify(LIKELIHOOD_STEPS)).not.toMatch(/\\ln|partial|chain|乘以/);
+    expect(LOGARITHM_STEPS[0].options.map((option) => option.id)).toContain("ln-both");
+    expect(LOGARITHM_STEPS[0].options.map((option) => option.id)).toContain("differentiate");
+    expect(JSON.stringify(LOGARITHM_STEPS)).not.toMatch(/frac\{\\partial L\}\{\\partial w/);
+
+    const likelihood: LikelihoodDraft = {
       yCase: 1,
-      likelihood: solved.get("likelihood") ?? null,
-      log: solved.get("log") ?? null,
-      negate: solved.get("negate") ?? null,
-      eye: solved.get("eye") ?? null,
-      sigmoid: solved.get("sigmoid") ?? null,
-      zj: solved.get("zj") ?? null,
+      single: LIKELIHOOD_STEPS[0].correct,
+      product: LIKELIHOOD_STEPS[1].correct,
+    };
+    expect(evaluateLikelihoodDraft(likelihood).passed).toBe(true);
+    expect(evaluateLikelihoodDraft({ ...likelihood, product: "sum" }).passed).toBe(false);
+
+    const logLoss: LogLossDraft = {
+      logBoth: LOGARITHM_STEPS[0].correct,
+      expand: LOGARITHM_STEPS[1].correct,
+      bce: LOGARITHM_STEPS[2].correct,
+    };
+    expect(evaluateLogLossDraft(logLoss).passed).toBe(true);
+    expect(evaluateLogLossDraft({ ...logLoss, logBoth: "differentiate" }).passed).toBe(false);
+
+    const chainRule: ChainRuleDraft = {
+      eye: CHAIN_RULE_STEPS[0].correct,
+      sigmoid: CHAIN_RULE_STEPS[1].correct,
+      zj: CHAIN_RULE_STEPS[2].correct,
       cancelled: true,
     };
-    const evaluation = evaluateDerivation(complete);
+    const evaluation = evaluateChainRuleDraft(chainRule);
     expect(evaluation.passed).toBe(true);
-    expect(evaluation.score).toBe(DERIVATION_STEPS.length + 1);
+    expect(evaluation.total).toBe(CHAIN_RULE_STEPS.length + 1);
 
-    const uncancelled = evaluateDerivation({ ...complete, cancelled: false });
+    const uncancelled = evaluateChainRuleDraft({ ...chainRule, cancelled: false });
     expect(uncancelled.passed).toBe(false);
-    expect(uncancelled.score).toBe(DERIVATION_STEPS.length);
+    expect(uncancelled.score).toBe(CHAIN_RULE_STEPS.length);
 
-    const wrong = evaluateDerivation({ ...complete, eye: "no-minus" });
+    const wrong = evaluateChainRuleDraft({ ...chainRule, eye: "no-minus" });
     expect(wrong.passed).toBe(false);
 
-    expect(likelihoodCard({ ...complete, yCase: 0 }).tex).toContain("1-p");
-    expect(likelihoodCard({ ...complete, yCase: 1 }).tex).toBe("p^{1}(1-p)^{0}=p");
+    expect(likelihoodCard({ ...likelihood, yCase: 0 }).tex).toContain("1-p");
+    expect(likelihoodCard(likelihood).tex).toBe("p^{1}(1-p)^{0}=p");
   });
 
   it("shows the trained model reads a bag of words, not a sentence", () => {

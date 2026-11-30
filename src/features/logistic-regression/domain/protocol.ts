@@ -27,23 +27,38 @@ export type RedTeamDraft = {
   ham: string;
 };
 
-export type DerivationDraft = {
-  /** Which label the "统一写法" switch is showing. Purely illustrative. */
+export type LikelihoodDraft = {
+  /** Which label the illustrative switch is showing. */
   yCase: 0 | 1;
-  likelihood: string | null;
-  log: string | null;
-  negate: string | null;
+  single: string | null;
+  product: string | null;
+};
+
+export type LogLossDraft = {
+  logBoth: string | null;
+  expand: string | null;
+  bce: string | null;
+};
+
+export type ChainRuleDraft = {
   eye: string | null;
   sigmoid: string | null;
   zj: string | null;
-  /** The student clicked the cancellation button. */
   cancelled: boolean;
 };
+
+export type DerivationDraft = LikelihoodDraft | LogLossDraft | ChainRuleDraft;
 
 export type TrainingSettings = Pick<TrainDraft, "eta" | "epochs">;
 
 export type LogisticRegressionDraft =
-  HackDraft | WeightsDraft | TrainDraft | RedTeamDraft | DerivationDraft;
+  | HackDraft
+  | WeightsDraft
+  | TrainDraft
+  | RedTeamDraft
+  | LikelihoodDraft
+  | LogLossDraft
+  | ChainRuleDraft;
 
 export type LogisticRegressionPartSummary = {
   id: string;
@@ -79,6 +94,8 @@ export type LogisticRegressionRunSummaries = {
   s3: LogisticRegressionTestSummary | null;
   s4: LogisticRegressionTestSummary | null;
   s5: LogisticRegressionTestSummary | null;
+  s6: LogisticRegressionTestSummary | null;
+  s7: LogisticRegressionTestSummary | null;
 };
 
 export type LogisticRegressionProjectExtras = {
