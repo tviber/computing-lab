@@ -1,6 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import type { DecodingFocus } from "./decodingFocus.ts";
 import { focusContainsByte } from "./decodingFocus.ts";
+import { byteBinary, byteHex, byteText, type ByteDetail } from "./byteDetail.ts";
 
 const DEFAULT_COLUMNS = 16;
 
@@ -19,6 +20,7 @@ export function ByteTable(props: {
   columns?: number;
   ranges?: readonly ByteRange[];
   focus?: DecodingFocus;
+  onInspect?: (detail: ByteDetail) => void;
   onSelectByte?: (offset: number) => void;
   onSelectRange?: (tone: ByteRangeTone) => void;
 }) {
@@ -57,16 +59,28 @@ export function ByteTable(props: {
                       .filter(Boolean)
                       .join(" ");
                   const activate = () => {
+                    props.onInspect?.({
+                      value: byte,
+                      offset: offset(),
+                      label: range()?.label ?? "字节",
+                    });
                     props.onSelectByte?.(offset());
                     if (range()) props.onSelectRange?.(range()!.tone);
                   };
                   return (
                     <td
                       class={classes()}
+                      onMouseEnter={() =>
+                        props.onInspect?.({
+                          value: byte,
+                          offset: offset(),
+                          label: range()?.label ?? "字节",
+                        })
+                      }
                       title={
                         range()
-                          ? `${range()!.label ?? range()!.tone} · data[${offset()}] = ${byte}`
-                          : `data[${offset()}] = ${byte}`
+                          ? `${range()!.label ?? range()!.tone} · ${byte} · 0x${byteHex(byte)} · ${byteBinary(byte)}`
+                          : `${byte} · 0x${byteHex(byte)} · ${byteBinary(byte)} · ${byteText(byte)}`
                       }
                     >
                       <Show
@@ -79,6 +93,7 @@ export function ByteTable(props: {
                           }`}
                           class="decoding-byte-map__cell"
                           onClick={activate}
+                          onFocus={activate}
                           type="button"
                         >
                           {byte}
