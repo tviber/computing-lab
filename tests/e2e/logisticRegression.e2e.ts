@@ -263,6 +263,10 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(page.getByText("w[j] -= eta * (p - y) * x[j]")).toBeVisible();
 
   await submitStage(page, 7);
+  const verdictDetail = page.locator(".logistic-regression-verdict-detail");
+  await expect(verdictDetail.locator("math")).toHaveCount(2);
+  await expect(verdictDetail).not.toContainText("$");
+  await expect(verdictDetail.locator(".katex-error")).toHaveCount(0);
 
   // page.request carries the student's session; the `request` fixture is admin.
   const project = await page.request.get(

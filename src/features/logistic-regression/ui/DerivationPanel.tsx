@@ -64,8 +64,6 @@ const LOG_RULES: readonly Rule[] = [
   },
 ];
 
-const CHAIN_RULES: readonly Rule[] = DERIVATIVE_RULES;
-
 function stageOrdinal(stageIndex: DerivationStageIndex): number {
   return stageIndex - 4;
 }
@@ -131,13 +129,20 @@ function LikelihoodReasoning(props: {
   );
 }
 
-function RuleBook(props: { rules: readonly Rule[] }) {
+function RuleBook(props: { rules: readonly Rule[]; class?: string; numbered?: boolean }) {
   return (
-    <div class="lr-bonus-rule-grid">
+    <div class={`lr-bonus-rule-grid${props.class ? ` ${props.class}` : ""}`}>
       <For each={props.rules}>
-        {(rule) => (
+        {(rule, index) => (
           <div class="lr-bonus-rule">
-            <span class="eyebrow">{rule.label}</span>
+            <div class="lr-bonus-rule-head">
+              <span class="eyebrow">{rule.label}</span>
+              <Show when={props.numbered}>
+                <span aria-hidden="true" class="lr-bonus-rule-index">
+                  {String(index() + 1).padStart(2, "0")}
+                </span>
+              </Show>
+            </div>
             <MathFormula display>{rule.tex}</MathFormula>
             <p>{rule.note}</p>
           </div>
@@ -236,7 +241,19 @@ function DerivativeReference() {
         <div class="lr-bonus-reference-formula">
           <MathFormula display>{CHAIN_TEX}</MathFormula>
         </div>
-        <RuleBook rules={CHAIN_RULES} />
+        <aside class="lr-bonus-partial">
+          <span aria-hidden="true" class="lr-bonus-partial-glyph">
+            ∂
+          </span>
+          <div class="lr-bonus-partial-copy">
+            <p class="lr-bonus-partial-title">偏导记号 ∂ 读作 partial</p>
+            <p>
+              它只表示“对当前变量求导”，其余变量暂时看作常数。
+              <strong>加减、数乘、乘积、商和链式法则等运算规则，与普通求导完全一样。</strong>
+            </p>
+          </div>
+        </aside>
+        <RuleBook class="is-reference" numbered rules={DERIVATIVE_RULES} />
       </div>
     </Disclosure>
   );

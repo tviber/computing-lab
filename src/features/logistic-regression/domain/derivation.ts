@@ -213,20 +213,33 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
   {
     id: "sigmoid",
     eyebrow: "车厢 ② · 概率对分数",
-    question: String.raw`$p=\sigma(z)$。Sigmoid 的导数 $\dfrac{\partial p}{\partial z}$ 是什么？`,
-    correct: "p1p",
-    cheat: String.raw`$\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)=p(1-p)$。`,
+    question: String.raw`把 $p=\sigma(z)$ 看成复合函数。按条件中的链式法则展开，哪张卡正确写出了两层导数？`,
+    correct: "chain-expanded",
+    cheat: String.raw`先把 $p$ 写成 $g(f(z))$：外层 $g(u)=u^{-1}$，内层 $f(z)=1+e^{-z}$。分别求两层导数再相乘，注意两个负号。`,
+    given: {
+      label: "复合函数与链式法则",
+      tex: String.raw`\begin{aligned}
+p&=g(f(z)), & g(u)&=\frac{1}{u},\\
+f(z)&=1+e^{-z},\\[2pt]
+\frac{dp}{dz}&=g'(f(z))\,f'(z).
+\end{aligned}`,
+      note: "这里对 z 求导：先求外层 g 在内层取值处的导数，再乘内层 f 的导数。",
+    },
     options: [
-      { id: "p1p", tex: String.raw`p(1-p)` },
       {
-        id: "psq",
-        tex: String.raw`p^{2}`,
-        note: "p=0.5 时碰巧都是 0.25；换到 p=0.9，真实斜率只有 0.09，而 p² 给 0.81。",
+        id: "chain-expanded",
+        tex: String.raw`\left(-u^{-2}\right)\left(-e^{-z}\right)`,
+        note: "外层导数与内层导数的负号相乘得正；再代回 u 并化简，就是下一步要接的局部导数。",
       },
       {
-        id: "inv",
-        tex: String.raw`\frac{1}{1+p}`,
-        note: "p=0.5 时它给出 0.67，Sigmoid 在中间的斜率只有 0.25。",
+        id: "inner-sign",
+        tex: String.raw`\left(-u^{-2}\right)\left(e^{-z}\right)`,
+        note: "外层导数带负号，但内层 1+e^{-z} 的导数也有负号；这里漏掉了一个。",
+      },
+      {
+        id: "outer-sign",
+        tex: String.raw`\left(u^{-2}\right)\left(-e^{-z}\right)`,
+        note: "内层导数对，但外层 1/u 的导数还会带回一个负号。",
       },
     ],
   },
@@ -260,22 +273,52 @@ export const DERIVATION_STAGE_STEPS: Record<DerivationStageIndex, readonly Deriv
 
 export const DERIVATIVE_RULES = [
   {
-    id: "log",
-    label: "对数",
-    tex: String.raw`(\ln u)'=\frac{u'}{u}`,
-    note: "先把里面的 u 抄进分母，再乘 u 自己的导数。",
+    id: "constant",
+    label: "常数",
+    tex: String.raw`(C)'=0`,
+    note: "常数不随变量变化，导数为 0。",
   },
   {
-    id: "sigmoid",
-    label: "Sigmoid",
-    tex: String.raw`\sigma'(z)=p(1-p)`,
-    note: "这里 p 就是 σ(z)，曲线中间最陡，两端趋平。",
+    id: "power",
+    label: "幂函数",
+    tex: String.raw`(x^n)'=n\,x^{n-1}`,
+    note: "指数搬到前面，再把指数减 1。",
   },
   {
-    id: "linear",
-    label: "线性分数",
-    tex: String.raw`\frac{\partial}{\partial w_j}\left(\sum_k w_kx_k+b\right)=x_j`,
-    note: "对某个权重求偏导，只会留下它乘的那个特征。",
+    id: "sum",
+    label: "和差",
+    tex: String.raw`(u\pm v)'=u'\pm v'`,
+    note: "逐项求导，加减号保持不变。",
+  },
+  {
+    id: "scale",
+    label: "数乘",
+    tex: String.raw`(Cu)'=C\,u'`,
+    note: "常数因子可以直接提到导数外面。",
+  },
+  {
+    id: "product",
+    label: "乘积",
+    tex: String.raw`(uv)'=u'v+uv'`,
+    note: "前一项求导乘后一项，再加上后一项求导乘前一项。",
+  },
+  {
+    id: "quotient",
+    label: "商",
+    tex: String.raw`\left(\frac{u}{v}\right)'=\frac{u'v-uv'}{v^2}`,
+    note: "分子先导乘分母，减去分子乘分母的导数，再除以分母平方。",
+  },
+  {
+    id: "chain",
+    label: "链式",
+    tex: String.raw`\bigl[f(g(x))\bigr]'=f'(g(x))\,g'(x)`,
+    note: "外层导数乘内层导数；先找最外层。",
+  },
+  {
+    id: "exp-log",
+    label: "指数 / 对数",
+    tex: String.raw`(e^x)'=e^x,\qquad(\ln x)'=\frac{1}{x}`,
+    note: "这两个是最常用的以 e 为底的公式。",
   },
 ] as const;
 

@@ -143,17 +143,17 @@ export const LOGISTIC_REGRESSION_STAGES: LogisticRegressionStageDef[] = [
     title: "Bonus 3 · 链式法则",
     englishTitle: "Bonus · Chain Rule",
     optional: true,
-    kicker: "选做挑战：把 BCE、Sigmoid 和线性分数接成一条链，最后亲手约掉 $p(1-p)$。",
+    kicker: "选做挑战：把 BCE、Sigmoid 和线性分数接成一条链，最后亲手让两层变化相遇并约分。",
     description:
       "损失先看概率，概率来自 Sigmoid，Sigmoid 又看线性分数。三个小变化串起来，就是链式法则。小抄里只给基本求导规则，三节车厢要你自己接。",
-    task: "依次选出三节车厢的导数，三节都对后点击「⚡ 约分抵消」，得到 $(p-y)x_j$。",
+    task: "依次选出三节车厢的导数；概率这一节先按复合函数链式法则展开，三节都对后点击「⚡ 约分抵消」，得到 $(p-y)x_j$。",
     judgeNote: "三节车厢都选对，再完成约分，才算通关。",
     takeaway:
       "两层 $p(1-p)$ 正好抵消，链式法则坍缩成 $(p-y)x_j$。这就是训练代码里 `w[j] -= eta * (p - y) * x[j]` 的来历。",
     hints: [
       "小抄里的每条规则都只做一个小动作；先找当前在问哪一层。",
-      "第 ① 节带外层负号，第 ② 节会留下 $p(1-p)$，第 ③ 节只看分数对权重。",
-      "三节拼好后，分子分母的两个 $p(1-p)$ 才能一起划掉。",
+      "第 ① 节带外层负号；第 ② 节把 $p$ 写成 $g(f(z))$，先求外层导数，再乘内层导数。",
+      "三节拼好后，分子和分母里的同一对因子才能一起划掉。",
     ],
   },
 ];
