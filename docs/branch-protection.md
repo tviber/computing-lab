@@ -20,7 +20,7 @@
 - Require status checks to pass：上表五项；分支不要求先更新到最新。
 - Require conversation resolution before merging。
 - 禁止 force push 和分支删除。
-- `main` 额外启用 Include administrators，避免管理员绕过。
+- 启用 Include administrators：管理员同样不能绕过。
 
 目标是结束“边推边看”的直推习惯：UI 细节走 PR，让 Vercel/CI 预览先跑一遍。
 
