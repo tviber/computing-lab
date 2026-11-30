@@ -9,7 +9,7 @@ import {
 import { logisticRegressionStageUnlocked, nextLogisticRegressionStage } from "../domain/stages.ts";
 
 describe("logistic-regression lesson state", () => {
-  it("keeps four core stages linear and unlocks the bonus only after the red team", () => {
+  it("keeps four core stages linear and unlocks three bonuses in sequence", () => {
     expect(logisticRegressionStageUnlocked([], 1)).toBe(true);
     expect(logisticRegressionStageUnlocked([], 2)).toBe(false);
     expect(logisticRegressionStageUnlocked([1], 2)).toBe(true);
@@ -19,29 +19,45 @@ describe("logistic-regression lesson state", () => {
     expect(logisticRegressionStageUnlocked([1, 2, 3], 5)).toBe(false);
     expect(logisticRegressionStageUnlocked([1, 2, 3, 4], 5)).toBe(true);
     expect(logisticRegressionStageUnlocked([1, 2, 3, 4], 6)).toBe(false);
+    expect(logisticRegressionStageUnlocked([1, 2, 3, 4, 5], 6)).toBe(true);
+    expect(logisticRegressionStageUnlocked([1, 2, 3, 4, 5], 7)).toBe(false);
+    expect(logisticRegressionStageUnlocked([1, 2, 3, 4, 5, 6], 7)).toBe(true);
 
     expect(nextLogisticRegressionStage([])).toBe(1);
     expect(nextLogisticRegressionStage([1, 2])).toBe(3);
     expect(nextLogisticRegressionStage([1, 2, 3])).toBe(4);
     expect(nextLogisticRegressionStage([1, 2, 3, 4])).toBe(5);
+    expect(nextLogisticRegressionStage([1, 2, 3, 4, 5])).toBe(6);
+    expect(nextLogisticRegressionStage([1, 2, 3, 4, 5, 6])).toBe(7);
+    expect(nextLogisticRegressionStage([1, 2, 3, 4, 5, 6, 7])).toBe(7);
   });
 
-  it("gives every stage its own default draft, including the optional one", () => {
+  it("gives every stage its own default draft, including all optional stages", () => {
     const state = createLogisticRegressionLessonState();
     expect(draftOf(state, 1)).toHaveProperty("variants");
-    expect(draftOf(state, 5)).toHaveProperty("likelihood", null);
+    expect(draftOf(state, 5)).toMatchObject({ yCase: 1, single: null, product: null });
+    expect(draftOf(state, 6)).toMatchObject({ logBoth: null, expand: null, bce: null });
+    expect(draftOf(state, 7)).toMatchObject({
+      eye: null,
+      sigmoid: null,
+      zj: null,
+      cancelled: false,
+    });
 
     const loaded = transitionLogisticRegressionLesson(state, {
       type: "load-project",
-      currentStage: 5,
-      passedStages: [1, 2, 3, 4],
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
       drafts: {},
     });
     expect(draftOf(loaded, 4)).toHaveProperty("spam", "");
     expect(sanitizeLogisticRegressionDraft(5, null)).toMatchObject({
       yCase: 1,
-      cancelled: false,
+      single: null,
+      product: null,
     });
+    expect(sanitizeLogisticRegressionDraft(6, null)).toMatchObject({ logBoth: null });
+    expect(sanitizeLogisticRegressionDraft(7, null)).toMatchObject({ cancelled: false });
   });
 
   it("clamps and sanitizes out-of-range parameters at the boundary", () => {
@@ -69,12 +85,32 @@ describe("logistic-regression lesson state", () => {
     expect("variants" in hack && hack.variants.promo).toBe("限时名额优惠");
     expect("variants" in hack && hack.variants.prize.length).toBeGreaterThan(10);
 
-    const derivation = sanitizeLogisticRegressionDraft(5, {
-      likelihood: "made-up",
-      log: "ln",
+    const likelihood = sanitizeLogisticRegressionDraft(5, {
+      single: "made-up",
+      product: "sum",
+    });
+    expect(likelihood).toMatchObject({ single: null, product: "sum" });
+
+    const logLoss = sanitizeLogisticRegressionDraft(6, {
+      logBoth: "ln-both",
+      expand: "made-up",
+      bce: "negative",
       cancelled: "yes",
     });
-    expect(derivation).toMatchObject({ likelihood: null, log: "ln", cancelled: false });
+    expect(logLoss).toMatchObject({ logBoth: "ln-both", expand: null, bce: "negative" });
+
+    const chainRule = sanitizeLogisticRegressionDraft(7, {
+      eye: "quotient",
+      sigmoid: "made-up",
+      zj: "xj",
+      cancelled: "yes",
+    });
+    expect(chainRule).toMatchObject({
+      eye: "quotient",
+      sigmoid: null,
+      zj: "xj",
+      cancelled: false,
+    });
   });
 
   it("handles OCC save status, conflict backup restore, and stage navigation", () => {
@@ -151,13 +187,13 @@ describe("logistic-regression lesson state", () => {
   });
 
   it("clears the pinned stage and opens the server's restart point on reset", () => {
-    const loaded = transitionLogisticRegressionLesson(createLogisticRegressionLessonState(5), {
+    const loaded = transitionLogisticRegressionLesson(createLogisticRegressionLessonState(6), {
       type: "load-project",
-      currentStage: 5,
-      passedStages: [1, 2, 3, 4],
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
       drafts: {},
     });
-    expect(loaded.stageIndex).toBe(5);
+    expect(loaded.stageIndex).toBe(6);
 
     const reset = transitionLogisticRegressionLesson(loaded, {
       type: "load-project",
@@ -169,5 +205,6 @@ describe("logistic-regression lesson state", () => {
     expect(reset.stageIndex).toBe(3);
     expect(reset.pinnedStage).toBeNull();
     expect(isStageUnlocked(reset, 5)).toBe(false);
+    expect(isStageUnlocked(reset, 6)).toBe(false);
   });
 });

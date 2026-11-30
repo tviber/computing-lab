@@ -980,6 +980,10 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
+  .lr-workspace.is-bonus {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
   .lr-resizer {
     display: none;
   }

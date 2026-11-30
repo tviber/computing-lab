@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -630,6 +630,42 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
           current_stage = 1, passed_stages = '[]',
           unlocked_submodules = '[]',
           draft_graph = '{}', draft_revisions = '{}',
+          project_generation = project_generation + 1
+        WHERE lab_id = 'logistic-regression';
+      `);
+    },
+  },
+  {
+    // v28 -> v29: the optional derivation stage became a three-level sequence.
+    // Preserve the four-stage spam-defence progress, but discard the old
+    // one-screen derivation draft at stage 5 and fence stale autosaves from it.
+    targetVersion: 29,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions
+        WHERE lab_id = 'logistic-regression' AND stage_index BETWEEN 5 AND 7;
+
+        UPDATE student_projects SET
+          passed_stages = COALESCE((
+            SELECT json_group_array(value)
+            FROM (
+              SELECT value
+              FROM json_each(student_projects.passed_stages)
+              WHERE CAST(value AS INTEGER) BETWEEN 1 AND 4
+              ORDER BY CAST(value AS INTEGER)
+            )
+          ), '[]'),
+          current_stage = COALESCE((
+            SELECT MIN(value)
+            FROM json_each('[1,2,3,4]') j
+            WHERE value NOT IN (
+              SELECT CAST(value AS INTEGER)
+              FROM json_each(student_projects.passed_stages)
+              WHERE CAST(value AS INTEGER) BETWEEN 1 AND 4
+            )
+          ), 5),
+          draft_graph = json_remove(draft_graph, '$."5"', '$."6"', '$."7"'),
+          draft_revisions = json_remove(draft_revisions, '$."5"', '$."6"', '$."7"'),
           project_generation = project_generation + 1
         WHERE lab_id = 'logistic-regression';
       `);

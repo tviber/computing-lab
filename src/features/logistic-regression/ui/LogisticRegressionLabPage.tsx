@@ -37,7 +37,6 @@ import {
 } from "../domain/smsDefense.ts";
 import {
   getLogisticRegressionStage,
-  LOGISTIC_REGRESSION_CORE_STAGES,
   LOGISTIC_REGRESSION_STAGES,
   logisticRegressionStageUnlocked,
 } from "../domain/stages.ts";
@@ -73,7 +72,10 @@ function parseRequestedStage(raw: unknown): number | null {
     typeof rawStage === "number" || (typeof rawStage === "string" && rawStage.trim() !== "")
       ? Number(rawStage)
       : NaN;
-  return Number.isInteger(parsedStage) && parsedStage >= 1 && parsedStage <= 5 ? parsedStage : null;
+  return Number.isInteger(parsedStage) &&
+    LOGISTIC_REGRESSION_STAGES.some((candidate) => candidate.index === parsedStage)
+    ? parsedStage
+    : null;
 }
 
 function readDockWidth(): number {
@@ -124,6 +126,16 @@ export function LogisticRegressionLabPage() {
   };
 
   const stage = createMemo(() => stageOf(state()));
+  const railStages = createMemo(() =>
+    LOGISTIC_REGRESSION_STAGES.map((item) => {
+      if (!item.optional || isStageUnlocked(state(), item.index)) return item;
+      return {
+        ...item,
+        title: `Bonus ${item.index - 4} · 待解锁`,
+        englishTitle: item.index === 5 ? "完成主线后揭晓" : "完成上一关 Bonus 后揭晓",
+      };
+    }),
+  );
 
   const session = useLabSession<
     LogisticRegressionDraft,
@@ -176,8 +188,10 @@ export function LogisticRegressionLabPage() {
   const activeKind = () => stage()?.kind ?? "hack";
   const activePassed = createMemo(() => state().passedStages.includes(activeIndex()));
   const activeResult = createMemo(() => summaryForStage(state(), activeIndex(), judgedStage()));
-  const hasNextStage = () =>
-    activeKind() !== "bonus" && activeIndex() < LOGISTIC_REGRESSION_CORE_STAGES.length;
+  const hasNextStage = () => {
+    const latestStage = LOGISTIC_REGRESSION_STAGES[LOGISTIC_REGRESSION_STAGES.length - 1];
+    return latestStage !== undefined && activeIndex() < latestStage.index;
+  };
 
   const selectStage = (stageIndex: number) => {
     setSubmitError(null);
@@ -211,6 +225,11 @@ export function LogisticRegressionLabPage() {
   };
 
   const activeError = () => project.loadError ?? submitError();
+  const currentStageLabel = () => {
+    const current = stage();
+    if (!current) return undefined;
+    return current.optional ? `选做 ${current.index - 4} / 3` : `第 ${current.index} 关`;
+  };
 
   /** Stage 1: the two adverts as the old keyword blocker currently sees them. */
   const hackSms = createMemo<PhoneSms[]>(() => {
@@ -436,7 +455,7 @@ export function LogisticRegressionLabPage() {
   };
 
   const trainedModel = createMemo(() => {
-    if (activeKind() !== "bonus") return null;
+    if (activeKind() !== "bonus" || activeIndex() !== 7) return null;
     const settings = state().trainedSettings;
     if (!settings) return null;
     return trainLogisticRegression({
@@ -487,7 +506,7 @@ export function LogisticRegressionLabPage() {
       topbarProps={{ title: labStageTitle("logistic-regression", stage()?.title) }}
     >
       <LabPageShell
-        collapsedLabel={stage() ? `第 ${stage()!.index} 关` : undefined}
+        collapsedLabel={currentStageLabel()}
         labId="logistic-regression"
         rail={
           <StageRail
@@ -495,7 +514,7 @@ export function LogisticRegressionLabPage() {
             onSelect={selectStage}
             passedStages={state().passedStages}
             stageIndex={state().stageIndex}
-            stages={LOGISTIC_REGRESSION_STAGES}
+            stages={railStages()}
             unlocked={(item) => isStageUnlocked(state(), item.index)}
           />
         }
@@ -597,7 +616,6 @@ export function LogisticRegressionLabPage() {
                             <TrainPanel
                               draft={draftOf(state(), 3) as TrainDraft}
                               hasNextStage={hasNextStage()}
-                              onBonusStage={() => selectStage(5)}
                               onChange={(draft) => updateDraft(3, draft)}
                               onNextStage={goNextStage}
                               onSubmit={() => void submitJudge(3, draftOf(state(), 3))}
@@ -649,11 +667,13 @@ export function LogisticRegressionLabPage() {
                 <div class="lr-bonus-scroll">
                   {errorBanner}
                   <DerivationPanel
-                    draft={draftOf(state(), 5) as DerivationDraft}
-                    hasNextStage={false}
-                    onChange={(draft) => updateDraft(5, draft)}
+                    draft={draftOf(state(), activeIndex()) as DerivationDraft}
+                    hasNextStage={hasNextStage()}
+                    onChange={(draft) => updateDraft(activeIndex(), draft)}
                     onNextStage={goNextStage}
-                    onSubmit={() => void submitJudge(5, draftOf(state(), 5))}
+                    onSubmit={() =>
+                      void submitJudge(activeIndex(), draftOf(state(), activeIndex()))
+                    }
                     passed={activePassed()}
                     result={activeResult()}
                     stage={stage()!}

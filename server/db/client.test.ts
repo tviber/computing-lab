@@ -620,7 +620,7 @@ describe("migrate", () => {
       draft_revisions: string;
       project_generation: number;
     };
-    expect(logisticRegressionRow.project_generation).toBe(2);
+    expect(logisticRegressionRow.project_generation).toBe(3);
     expect(logisticRegressionRow.passed_stages).toBe("[]");
     expect(logisticRegressionRow.current_stage).toBe(1);
     expect(JSON.parse(logisticRegressionRow.draft_graph)).toEqual({});
@@ -697,13 +697,13 @@ describe("migrate", () => {
       passed_stages: "[]",
       draft_graph: "{}",
       draft_revisions: "{}",
-      project_generation: 5,
+      project_generation: 6,
     });
     expect(db.prepare("SELECT * FROM student_projects WHERE id = 'evaluated'").get()).toMatchObject(
       {
         current_stage: 1,
         passed_stages: "[]",
-        project_generation: 2,
+        project_generation: 3,
       },
     );
     expect(db.prepare("SELECT id FROM submissions").all()).toEqual([]);
@@ -740,7 +740,7 @@ describe("migrate", () => {
         passed_stages: "[]",
         draft_graph: "{}",
         draft_revisions: "{}",
-        project_generation: 5,
+        project_generation: 6,
       },
     ]);
     expect(db.prepare("SELECT * FROM submissions").all()).toEqual([]);
@@ -770,6 +770,49 @@ describe("migrate", () => {
       draft_graph: "{}",
       draft_revisions: "{}",
     });
+    db.close();
+  });
+
+  it("splits the single v28 derivation draft into fresh staged bonuses without losing core progress", () => {
+    const db = fixtureDb(28);
+    db.exec(`
+      INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv');
+      INSERT INTO users (id, student_no, name, password_hash, role)
+      VALUES ('u1', 'no1', 'n', 'h', 'user'), ('u2', 'no2', 'n', 'h', 'user');
+      INSERT INTO student_projects (id, user_id, class_id, lab_id, current_stage,
+        passed_stages, draft_graph, draft_revisions, project_generation)
+      VALUES ('finished', 'u1', 'c1', 'logistic-regression', 5, '[1,2,3,4,5]',
+        '{"1":{"variants":{}},"4":{"spam":"x"},"5":{"likelihood":"pow","cancelled":true}}',
+        '{"1":2,"4":3,"5":4}', 3),
+        ('partial', 'u2', 'c1', 'logistic-regression', 3, '[1,2]',
+        '{"1":{"variants":{}},"2":{"bias":-1},"5":{"likelihood":"pow"}}',
+        '{"1":1,"2":1,"5":1}', 0);
+      INSERT INTO submissions (id, project_id, user_id, lab_id, stage_index,
+        snapshot_graph, score, total, passed, test_summary)
+      VALUES ('core', 'finished', 'u1', 'logistic-regression', 2, '{}', 1, 1, 1, '{}'),
+        ('bonus', 'finished', 'u1', 'logistic-regression', 5, '{}', 1, 1, 1, '{}');
+    `);
+
+    migrate(db);
+
+    expect(versionOf(db)).toBe(SCHEMA_VERSION);
+    expect(db.prepare("SELECT * FROM student_projects WHERE id = 'finished'").get()).toMatchObject({
+      current_stage: 5,
+      passed_stages: "[1,2,3,4]",
+      draft_graph: '{"1":{"variants":{}},"4":{"spam":"x"}}',
+      draft_revisions: '{"1":2,"4":3}',
+      project_generation: 4,
+    });
+    expect(db.prepare("SELECT * FROM student_projects WHERE id = 'partial'").get()).toMatchObject({
+      current_stage: 3,
+      passed_stages: "[1,2]",
+      draft_graph: '{"1":{"variants":{}},"2":{"bias":-1}}',
+      draft_revisions: '{"1":1,"2":1}',
+      project_generation: 1,
+    });
+    expect(db.prepare("SELECT stage_index FROM submissions ORDER BY stage_index").all()).toEqual([
+      { stage_index: 2 },
+    ]);
     db.close();
   });
 

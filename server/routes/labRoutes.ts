@@ -155,9 +155,16 @@ export function labRoutes<TDraft, TOutcome extends object>(
     const preservedStages =
       body.scope === "lab"
         ? []
-        : Array.from({ length: spec.stageCount }, (_, index) => index + 1).filter(
-            (stage) => !(spec.stageAffectedByReset?.(fromStage, stage) ?? stage >= fromStage),
-          );
+        : [
+            ...new Set([
+              ...Array.from({ length: spec.stageCount }, (_, index) => index + 1),
+              ...(spec.optionalStageIndexes ?? []),
+            ]),
+          ]
+            .sort((left, right) => left - right)
+            .filter(
+              (stage) => !(spec.stageAffectedByReset?.(fromStage, stage) ?? stage >= fromStage),
+            );
     const reset = resetLabProject<TDraft>(
       db,
       project.id,

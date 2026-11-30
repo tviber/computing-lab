@@ -27,7 +27,10 @@ export function StageIntro(props: {
       >
         <div class="lr-intro-card">
           <p class="eyebrow">
-            第 {props.stage.index} 关 · {props.stage.englishTitle}
+            {props.stage.optional
+              ? `选做挑战 ${props.stage.index - 4} / 3`
+              : `第 ${props.stage.index} 关`}{" "}
+            · {props.stage.englishTitle}
           </p>
           <h3 id={`lr-intro-title-${props.stage.index}`}>{props.stage.title}</h3>
           <p class="lr-intro-kicker">

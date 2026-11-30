@@ -16,7 +16,6 @@ function renderTrainPanel(
     <TrainPanel
       draft={draft()}
       hasNextStage
-      onBonusStage={() => {}}
       onChange={onChange}
       onNextStage={() => {}}
       onSubmit={() => {}}

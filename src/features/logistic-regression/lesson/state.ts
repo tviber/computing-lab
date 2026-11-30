@@ -15,14 +15,16 @@ import {
   MIN_MANUAL_BIAS,
   MIN_MANUAL_WEIGHT,
 } from "../domain/logisticRegression.ts";
-import { DERIVATION_STEPS } from "../domain/derivation.ts";
+import { CHAIN_RULE_STEPS, LIKELIHOOD_STEPS, LOGARITHM_STEPS } from "../domain/derivation.ts";
 import type {
-  DerivationDraft,
+  ChainRuleDraft,
   HackDraft,
+  LikelihoodDraft,
   LogisticRegressionDraft,
   LogisticRegressionJudgeResult,
   LogisticRegressionProjectExtras,
   LogisticRegressionTestSummary,
+  LogLossDraft,
   RedTeamDraft,
   TrainDraft,
   TrainingSettings,
@@ -39,7 +41,8 @@ import {
 export type { SaveStatus };
 
 export const MAX_MESSAGE_CHARS = 120;
-const STAGE_INDEXES = [1, 2, 3, 4, 5] as const;
+const STAGE_INDEXES = [1, 2, 3, 4, 5, 6, 7] as const;
+const MAX_STAGE_INDEX = STAGE_INDEXES[STAGE_INDEXES.length - 1];
 
 export function defaultHackDraft(): HackDraft {
   return {
@@ -77,12 +80,24 @@ export function defaultRedTeamDraft(): RedTeamDraft {
   return { spam: "", ham: "" };
 }
 
-export function defaultDerivationDraft(): DerivationDraft {
+export function defaultLikelihoodDraft(): LikelihoodDraft {
   return {
     yCase: 1,
-    likelihood: null,
-    log: null,
-    negate: null,
+    single: null,
+    product: null,
+  };
+}
+
+export function defaultLogLossDraft(): LogLossDraft {
+  return {
+    logBoth: null,
+    expand: null,
+    bce: null,
+  };
+}
+
+export function defaultChainRuleDraft(): ChainRuleDraft {
+  return {
     eye: null,
     sigmoid: null,
     zj: null,
@@ -159,27 +174,56 @@ export function sanitizeRedTeamDraft(raw: unknown): RedTeamDraft {
   };
 }
 
-const DERIVATION_OPTION_IDS: Record<string, Set<string>> = Object.fromEntries(
-  DERIVATION_STEPS.map((step) => [step.id, new Set(step.options.map((option) => option.id))]),
-);
+function optionIdsFor(steps: typeof LIKELIHOOD_STEPS): Record<string, Set<string>> {
+  return Object.fromEntries(
+    steps.map((step) => [step.id, new Set(step.options.map((option) => option.id))]),
+  );
+}
 
-export function sanitizeDerivationDraft(raw: unknown): DerivationDraft {
-  const base = defaultDerivationDraft();
+const LIKELIHOOD_OPTION_IDS = optionIdsFor(LIKELIHOOD_STEPS);
+const LOGARITHM_OPTION_IDS = optionIdsFor(LOGARITHM_STEPS);
+const CHAIN_RULE_OPTION_IDS = optionIdsFor(CHAIN_RULE_STEPS);
+
+function pickOption(
+  obj: Record<string, unknown>,
+  stepId: string,
+  allowedByStep: Record<string, Set<string>>,
+): string | null {
+  const value = obj[stepId];
+  const allowed = allowedByStep[stepId];
+  return typeof value === "string" && allowed?.has(value) ? value : null;
+}
+
+export function sanitizeLikelihoodDraft(raw: unknown): LikelihoodDraft {
+  const base = defaultLikelihoodDraft();
   if (!raw || typeof raw !== "object") return base;
   const obj = raw as Record<string, unknown>;
-  const pick = (stepId: string): string | null => {
-    const value = obj[stepId];
-    const allowed = DERIVATION_OPTION_IDS[stepId];
-    return typeof value === "string" && allowed?.has(value) ? value : null;
-  };
   return {
     yCase: obj.yCase === 0 ? 0 : 1,
-    likelihood: pick("likelihood"),
-    log: pick("log"),
-    negate: pick("negate"),
-    eye: pick("eye"),
-    sigmoid: pick("sigmoid"),
-    zj: pick("zj"),
+    single: pickOption(obj, "single", LIKELIHOOD_OPTION_IDS),
+    product: pickOption(obj, "product", LIKELIHOOD_OPTION_IDS),
+  };
+}
+
+export function sanitizeLogLossDraft(raw: unknown): LogLossDraft {
+  const base = defaultLogLossDraft();
+  if (!raw || typeof raw !== "object") return base;
+  const obj = raw as Record<string, unknown>;
+  return {
+    logBoth: pickOption(obj, "logBoth", LOGARITHM_OPTION_IDS),
+    expand: pickOption(obj, "expand", LOGARITHM_OPTION_IDS),
+    bce: pickOption(obj, "bce", LOGARITHM_OPTION_IDS),
+  };
+}
+
+export function sanitizeChainRuleDraft(raw: unknown): ChainRuleDraft {
+  const base = defaultChainRuleDraft();
+  if (!raw || typeof raw !== "object") return base;
+  const obj = raw as Record<string, unknown>;
+  return {
+    eye: pickOption(obj, "eye", CHAIN_RULE_OPTION_IDS),
+    sigmoid: pickOption(obj, "sigmoid", CHAIN_RULE_OPTION_IDS),
+    zj: pickOption(obj, "zj", CHAIN_RULE_OPTION_IDS),
     cancelled: obj.cancelled === true,
   };
 }
@@ -195,7 +239,11 @@ export function defaultDraftForStage(stageIndex: number): LogisticRegressionDraf
     case 4:
       return defaultRedTeamDraft();
     case 5:
-      return defaultDerivationDraft();
+      return defaultLikelihoodDraft();
+    case 6:
+      return defaultLogLossDraft();
+    case 7:
+      return defaultChainRuleDraft();
     default:
       return defaultHackDraft();
   }
@@ -215,7 +263,11 @@ export function sanitizeLogisticRegressionDraft(
     case 4:
       return sanitizeRedTeamDraft(raw);
     case 5:
-      return sanitizeDerivationDraft(raw);
+      return sanitizeLikelihoodDraft(raw);
+    case 6:
+      return sanitizeLogLossDraft(raw);
+    case 7:
+      return sanitizeChainRuleDraft(raw);
     default:
       return sanitizeHackDraft(raw);
   }
@@ -272,6 +324,8 @@ const EMPTY_SUMMARIES: LogisticRegressionProjectExtras["runSummaries"] = {
   s3: null,
   s4: null,
   s5: null,
+  s6: null,
+  s7: null,
 };
 
 const SUMMARY_KEYS: Record<number, keyof LogisticRegressionProjectExtras["runSummaries"]> = {
@@ -280,6 +334,8 @@ const SUMMARY_KEYS: Record<number, keyof LogisticRegressionProjectExtras["runSum
   3: "s3",
   4: "s4",
   5: "s5",
+  6: "s6",
+  7: "s7",
 };
 
 function defaultDrafts(): Record<number, LogisticRegressionDraft> {
@@ -288,7 +344,9 @@ function defaultDrafts(): Record<number, LogisticRegressionDraft> {
     2: defaultWeightsDraft(),
     3: defaultTrainDraft(),
     4: defaultRedTeamDraft(),
-    5: defaultDerivationDraft(),
+    5: defaultLikelihoodDraft(),
+    6: defaultLogLossDraft(),
+    7: defaultChainRuleDraft(),
   };
 }
 
@@ -380,16 +438,16 @@ export function transitionLogisticRegressionLesson(
         }
       }
       const pinnedStage = action.isReset ? null : state.pinnedStage;
-      const serverStage = Math.min(action.currentStage, 5);
+      const serverStage = Math.max(1, Math.min(action.currentStage, MAX_STAGE_INDEX));
       const candidate = pinnedStage ?? serverStage;
       const stageIndex = logisticRegressionStageUnlocked(action.passedStages, candidate)
         ? candidate
-        : Math.min(nextLogisticRegressionStage(action.passedStages), 5);
+        : nextLogisticRegressionStage(action.passedStages);
       return {
         ...state,
         pinnedStage,
         stageIndex,
-        currentStage: action.currentStage,
+        currentStage: serverStage,
         passedStages: action.passedStages,
         drafts,
         conflictedLocalDrafts: {},

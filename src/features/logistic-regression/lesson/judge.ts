@@ -1,4 +1,8 @@
-import { evaluateDerivation } from "../domain/derivation.ts";
+import {
+  evaluateChainRuleDraft,
+  evaluateLikelihoodDraft,
+  evaluateLogLossDraft,
+} from "../domain/derivation.ts";
 import {
   evaluateManualWeights,
   MAX_SAMPLE_SIZE,
@@ -25,8 +29,10 @@ import {
   TRAIN_MAX_VAL_LOSS,
 } from "../domain/stages.ts";
 import {
-  sanitizeDerivationDraft,
+  sanitizeChainRuleDraft,
   sanitizeHackDraft,
+  sanitizeLikelihoodDraft,
+  sanitizeLogLossDraft,
   sanitizeRedTeamDraft,
   sanitizeTrainDraft,
   sanitizeWeightsDraft,
@@ -43,7 +49,7 @@ export function evaluateLogisticRegressionSubmission(
   rawDraft: unknown,
   passedTraining?: TrainingSettings,
 ) {
-  if (!Number.isInteger(stageIndex) || stageIndex < 1 || stageIndex > 5) {
+  if (!Number.isInteger(stageIndex) || stageIndex < 1 || stageIndex > 7) {
     return { error: "unknown-stage", status: 400 };
   }
   const gated = gateStage(getLogisticRegressionStage(stageIndex), (item) =>
@@ -192,20 +198,47 @@ export function evaluateLogisticRegressionSubmission(
         ? "两处盲区都被你找到了：广告绕过了词表，正常短信被词袋吓到。模型不是万能的。"
         : "还差一点。左边会实时显示每个词的贡献，改一个词就能看到概率跳一下。",
     };
-  } else {
-    const draft = sanitizeDerivationDraft(rawDraft);
+  } else if (stageIndex === 5) {
+    const draft = sanitizeLikelihoodDraft(rawDraft);
     snapshot = draft;
-    const evaluation = evaluateDerivation(draft);
+    const evaluation = evaluateLikelihoodDraft(draft);
     score = evaluation.score;
     total = evaluation.total;
     passed = evaluation.passed;
     testSummary = {
       parts: evaluation.parts,
       detail: passed
-        ? "六节全对，约分抵消也点到了。梯度公式 $(p-y)x_j$ 是你自己推出来的。"
-        : evaluation.solvedSteps === evaluation.total - 1
-          ? "公式都拼对了，最后点一下「⚡ 约分抵消」，看看两个 $p(1-p)$ 怎么消失。"
-          : "还有卡片没选对。拿不准就展开小抄，一行导数公式就够。",
+        ? "两张卡都对了：单条短信的猜对概率可以统一写成 $p^y(1-p)^{1-y}$，所有短信同时猜对则把各自的把握连乘成似然。"
+        : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先拨动标签开关，再想想“同时发生”该用哪种运算。`,
+    };
+  } else if (stageIndex === 6) {
+    const draft = sanitizeLogLossDraft(rawDraft);
+    snapshot = draft;
+    const evaluation = evaluateLogLossDraft(draft);
+    score = evaluation.score;
+    total = evaluation.total;
+    passed = evaluation.passed;
+    testSummary = {
+      parts: evaluation.parts,
+      detail: passed
+        ? "三步都对了：两边同时取 ln，连乘变连加，再加负号得到二元交叉熵。你没有硬拆 n 项乘积的乘法法则。"
+        : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先找能保住等号、又把乘法降成加法的操作。`,
+    };
+  } else {
+    const draft = sanitizeChainRuleDraft(rawDraft);
+    snapshot = draft;
+    const evaluation = evaluateChainRuleDraft(draft);
+    score = evaluation.score;
+    total = evaluation.total;
+    passed = evaluation.passed;
+    const stepsOk = evaluation.solvedSteps === 3;
+    testSummary = {
+      parts: evaluation.parts,
+      detail: passed
+        ? "三节车厢全对，两个 $p(1-p)$ 也一起划掉了。梯度公式 $(p-y)x_j$ 是你亲手接出来的。"
+        : stepsOk
+          ? "三节车厢都接好了，最后点一下「⚡ 约分抵消」，看看两个 $p(1-p)$ 怎么消失。"
+          : "还有车厢没接对。小抄里只有基本求导规则，先判断题目在问哪一层。",
     };
   }
 

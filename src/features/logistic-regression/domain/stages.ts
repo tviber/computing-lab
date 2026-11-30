@@ -98,28 +98,76 @@ export const LOGISTIC_REGRESSION_STAGES: LogisticRegressionStageDef[] = [
   },
   {
     index: 5,
-    id: "derivation",
+    id: "likelihood",
     kind: "bonus",
-    title: "公式消消乐",
-    englishTitle: "Bonus · Derive It",
+    title: "Bonus 1 · 猜对的概率",
+    englishTitle: "Bonus · Likelihood",
     optional: true,
-    kicker: "选做挑战：从最大似然一路推到 $(p-y)x_j$，全程只点卡片，不用打公式。",
+    kicker: "选做挑战：先让一个式子同时说清垃圾和正常，再把一整袋短信的把握乘起来。",
     description:
-      "前面你一直在调参数。这一关把梯度公式拆开，看看那个漂亮的 $(p-y)x_j$ 到底是怎么从「让猜对的概率最大」一步步变出来的。",
-    task: "上半场把「猜对概率」变成交叉熵损失，下半场拆开链式法则的三节车厢，最后亲手点一下约分。",
-    judgeNote: "六节各选一张卡片，再点一次「约分抵消」，全对才算通关。选错不扣分，可以一直换。",
+      "模型会给每条短信一个「这是垃圾」的概率。真实答案只可能是垃圾或正常，你要先写出一个能自动切换这两种情况的猜对概率，再把多条短信合在一起。",
+    task: "选对两张卡：一条短信的统一写法，以及 $n$ 条短信同时猜对时的总把握。",
+    judgeNote: "两张卡都选对才算完成。选错不扣分，可以一直换。",
     takeaway:
-      "最大似然 → 取对数 → 加负号，得到交叉熵；链式法则里分子分母的两个 $p(1-p)$ 正好抵消，只剩 $(p-y)$。这就是代码里 `w[j] -= eta * (p - y) * x[j]` 的来历。",
+      "单条短信猜对的概率是 $p^y(1-p)^{1-y}$。想让所有短信同时猜对，就把每条的把握连乘成似然 $L(\\theta)=\\prod_i P_i$。",
     hints: [
-      "拿不准就展开「小抄」，一行导数公式就够用了。",
-      "第 4 节和第 5 节要一起看：一个留下 $p(1-p)$ 在分母，一个在分子，才能约掉。",
-      "推导完可以顺手去下面的切片台，亲手推一格权重，看损失怎么下坡。",
+      "拨动「真实标签」开关，盯着指数变成了 0 还是 1。",
+      "“每条都猜对”是同时发生，不是把概率加起来。",
+      "拿不准就展开小抄；这里只需要指数和乘法的直觉。",
+    ],
+  },
+  {
+    index: 6,
+    id: "log-likelihood",
+    kind: "bonus",
+    title: "Bonus 2 · 连乘变连加",
+    englishTitle: "Bonus · Log-Likelihood",
+    optional: true,
+    kicker: "选做挑战：似然连乘会小到电脑存不下。你决定用哪个操作把连乘安全地拆开。",
+    description:
+      "几百上千个小于 1 的概率乘起来，结果会迅速贴近 0。直接对着连乘求导，乘法嵌套会越拆越乱；这一关先找一个既保住等号、又能把乘法降成加法的操作。",
+    task: "选对三步：等号两边同时做什么、展开成什么、怎样把它改成越小越好的损失。",
+    judgeNote: "三步都选对才算完成；每一步都能展开小抄。",
+    takeaway:
+      "两边同时取 $\\ln$，连乘变连加；再加负号，就得到二元交叉熵 $L_{\\mathrm{BCE}}$。损失函数从此既能数值稳定地计算，也能继续求导。",
+    hints: [
+      "对乘积取对数，等于把每个因子的对数相加。",
+      "「两边同时取 ln」保住了等号；直接对乘积求导会把步骤变复杂。",
+      "最大似然想变大，损失想变小；最后需要一个负号来翻转方向。",
+    ],
+  },
+  {
+    index: 7,
+    id: "chain-rule",
+    kind: "bonus",
+    title: "Bonus 3 · 链式法则",
+    englishTitle: "Bonus · Chain Rule",
+    optional: true,
+    kicker: "选做挑战：把 BCE、Sigmoid 和线性分数接成一条链，最后亲手约掉 $p(1-p)$。",
+    description:
+      "损失先看概率，概率来自 Sigmoid，Sigmoid 又看线性分数。三个小变化串起来，就是链式法则。小抄里只给基本求导规则，三节车厢要你自己接。",
+    task: "依次选出三节车厢的导数，三节都对后点击「⚡ 约分抵消」，得到 $(p-y)x_j$。",
+    judgeNote: "三节车厢都选对，再完成约分，才算通关。",
+    takeaway:
+      "两层 $p(1-p)$ 正好抵消，链式法则坍缩成 $(p-y)x_j$。这就是训练代码里 `w[j] -= eta * (p - y) * x[j]` 的来历。",
+    hints: [
+      "小抄里的每条规则都只做一个小动作；先找当前在问哪一层。",
+      "第 ① 节带外层负号，第 ② 节会留下 $p(1-p)$，第 ③ 节只看分数对权重。",
+      "三节拼好后，分子分母的两个 $p(1-p)$ 才能一起划掉。",
     ],
   },
 ];
 
 export const LOGISTIC_REGRESSION_CORE_STAGES = LOGISTIC_REGRESSION_STAGES.filter(
   (stage) => !stage.optional,
+);
+
+export const LOGISTIC_REGRESSION_OPTIONAL_STAGES = LOGISTIC_REGRESSION_STAGES.filter(
+  (stage) => stage.optional,
+);
+
+export const LOGISTIC_REGRESSION_OPTIONAL_INDEXES = LOGISTIC_REGRESSION_OPTIONAL_STAGES.map(
+  (stage) => stage.index,
 );
 
 export function getLogisticRegressionStage(index: number): LogisticRegressionStageDef | undefined {
@@ -133,7 +181,13 @@ export function logisticRegressionStageUnlocked(
   const stage = getLogisticRegressionStage(index);
   if (!stage) return false;
   if (stage.optional) {
-    return LOGISTIC_REGRESSION_CORE_STAGES.every((core) => passedStages.includes(core.index));
+    const coreDone = LOGISTIC_REGRESSION_CORE_STAGES.every((core) =>
+      passedStages.includes(core.index),
+    );
+    if (!coreDone) return false;
+    return LOGISTIC_REGRESSION_OPTIONAL_STAGES.filter(
+      (optional) => optional.index < stage.index,
+    ).every((optional) => passedStages.includes(optional.index));
   }
   return LOGISTIC_REGRESSION_CORE_STAGES.every(
     (core) => core.index >= stage.index || passedStages.includes(core.index),
@@ -141,13 +195,16 @@ export function logisticRegressionStageUnlocked(
 }
 
 /**
- * Next stage the student should open. Once every core stage is passed we
- * return `stageCount + 1` so home progress reads "4 / 4" instead of "3 / 4",
- * matching the convention lunch-shift already uses.
+ * Next incomplete stage, core first and then the optional derivation chain.
+ * Home clamps the core progress independently, so after stage 4 it still reads
+ * "4 / 4" even while the optional stages continue at 5–7.
  */
 export function nextLogisticRegressionStage(passedStages: readonly number[]): number {
   for (const stage of LOGISTIC_REGRESSION_CORE_STAGES) {
     if (!passedStages.includes(stage.index)) return stage.index;
   }
-  return LOGISTIC_REGRESSION_CORE_STAGES.length + 1;
+  for (const stage of LOGISTIC_REGRESSION_OPTIONAL_STAGES) {
+    if (!passedStages.includes(stage.index)) return stage.index;
+  }
+  return LOGISTIC_REGRESSION_STAGES[LOGISTIC_REGRESSION_STAGES.length - 1].index;
 }

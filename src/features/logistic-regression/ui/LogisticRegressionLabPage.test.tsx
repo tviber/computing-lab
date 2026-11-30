@@ -6,7 +6,7 @@ import {
   studentAuthState,
   teacherAuthState,
 } from "../../../test/router-test-helpers.tsx";
-import { DERIVATION_STEPS } from "../domain/derivation.ts";
+import { CHAIN_RULE_STEPS, LIKELIHOOD_STEPS, LOGARITHM_STEPS } from "../domain/derivation.ts";
 import { HACK_TARGETS } from "../domain/smsDefense.ts";
 import type {
   LogisticRegressionJudgeResult,
@@ -29,7 +29,15 @@ function makeProject(
     passedStages: [],
     drafts: {},
     draftRevisions: {},
-    runSummaries: { s1: null, s2: null, s3: null, s4: null, s5: null },
+    runSummaries: {
+      s1: null,
+      s2: null,
+      s3: null,
+      s4: null,
+      s5: null,
+      s6: null,
+      s7: null,
+    },
     ...overrides,
   };
 }
@@ -40,7 +48,7 @@ function passResult(stageIndex: number, passedStages: number[]): LogisticRegress
     score: 1,
     total: 1,
     submissionId: `sub-${stageIndex}`,
-    currentStage: Math.min(5, Math.max(...passedStages, stageIndex)),
+    currentStage: Math.min(7, Math.max(...passedStages, stageIndex)),
     passedStages,
     testSummary: {
       parts: [{ id: "ok", label: "达标", ok: true, detail: null }],
@@ -233,26 +241,26 @@ describe("LogisticRegressionLabPage", () => {
     expect(body.draft.ham).toBe(hamBox.value);
   });
 
-  it("runs the derivation bonus card by card and only cancels once every card is right", async () => {
+  it("unlocks the three derivation levels one at a time and keeps later formulas hidden", async () => {
     const fetchSpy = stubFetch(
       makeProject({
         currentStage: 5,
         passedStages: [1, 2, 3, 4],
         trainedSettings: { eta: 0.1, epochs: 12 },
       }),
-      () => json(passResult(5, [1, 2, 3, 4, 5])),
+      ({ stageIndex }) =>
+        json(
+          passResult(
+            stageIndex,
+            Array.from({ length: stageIndex }, (_, index) => index + 1),
+          ),
+        ),
     );
     await renderAppAt("/classes/c1/labs/logistic-regression?stage=5", {
       auth: teacherAuthState,
     });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 公式消消乐" });
-    closeIntro();
-
-    const cancel = await screen.findByRole("button", { name: /约分抵消/ });
-    expect(cancel).toBeDisabled();
-
-    for (const step of DERIVATION_STEPS) {
+    const solveStep = (step: (typeof LIKELIHOOD_STEPS)[number]) => {
       const group = screen.getByRole("group", { name: step.eyebrow });
       const cards = within(group)
         .getAllByRole("button")
@@ -261,21 +269,45 @@ describe("LogisticRegressionLabPage", () => {
       const correctIndex = step.options.findIndex((option) => option.id === step.correct);
       fireEvent.click(cards[correctIndex]);
       flush();
-    }
+    };
 
+    await screen.findByRole("heading", { name: "逻辑回归 - Bonus 1 · 猜对的概率" });
+    closeIntro();
+    expect(screen.queryByText(/链式法则/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "提交第 5 关判定" })).toBeDisabled();
+
+    for (const step of LIKELIHOOD_STEPS) solveStep(step);
+    expect(screen.getByText("似然已经搭好")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "提交第 5 关判定" }));
+    await screen.findByText("通过本关判定");
+    fireEvent.click(screen.getByRole("button", { name: /进入下一关/ }));
+    closeIntro();
+
+    await screen.findByRole("heading", { name: "逻辑回归 - Bonus 2 · 连乘变连加" });
+    expect(screen.queryByRole("button", { name: /链式法则/ })).not.toBeInTheDocument();
+    for (const step of LOGARITHM_STEPS) solveStep(step);
+    expect(screen.getByText("交叉熵已经出现")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "提交第 6 关判定" }));
+    await screen.findByText("通过本关判定");
+    fireEvent.click(screen.getByRole("button", { name: /进入下一关/ }));
+    closeIntro();
+
+    await screen.findByRole("heading", { name: "逻辑回归 - Bonus 3 · 链式法则" });
+    expect(screen.getByText("三节车厢")).toBeInTheDocument();
+    for (const step of CHAIN_RULE_STEPS) solveStep(step);
     expect(screen.getByRole("button", { name: /约分抵消/ })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: /约分抵消/ }));
     flush();
     expect(screen.getByText(/w\[j\] -= eta \* \(p - y\) \* x\[j\]/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "提交第 5 关判定" }));
+    fireEvent.click(screen.getByRole("button", { name: "提交第 7 关判定" }));
     await screen.findByText("通过本关判定");
-    const body = judgeBodies(fetchSpy)[0];
-    expect(body.stageIndex).toBe(5);
-    expect(body.draft.cancelled).toBe(true);
-    for (const step of DERIVATION_STEPS) {
-      expect(body.draft[step.id]).toBe(step.correct);
-    }
+    const bodies = judgeBodies(fetchSpy);
+    expect(bodies.map((body) => body.stageIndex)).toEqual([5, 6, 7]);
+    for (const step of LIKELIHOOD_STEPS) expect(bodies[0].draft[step.id]).toBe(step.correct);
+    for (const step of LOGARITHM_STEPS) expect(bodies[1].draft[step.id]).toBe(step.correct);
+    for (const step of CHAIN_RULE_STEPS) expect(bodies[2].draft[step.id]).toBe(step.correct);
+    expect(bodies[2].draft.cancelled).toBe(true);
   });
 
   it("falls back to the first stage when a locked stage is requested", async () => {

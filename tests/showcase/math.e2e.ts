@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DERIVATION_STEPS } from "../../src/features/logistic-regression/domain/derivation.ts";
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -108,18 +107,22 @@ test("statistics math updates through sliders, answers, feedback and narrow layo
 test("other formula-heavy labs preserve data and render their teaching math", async ({ page }) => {
   const errors = watchErrors(page);
   for (const [labId, stages] of [
-    ["logistic-regression", [2, 3, 5]],
+    ["logistic-regression", [2, 3, 5, 6, 7]],
     ["calculator", [2, 5, 6, 7]],
     ["image-sampling", [1, 4]],
     ["color-quantization", [1]],
   ] as const) {
     for (const stage of stages) {
       await openStage(page, labId, stage);
-      if (labId === "logistic-regression" && stage === 5) {
-        // Every derivation card is a rendered formula, so a broken renderer
-        // shows up as a missing card or a KaTeX error rather than a silent gap.
-        await expect(page.locator(".lr-derive-card")).toHaveCount(DERIVATION_STEPS.length * 3);
-        await expect(page.getByRole("button", { name: /约分抵消/ })).toBeDisabled();
+      if (labId === "logistic-regression" && stage >= 5) {
+        await expect(page.locator(".lr-bonus-step .quiz-choice-card")).toHaveCount(3);
+        await expect(page.getByRole("button", { name: /提交第 5 关判定/ })).toHaveCount(
+          stage === 5 ? 1 : 0,
+        );
+        if (stage === 7) {
+          await expect(page.getByText("三节车厢", { exact: true })).toBeVisible();
+          await expect(page.getByRole("button", { name: /约分抵消/ })).toHaveCount(0);
+        }
       }
       for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 900 });

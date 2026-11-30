@@ -1,10 +1,12 @@
-import type { DerivationDraft } from "./protocol.ts";
+import type { ChainRuleDraft, LikelihoodDraft, LogLossDraft } from "./protocol.ts";
 
 /**
- * The optional bonus stage: rebuild maximum likelihood → BCE → gradient by
- * picking cards, never by typing LaTeX. Every step is pure data so the judge
- * and the UI stay in sync, and the answer key lives in one place.
+ * Three optional derivation stages. Each stage owns only the cards needed for
+ * its current idea, so later notation cannot leak into an earlier puzzle.
+ * The judge and UI share these pure data definitions.
  */
+
+export type DerivationStageIndex = 5 | 6 | 7;
 
 export type DerivationOption = {
   id: string;
@@ -13,7 +15,7 @@ export type DerivationOption = {
 };
 
 export type DerivationStep = {
-  id: "likelihood" | "log" | "negate" | "eye" | "sigmoid" | "zj";
+  id: string;
   eyebrow: string;
   question: string;
   correct: string;
@@ -21,14 +23,29 @@ export type DerivationStep = {
   options: DerivationOption[];
 };
 
-export const DERIVATION_STEPS: DerivationStep[] = [
+export type DerivationPart = {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail: string | null;
+};
+
+export type DerivationEvaluation = {
+  parts: DerivationPart[];
+  score: number;
+  total: number;
+  passed: boolean;
+  solvedSteps: number;
+};
+
+export const LIKELIHOOD_STEPS: DerivationStep[] = [
   {
-    id: "likelihood",
-    eyebrow: "第 1 节 · 猜对的概率",
+    id: "single",
+    eyebrow: "第 1 节 · 一条短信的猜对概率",
     question:
-      "一条短信的真实标签是 $y$（1 = 垃圾，0 = 正常），模型猜它是垃圾的概率是 $p$。哪张卡片能一个式子同时cover两种标签？",
+      "真实标签是 $y$（垃圾 = 1，正常 = 0），模型给出的垃圾概率是 $p$。哪张卡能一个式子同时说清两种标签？",
     correct: "pow",
-    cheat: String.raw`指数是 0 时，任何正数的 0 次方都等于 1，所以可以让一项自动消失。`,
+    cheat: String.raw`指数是 0 时，正数的 0 次方等于 1，所以可以让另一项自动消失。`,
     options: [
       {
         id: "pow",
@@ -38,105 +55,168 @@ export const DERIVATION_STEPS: DerivationStep[] = [
       {
         id: "swap",
         tex: String.raw`p^{1-y}(1-p)^{y}`,
-        note: "把两个指数写反了：y=1 时会变成 1-p。",
+        note: "两个指数写反了：y=1 时会变成 1-p。",
       },
       {
         id: "flat",
         tex: String.raw`p(1-p)`,
-        note: "这个式子和 y 无关，两种标签得到同一个值。",
+        note: "式子里没有 y，垃圾和正常会得到同一个值。",
       },
     ],
   },
   {
-    id: "log",
+    id: "product",
+    eyebrow: "第 2 节 · 一整袋短信一起猜对",
+    question: "每条短信都有一条“猜对概率” $P_i$。要让 $n$ 条短信同时猜对，总把握应该怎样合起来？",
+    correct: "product",
+    cheat: String.raw`同时发生用乘法：第 1 条对、第 2 条也对……所有条件叠在一起。`,
+    options: [
+      {
+        id: "product",
+        tex: String.raw`L(\theta)=\prod_{i=1}^{n}P_i`,
+        note: "每条都要猜对，所以把每条的把握乘起来。",
+      },
+      {
+        id: "sum",
+        tex: String.raw`\sum_{i=1}^{n}P_i`,
+        note: "加法像统计总得分，不会表示“每一条都同时猜对”。",
+      },
+      {
+        id: "last",
+        tex: String.raw`P_n`,
+        note: "只看最后一条，前面的短信全被丢掉了。",
+      },
+    ],
+  },
+];
+
+export const LOGARITHM_STEPS: DerivationStep[] = [
+  {
+    id: "logBoth",
+    eyebrow: "第 1 节 · 先决定怎么拆连乘",
+    question:
+      "几千个小于 1 的概率乘起来会迅速贴近 0，电脑直接存不下。等号两边先同时做什么，最能把连乘打开？",
+    correct: "ln-both",
+    cheat: String.raw`$\ln(ab)=\ln a+\ln b$：对数把乘法降成加法，而且两边同时取对数，等号仍然成立。`,
+    options: [
+      {
+        id: "ln-both",
+        tex: String.raw`\ln L(\theta)=\ln\!\left(\prod_{i=1}^{n}P_i\right)`,
+        note: "两边同时取 ln；下一步就能把右边的连乘拆成连加。",
+      },
+      {
+        id: "differentiate",
+        tex: String.raw`\frac{d}{d\theta}L=\frac{d}{d\theta}\!\left(\prod_{i=1}^{n}P_i\right)`,
+        note: "直接求导要先套乘法法则，再处理 n 项乘积的嵌套，路会陡增；先取 ln 能把乘法降成加法。",
+      },
+      {
+        id: "square",
+        tex: String.raw`L^{2}=\left(\prod_{i=1}^{n}P_i\right)^{2}`,
+        note: "平方会让本来就小于 1 的数更小，数值下溢更严重。",
+      },
+    ],
+  },
+  {
+    id: "expand",
     eyebrow: "第 2 节 · 连乘变连加",
-    question: "几百条短信的「猜对概率」连乘，很快就小到电脑存不下。选哪张卡片把连乘变成连加？",
-    correct: "ln",
-    cheat: String.raw`$\ln(ab)=\ln a+\ln b$，乘法进去就变加法。`,
+    question: String.raw`把 $\ln(ab)=\ln a+\ln b$ 反复用上，$\ln L$ 会展开成什么？`,
+    correct: "sum",
+    cheat: String.raw`每个因子各取一次对数，连乘号 $\prod$ 换成连加号 $\sum$。`,
     options: [
-      { id: "ln", tex: String.raw`\ln\!\left(\prod_i P_i\right)=\sum_i \ln P_i` },
       {
-        id: "times100",
-        tex: String.raw`\times 100`,
-        note: "放大一百倍只是挪小数点，不会把连乘变成连加。",
+        id: "sum",
+        tex: String.raw`\ln L=\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
+        note: "连乘变成连加；y 仍然负责在 p 和 1-p 之间做选择。",
       },
       {
-        id: "exp",
-        tex: String.raw`\exp\!\left(\sum_i P_i\right)`,
-        note: "指数函数把加法变成乘法，方向正好相反。",
+        id: "product",
+        tex: String.raw`\ln L=\prod_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
+        note: "方向又反了：ln 的作用是把连乘拆成连加。",
+      },
+      {
+        id: "raw-prob",
+        tex: String.raw`\ln L=\sum_{i=1}^{n}P_i`,
+        note: "这里只剩下原始概率之和，标签 y 和“猜对”的结构都不见了。",
       },
     ],
   },
   {
-    id: "negate",
-    eyebrow: "第 3 节 · 最大值变最小值",
-    question: "训练想让「猜对概率」越大越好，损失却习惯写成越小越好。选哪张卡片完成切换？",
-    correct: "minus",
-    cheat: "在前面加一个负号，越大就变成越小；求导时也会多出一个负号。",
+    id: "bce",
+    eyebrow: "第 3 节 · 最大似然变最小损失",
+    question: "训练通常把目标改写成“越小越好”。哪一种写法才是二元交叉熵损失？",
+    correct: "negative",
+    cheat: "在最大似然前面加负号：原来越大越好，现在反过来越小越好。",
     options: [
-      { id: "minus", tex: String.raw`L=-\!\left[y\ln p+(1-y)\ln(1-p)\right]` },
       {
-        id: "abs",
-        tex: String.raw`L=\left|y\ln p+(1-y)\ln(1-p)\right|`,
-        note: "对负数取绝对值会让它变大，最大最小就乱套了。",
+        id: "negative",
+        tex: String.raw`L_{\mathrm{BCE}}=-\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
+        note: "负号把“最大化猜对概率”翻成“最小化交叉熵损失”。",
+      },
+      {
+        id: "positive",
+        tex: String.raw`L=\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
+        note: "少了负号；最小化它反而会鼓励模型把猜对概率压低。",
       },
       {
         id: "one-minus",
-        tex: String.raw`L=1-\left[y\ln p+(1-y)\ln(1-p)\right]`,
-        note: "减去它对，但少了最关键的那个负号，越大反而越小得不够彻底。",
+        tex: String.raw`L=1-\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
+        note: "减去它并没有把优化方向彻底翻转。",
       },
     ],
   },
+];
+
+export const CHAIN_RULE_STEPS: DerivationStep[] = [
   {
     id: "eye",
-    eyebrow: "第 4 节 · 第一节车厢",
-    question: String.raw`先对 $L$ 里的 $p$ 求导，得到 $\dfrac{\partial L}{\partial p}$。哪张卡片是对的？`,
+    eyebrow: "车厢 ① · 损失对概率",
+    question: String.raw`先求 $\dfrac{\partial L}{\partial p}$。哪一张卡才是对的？`,
     correct: "quotient",
-    cheat: String.raw`$(\ln u)'=1/u$；对 $y\ln p$ 求导得 $y/p$，再带上外面的负号。`,
+    cheat: String.raw`$(\ln u)'=u'/u$，而且 $(1-p)$ 对 $p$ 求导会翻出一个负号。`,
     options: [
       {
         id: "quotient",
         tex: String.raw`-\frac{y}{p}+\frac{1-y}{1-p}`,
-        note: "两项都带着外层的负号，第二项再对 (1-p) 求导翻出一个正号。",
+        note: "外层负号分别作用到两项；第二项再对 1-p 求导，负负得正。",
       },
       {
         id: "same-sign",
         tex: String.raw`-\frac{y}{p}-\frac{1-y}{1-p}`,
-        note: "第二项的正负错了：−ln(1−p) 对 p 求导是 +1 / (1−p)，负负得正。",
+        note: "第二项符号错了：−ln(1−p) 对 p 求导是 +1/(1−p)。",
       },
       {
         id: "no-minus",
         tex: String.raw`\frac{y}{p}+\frac{1-y}{1-p}`,
-        note: "漏掉了外层负号，后面就没法和 Sigmoid 的导数抵消。",
+        note: "漏掉外层负号，后面巧妙的抵消就不会发生。",
       },
     ],
   },
   {
     id: "sigmoid",
-    eyebrow: "第 5 节 · 第二节车厢",
-    question: String.raw`再看 $\dfrac{\partial p}{\partial z}$。$p=\sigma(z)$ 的导数是什么？`,
+    eyebrow: "车厢 ② · 概率对分数",
+    question: String.raw`$p=\sigma(z)$。Sigmoid 的导数 $\dfrac{\partial p}{\partial z}$ 是什么？`,
     correct: "p1p",
-    cheat: String.raw`$\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)=p(1-p)$，$p=0.5$ 时最陡。`,
+    cheat: String.raw`$\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)=p(1-p)$。`,
     options: [
       { id: "p1p", tex: String.raw`p(1-p)` },
       {
         id: "psq",
         tex: String.raw`p^{2}`,
-        note: "p=0.5 时它和 p(1-p) 碰巧都是 0.25；换到 p=0.9，它给 0.81，真实斜率只有 0.09。",
+        note: "p=0.5 时碰巧都是 0.25；换到 p=0.9，真实斜率只有 0.09，而 p² 给 0.81。",
       },
       {
         id: "inv",
         tex: String.raw`\frac{1}{1+p}`,
-        note: "p=0.5 时它给出 0.67，而 Sigmoid 在中间的斜率只有 0.25。",
+        note: "p=0.5 时它给出 0.67，Sigmoid 在中间的斜率只有 0.25。",
       },
     ],
   },
   {
     id: "zj",
-    eyebrow: "第 6 节 · 第三节车厢",
-    question: String.raw`最后 $\dfrac{\partial z}{\partial w_j}$，其中 $z=\sum_k w_k x_k+b$。对 $w_j$ 求导只剩什么？`,
+    eyebrow: "车厢 ③ · 分数对权重",
+    question: String.raw`$z=\sum_k w_kx_k+b$。对 $w_j$ 求偏导，只剩什么？`,
     correct: "xj",
-    cheat: "求和里只有 w_j 那一项还带着 w_j，其他项求导后都变成 0。",
+    cheat: "求和里只有 w_j 那一项带着 w_j；其他项、偏置 b 和别的权重都当常数，导数为 0。",
     options: [
       { id: "xj", tex: String.raw`x_j` },
       {
@@ -147,30 +227,48 @@ export const DERIVATION_STEPS: DerivationStep[] = [
       {
         id: "one",
         tex: String.raw`1`,
-        note: "只有偏置 b 的导数是 1，w_j 的导数要看它乘的那个特征。",
+        note: "只有偏置 b 的导数是 1，w_j 的导数要看它乘的特征 x_j。",
       },
     ],
   },
 ];
 
-export const DERIVATION_TOTAL_STEPS = DERIVATION_STEPS.length + 1;
-
-export type DerivationPart = {
-  id: string;
-  label: string;
-  ok: boolean;
-  detail: string | null;
+export const DERIVATION_STAGE_STEPS: Record<DerivationStageIndex, readonly DerivationStep[]> = {
+  5: LIKELIHOOD_STEPS,
+  6: LOGARITHM_STEPS,
+  7: CHAIN_RULE_STEPS,
 };
 
-export function evaluateDerivation(draft: DerivationDraft): {
+export const DERIVATIVE_RULES = [
+  {
+    id: "log",
+    label: "对数",
+    tex: String.raw`(\ln u)'=\frac{u'}{u}`,
+    note: "先把里面的 u 抄进分母，再乘 u 自己的导数。",
+  },
+  {
+    id: "sigmoid",
+    label: "Sigmoid",
+    tex: String.raw`\sigma'(z)=p(1-p)`,
+    note: "这里 p 就是 σ(z)，曲线中间最陡，两端趋平。",
+  },
+  {
+    id: "linear",
+    label: "线性分数",
+    tex: String.raw`\frac{\partial}{\partial w_j}\left(\sum_k w_kx_k+b\right)=x_j`,
+    note: "对某个权重求偏导，只会留下它乘的那个特征。",
+  },
+] as const;
+
+function evaluateSteps(
+  steps: readonly DerivationStep[],
+  picks: ReadonlyMap<string, unknown>,
+): {
   parts: DerivationPart[];
-  score: number;
-  total: number;
-  passed: boolean;
   solvedSteps: number;
 } {
-  const parts: DerivationPart[] = DERIVATION_STEPS.map((step) => {
-    const ok = draft[step.id] === step.correct;
+  const parts = steps.map((step) => {
+    const ok = picks.get(step.id) === step.correct;
     return {
       id: `step-${step.id}`,
       label: step.eyebrow,
@@ -178,7 +276,33 @@ export function evaluateDerivation(draft: DerivationDraft): {
       detail: ok ? "选对了" : "这张卡片不对，再看看小抄",
     };
   });
-  const solved = parts.filter((part) => part.ok).length;
+  return { parts, solvedSteps: parts.filter((part) => part.ok).length };
+}
+
+function evaluatePicks(
+  steps: readonly DerivationStep[],
+  draft: LikelihoodDraft | LogLossDraft,
+): DerivationEvaluation {
+  const { parts, solvedSteps } = evaluateSteps(steps, new Map(Object.entries(draft)));
+  return {
+    parts,
+    score: solvedSteps,
+    total: steps.length,
+    passed: solvedSteps === steps.length,
+    solvedSteps,
+  };
+}
+
+export function evaluateLikelihoodDraft(draft: LikelihoodDraft): DerivationEvaluation {
+  return evaluatePicks(LIKELIHOOD_STEPS, draft);
+}
+
+export function evaluateLogLossDraft(draft: LogLossDraft): DerivationEvaluation {
+  return evaluatePicks(LOGARITHM_STEPS, draft);
+}
+
+export function evaluateChainRuleDraft(draft: ChainRuleDraft): DerivationEvaluation {
+  const { parts, solvedSteps } = evaluateSteps(CHAIN_RULE_STEPS, new Map(Object.entries(draft)));
   const cancelled = draft.cancelled === true;
   parts.push({
     id: "cancel",
@@ -186,19 +310,31 @@ export function evaluateDerivation(draft: DerivationDraft): {
     ok: cancelled,
     detail: cancelled ? "两个 p(1-p) 一起划掉" : "三节拼好后，点一下 ⚡ 约分抵消",
   });
-  const total = parts.length;
-  const score = parts.filter((part) => part.ok).length;
+  const passed = cancelled && solvedSteps === CHAIN_RULE_STEPS.length;
   return {
     parts,
-    score,
-    total,
-    passed: cancelled && solved === DERIVATION_STEPS.length,
-    solvedSteps: solved,
+    score: parts.filter((part) => part.ok).length,
+    total: parts.length,
+    passed,
+    solvedSteps,
   };
 }
 
-/** The formula the top board shows, driven by the student's current picks. */
-export function likelihoodCard(draft: DerivationDraft): {
+export function evaluateDerivationStage(
+  stageIndex: DerivationStageIndex,
+  draft: LikelihoodDraft | LogLossDraft | ChainRuleDraft,
+): DerivationEvaluation {
+  switch (stageIndex) {
+    case 5:
+      return evaluateLikelihoodDraft(draft as LikelihoodDraft);
+    case 6:
+      return evaluateLogLossDraft(draft as LogLossDraft);
+    case 7:
+      return evaluateChainRuleDraft(draft as ChainRuleDraft);
+  }
+}
+
+export function likelihoodCard(draft: LikelihoodDraft): {
   tex: string;
   caption: string;
 } {
@@ -208,6 +344,10 @@ export function likelihoodCard(draft: DerivationDraft): {
   return { tex: String.raw`p^{0}(1-p)^{1}=1-p`, caption: "y = 0：前一项的指数是 0，只剩 1-p" };
 }
 
-export const GRADIENT_TEX = String.raw`\frac{\partial L}{\partial w_j}=(p-y)\,x_j`;
+export const BCE_TEX = String.raw`L_{\mathrm{BCE}}=-\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`;
 
 export const CHAIN_TEX = String.raw`\frac{\partial L}{\partial w_j}=\underbrace{\frac{\partial L}{\partial p}}_{\text{①}}\cdot\underbrace{\frac{\partial p}{\partial z}}_{\text{②}}\cdot\underbrace{\frac{\partial z}{\partial w_j}}_{\text{③}}`;
+
+export const GRADIENT_TEX = String.raw`\frac{\partial L}{\partial w_j}=(p-y)\,x_j`;
+
+export const GRADIENT_CODE = "w[j] -= eta * (p - y) * x[j]";

@@ -1,6 +1,6 @@
 import { Button } from "@ui-sdk/solid/button";
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, untrack } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";
 import { LabeledSlider } from "../../../shared/ui/LabeledSlider";
 import { MathFormula, MathText } from "../../../shared/ui/MathFormula";
@@ -44,7 +44,6 @@ export function TrainPanel(props: {
   onChange: (draft: TrainDraft) => void;
   onSubmit: () => void;
   onNextStage: () => void;
-  onBonusStage: () => void;
 }) {
   const [settledParams, setSettledParams] = createSignal(
     untrack(() => ({
@@ -380,12 +379,6 @@ export function TrainPanel(props: {
         passed={props.passed}
         summary={props.result}
       />
-
-      <Show when={props.passed}>
-        <Button class="button button-ghost" onClick={() => props.onBonusStage()} type="button">
-          选做挑战：把梯度公式亲手推一遍 ↗
-        </Button>
-      </Show>
     </div>
   );
 }
