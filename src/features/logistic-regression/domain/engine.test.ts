@@ -126,6 +126,17 @@ describe("logistic-regression domain engine", () => {
     expect(LIKELIHOOD_STEPS).toHaveLength(2);
     expect(LOGARITHM_STEPS).toHaveLength(3);
     expect(CHAIN_RULE_STEPS).toHaveLength(3);
+    const sigmoidStep = CHAIN_RULE_STEPS[1];
+    expect(sigmoidStep.given?.label).toBe("复合函数与链式法则");
+    expect(sigmoidStep.given?.tex).toContain("g'(f(z))");
+    expect(sigmoidStep.given?.tex).toContain("f'(z)");
+    expect(
+      JSON.stringify({
+        question: sigmoidStep.question,
+        cheat: sigmoidStep.cheat,
+        options: sigmoidStep.options,
+      }),
+    ).not.toContain("p(1-p)");
     expect(JSON.stringify(LIKELIHOOD_STEPS)).not.toMatch(/\\ln|partial|chain|乘以/);
     expect(LOGARITHM_STEPS[0].options.map((option) => option.id)).toContain("ln-both");
     expect(LOGARITHM_STEPS[0].options.map((option) => option.id)).toContain("differentiate");

@@ -125,10 +125,17 @@ test("other formula-heavy labs preserve data and render their teaching math", as
         if (stage === 7) {
           await expect(page.getByText("三节车厢", { exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: /约分抵消/ })).toHaveCount(0);
-          await expect(
-            page.getByRole("button", { name: /速查.*求导规则.*链式法则/ }),
-          ).toBeVisible();
+          const reference = page.getByRole("button", { name: /速查.*求导规则.*链式法则/ });
+          await expect(reference).toBeVisible();
+          await reference.click();
+          await expect(page.locator(".lr-bonus-reference .lr-bonus-rule")).toHaveCount(8);
+          await expect(page.getByText(/与普通求导完全一样/)).toBeVisible();
           await expect(page.getByLabel("损失原式")).toBeVisible();
+          await page.locator(".lr-bonus-step .quiz-choice-card").first().click();
+          const compositeRule = page.getByLabel("复合函数与链式法则");
+          await expect(compositeRule).toBeVisible();
+          await expect(compositeRule.locator(".katex-error")).toHaveCount(0);
+          await expect(page.locator(".lr-bonus-step")).not.toContainText("p(1-p)");
         }
       }
       for (const width of [1440, 320]) {

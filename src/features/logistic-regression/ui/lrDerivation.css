@@ -358,8 +358,65 @@
   scrollbar-width: thin;
 }
 
+.lr-bonus-partial {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+}
+
+.lr-bonus-partial-glyph {
+  display: inline-grid;
+  inline-size: 38px;
+  block-size: 38px;
+  place-items: center;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lr-bonus-partial-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.lr-bonus-partial-title {
+  margin: 0;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lr-bonus-partial-copy p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.lr-bonus-partial-copy strong {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .lr-bonus-reference .lr-bonus-rule-grid {
   padding-block-start: 0;
+}
+
+.lr-bonus-reference .lr-bonus-rule-grid.is-reference {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .lr-bonus-rule-grid {
@@ -378,6 +435,29 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--subtle);
+}
+
+.lr-bonus-rule-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.lr-bonus-rule-index {
+  display: inline-grid;
+  inline-size: 22px;
+  block-size: 18px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
 }
 
 .lr-bonus-rule .math-formula-block {
@@ -815,6 +895,10 @@
 
   .lr-bonus-reference-head {
     align-items: flex-start;
+  }
+
+  .lr-bonus-reference .lr-bonus-rule-grid.is-reference {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lr-bonus-step {

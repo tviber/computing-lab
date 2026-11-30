@@ -315,12 +315,25 @@ describe("LogisticRegressionLabPage", () => {
     flush();
     expect(referenceChevron).toHaveAttribute("data-open", "true");
     expect(screen.getByText("三层变化，串起来相乘")).toBeInTheDocument();
+    const referencePanel = reference.closest(".lr-bonus-reference");
+    expect(referencePanel?.querySelectorAll(".lr-bonus-rule")).toHaveLength(8);
+    expect(referencePanel?.querySelector(".katex-error")).toBeNull();
+    expect(screen.getByText("偏导记号 ∂ 读作 partial")).toBeInTheDocument();
+    expect(screen.getByText(/与普通求导完全一样/)).toBeInTheDocument();
 
     const given = screen.getByLabelText("损失原式");
     expect(given.querySelector("math")).not.toBeNull();
     expect(given.querySelector(".katex-error")).toBeNull();
 
-    for (const step of CHAIN_RULE_STEPS) solveStep(step);
+    solveStep(CHAIN_RULE_STEPS[0]);
+    const chainRuleGiven = screen.getByLabelText("复合函数与链式法则");
+    expect(chainRuleGiven.querySelector("math")).not.toBeNull();
+    expect(chainRuleGiven.querySelector(".katex-error")).toBeNull();
+    expect(chainRuleGiven).toHaveTextContent("g'(f(z))");
+    expect(chainRuleGiven).toHaveTextContent("f'(z)");
+    expect(within(chainRuleGiven.parentElement!).queryByText("p(1-p)")).not.toBeInTheDocument();
+    solveStep(CHAIN_RULE_STEPS[1]);
+    solveStep(CHAIN_RULE_STEPS[2]);
     expect(screen.getByRole("button", { name: /约分抵消/ })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: /约分抵消/ }));
     flush();
