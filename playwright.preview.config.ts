@@ -7,7 +7,6 @@ export default defineConfig({
   testDir: "./tests/ui-preview",
   outputDir: join(tmpdir(), "computing-lab-ui-preview-results"),
   testMatch: /.*\.e2e\.ts/,
-  workers: 2,
   timeout: 60_000,
   retries: 0,
   reporter: "list",

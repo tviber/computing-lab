@@ -307,6 +307,30 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
     expect(phoneBox!.x + phoneBox!.width, `phone overflows at ${width}px`).toBeLessThanOrEqual(
       width + 1,
     );
+
+    // The island is absolutely centred inside a clipped phone, so it can slide
+    // under the status icons without ever producing scroll overflow — only a
+    // rectangle comparison sees it. Regressions this guards: -7px at 320px and
+    // -14px at 1024px (a wide dock squeezing the stage column).
+    const bar = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const island = rect(".lr-phone-island");
+      const strip = rect(".lr-phone-status");
+      const clock = rect(".lr-phone-clock");
+      const icons = rect(".lr-phone-status-icons");
+      return {
+        leftGap: island.left - clock.right,
+        rightGap: icons.left - island.right,
+        inside: island.left >= strip.left - 0.5 && island.right <= strip.right + 0.5,
+        centreErr: Math.abs((island.left + island.right) / 2 - (strip.left + strip.right) / 2),
+      };
+    });
+    expect(bar.rightGap, `island overlaps the status icons at ${width}px`).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(bar.leftGap, `island overlaps the clock at ${width}px`).toBeGreaterThanOrEqual(2);
+    expect(bar.inside, `island leaves the status strip at ${width}px`).toBe(true);
+    expect(bar.centreErr, `island is off-centre at ${width}px`).toBeLessThanOrEqual(0.5);
   }
 
   // Wide viewports put the dock beside the stage; narrow ones stack it below.

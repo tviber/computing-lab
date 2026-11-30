@@ -1,6 +1,7 @@
 # 计算实验室
 
-默认是一个纯前端 SolidJS + Vite 在线实验站，使用 Bun 1.2.17，保持单一 package。
+默认是一个纯前端 SolidJS + Vite 在线实验站，使用 Bun >= 1.2.17（任意 1.x 均可，
+CI 使用 `.bun-version` 固定版本），保持单一 package。
 访客无需账号即可完整体验七个实验：实现 ALU、解码侦探、设计餐馆系统、统计基础、
 逻辑回归、空间采样、颜色量化。进度与草稿保存在当前浏览器。本地判题通过后解锁关卡。
 
@@ -25,7 +26,7 @@ Pyodide 运行时由 `postinstall` 同步到 `public/vendor/` 并随静态站点
 
 ## 校内课堂与服务端自托管（可选）
 
-使用 Node 24 LTS（至少 24.15）和 Bun 1.2.17：
+使用 Node 26 LTS 和 Bun >= 1.2.17（CI 固定 `.bun-version`，Node 版本见 `.node-version`）：
 
 ```sh
 node server/db/seed.ts
@@ -64,6 +65,8 @@ bun run bundle:check
 
 `typecheck` 会分别检查前端、Node API 和构建/测试配置；不要用根目录的空
 project-reference 配置替代这三个检查。
+
+测试并发交给运行器按机器核数决定，仓库不再设置 `maxWorkers` / `workers` 上限。
 
 实现过程中先运行与改动相关的测试和静态检查。涉及浏览器路由、认证、API/持久化
 边界或完整用户流程时，在 build 后运行一个相关 Playwright spec；完整的

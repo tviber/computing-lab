@@ -81,22 +81,35 @@
   }
 }
 
+/* One surface, hairline-divided sections — the same shape the logistic-regression
+   dock uses. A card inside this card reads as a box in a box, so inner blocks are
+   flat: only the panel itself and real form fields carry a border. */
 .lunch-stage-dock-head {
-  display: flex;
+  display: grid;
   flex: 0 0 auto;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 14px 16px 12px;
+  gap: 2px;
+  padding: 12px 14px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
+.lunch-stage-dock-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .lunch-stage-dock-head strong {
   display: block;
+  min-width: 0;
+  overflow: hidden;
   color: var(--primary);
   font-size: 14px;
   font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lunch-stage-dock-head p {
@@ -105,21 +118,22 @@
   font-size: 12px;
 }
 
-.lunch-stage-dock-toggle,
-.lunch-stage-dock-reopen {
+.lunch-stage-dock-toggle {
+  display: inline-flex;
   flex: 0 0 auto;
-  min-height: 32px;
-  padding: 5px 10px;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 3px 6px 3px 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--subtle);
   color: var(--secondary);
   cursor: pointer;
   font-size: 12px;
 }
 
-.lunch-stage-dock-toggle:hover,
-.lunch-stage-dock-reopen:hover {
+.lunch-stage-dock-toggle:hover {
   border-color: var(--border-strong);
   color: var(--primary);
 }
@@ -135,6 +149,51 @@
 
 .lunch-stage-dock-scroll > .stage-brief {
   margin-top: 0;
+}
+
+/* The brief is a section of this panel, not a card of its own. */
+.lunch-stage-dock-content > .stage-brief {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Sections share one surface and are separated by a hairline. */
+.lunch-stage-dock-content > * + * {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+/* One callout language inside the dock: tinted block + coloured left rule, the
+   shape `.lunch-dock-goal` already used. Bordered rounded boxes stacked inside
+   the panel frame are what made the dock read as cards inside a card. */
+/* Spelled out as full descendant selectors rather than `:is(...)`: the
+   duplicate-selector guard splits on commas and would otherwise mistake the
+   inner `.stage-takeaway` for a bare top-level rule. */
+.lunch-stage-dock-content .lab-stage-task,
+.lunch-stage-dock-content .stage-takeaway,
+.lunch-stage-dock-content .lunch-feedback {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.lunch-stage-dock-content .lab-stage-task {
+  background: var(--accent-soft);
+}
+
+.lunch-stage-dock-content .stage-takeaway,
+.lunch-stage-dock-content .lunch-feedback.success {
+  border-left-color: var(--success);
+  background: var(--success-soft);
+}
+
+.lunch-stage-dock-content .lunch-dock-returnref,
+.lunch-stage-dock-content .lunch-dock-example {
+  border: 0;
+  background: var(--subtle);
 }
 
 .lunch-stage-dock-content {
@@ -171,16 +230,42 @@
   font-size: 13px;
 }
 
+/* Collapsed dock: the restore control becomes a narrow column beside the stage.
+   It used to float over the stage, which covered the game's footnote and the
+   controls underneath it. */
 .lunch-stage-dock-reopen {
-  position: fixed;
-  z-index: 30;
-  right: max(var(--page-gutter), 18px);
-  bottom: 22px;
-  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+/* Only the label runs vertically; rotating the whole button would also rotate
+   the flex axis and push the chevron beside the text. */
+.lunch-stage-dock-reopen span {
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+}
+
+.lunch-stage-dock-reopen:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
 }
 
 .lunch-workspace.is-stage-only {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 
 .lunch-workspace.is-stage-only .lunch-stage-dock {
@@ -226,7 +311,23 @@
   }
 
   .lunch-workspace.is-stage-only {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Stacked layout: the restore control sits under the stage instead of beside
+     it, so it can never cover the stage's own controls. */
+  .lunch-stage-dock-reopen {
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  .lunch-stage-dock-reopen span {
+    letter-spacing: normal;
+    writing-mode: horizontal-tb;
   }
 
   .lunch-stage-dock {

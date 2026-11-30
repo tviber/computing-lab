@@ -5,6 +5,10 @@
 .lr-lab {
   --lr-stage-pad: 12px;
   --lr-dock-w: 400px;
+  /* Narrowest stage column that can still host the desktop phone chrome: the
+     dynamic island (126) plus two 28px status insets plus the 77px icon cluster
+     need a 336px status strip, so the frame below it needs 368px. */
+  --lr-stage-min: 368px;
   min-height: 0;
 }
 
@@ -35,7 +39,15 @@
 .lr-workspace {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--lr-dock-w);
+  /* The stage column owns a floor and the dock yields the space instead. Without
+     it a wide dock squeezed the frame down to ~261px between 961 and 1051px,
+     where the centred dynamic island (126) ran into the right-aligned icon
+     cluster — the status strip needs ≥336px for both. `minmax(floor, 1fr)` keeps
+     the stage flexible, so the dock still grows to `--lr-dock-w` whenever the
+     workspace can afford it. In the 961–987px window the dock can end up a little
+     under its own 320px drag minimum (293px at 961px); that is measured to stay
+     readable and unclipped, and below 960px the media query below stacks. */
+  grid-template-columns: minmax(var(--lr-stage-min), 1fr) minmax(0, var(--lr-dock-w));
   gap: var(--space-4);
   width: 100%;
   height: 100%;
@@ -45,7 +57,7 @@
 }
 
 .lr-workspace.is-stage-only {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 
 .lr-workspace.is-stage-only .lr-dock,
@@ -104,38 +116,84 @@
   padding: var(--space-2) 0;
 }
 
+/* Device geometry lives on the shell so the status strip, the dynamic island and
+   the frame radius stay in proportion; the breakpoints below only retune these
+   five values instead of restating each rule. Sizes are 1:1 with points because
+   the mock is 400px wide against a 393pt iPhone.
+
+   The island is fluid on purpose. It is absolutely centred while the icon cluster
+   is flush to the right padding edge, so a fixed width collides with the signal
+   bars on narrow phones (~7px overlap at 320px). `27vw` keeps it near 30% of the
+   frame, and the cap restores the 126x37 iPhone 15/16 ratio once the frame is
+   wide enough. A media query was the alternative, but DESIGN.md allows only the
+   680/760/960 steps. */
 .lr-phone {
+  --lr-shell-border: 8px;
+  --lr-shell-radius: 52px;
+  --lr-status-h: 54px;
+  --lr-status-font: 16px;
+  --lr-status-inset: 28px;
+  --lr-island-w: clamp(88px, 27vw, 126px);
+  --lr-island-h: clamp(28px, 8.4vw, 37px);
+
   position: relative;
   display: flex;
   flex-direction: column;
   width: min(100%, 400px);
   min-height: 0;
   overflow: hidden;
-  border: 7px solid var(--primary);
-  border-radius: 34px;
+  border: var(--lr-shell-border) solid var(--primary);
+  border-radius: var(--lr-shell-radius);
   background: var(--surface);
   box-shadow:
     0 18px 40px color-mix(in srgb, var(--primary) 18%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
+/* iOS status bar: time on the left, cellular → wifi → battery on the right, the
+   dynamic island floating in the centre. `--primary` stands in for the black of
+   a light-wallpaper iPhone and keeps the strip token-driven. */
 .lr-phone-status {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 18px 4px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  gap: var(--space-2);
+  height: var(--lr-status-h);
+  padding: 0 var(--lr-status-inset);
+  color: var(--primary);
+  font-family: -apple-system, "SF Pro Text", BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: var(--lr-status-font);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
 }
 
-.lr-phone-notch {
-  width: 58px;
-  height: 5px;
+.lr-phone-clock {
+  flex: 0 0 auto;
+}
+
+.lr-phone-status-icons {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 5px;
+  align-items: center;
+}
+
+/* Absolute centring instead of a flex gap: the island must stay optically
+   centred no matter how wide the clock or the icon cluster gets. */
+.lr-phone-island {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--lr-island-w);
+  height: var(--lr-island-h);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  background: var(--primary);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 
 .lr-phone-app {
@@ -221,6 +279,14 @@
 
 .lr-sms.is-selectable {
   cursor: pointer;
+}
+
+/* Selection feedback is a colour change; drop the animation when the user asked
+   for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .lr-sms {
+    transition: none;
+  }
 }
 
 .lr-sms.is-selectable:hover {
@@ -564,31 +630,49 @@
   scrollbar-width: thin;
 }
 
+/* Collapsed dock: a narrow column beside the stage instead of a floating button,
+   which used to sit on top of the phone's footer. */
 .lr-dock-reopen {
-  position: fixed;
-  z-index: 30;
-  right: max(var(--page-gutter), 18px);
-  bottom: 22px;
   display: none;
-  min-height: 34px;
-  padding: 6px 12px;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--secondary);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 12px;
 }
 
-.lr-workspace.is-stage-only .lr-dock-reopen {
-  display: block;
+/* Only the label runs vertically; rotating the whole button would also rotate
+   the flex axis and push the chevron beside the text. */
+.lr-dock-reopen span {
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
 }
 
+.lr-dock-reopen:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
+}
+
+.lr-workspace.is-stage-only .lr-dock-reopen {
+  display: flex;
+}
+
+/* The handle follows the dock's *rendered* edge, which is the requested width
+   only while the grid can afford it (see the track floor on `.lr-workspace`). */
 .lr-resizer {
   position: absolute;
   top: 0;
-  right: calc(var(--lr-dock-w) - 3px);
+  right: calc(min(var(--lr-dock-w), 100% - var(--lr-stage-min) - var(--space-4)) - 3px);
   bottom: 0;
   z-index: 10;
   width: 7px;
@@ -983,7 +1067,22 @@
   }
 
   .lr-workspace.is-stage-only {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Stacked layout: the restore control sits under the stage, never on top. */
+  .lr-dock-reopen {
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  .lr-dock-reopen span {
+    letter-spacing: normal;
+    writing-mode: horizontal-tb;
   }
 
   .lr-workspace.is-bonus {
@@ -995,9 +1094,21 @@
   }
 
   .lr-phone {
+    /* Wider frame, tighter row: scale the chrome down with it so the status
+       strip stays proportional (~7% of the frame) instead of eating the list.
+       The island keeps the same fluid rule, capped for this smaller status
+       strip. */
+    --lr-shell-border: 6px;
+    --lr-shell-radius: 44px;
+    --lr-status-h: 46px;
+    --lr-status-font: 15px;
+    /* Keeps 24px down to ~436px of viewport, then shrinks with the frame so the
+       island still clears the icon cluster on a 320px phone. */
+    --lr-status-inset: clamp(18px, 5.5vw, 24px);
+    --lr-island-w: clamp(88px, 27vw, 108px);
+    --lr-island-h: clamp(28px, 8vw, 32px);
+
     width: min(100%, 420px);
-    border-width: 5px;
-    border-radius: 26px;
   }
 
   .lr-phone-wrap {
@@ -1064,6 +1175,14 @@
 
   .lr-stage-head {
     display: none;
+  }
+
+  .lr-phone {
+    /* Short desktop window: trim the device chrome before trimming the inbox. */
+    --lr-status-h: 44px;
+    --lr-status-font: 15px;
+    --lr-island-w: 106px;
+    --lr-island-h: 31px;
   }
 
   .lr-phone-wrap {
