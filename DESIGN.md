@@ -189,16 +189,25 @@ rail 的竖向分隔线画在网格内部（`border-right`），内容仍然受 
 
 ## Icons
 
-- 所有 UI 图标统一用 `src/shared/ui/Icon.tsx` 的内联 SVG 集
-  （`stroke: currentColor`，24×24 viewBox，按 `size` prop 缩放）：
-  `check` / `x` / `chevron-down` / `circle` / `lock` / `warning` / `arrow-right`。
-- **禁止**用字符当图标：`✓` `×` `⚠` `🔒` `○` `⌄` 等一律换成 `Icon`。
+- 所有 UI 图标统一用 `src/shared/ui/Icon.tsx` 的内联 SVG 集（24×24 viewBox，
+  按 `size` prop 缩放）。图标分两套，同一个 `<Icon>` 组件按 `name` 自动选绘制方式：
+  - **描边图标**（`StrokeIconName` → `STROKE_PATHS`，`stroke: currentColor`、无填充）：
+    `check` / `x` / `chevron-down` / `chevron-left` / `chevron-right` / `chevron-up` /
+    `circle` / `copy` / `lock` / `panel-left` / `panel-left-close` / `panel-left-open` /
+    `rotate-ccw` / `user` / `warning` / `arrow-right`。界面里的普通图标都加在这里。
+  - **实心图标**（`SolidIconName` → `SOLID_PATHS`，`fill: currentColor`、无描边）：
+    `signal` / `wifi` / `battery`。只用于**设备 chrome**——手机壳状态栏这类模仿真机
+    的地方，因为真机状态栏符号是实心的，描边版会被读成普通 UI 图标。实心 glyph 内部
+    允许对单个元素显式写 `fill` / `stroke`（电池的壳是描边环、Wi-Fi 是圆头描边弧），
+    这是保证 17–26px 下仍然清晰的方式。
+- **禁止**用字符当图标：`✓` `×` `⚠` `🔒` `○` `⌄` `▮` 等一律换成 `Icon`。
 - 下拉箭头一律是向下的 chevron（与原生 `<select>` 箭头一致），
   展开态用 CSS `rotate(180deg)`，不要换字符。
 - 文本语义的符号保留为字符：`64×64` 的乘号、代码输出里的
   `choose_size(...) → 16`、`label → value` 这类不是图标。
-- 需要新图标时往 `Icon.tsx` 的 `PATHS` 里加 stroke 风格 path，
-  不要引入 emoji 或第三方图标库。
+- 加新图标：普通界面图标加进 `STROKE_PATHS`；设备 chrome 的实心符号加进
+  `SOLID_PATHS`。两套都不要引入 emoji 或第三方图标库，也不要在 feature 里手写
+  `<svg>`。
 
 ## Forms
 
