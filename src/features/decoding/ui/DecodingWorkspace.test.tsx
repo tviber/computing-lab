@@ -9,6 +9,83 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+
+it("removes the duplicate evidence topbar and uses the left stage sidebar", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "bits-stage");
+  if (!scene) throw new Error("missing bits scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  expect(screen.queryByLabelText("证据板")).toBeNull();
+  expect(document.querySelector(".decoding-evidence-board")).toBeNull();
+  const sidebar = screen.getByRole("complementary", { name: "取证关卡栏" });
+  expect(sidebar).toHaveTextContent("E–01");
+  expect(sidebar).toHaveTextContent("1 / 6");
+  expect(screen.getByText("第一张密码纸")).toBeVisible();
+  expect(screen.getByText("数字配上字符表，才变成文字。")).toBeVisible();
+  expect(screen.getByRole("button", { name: "收起关卡栏" })).toBeVisible();
+});
+
+it("collapses into a compact rail and expands again without covering the bench", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "initial");
+  if (!scene) throw new Error("missing initial scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  fireEvent.click(screen.getByRole("button", { name: "收起关卡栏" }));
+  flush();
+  expect(screen.getByRole("button", { name: "展开关卡栏" })).toBeVisible();
+  expect(document.querySelector(".decoding-bench-grid")).toHaveClass("decoding-sidebar-collapsed");
+  expect(window.localStorage.getItem("computing-lab:decoding:sidebar-collapsed")).toBe("1");
+
+  fireEvent.click(screen.getByRole("button", { name: "展开关卡栏" }));
+  flush();
+  expect(screen.getByRole("button", { name: "收起关卡栏" })).toBeVisible();
+  expect(window.localStorage.getItem("computing-lab:decoding:sidebar-collapsed")).toBe("0");
+});
+
+it("keeps the final intelligence in the sidebar after all six stages pass", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "initial");
+  if (!scene) throw new Error("missing initial scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={{
+        ...scene.model,
+        finalMessage: "NORTH LAB 2",
+        evidence: scene.model.evidence.map((item) => ({ ...item, passed: true })),
+        rail: {
+          ...scene.model.rail,
+          corePassed: 6,
+          core: scene.model.rail.core.map((entry) => ({
+            ...entry,
+            stage: { ...entry.stage, passed: true, unlocked: true },
+          })),
+        },
+      }}
+    />
+  ));
+  flush();
+
+  const closed = screen.getByRole("status", { name: "取证完成" });
+  expect(closed).toHaveTextContent("E–01 取证完成 · 最终情报");
+  expect(closed).toHaveTextContent("NORTH LAB 2");
+  expect(closed).toHaveTextContent("猫图与三份影像均已修复");
 });
 
 it("opens stage six at a wide code width and remembers a keyboard resize", () => {

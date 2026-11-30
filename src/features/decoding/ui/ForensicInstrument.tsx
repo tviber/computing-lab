@@ -15,12 +15,19 @@ import {
   decodeFile,
   repairFaultPixels,
 } from "../domain/forensics.ts";
+import { classifyFileBytes, labelOf, wrongDecoderHint } from "../domain/fileFingerprint.ts";
 import type { DecoderChoice, DecodingControls } from "../domain/protocol.ts";
 import type { DecodingLabActions, DecodingLabViewModel } from "../controller/viewModel.ts";
+import { pixelFocus, rangeFocus, type DecodingFocus } from "./decodingFocus.ts";
 import { PixelCanvas } from "./PixelCanvas.tsx";
 import "./decoding-controls.css";
 
-type Props = { model: DecodingLabViewModel; actions: DecodingLabActions };
+type Props = {
+  model: DecodingLabViewModel;
+  actions: DecodingLabActions;
+  focus?: DecodingFocus;
+  onFocus?: (focus: DecodingFocus) => void;
+};
 
 const DECODERS: { id: DecoderChoice; title: string; mark: string }[] = [
   { id: "text", title: "文字", mark: "TXT" },
@@ -103,7 +110,13 @@ export function ForensicInstrument(props: Props) {
     return current && "clue" in current && typeof current.clue === "string" ? current.clue : null;
   };
   const [fileIndex, setFileIndex] = createSignal(0);
-  const [decoder, setDecoder] = createSignal<DecoderChoice>("text");
+  const [predictions, setPredictions] = createSignal<(DecoderChoice | null)[]>([null, null, null]);
+  const [verifiedDecoders, setVerifiedDecoders] = createSignal<(DecoderChoice | null)[]>([
+    null,
+    null,
+    null,
+  ]);
+  const [verifyNotice, setVerifyNotice] = createSignal<string | null>(null);
   const [isPlaying, setIsPlaying] = createSignal(false);
   const [muted, setMuted] = createSignal(false);
   const [audioError, setAudioError] = createSignal<string | null>(null);
@@ -134,7 +147,7 @@ export function ForensicInstrument(props: Props) {
     const currentPayload = payload();
     if (currentPayload?.kind !== "files") return;
     const file = currentPayload.files[fileIndex()];
-    if (!file || decoder() !== "audio") return;
+    if (!file || currentVerified() !== "audio") return;
     stopPlayback();
     setAudioError(null);
     const failPlayback = () => {
@@ -179,28 +192,107 @@ export function ForensicInstrument(props: Props) {
     }
   };
 
-  // Solid 2 effects rerun on any upstream invalidation; memo equality keeps
-  // draft saves and adoption updates from interrupting the same sample.
-  const playbackKey = createMemo(() => `${stage()?.index ?? ""}:${fileIndex()}:${decoder()}`);
-  createEffect(playbackKey, () => stopPlayback());
-  onCleanup(stopPlayback);
-
   const set = (patch: Partial<DecodingControls>) => props.actions.setControls(patch);
   const files = createMemo(() => {
     const value = payload();
     return value?.kind === "files" ? value.files : [];
   });
   const currentFile = createMemo(() => files()[fileIndex()]);
-  const fileReadout = createMemo(() => {
+  const currentPrediction = createMemo(() => predictions()[fileIndex()] ?? null);
+  const currentVerified = createMemo(() => verifiedDecoders()[fileIndex()] ?? null);
+  const decodedProduct = createMemo(() => {
     const file = currentFile();
-    return file ? decodeFile(file.bytes, decoder()) : null;
+    const decoder = currentVerified();
+    return file && decoder ? decodeFile(file.bytes, decoder) : null;
   });
   const fileAdopted = createMemo(() => {
     const verdict = props.model.verdicts[fileIndex()];
-    const readout = fileReadout();
+    const readout = decodedProduct();
     if (!verdict || !readout || verdict.decoder !== readout.decoder) return false;
     return JSON.stringify(verdict) === JSON.stringify(readout);
   });
+  const currentTruth = createMemo(() => {
+    const file = currentFile();
+    return file ? classifyFileBytes(file.bytes) : null;
+  });
+  const currentVerifiedCorrect = createMemo(
+    () => currentVerified() !== null && currentVerified() === currentTruth(),
+  );
+  createEffect(
+    () => props.focus?.sampleIndex,
+    (sampleIndex) => {
+      if (stage()?.index === 4 && sampleIndex !== undefined && sampleIndex !== fileIndex()) {
+        setFileIndex(sampleIndex);
+      }
+    },
+  );
+
+  // Solid 2 effects rerun on any upstream invalidation; memo equality keeps
+  // draft saves and adoption updates from interrupting the same sample.
+  const playbackKey = createMemo(
+    () =>
+      `${stage()?.index ?? ""}:${fileIndex()}:${currentVerified() ?? ""}:${
+        currentPrediction() ?? ""
+      }`,
+  );
+  createEffect(playbackKey, () => stopPlayback());
+  onCleanup(stopPlayback);
+
+  const updatePrediction = (decoder: DecoderChoice) => {
+    const index = fileIndex();
+    if (currentPrediction() === decoder) return;
+    const invalidatesAdoptedVerdict =
+      Boolean(props.model.verdicts[index]) || currentVerifiedCorrect();
+    setPredictions((previous) => previous.map((value, at) => (at === index ? decoder : value)));
+    setVerifiedDecoders((previous) => previous.map((value, at) => (at === index ? null : value)));
+    setVerifyNotice(null);
+    setAudioError(null);
+    if (invalidatesAdoptedVerdict) props.actions.setVerdict(index, null);
+  };
+
+  const verifyCurrentFile = () => {
+    const file = currentFile();
+    const decoder = currentPrediction();
+    if (!file) return;
+    if (!decoder) {
+      setVerifyNotice("先给这个文件贴一个标签，再通电接入解码器。");
+      return;
+    }
+    const index = fileIndex();
+    setVerifiedDecoders((previous) =>
+      previous.map((value, at) => (at === index ? decoder : value)),
+    );
+    setVerifyNotice(null);
+    if (decoder === classifyFileBytes(file.bytes)) {
+      props.actions.setVerdict(index, decodeFile(file.bytes, decoder));
+    }
+  };
+
+  let restoredStageFourKey = "";
+  createEffect(
+    () => ({
+      index: stage()?.index,
+      fileList: files(),
+      verdicts: props.model.verdicts,
+    }),
+    ({ index, fileList, verdicts }) => {
+      if (index !== 4) {
+        setPredictions([null, null, null]);
+        setVerifiedDecoders([null, null, null]);
+        setVerifyNotice(null);
+        restoredStageFourKey = "";
+        return;
+      }
+      const key = `${index}:${fileList.length}`;
+      if (!fileList.length || restoredStageFourKey === key) return;
+      restoredStageFourKey = key;
+      const saved = verdicts.slice(0, fileList.length).map((verdict) => verdict?.decoder ?? null);
+      if (saved.some(Boolean)) {
+        setPredictions(saved);
+        setVerifiedDecoders(saved);
+      }
+    },
+  );
 
   const manualPixels = createMemo(() => {
     const currentPayload = payload();
@@ -235,6 +327,26 @@ export function ForensicInstrument(props: Props) {
       return null;
     }
     return hiddenTextAtChannel(decodeBmp(currentPayload.bytes), CHANNEL_INDEX[controls().channel]);
+  });
+  const selectedPixelIndex = createMemo(() => {
+    const current = props.focus;
+    if (!current) return null;
+    return current.kind === "pixel" ? current.pixelIndex : (current.pixelIndex ?? null);
+  });
+  const selectedPixelReadout = createMemo(() => {
+    const index = selectedPixelIndex();
+    const currentPayload = payload();
+    if (index === null || currentPayload?.kind !== "bmp") return null;
+    const matrix = decodeBmp(currentPayload.bytes);
+    const width = matrix[0]?.length ?? 0;
+    const rgb = matrix[Math.floor(index / Math.max(1, width))]?.[index % Math.max(1, width)];
+    if (!rgb) return null;
+    return {
+      index,
+      x: index % width,
+      y: Math.floor(index / width),
+      rgb,
+    };
   });
   const xrayFeedback = createMemo(() => {
     if (hiddenSignal()) return "隐藏字形浮出来了。把刚才看到的通道交给 Python，批量读完密文。";
@@ -408,27 +520,46 @@ export function ForensicInstrument(props: Props) {
         <Show when={stage()?.index === 4}>
           <div class="decoding-instrument__group decoding-instrument__group--files">
             <p class="decoding-instrument__eyebrow">文件法医 / FILE FORENSICS</p>
-            <h2>同一串 bytes，三种读法</h2>
+            <h2>先看字节，再通电</h2>
             <div aria-label="选择证据文件" class="decoding-instrument__file-tabs">
               <For each={files()}>
                 {(file, index) => (
                   <button
                     aria-pressed={fileIndex() === index() ? "true" : "false"}
-                    onClick={() => setFileIndex(index())}
+                    onClick={() => {
+                      setFileIndex(index());
+                      props.onFocus?.(
+                        rangeFocus(0, Math.min(128, file.bytes.length), file.id, {
+                          sampleIndex: index(),
+                        }),
+                      );
+                    }}
                     type="button"
                   >
                     <span>{String(index() + 1).padStart(2, "0")}</span>
                     {file.id}
+                    <Show when={props.model.verdicts[index()]}>
+                      <span aria-label="已采用">✓</span>
+                    </Show>
                   </button>
                 )}
               </For>
             </div>
-            <div aria-label="解码器插槽" class="decoding-instrument__slot-tabs">
+            <p class="decoding-instrument__clue">{currentFile()?.meta}</p>
+            <div class="decoding-instrument__phase">
+              <span>阶段一 · 贴标签</span>
+              <small>{currentFile()?.bytes.length.toLocaleString() ?? 0} 字节</small>
+            </div>
+            <div
+              aria-label={`${currentFile()?.id ?? "当前文件"} 预测标签`}
+              class="decoding-instrument__prediction-tabs"
+              role="group"
+            >
               <For each={DECODERS}>
                 {(item) => (
                   <button
-                    aria-pressed={decoder() === item.id ? "true" : "false"}
-                    onClick={() => setDecoder(item.id)}
+                    aria-pressed={currentPrediction() === item.id ? "true" : "false"}
+                    onClick={() => updatePrediction(item.id)}
                     type="button"
                   >
                     <small>{item.mark}</small>
@@ -437,7 +568,38 @@ export function ForensicInstrument(props: Props) {
                 )}
               </For>
             </div>
-            <p class="decoding-instrument__clue">{currentFile()?.meta}</p>
+            <p class="decoding-instrument__prediction-copy">
+              {currentPrediction()
+                ? `你判断它是 ${labelOf(currentPrediction()!)}。贴好标签后，真正接上解码器看产物。`
+                : "先看上方三种字节指纹：可见字符、RGB 色块、128 中线波形。"}
+            </p>
+            <div class="decoding-instrument__verify-row">
+              <button class="decoding-instrument__action" onClick={verifyCurrentFile} type="button">
+                通电验证 / 接入解码器
+              </button>
+              <span>阶段二</span>
+            </div>
+            <Show when={verifyNotice()}>
+              {(notice) => (
+                <p class="decoding-instrument__verify-note" role="alert">
+                  {notice()}
+                </p>
+              )}
+            </Show>
+            <Show when={currentVerified()}>
+              {(decoder) => (
+                <p
+                  class={`decoding-instrument__verify-state ${
+                    currentVerifiedCorrect() ? "is-correct" : "is-wrong"
+                  }`}
+                  role="status"
+                >
+                  {currentVerifiedCorrect()
+                    ? `已接入 ${labelOf(decoder())}，判断正确`
+                    : `已接入 ${labelOf(decoder())}，产物告诉你哪里不对`}
+                </p>
+              )}
+            </Show>
           </div>
         </Show>
 
@@ -477,6 +639,16 @@ export function ForensicInstrument(props: Props) {
                 )}
               </For>
             </fieldset>
+            <button
+              class="decoding-instrument__probe-button"
+              onClick={() => props.onFocus?.(pixelFocus(0, "前 8 个像素"))}
+              type="button"
+            >
+              透视前 8 个像素 →
+            </button>
+            <p class="decoding-instrument__microcopy">
+              点猫图任意像素，顶部字节流会展开这一组 8 个像素的 R / G / B 二进制。
+            </p>
             <Show when={hiddenSignal()}>
               <p class="decoding-instrument__clue">
                 字形浮出来了。把这条线索交给 Python，一次读完整段密文。
@@ -549,16 +721,26 @@ export function ForensicInstrument(props: Props) {
           {(pixels) => (
             <div class="decoding-instrument__pixel-output">
               <PixelCanvas
-                ariaLabel="BMP 实时解码图像"
+                ariaLabel="BMP 实时解码图像（点击像素联动字节）"
                 diffAgainst={output()?.targetPixels ?? undefined}
                 grid={false}
+                onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "BMP 像素"))}
                 pixelSize={Math.max(
                   3,
                   Math.floor(256 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
                 )}
                 pixels={pixels()}
+                selectedPixel={selectedPixelIndex()}
               />
               <p>{bmpFeedback()}</p>
+              <Show when={selectedPixelReadout()}>
+                {(pixel) => (
+                  <p class="decoding-instrument__pixel-readout" aria-live="polite">
+                    PIXEL #{pixel().index} · ({pixel().x}, {pixel().y}) · RGB{" "}
+                    {pixel().rgb.join(" / ")}
+                  </p>
+                )}
+              </Show>
             </div>
           )}
         </Show>
@@ -567,11 +749,42 @@ export function ForensicInstrument(props: Props) {
           <div class="decoding-instrument__file-output">
             <p class="decoding-instrument__file-label">
               {currentFile()?.id}{" "}
-              <span>· {DECODERS.find((item) => item.id === decoder())?.title} 槽</span>
+              <span>
+                ·{" "}
+                {currentVerified()
+                  ? `${labelOf(currentVerified()!)} 槽`
+                  : currentPrediction()
+                    ? `${labelOf(currentPrediction()!)} · 待通电`
+                    : "尚未贴标签"}
+              </span>
             </p>
-            <Show when={fileReadout()}>
+            <Show
+              when={decodedProduct()}
+              fallback={
+                <div class="decoding-instrument__file-empty">
+                  <strong>阶段一：先凭字节指纹判断</strong>
+                  <p>
+                    上方字节流只展示元信息、前 128
+                    字节和三种探针。贴好标签后按「通电验证」，才会真正接上解码器。
+                  </p>
+                </div>
+              }
+            >
               {(readout) => (
                 <>
+                  <p
+                    class={`decoding-instrument__verdict ${
+                      currentVerifiedCorrect() ? "is-correct" : "is-wrong"
+                    }`}
+                    role="status"
+                  >
+                    <strong>{currentVerifiedCorrect() ? "判断正确" : "判断错误"}</strong>
+                    <span>
+                      {currentVerifiedCorrect()
+                        ? `这就是 ${labelOf(readout().decoder)} 读出来的产物。`
+                        : `这不是失败提示：下面真的是 ${labelOf(readout().decoder)} 解码器跑出的结果。`}
+                    </span>
+                  </p>
                   <Show when={readout().decoder === "text"}>
                     <pre class="decoding-instrument__decoded-text">{readout().text}</pre>
                   </Show>
@@ -615,6 +828,11 @@ export function ForensicInstrument(props: Props) {
                         {muted() ? "已静音" : "静音"}
                       </button>
                     </div>
+                    <Show when={!currentVerifiedCorrect()}>
+                      <p class="decoding-instrument__wrong-hint">
+                        把这段字节硬当声音，听到的就是噪声；波形和长度却在提醒你真正的格式。
+                      </p>
+                    </Show>
                     <Show when={audioError()}>
                       {(error) => (
                         <p class="decoding-instrument__audio-error" role="alert">
@@ -623,22 +841,34 @@ export function ForensicInstrument(props: Props) {
                       )}
                     </Show>
                   </Show>
-                  <div class="decoding-instrument__adopt-row">
-                    <button
-                      class="decoding-instrument__action"
-                      onClick={() => {
-                        const file = currentFile();
-                        const artifact = file ? decodeFile(file.bytes, decoder()) : null;
-                        if (artifact) props.actions.setVerdict(fileIndex(), artifact);
-                      }}
-                      type="button"
-                    >
-                      {fileAdopted() ? "已采用此读法 ✓" : "采用这个读法"}
-                    </button>
-                    <Show when={fileAdopted()}>
-                      <span>证据已钉入，换下一份文件</span>
-                    </Show>
-                  </div>
+                  <Show when={!currentVerifiedCorrect()}>
+                    <p class="decoding-instrument__wrong-hint" aria-live="polite">
+                      {currentFile()
+                        ? wrongDecoderHint(currentFile()!.bytes, readout().decoder)
+                        : ""}
+                    </p>
+                    <p class="decoding-instrument__retry-copy">
+                      改一个标签再按「通电验证」，不用重看整张表。
+                    </p>
+                  </Show>
+                  <Show when={currentVerifiedCorrect()}>
+                    <div class="decoding-instrument__adopt-row">
+                      <button
+                        class="decoding-instrument__action"
+                        onClick={() => {
+                          const file = currentFile();
+                          const artifact = file ? decodeFile(file.bytes, readout().decoder) : null;
+                          if (artifact) props.actions.setVerdict(fileIndex(), artifact);
+                        }}
+                        type="button"
+                      >
+                        {fileAdopted() ? "已采用此读法 ✓" : "采用这个读法"}
+                      </button>
+                      <Show when={fileAdopted()}>
+                        <span>证据已钉入，换下一份文件</span>
+                      </Show>
+                    </div>
+                  </Show>
                 </>
               )}
             </Show>
@@ -649,15 +879,25 @@ export function ForensicInstrument(props: Props) {
           {(pixels) => (
             <div class="decoding-instrument__pixel-output decoding-instrument__pixel-output--xray">
               <PixelCanvas
-                ariaLabel="猫图位平面 X 光"
+                ariaLabel="猫图位平面 X 光（点击像素查看 8 像素二进制）"
                 grid={false}
+                onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "X 光像素"))}
                 pixelSize={Math.max(
                   3,
                   Math.floor(288 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
                 )}
                 pixels={pixels()}
+                selectedPixel={selectedPixelIndex()}
               />
               <p>{xrayFeedback()}</p>
+              <Show when={selectedPixelReadout()}>
+                {(pixel) => (
+                  <p class="decoding-instrument__pixel-readout" aria-live="polite">
+                    已透视像素 #{pixel().index} · ({pixel().x}, {pixel().y}) · 当前{" "}
+                    {controls().channel.toUpperCase()} 通道的 LSB 正在顶部拼字节
+                  </p>
+                )}
+              </Show>
               <Show
                 when={(() => {
                   const result = output()?.lastRun;
@@ -686,6 +926,7 @@ export function ForensicInstrument(props: Props) {
               <For each={repairFrames()}>
                 {(pixels, index) => {
                   const sample = () => currentPayload().samples[index()];
+                  const focused = () => props.focus?.sampleIndex === index();
                   const repaired = () => {
                     const result = output()?.lastRun;
                     return result && "images" in result && result.images[index()] && sample()
@@ -701,8 +942,21 @@ export function ForensicInstrument(props: Props) {
                           height() > 0 ? `+${height()}` : height()
                         }, offset = ${offset()}`
                       : "";
+                  let figureEl: HTMLElement | undefined;
+                  createEffect(focused, (isFocused) => {
+                    if (isFocused) {
+                      figureEl?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+                    }
+                  });
                   return (
-                    <figure class={repaired() ? "is-repaired" : ""}>
+                    <figure
+                      aria-current={focused() ? "true" : undefined}
+                      aria-label={`${faultCopy[faultId()]}预览`}
+                      class={`${repaired() ? "is-repaired" : ""}${focused() ? " is-focused" : ""}`}
+                      ref={(element) => {
+                        figureEl = element;
+                      }}
+                    >
                       <PixelCanvas
                         ariaLabel={`${faultCopy[faultId()]}预览`}
                         grid={false}

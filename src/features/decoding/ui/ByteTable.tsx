@@ -1,30 +1,42 @@
-import { createMemo, createUniqueId, For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
+import type { DecodingFocus } from "./decodingFocus.ts";
+import { focusContainsByte } from "./decodingFocus.ts";
 
-const COLUMNS = Array.from({ length: 10 }, (_, column) => column);
+const DEFAULT_COLUMNS = 16;
+
+export type ByteRangeTone = "magic" | "offset" | "width" | "height" | "pixels" | "plain";
+
+export type ByteRange = {
+  start: number;
+  end: number;
+  label?: string;
+  tone: ByteRangeTone;
+};
 
 export function ByteTable(props: {
   bytes: readonly number[];
   label: string;
-  headerLength?: number;
-  fieldStart?: number;
-  fieldLabel?: string;
-  onPickStart?: (offset: number) => void;
+  columns?: number;
+  ranges?: readonly ByteRange[];
+  focus?: DecodingFocus;
+  onSelectByte?: (offset: number) => void;
+  onSelectRange?: (tone: ByteRangeTone) => void;
 }) {
-  const groupName = createUniqueId();
-  const headerLength = () => props.headerLength ?? 0;
+  const columns = () => Math.min(24, Math.max(4, props.columns ?? DEFAULT_COLUMNS));
   const rowStarts = createMemo(() =>
-    Array.from(
-      { length: Math.ceil(props.bytes.length / COLUMNS.length) },
-      (_, row) => row * COLUMNS.length,
-    ),
+    Array.from({ length: Math.ceil(props.bytes.length / columns()) }, (_, row) => row * columns()),
   );
+  const rangeAt = (offset: number) =>
+    props.ranges?.find((range) => offset >= range.start && offset < range.end);
 
   return (
-    <table aria-label={props.label} class="decoding-byte-table">
+    <table aria-label={props.label} class="decoding-byte-table decoding-byte-map">
       <thead>
         <tr>
           <th scope="col">行首</th>
-          <For each={COLUMNS}>{(column) => <th scope="col">+{column}</th>}</For>
+          <For each={Array.from({ length: columns() }, (_, column) => column)}>
+            {(column) => <th scope="col">+{column}</th>}
+          </For>
         </tr>
       </thead>
       <tbody>
@@ -32,37 +44,45 @@ export function ByteTable(props: {
           {(start) => (
             <tr>
               <th scope="row">#{start}</th>
-              <For each={props.bytes.slice(start, start + COLUMNS.length)}>
+              <For each={props.bytes.slice(start, start + columns())}>
                 {(byte, column) => {
                   const offset = () => start + column();
-                  const marked = () =>
-                    props.fieldStart !== undefined &&
-                    offset() >= props.fieldStart &&
-                    offset() < props.fieldStart + 4;
-                  const pickable = () =>
-                    Boolean(props.onPickStart) &&
-                    offset() + 4 <= Math.min(headerLength(), props.bytes.length);
+                  const range = () => rangeAt(offset());
+                  const focused = () => focusContainsByte(props.focus ?? null, offset());
+                  const clickable = () =>
+                    Boolean(props.onSelectByte) ||
+                    (range()?.tone !== undefined && range()?.tone !== "plain");
+                  const classes = () =>
+                    [range() ? `is-${range()!.tone}` : "", focused() ? "is-focus" : ""]
+                      .filter(Boolean)
+                      .join(" ");
+                  const activate = () => {
+                    props.onSelectByte?.(offset());
+                    if (range()) props.onSelectRange?.(range()!.tone);
+                  };
                   return (
                     <td
-                      class={
-                        marked() ? "is-field" : offset() < headerLength() ? "is-header" : undefined
-                      }
+                      class={classes()}
                       title={
-                        marked() && props.fieldLabel
-                          ? `${props.fieldLabel} · data[${offset()}]`
-                          : `data[${offset()}]`
+                        range()
+                          ? `${range()!.label ?? range()!.tone} · data[${offset()}] = ${byte}`
+                          : `data[${offset()}] = ${byte}`
                       }
                     >
-                      {byte}
-                      <Show when={pickable()}>
-                        <input
-                          aria-label={`从 #${offset()} 开始，字节值 ${byte}`}
-                          checked={props.fieldStart === offset()}
-                          class="decoding-byte-choice"
-                          name={groupName}
-                          onChange={() => props.onPickStart?.(offset())}
-                          type="radio"
-                        />
+                      <Show
+                        fallback={<span class="decoding-byte-map__value">{byte}</span>}
+                        when={clickable()}
+                      >
+                        <button
+                          aria-label={`data[${offset()}]，字节值 ${byte}${
+                            range() ? `，${range()!.label ?? range()!.tone}` : ""
+                          }`}
+                          class="decoding-byte-map__cell"
+                          onClick={activate}
+                          type="button"
+                        >
+                          {byte}
+                        </button>
                       </Show>
                     </td>
                   );

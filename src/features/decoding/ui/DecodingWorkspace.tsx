@@ -9,7 +9,6 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
-import { LabProgressTools } from "../../../shared/lab/LabPageShell";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
 import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
@@ -22,7 +21,8 @@ import {
 } from "../domain/repairCode.ts";
 import { BytePanel } from "./BytePanel.tsx";
 import { DecodingConsole } from "./DecodingConsole.tsx";
-import { EvidenceBoard } from "./EvidenceBoard.tsx";
+import type { DecodingFocus } from "./decodingFocus.ts";
+import { DecodingStageSidebar } from "./DecodingStageSidebar.tsx";
 import { ExtractionCodeFill } from "./ExtractionCodeFill.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
@@ -34,6 +34,7 @@ const PythonEditor = lazy(() =>
 );
 
 const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
+const SIDEBAR_KEY = "computing-lab:decoding:sidebar-collapsed";
 const DRAWER_MIN_WIDTH = 360;
 const DRAWER_MAX_WIDTH = 760;
 const RESIZER_KEYBOARD_STEP = 24;
@@ -59,6 +60,24 @@ function rememberDrawerWidth(width: number | null): void {
   }
 }
 
+function storedSidebarCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberSidebarCollapsed(collapsed: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Storage can be unavailable in private/embedded contexts.
+  }
+}
+
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
@@ -66,6 +85,8 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
   const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
+  const [sidebarCollapsed, setSidebarCollapsed] = createSignal(storedSidebarCollapsed());
+  const [focus, setFocus] = createSignal<DecodingFocus>(null);
   const [extractionChannel, setExtractionChannel] = createSignal<0 | 1 | 2>(0);
   const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
   const [repairSlots, setRepairSlots] = createSignal<RepairSlotValues>({
@@ -88,6 +109,9 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     items()
       .filter((item) => item.passed)
       .map((item) => item.index);
+  const caseComplete = createMemo(
+    () => props.model.evidence.length === 6 && props.model.evidence.every((item) => item.passed),
+  );
   const next = () => props.model.judge?.nextStageIndex;
   const passedNow = () => props.model.judge?.outcome.passed ?? false;
   const drawerMax = () =>
@@ -96,6 +120,17 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     Math.round(Math.min(drawerMax(), Math.max(DRAWER_MIN_WIDTH, width)));
   const resolvedDrawerWidth = () =>
     clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
+  const narrowLayout = createMemo(() => viewportWidth() <= 960);
+  const drawerPressure = createMemo(
+    () => drawerOpen() && viewportWidth() - resolvedDrawerWidth() < 820,
+  );
+  const autoCollapseSidebar = createMemo(() => narrowLayout() || drawerPressure());
+
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed();
+    setSidebarCollapsed(next);
+    if (!autoCollapseSidebar()) rememberSidebarCollapsed(next);
+  };
 
   const setDrawerSize = (width: number, remember = true) => {
     const nextWidth = clampDrawerWidth(width);
@@ -181,6 +216,10 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     setDrawerTab(index === 6 ? "code" : "notes");
     setHintOpen(false);
     setPulse(false);
+    setFocus(null);
+  });
+  createEffect(autoCollapseSidebar, (forced) => {
+    setSidebarCollapsed(forced ? true : storedSidebarCollapsed());
   });
   createEffect(extracting, (enabled) => {
     if (enabled) {
@@ -248,44 +287,19 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
 
   return (
     <main aria-label="解码实验区" class="page-content decoding-workbench">
-      <EvidenceBoard
-        evidence={props.model.evidence}
-        finalMessage={props.model.finalMessage}
-        onSelect={props.actions.selectStage}
-      />
       <div
         class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
           codeTabActive() ? " decoding-drawer-code" : ""
-        }`}
+        }${sidebarCollapsed() ? " decoding-sidebar-collapsed" : ""}`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
       >
-        <nav aria-label="取证关卡" class="decoding-stage-rail">
-          <span class="decoding-rail-label">E–01</span>
-          <ol>
-            <For each={items()}>
-              {(item) => (
-                <li>
-                  <button
-                    aria-current={item.active ? "step" : undefined}
-                    aria-label={`第 ${item.index} 关 · ${item.title}`}
-                    class={item.passed ? "decoding-rail-passed" : undefined}
-                    disabled={!item.unlocked}
-                    onClick={() => props.actions.selectStage(item.index)}
-                    title={item.title}
-                    type="button"
-                  >
-                    <span>{String(item.index).padStart(2, "0")}</span>
-                    <Icon
-                      name={item.passed ? "check" : item.unlocked ? "circle" : "lock"}
-                      size={12}
-                    />
-                  </button>
-                </li>
-              )}
-            </For>
-          </ol>
-          <Show when={props.resetControls}>{(reset) => <LabProgressTools {...reset()} />}</Show>
-        </nav>
+        <DecodingStageSidebar
+          collapsed={sidebarCollapsed()}
+          model={props.model}
+          onSelect={props.actions.selectStage}
+          onToggle={toggleSidebar}
+          resetControls={props.resetControls}
+        />
         <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
             <div>
@@ -317,7 +331,18 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               {stage()?.hint}
             </p>
           </Show>
-          <Show when={props.model.payload}>{(payload) => <BytePanel payload={payload()} />}</Show>
+          <Show when={props.model.payload}>
+            {(payload) => (
+              <BytePanel
+                controls={props.model.controls}
+                focus={focus()}
+                onFillControl={(patch) => props.actions.setControls(patch)}
+                onFocus={setFocus}
+                payload={payload()}
+                stageIndex={stage()?.index}
+              />
+            )}
+          </Show>
           <div
             class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
             inert={introStage() !== null}
@@ -329,9 +354,22 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
             }}
           >
             <Show keyed when={stage()?.index}>
-              {(_) => <ForensicInstrument model={props.model} actions={props.actions} />}
+              {(_) => (
+                <ForensicInstrument
+                  actions={props.actions}
+                  focus={focus()}
+                  model={props.model}
+                  onFocus={setFocus}
+                />
+              )}
             </Show>
           </div>
+          <Show when={caseComplete() && sidebarCollapsed()}>
+            <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
+              <Icon name="check" size={13} />
+              E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
+            </p>
+          </Show>
           <footer class="decoding-stage-footer">
             <div class="decoding-stage-status" aria-live="polite">
               <Show when={props.model.feedback.error}>

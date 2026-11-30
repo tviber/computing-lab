@@ -1,10 +1,19 @@
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { DecodingLabActions, DecodingLabViewModel } from "../controller/viewModel.ts";
-import type { PixelMatrix } from "../domain/bmp.ts";
-import { AUDIO_SAMPLE_RATE, defaultControls } from "../domain/forensics.ts";
+import { decodeBmp, encodeBmp, type PixelMatrix } from "../domain/bmp.ts";
+import { AUDIO_SAMPLE_RATE, defaultControls, melodyBytes } from "../domain/forensics.ts";
+import { pixelFocus } from "./decodingFocus.ts";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
+
+const TEXT = "Hello World";
+const TEXT_BYTES = [...TEXT].map((char) => char.charCodeAt(0));
+const IMAGE_PIXELS: PixelMatrix = Array.from({ length: 8 }, (_, y) =>
+  Array.from({ length: 8 }, (_, x) => [(x * 31 + y * 7) % 256, (y * 37) % 256, (x + y) % 256]),
+);
+const IMAGE_BYTES = IMAGE_PIXELS.flatMap((row) => row.flat());
+const AUDIO_BYTES = melodyBytes([220]);
 
 function stageModel(index = 4): DecodingLabViewModel {
   return {
@@ -35,7 +44,11 @@ function stageModel(index = 4): DecodingLabViewModel {
     },
     payload: {
       kind: "files",
-      files: [{ id: "E-01-A", meta: "未知采样", bytes: [0, 255, 128, 64, 192] }],
+      files: [
+        { id: "E-01-A", meta: "短采样 · 18 字节", bytes: TEXT_BYTES },
+        { id: "E-01-B", meta: "中采样 · 192 字节", bytes: IMAGE_BYTES },
+        { id: "E-01-C", meta: "长采样 · 8,000 字节", bytes: AUDIO_BYTES },
+      ],
     },
     verdicts: [],
     editor: null,
@@ -43,6 +56,26 @@ function stageModel(index = 4): DecodingLabViewModel {
     submission: { submitting: false, blocker: null },
     judge: null,
   };
+}
+
+function selectPrediction(decoder: "文字" | "图像" | "声音") {
+  const group = screen.getByRole("group", { name: /预测标签/ });
+  fireEvent.click(within(group).getByRole("button", { name: new RegExp(decoder) }));
+  flush();
+}
+
+function verifyCurrentFile() {
+  fireEvent.click(screen.getByRole("button", { name: "通电验证 / 接入解码器" }));
+  flush();
+}
+
+async function startVerifiedAudio() {
+  fireEvent.click(screen.getByRole("button", { name: /E-01-C/ }));
+  flush();
+  selectPrediction("声音");
+  verifyCurrentFile();
+  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await Promise.resolve();
 }
 
 function actions(): DecodingLabActions {
@@ -161,20 +194,203 @@ it("renders the BMP repair feedback only once beneath the live image", () => {
 it("requires a click, caps samples, and stops audio when the decoder slot changes", async () => {
   const audio = audioMock();
   render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
-  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
+  fireEvent.click(screen.getByRole("button", { name: /E-01-C/ }));
   flush();
+  selectPrediction("声音");
+  expect(audio.constructor).not.toHaveBeenCalled();
+  verifyCurrentFile();
   expect(audio.constructor).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
   await Promise.resolve();
   expect(audio.constructor).toHaveBeenCalledWith();
-  expect(audio.createBuffer).toHaveBeenCalledWith(1, 5, AUDIO_SAMPLE_RATE);
+  expect(audio.createBuffer).toHaveBeenCalledWith(1, AUDIO_BYTES.length, AUDIO_SAMPLE_RATE);
   expect(audio.source.start).toHaveBeenCalledOnce();
   expect(audio.gain.gain.value).toBe(0.55);
   const samples = audio.copyToChannel.mock.calls[0][0] as Float32Array;
   expect(Math.max(...samples.map(Math.abs)) * audio.gain.gain.value).toBeLessThanOrEqual(0.14);
   fireEvent.click(screen.getByRole("button", { name: "静音" }));
   expect(audio.gain.gain.value).toBe(0);
-  fireEvent.click(screen.getByRole("button", { name: /TXT.*文字/ }));
+  selectPrediction("图像");
+  flush();
+  expect(audio.source.stop).toHaveBeenCalledOnce();
+  expect(audio.close).toHaveBeenCalledOnce();
+});
+
+it("labels a file before powering its decoder and keeps a wrong product inspectable", () => {
+  const act = actions();
+  render(() => <ForensicInstrument actions={act} model={stageModel()} />);
+  expect(screen.queryByRole("button", { name: /播放声音/ })).toBeNull();
+  selectPrediction("图像");
+  verifyCurrentFile();
+
+  expect(screen.getByText("判断错误")).toBeVisible();
+  expect(screen.getByText(/按图像读出来只有噪点/)).toBeVisible();
+  expect(screen.getByRole("img", { name: "图像槽解码结果" })).toBeVisible();
+  expect(act.setVerdict).not.toHaveBeenCalled();
+
+  selectPrediction("文字");
+  expect(screen.queryByText("判断错误")).toBeNull();
+  verifyCurrentFile();
+  expect(screen.getByText("判断正确")).toBeVisible();
+  expect(screen.getByText(TEXT)).toBeVisible();
+  expect(act.setVerdict).toHaveBeenCalledWith(0, { decoder: "text", text: TEXT });
+
+  selectPrediction("声音");
+  expect(act.setVerdict).toHaveBeenLastCalledWith(0, null);
+});
+
+it("invites a label instead of guessing when power is pressed first", () => {
+  render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+  verifyCurrentFile();
+  expect(screen.getByRole("alert")).toHaveTextContent("先给这个文件贴一个标签");
+});
+
+it("restores adopted verdict labels from saved progress", () => {
+  const model = stageModel();
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      model={{
+        ...model,
+        verdicts: [{ decoder: "text", text: TEXT }],
+      }}
+    />
+  ));
+  flush();
+  expect(screen.getByRole("button", { name: /TXT.*文字/ })).toHaveAttribute("aria-pressed", "true");
+  expect(
+    within(screen.getByRole("button", { name: /E-01-A/ })).getByLabelText("已采用"),
+  ).toBeVisible();
+});
+
+it("keeps the label panel on the file selected by the byte probe", () => {
+  const focusSpy = vi.fn();
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      focus={{ kind: "range", start: 0, end: 128, sampleIndex: 1 }}
+      model={stageModel()}
+      onFocus={focusSpy}
+    />
+  ));
+  flush();
+  expect(screen.getByRole("button", { name: /E-01-B/ })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: /E-01-C/ }));
+  expect(focusSpy).toHaveBeenCalledWith(
+    expect.objectContaining({ sampleIndex: 2, label: "E-01-C" }),
+  );
+});
+
+it("uses the byte focus to highlight a stage-three canvas pixel", () => {
+  const model = stageModel(3);
+  const pixels: PixelMatrix = [
+    [
+      [255, 128, 0],
+      [0, 128, 255],
+    ],
+  ];
+  const bytes = encodeBmp(pixels);
+  const focusSpy = vi.fn();
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      focus={pixelFocus(0, "BMP 像素")}
+      model={{
+        ...model,
+        stage: { ...model.stage!, kind: "bmp" },
+        payload: { kind: "bmp", bytes, width: 2, height: 1 },
+        output: {
+          runError: null,
+          lastRun: { pixels },
+          stdout: null,
+          repairDiagnostics: [],
+          planePixels: null,
+          targetPixels: pixels,
+          pixelDiff: 0,
+        },
+      }}
+      onFocus={focusSpy}
+    />
+  ));
+  expect(screen.getByText(/PIXEL #0/)).toBeVisible();
+  const canvas = screen.getByRole("img", { name: /BMP 实时解码图像/ });
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+    bottom: 10,
+    height: 10,
+    left: 0,
+    right: 20,
+    top: 0,
+    width: 20,
+    x: 0,
+    y: 0,
+    toJSON: () => undefined,
+  });
+  fireEvent.click(canvas, { clientX: 15, clientY: 5 });
+  expect(focusSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: "pixel", pixelIndex: 1 }));
+});
+
+it("offers a one-click eight-pixel X-ray probe on stage five", () => {
+  const model = stageModel(5);
+  const pixels = IMAGE_PIXELS;
+  const bytes = encodeBmp(pixels);
+  const focusSpy = vi.fn();
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      focus={null}
+      model={{
+        ...model,
+        payload: { kind: "bmp", bytes, width: 8, height: 8 },
+        output: {
+          runError: null,
+          lastRun: null,
+          stdout: null,
+          repairDiagnostics: [],
+          planePixels: decodeBmp(bytes),
+          targetPixels: decodeBmp(bytes),
+          pixelDiff: 0,
+        },
+      }}
+      onFocus={focusSpy}
+    />
+  ));
+  fireEvent.click(screen.getByRole("button", { name: "透视前 8 个像素 →" }));
+  expect(focusSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: "pixel", pixelIndex: 0 }));
+});
+
+it("highlights the repair card named by a byte-header focus", () => {
+  const model = stageModel(6);
+  const pixels = IMAGE_PIXELS;
+  const samples = (["offset", "channels", "height"] as const).map((id) => ({
+    id,
+    bytes: encodeBmp(pixels, id === "height" ? { topDown: true } : {}),
+    width: 8,
+    height: id === "height" ? -8 : 8,
+    offset: 54,
+  }));
+  render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      focus={{ kind: "range", start: 10, end: 14, sampleIndex: 1 }}
+      model={{
+        ...model,
+        stage: { ...model.stage!, kind: "repair" },
+        payload: { kind: "repair", samples },
+      }}
+    />
+  ));
+  expect(screen.getByRole("figure", { name: "颜色通道读反 · 蓝精灵猫预览" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
+
+it("stops audio when the evidence file changes", async () => {
+  const audio = audioMock();
+  render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
+  await startVerifiedAudio();
+  expect(audio.source.start).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: /E-01-A/ }));
   flush();
   expect(audio.source.stop).toHaveBeenCalledOnce();
   expect(audio.close).toHaveBeenCalledOnce();
@@ -186,9 +402,7 @@ it("shows a recoverable error when the device rejects AudioContext construction"
     throw new DOMException("Unsupported output device", "NotSupportedError");
   });
   render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
-  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-  flush();
-  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await startVerifiedAudio();
   flush();
   expect(screen.getByRole("alert")).toHaveTextContent("声音未能启动");
   expect(screen.getByRole("button", { name: /播放声音/ })).toBeEnabled();
@@ -209,9 +423,7 @@ it.each(["createBuffer", "createGain"] as const)(
       throw new RangeError("Audio resource unavailable");
     });
     render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
-    fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-    flush();
-    fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+    void startVerifiedAudio();
     flush();
     expect(screen.getByRole("alert")).toHaveTextContent("声音未能启动");
     expect(screen.getByRole("button", { name: /播放声音/ })).toBeEnabled();
@@ -233,9 +445,7 @@ it.each(["resume", "start"] as const)(
       });
     }
     render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
-    fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-    flush();
-    fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+    await startVerifiedAudio();
     await Promise.resolve();
     await Promise.resolve();
     flush();
@@ -250,9 +460,7 @@ it("does not start a resumed source after leaving the stage", async () => {
   const audio = audioMock({ deferResume: true });
   const [model, setModel] = createSignal(stageModel());
   render(() => <ForensicInstrument actions={actions()} model={model()} />);
-  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-  flush();
-  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
+  await startVerifiedAudio();
   setModel(stageModel(5));
   flush();
   audio.resumePlayback();
@@ -266,10 +474,7 @@ it("keeps the selected sample playing through a draft save or adopted verdict up
   const audio = audioMock();
   const [model, setModel] = createSignal(stageModel());
   render(() => <ForensicInstrument actions={actions()} model={model()} />);
-  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-  flush();
-  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
-  await Promise.resolve();
+  await startVerifiedAudio();
   setModel((previous) => ({
     ...previous,
     feedback: { ...previous.feedback, saveStatus: "saved" },
@@ -285,10 +490,7 @@ it("keeps the selected sample playing through a draft save or adopted verdict up
 it("stops a playing source when the instrument unmounts", async () => {
   const audio = audioMock();
   const view = render(() => <ForensicInstrument actions={actions()} model={stageModel()} />);
-  fireEvent.click(screen.getByRole("button", { name: /PCM.*声音/ }));
-  flush();
-  fireEvent.click(screen.getByRole("button", { name: /播放声音/ }));
-  await Promise.resolve();
+  await startVerifiedAudio();
   view.unmount();
   expect(audio.source.stop).toHaveBeenCalledOnce();
   expect(audio.close).toHaveBeenCalledOnce();

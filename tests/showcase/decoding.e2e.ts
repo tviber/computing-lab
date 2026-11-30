@@ -142,6 +142,9 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await start(page);
 
   // 1. The crib is visible; the default zero shift displays ciphertext.
+  const sidebar = page.getByRole("complementary", { name: "取证关卡栏" });
+  await expect(sidebar).toContainText("第一张密码纸");
+  await expect(sidebar).toContainText("0 / 6");
   const stage1 = fixture(1);
   if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
     throw new Error("missing stage-1 fixture");
@@ -187,23 +190,29 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   if (stage3.payload.kind !== "bmp") throw new Error("missing stage-3 fixture");
   const pixelOffset = readBmpPixelOffset(stage3.payload.bytes);
   expect([58, 62, 66, 70]).toContain(pixelOffset);
-  const cat = page.getByRole("img", { name: "BMP 实时解码图像" });
+  const cat = page.getByRole("img", { name: "BMP 实时解码图像（点击像素联动字节）" });
   await expect(page.getByRole("slider", { name: "Offset", exact: true })).toHaveValue("0");
   await expect(page.getByRole("slider", { name: "Width", exact: true })).toHaveValue("16");
   await expect(page.getByRole("combobox", { name: "颜色通道" })).toHaveValue("rgb");
   await expect(page.getByRole("checkbox", { name: "从底部开始存行" })).not.toBeChecked();
-  const field = await page.locator(".decoding-byte-table .is-field").allTextContents();
-  expect(field.map(Number)).toEqual([pixelOffset & 0xff, (pixelOffset >> 8) & 0xff, 0, 0]);
-  await expect(page.getByText("bytes[10..13] · 像素起点字段")).toBeVisible();
+  const offsetBytes = await page.locator(".decoding-byte-table td.is-offset").allTextContents();
+  expect(offsetBytes.map(Number)).toEqual([pixelOffset & 0xff, (pixelOffset >> 8) & 0xff, 0, 0]);
+  await expect(page.getByRole("table", { name: "BMP 字节" })).toBeVisible();
   await page.screenshot({ path: shot("bmp-noise") });
-  await slider(page.getByRole("slider", { name: "Offset", exact: true }), pixelOffset);
+  await page.locator(".decoding-field-card.is-offset").click();
+  await expect(page.getByLabel("像素起点 Offset 解码")).toContainText(
+    `${pixelOffset & 0xff} + ${(pixelOffset >> 8) & 0xff}×256`,
+  );
+  await page.getByRole("button", { name: "填入整套读法" }).click();
+  await expect(page.getByRole("slider", { name: "Offset", exact: true })).toHaveValue(
+    String(pixelOffset),
+  );
+  await expect(page.getByRole("slider", { name: "Width", exact: true })).toHaveValue("8");
+  await expect(page.getByRole("combobox", { name: "颜色通道" })).toHaveValue("bgr");
+  await expect(page.getByRole("checkbox", { name: "从底部开始存行" })).toBeChecked();
   await page.screenshot({ path: shot("bmp-offset-cleared") });
-  await slider(page.getByRole("slider", { name: "Width", exact: true }), 8);
   await expect(cat).toBeVisible();
   await page.screenshot({ path: shot("bmp-upside-down-blue") });
-  await page.getByRole("checkbox", { name: "从底部开始存行" }).check();
-  await page.screenshot({ path: shot("bmp-upright-blue") });
-  await page.getByRole("combobox", { name: "颜色通道" }).selectOption("bgr");
   await expect(page.getByText("SIGNAL LOCKED", { exact: true })).toBeVisible();
   await expect(page.locator(".decoding-instrument__rule")).toBeVisible();
   await assertViewportLocked(page);
@@ -214,28 +223,42 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);
 
-  // 4. Neutral metadata and device-rate audio playback for three mystery files.
+  // 4. Fingerprint first, then power the chosen decoder and compare its real product.
   const stage4 = fixture(4);
   if (stage4.payload.kind !== "files" || !("verdicts" in stage4.expected))
     throw new Error("missing files fixture");
+  const fileTabs = page.locator(".decoding-instrument__file-tabs button");
+  const prediction = page.getByRole("group", { name: /预测标签/ });
+  const slotFor = (decoder: string) =>
+    decoder === "text" ? /TXT.*文字/ : decoder === "image" ? /IMG.*图像/ : /PCM.*声音/;
+  const wrongDecoder = (decoder: string) => (decoder === "text" ? "image" : "text");
+  await fileTabs.nth(0).click();
+  await prediction
+    .getByRole("button", {
+      name: slotFor(wrongDecoder(stage4.expected.verdicts[0].decoder)),
+    })
+    .click();
+  await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+  await expect(page.getByText("判断错误", { exact: true })).toBeVisible();
+  await expect(page.locator(".decoding-instrument__wrong-hint").first()).toContainText(/更像/);
+
   for (const [index, file] of stage4.payload.files.entries()) {
-    await page.getByRole("button", { name: new RegExp(file.id) }).click();
+    await fileTabs.nth(index).click();
     const meta = await page.locator(".decoding-instrument__clue").innerText();
     expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
-    for (const slot of [/TXT.*文字/, /IMG.*图像/, /PCM.*声音/])
-      await page.getByRole("button", { name: slot }).click();
-    await expect(page.getByRole("button", { name: /播放声音/ })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
-    await page.getByRole("button", { name: /播放声音/ }).click();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: /TXT.*文字/ }).click();
-    await page.getByRole("button", { name: /PCM.*声音/ }).click();
-    await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
     const decoder = stage4.expected.verdicts[index].decoder;
-    const slot = { text: /TXT.*文字/, image: /IMG.*图像/, audio: /PCM.*声音/ }[decoder];
-    await page.getByRole("button", { name: slot }).click();
-    await page.getByRole("button", { name: "采用这个读法", exact: true }).click();
+    await prediction.getByRole("button", { name: slotFor(decoder) }).click();
+    await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+    await expect(page.getByText("判断正确", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
+    if (decoder === "audio") {
+      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeDisabled();
+      await page.getByRole("button", { name: /播放声音/ }).click();
+      await expect(page.getByRole("button", { name: "停止", exact: true })).toBeEnabled();
+    } else {
+      await expect(page.getByRole("button", { name: /播放声音/ })).toHaveCount(0);
+    }
+    await expect(page.getByRole("button", { name: new RegExp(file.id) }).first()).toBeVisible();
   }
   await submitAndContinue(page, 4);
 
@@ -255,6 +278,9 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
       await expect(page.getByRole("button", { name: /切换到批量提取/ })).toHaveCount(0);
     }
   }
+  await page.getByRole("button", { name: "透视前 8 个像素 →" }).click();
+  await expect(page.getByLabel("8 个像素的 RGB 二进制字节")).toBeVisible();
+  await expect(page.locator(".decoding-lsb-summary")).toContainText("长度");
   await page.screenshot({ path: shot("xray") });
   await page.getByRole("button", { name: /切换到批量提取/ }).click();
   const tools = page.getByRole("complementary", { name: "取证工具抽屉" });
@@ -326,6 +352,9 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   }
   const blocks = page.getByRole("region", { name: "代码积木插槽" });
   await expect(blocks).toBeVisible();
+  await expect(page.getByRole("table", { name: "三张猫图文件头对比" })).toBeVisible();
+  await page.getByRole("button", { name: /03.*行序猫/ }).click();
+  await expect(repairCards.nth(2)).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".python-editor")).toHaveCount(0);
   await expect(page.getByLabel("代码积木模板")).toContainText("read_int(data, 18)");
   await expect(page.getByRole("button", { name: "代码插槽 offset" })).toHaveText("54");
