@@ -308,29 +308,37 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
       width + 1,
     );
 
-    // The island is absolutely centred inside a clipped phone, so it can slide
-    // under the status icons without ever producing scroll overflow — only a
-    // rectangle comparison sees it. Regressions this guards: -7px at 320px and
-    // -14px at 1024px (a wide dock squeezing the stage column).
-    const bar = await page.evaluate(() => {
-      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const island = rect(".lr-phone-island");
-      const strip = rect(".lr-phone-status");
-      const clock = rect(".lr-phone-clock");
-      const icons = rect(".lr-phone-status-icons");
-      return {
-        leftGap: island.left - clock.right,
-        rightGap: icons.left - island.right,
-        inside: island.left >= strip.left - 0.5 && island.right <= strip.right + 0.5,
-        centreErr: Math.abs((island.left + island.right) / 2 - (strip.left + strip.right) / 2),
-      };
-    });
-    expect(bar.rightGap, `island overlaps the status icons at ${width}px`).toBeGreaterThanOrEqual(
-      2,
-    );
-    expect(bar.leftGap, `island overlaps the clock at ${width}px`).toBeGreaterThanOrEqual(2);
-    expect(bar.inside, `island leaves the status strip at ${width}px`).toBe(true);
-    expect(bar.centreErr, `island is off-centre at ${width}px`).toBeLessThanOrEqual(0.5);
+    if (width <= 767) {
+      // Phone-sized layouts drop the decorative iOS chrome entirely.
+      await expect(page.locator(".lr-phone-status")).toBeHidden();
+      await expect(page.locator(".lr-phone-island")).toBeHidden();
+      expect(phoneBox!.height, `phone collapsed at ${width}px`).toBeGreaterThan(200);
+    } else {
+      // The island is absolutely centred inside a clipped phone, so it can slide
+      // under the status icons without ever producing scroll overflow — only a
+      // rectangle comparison sees it. Regressions this guards: -7px at 320px and
+      // -14px at 1024px (a wide dock squeezing the stage column).
+      const bar = await page.evaluate(() => {
+        const rect = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        const island = rect(".lr-phone-island");
+        const strip = rect(".lr-phone-status");
+        const clock = rect(".lr-phone-clock");
+        const icons = rect(".lr-phone-status-icons");
+        return {
+          leftGap: island.left - clock.right,
+          rightGap: icons.left - island.right,
+          inside: island.left >= strip.left - 0.5 && island.right <= strip.right + 0.5,
+          centreErr: Math.abs((island.left + island.right) / 2 - (strip.left + strip.right) / 2),
+        };
+      });
+      expect(bar.rightGap, `island overlaps the status icons at ${width}px`).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(bar.leftGap, `island overlaps the clock at ${width}px`).toBeGreaterThanOrEqual(2);
+      expect(bar.inside, `island leaves the status strip at ${width}px`).toBe(true);
+      expect(bar.centreErr, `island is off-centre at ${width}px`).toBeLessThanOrEqual(0.5);
+    }
   }
 
   // Wide viewports put the dock beside the stage; narrow ones stack it below.
@@ -347,6 +355,59 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
   const narrowStage = await stage.boundingBox();
   const narrowDock = await dock.boundingBox();
   expect(narrowDock!.y).toBeGreaterThan(narrowStage!.y);
+
+  const mobileScrolling = await page.evaluate(() => {
+    const metric = (selector: string) => {
+      const element = document.querySelector(selector)!;
+      return {
+        clientHeight: element.clientHeight,
+        overflowY: getComputedStyle(element).overflowY,
+        scrollHeight: element.scrollHeight,
+      };
+    };
+    return {
+      page: metric(".page-layout-content"),
+      phone: metric(".lr-phone"),
+      phoneBody: metric(".lr-phone-body"),
+      dockScroll: metric(".lr-dock-scroll"),
+    };
+  });
+  expect(mobileScrolling.phoneBody.overflowY).toBe("visible");
+  expect(mobileScrolling.phoneBody.scrollHeight).toBeLessThanOrEqual(
+    mobileScrolling.phoneBody.clientHeight + 1,
+  );
+  expect(mobileScrolling.dockScroll.overflowY).toBe("visible");
+  expect(mobileScrolling.dockScroll.scrollHeight).toBeLessThanOrEqual(
+    mobileScrolling.dockScroll.clientHeight + 1,
+  );
+  expect(mobileScrolling.phone.clientHeight).toBeGreaterThan(200);
+  expect(mobileScrolling.page.overflowY).toBe("auto");
+  expect(mobileScrolling.page.scrollHeight).toBeGreaterThan(mobileScrolling.page.clientHeight);
+
+  // The verdict capsule belongs to its own textarea, sticks above it, and keeps
+  // every hit term highlighted instead of truncating the explanation.
+  const capsules = page.locator(".lr-hack-card .lr-live-verdict");
+  const editBoxes = page.getByRole("textbox", { name: /改写第/ });
+  await expect(capsules).toHaveCount(2);
+  for (let index = 0; index < 2; index += 1) {
+    await editBoxes.nth(index).scrollIntoViewIfNeeded();
+    await editBoxes.nth(index).focus();
+    await expect(capsules.nth(index)).toBeVisible();
+    const layout = await editBoxes.nth(index).evaluate((textarea) => {
+      const capsule = textarea.parentElement!.querySelector(".lr-live-verdict")!;
+      const capsuleBox = capsule.getBoundingClientRect();
+      const textareaBox = textarea.getBoundingClientRect();
+      return {
+        capsuleBottom: capsuleBox.bottom,
+        capsulePosition: getComputedStyle(capsule).position,
+        marks: capsule.querySelectorAll("mark").length,
+        textareaTop: textareaBox.top,
+      };
+    });
+    expect(layout.capsulePosition).toBe("sticky");
+    expect(layout.capsuleBottom).toBeLessThanOrEqual(layout.textareaTop + 1);
+    expect(layout.marks).toBeGreaterThan(0);
+  }
 
   // Collapsing hands the whole width to the phone; the floating button restores it.
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -50,7 +50,7 @@ export function BadgeCanvas(props: BadgeCanvasProps) {
       role={props.ariaLabel ? "img" : undefined}
       style={{
         "--grid-columns": String(painted().width),
-        "--grid-cell": `${props.cellSize ?? 8}px`,
+        "--grid-cell-max": `${props.cellSize ?? 8}px`,
       }}
     >
       <For each={cells()}>

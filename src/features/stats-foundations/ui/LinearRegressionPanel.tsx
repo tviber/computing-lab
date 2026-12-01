@@ -29,6 +29,20 @@ const Y_MIN = LINEAR_INTERCEPT_MIN;
 const Y_MAX = 90;
 const Y_TICKS = [-40, -20, 0, 20, 40, 60, 80];
 const X_TICKS = [0, 5, 10, 15, 20, 25, 30];
+const SLOPE_QUICK = [
+  { label: "0", value: 0 },
+  { label: "2", value: 2 },
+  { label: "3.2", value: 3.2 },
+  { label: "4.5", value: 4.5 },
+  { label: "6", value: 6 },
+] as const;
+const INTERCEPT_QUICK = [
+  { label: "-50", value: -50 },
+  { label: "-22", value: -22 },
+  { label: "0", value: 0 },
+  { label: "20", value: 20 },
+  { label: "40", value: 40 },
+] as const;
 
 function mapX(temp: number): number {
   return PAD.left + (temp / X_MAX) * (SVG_W - PAD.left - PAD.right);
@@ -45,35 +59,35 @@ export function LinearRegressionPanel(props: Props) {
   const mseGood = createMemo(() => fit().mse <= LINEAR_MSE_THRESHOLD);
 
   return (
-    <div class="sf-panel">
-      <div class="sf-metrics-row">
-        <div class={`sf-metric-card ${mseGood() ? "is-good" : ""}`}>
-          <span class="sf-metric-label">
-            均方误差 <MathFormula>{String.raw`\mathrm{MSE}`}</MathFormula>
-          </span>
-          <strong class="sf-metric-value">{roundTo(fit().mse, 2)}</strong>
-          <span class="sf-metric-sub">
-            目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>（理论最优{" "}
-            <MathFormula>{String.raw`\approx ${roundTo(optimal.mse, 2)}`}</MathFormula>）
-          </span>
+    <div class="sf-panel sf-panel-split">
+      <div class="sf-visual">
+        <div class="sf-metrics-row">
+          <div class={`sf-metric-card ${mseGood() ? "is-good" : ""}`}>
+            <span class="sf-metric-label">
+              均方误差 <MathFormula>{String.raw`\mathrm{MSE}`}</MathFormula>
+            </span>
+            <strong class="sf-metric-value">{roundTo(fit().mse, 2)}</strong>
+            <span class="sf-metric-sub">
+              目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>（理论最优{" "}
+              <MathFormula>{String.raw`\approx ${roundTo(optimal.mse, 2)}`}</MathFormula>）
+            </span>
+          </div>
+          <div class="sf-metric-card">
+            <span class="sf-metric-label">当前直线公式</span>
+            <strong class="sf-metric-value sf-mono">
+              <MathFormula>{String.raw`y=${roundTo(fit().slope, 2)}x ${fit().intercept >= 0 ? "+" : "-"} ${Math.abs(roundTo(fit().intercept, 1))}`}</MathFormula>
+            </strong>
+            <span class="sf-metric-sub">
+              <MathText>{String.raw`调斜率 $w$，直线绕 $(0,b)$ 旋转；调截距 $b$，直线上下平移`}</MathText>
+            </span>
+          </div>
+          <div class="sf-metric-card">
+            <span class="sf-metric-label">预测 30°C 销量</span>
+            <strong class="sf-metric-value">{Math.round(fit().predictAt30)} 杯</strong>
+            <span class="sf-metric-sub">实际 30°C 那天卖了 76 杯</span>
+          </div>
         </div>
-        <div class="sf-metric-card">
-          <span class="sf-metric-label">当前直线公式</span>
-          <strong class="sf-metric-value sf-mono">
-            <MathFormula>{String.raw`y=${roundTo(fit().slope, 2)}x ${fit().intercept >= 0 ? "+" : "-"} ${Math.abs(roundTo(fit().intercept, 1))}`}</MathFormula>
-          </strong>
-          <span class="sf-metric-sub">
-            <MathText>{String.raw`调斜率 $w$，直线绕 $(0,b)$ 旋转；调截距 $b$，直线上下平移`}</MathText>
-          </span>
-        </div>
-        <div class="sf-metric-card">
-          <span class="sf-metric-label">预测 30°C 销量</span>
-          <strong class="sf-metric-value">{Math.round(fit().predictAt30)} 杯</strong>
-          <span class="sf-metric-sub">实际 30°C 那天卖了 76 杯</span>
-        </div>
-      </div>
 
-      <div class="sf-workspace-grid">
         <div class="sf-chart-card">
           <div class="sf-chart-header">
             <h3>气温 (°C) vs 冰奶茶销量 (杯)</h3>
@@ -219,33 +233,37 @@ export function LinearRegressionPanel(props: Props) {
             </For>
           </svg>
         </div>
+      </div>
 
-        <div class="sf-controls-card">
-          <h3>动手调直线</h3>
-          <LabeledSlider
-            label={<MathText>{String.raw`斜率 $w$（每升高 1°C 多卖几杯）`}</MathText>}
-            max={LINEAR_SLOPE_MAX}
-            min={LINEAR_SLOPE_MIN}
-            onChange={(slope) => props.onChange({ ...props.draft, slope })}
-            step={0.1}
-            value={props.draft.slope}
-          />
-          <LabeledSlider
-            label={<MathText>{String.raw`截距 $b$（基准偏移量）`}</MathText>}
-            max={LINEAR_INTERCEPT_MAX}
-            min={LINEAR_INTERCEPT_MIN}
-            onChange={(intercept) => props.onChange({ ...props.draft, intercept })}
-            step={1}
-            value={props.draft.intercept}
-          />
+      <div class="sf-controls-card">
+        <h3>动手调直线</h3>
+        <LabeledSlider
+          label={<MathText>{String.raw`斜率 $w$（每升高 1°C 多卖几杯）`}</MathText>}
+          max={LINEAR_SLOPE_MAX}
+          min={LINEAR_SLOPE_MIN}
+          onChange={(slope) => props.onChange({ ...props.draft, slope })}
+          step={0.1}
+          value={props.draft.slope}
+          quickLabel="常用斜率"
+          quickValues={SLOPE_QUICK}
+        />
+        <LabeledSlider
+          label={<MathText>{String.raw`截距 $b$（基准偏移量）`}</MathText>}
+          max={LINEAR_INTERCEPT_MAX}
+          min={LINEAR_INTERCEPT_MIN}
+          onChange={(intercept) => props.onChange({ ...props.draft, intercept })}
+          step={1}
+          value={props.draft.intercept}
+          quickLabel="常用截距"
+          quickValues={INTERCEPT_QUICK}
+        />
 
-          <div class="sf-note-box">
-            <strong>小发现：</strong>
-            每个红色正方形的边长就是「实际销量 − 预测销量」的绝对值，面积就是误差的平方。把 10
-            个正方形的面积加起来再除以 10，就是{" "}
-            <MathFormula>{String.raw`\mathrm{MSE}=\frac{1}{10}\sum_{i=1}^{10}(y_i-\hat y_i)^2`}</MathFormula>
-            。
-          </div>
+        <div class="sf-note-box">
+          <strong>小发现：</strong>
+          每个红色正方形的边长就是「实际销量 − 预测销量」的绝对值，面积就是误差的平方。把 10
+          个正方形的面积加起来再除以 10，就是{" "}
+          <MathFormula>{String.raw`\mathrm{MSE}=\frac{1}{10}\sum_{i=1}^{10}(y_i-\hat y_i)^2`}</MathFormula>
+          。
         </div>
       </div>
 

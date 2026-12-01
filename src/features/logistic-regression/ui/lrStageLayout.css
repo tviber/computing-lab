@@ -1189,3 +1189,138 @@
     padding-block: 0;
   }
 }
+
+@media (pointer: coarse), (hover: none) {
+  .lr-intro-hint {
+    display: none;
+  }
+}
+
+/* Phone-sized layout: drop the decorative device chrome and let the page
+   scroll instead of squeezing both panes into a fixed viewport split. */
+@media (max-width: 767px) {
+  .lr-lab .page-layout-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-bottom: 40vh;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lr-lab .page-content {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    padding-block: 6px max(20px, env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .lr-lab .lab-page-grid,
+  .lr-lab .lab-page-grid.is-collapsed {
+    align-items: start;
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .lr-workspace,
+  .lr-workspace.is-stage-only,
+  .lr-workspace.is-bonus {
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .lr-stage-shell {
+    display: block;
+    overflow: visible;
+  }
+
+  .lr-stage {
+    height: auto;
+    gap: 8px;
+  }
+
+  .lr-phone-wrap {
+    display: block;
+    flex: none;
+    padding: 0;
+  }
+
+  .lr-phone {
+    width: 100%;
+    min-height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+  }
+
+  .lr-phone-status,
+  .lr-phone-island {
+    display: none;
+  }
+
+  .lr-phone-app {
+    padding: 8px 12px;
+  }
+
+  .lr-phone-body {
+    max-height: none;
+    padding: 8px 10px 10px;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .lr-phone-foot {
+    padding: 6px 10px 8px;
+  }
+
+  .lr-dock,
+  .lr-dock-scroll {
+    overflow: visible;
+  }
+
+  .lr-dock {
+    display: block;
+    height: auto;
+    min-height: auto;
+  }
+
+  .lr-dock-scroll {
+    height: auto;
+    min-height: auto;
+    flex: none;
+  }
+
+  .lr-bonus-shell {
+    display: block;
+    overflow: visible;
+  }
+
+  .lr-bonus-scroll {
+    flex: none;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .lr-dock-scroll {
+    padding: 10px 10px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .lr-textarea {
+    scroll-margin-bottom: 40vh;
+  }
+
+  .lr-dock-head {
+    padding: 8px 10px;
+  }
+
+  .lr-dock-btn {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+}

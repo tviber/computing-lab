@@ -33,6 +33,7 @@ export type SampleGridProps = {
 
 export function SampleGrid(props: SampleGridProps) {
   const [painting, setPainting] = createSignal<0 | 1 | null>(null);
+  let lastPaintedIndex: number | null = null;
   const paintable = () => typeof props.onCell === "function";
   const cell = () => props.cellSize ?? 10;
   const columns = createMemo(() => props.mask.width);
@@ -55,8 +56,42 @@ export function SampleGrid(props: SampleGridProps) {
 
   const frameStyle = () => ({
     "--grid-columns": String(columns()),
-    "--grid-cell": `${cell()}px`,
+    "--grid-cell-max": `${cell()}px`,
   });
+
+  const inkAt = (x: number, y: number) => props.mask.cells[y * props.mask.width + x] === 1;
+
+  const paintCell = (x: number, y: number, value: 0 | 1) => {
+    if (inkAt(x, y) === (value === 1)) return;
+    props.onCell?.(x, y);
+  };
+
+  /** Map a drag point to a cell even when touch implicit capture keeps events on the first button. */
+  const cellIndexAtPoint = (board: HTMLElement, clientX: number, clientY: number) => {
+    const rect = board.getBoundingClientRect();
+    const left = rect.left + board.clientLeft;
+    const top = rect.top + board.clientTop;
+    const width = board.clientWidth;
+    const height = board.clientHeight;
+    if (width <= 0 || height <= 0) return null;
+    if (clientX < left || clientX >= left + width || clientY < top || clientY >= top + height) {
+      return null;
+    }
+    const x = Math.min(
+      props.mask.width - 1,
+      Math.floor(((clientX - left) / width) * props.mask.width),
+    );
+    const y = Math.min(
+      props.mask.height - 1,
+      Math.floor(((clientY - top) / height) * props.mask.height),
+    );
+    return y * props.mask.width + x;
+  };
+
+  const releasePainting = () => {
+    setPainting(null);
+    lastPaintedIndex = null;
+  };
 
   const regionStyle = (region: DiffBounds): Record<string, string> => {
     const width = props.mask.width;
@@ -89,8 +124,21 @@ export function SampleGrid(props: SampleGridProps) {
           aria-label={props.ariaLabel}
           class="sample-grid is-paintable"
           role="grid"
-          onPointerLeave={() => setPainting(null)}
-          onPointerUp={() => setPainting(null)}
+          onPointerCancel={releasePainting}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") releasePainting();
+          }}
+          onPointerMove={(event) => {
+            const value = painting();
+            if (value === null || event.pointerType === "mouse") return;
+            const index = cellIndexAtPoint(event.currentTarget, event.clientX, event.clientY);
+            if (index === null || index === lastPaintedIndex) return;
+            lastPaintedIndex = index;
+            const x = index % props.mask.width;
+            const y = Math.floor(index / props.mask.width);
+            paintCell(x, y, value);
+          }}
+          onPointerUp={releasePainting}
         >
           <For each={cells()}>
             {(item) => (
@@ -102,14 +150,25 @@ export function SampleGrid(props: SampleGridProps) {
                 }
                 aria-pressed={item.ink ? "true" : "false"}
                 class={`sample-cell${item.ink ? " is-ink" : ""}${item.marked ? " is-marked" : ""}`}
-                onClick={() => props.onCell?.(item.x, item.y)}
-                onPointerDown={() => setPainting(item.ink ? 1 : 0)}
+                onClick={(event) => {
+                  // Pointer taps already painted on pointerdown; keep click for
+                  // keyboard and assistive-technology activation only.
+                  if (event.detail !== 0) return;
+                  props.onCell?.(item.x, item.y);
+                }}
+                onPointerDown={(event) => {
+                  if (event.pointerType === "mouse" && event.button !== 0) return;
+                  const value = inkAt(item.x, item.y) ? 0 : 1;
+                  setPainting(value);
+                  lastPaintedIndex = item.y * props.mask.width + item.x;
+                  props.onCell?.(item.x, item.y);
+                }}
                 onPointerEnter={() => {
                   const value = painting();
                   if (value === null) return;
                   // Only paint cells that still need the value: dragging should be
                   // idempotent, not thrash the autosave queue.
-                  if ((value === 1) !== item.ink) props.onCell?.(item.x, item.y);
+                  paintCell(item.x, item.y, value);
                 }}
                 role="gridcell"
                 type="button"
