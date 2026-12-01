@@ -119,7 +119,9 @@ test("other formula-heavy labs preserve data and render their teaching math", as
           stage === 5 ? 1 : 0,
         );
         if (stage === 5) {
-          await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(2);
+          // The likelihood copy now wraps both branch choices and the caption
+          // in MathText, so the reasoning panel renders nine formulas.
+          await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(9);
         }
         if (stage === 7) {
           await expect(page.getByText("三个步骤", { exact: true })).toBeVisible();
