@@ -87,6 +87,7 @@ async function assertSingleWorkbenchScroll(page: Page) {
       };
     })(),
     nested: [
+      document.querySelector<HTMLElement>(".decoding-byte-scroll")!,
       document.querySelector<HTMLElement>(".decoding-instrument__controls")!,
       document.querySelector<HTMLElement>(".decoding-instrument__screen")!,
     ].map((element) => ({
@@ -158,6 +159,16 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   const stage1 = fixture(1);
   if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
     throw new Error("missing stage-1 fixture");
+  const reader = page.getByRole("region", { name: "原始字节流" });
+  const microscopeToggle = reader.getByRole("button", { name: "字节流显微镜" });
+  const microscopeBody = reader.locator(".decoding-byte-scroll");
+  await expect(microscopeToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(microscopeBody).toHaveCSS("overflow-y", "visible");
+  await microscopeToggle.click();
+  await expect(microscopeToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(microscopeBody).toHaveCount(0);
+  await microscopeToggle.click();
+  await expect(microscopeBody).toBeVisible();
   const shift = stage1.expected.text.charCodeAt(0) - stage1.payload.codes[0];
   expect(Math.abs(shift)).toBeGreaterThanOrEqual(3);
   await expect(page.getByLabel("侦探线索")).toContainText("以 LAB 开头");

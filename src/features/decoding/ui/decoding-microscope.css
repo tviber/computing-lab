@@ -1,30 +1,6 @@
 .decoding-byte-panel.decoding-byte-microscope {
-  flex-basis: clamp(280px, 33dvh, 320px);
+  flex: 0 0 auto;
   background: linear-gradient(180deg, #f8fbfd 0%, #f4f8fb 100%);
-}
-
-.decoding-byte-microscope.is-stage-1 {
-  flex-basis: clamp(245px, 28dvh, 275px);
-}
-
-.decoding-byte-microscope.is-stage-2 {
-  flex-basis: clamp(285px, 33dvh, 320px);
-}
-
-.decoding-byte-microscope.is-stage-3 {
-  flex-basis: clamp(330px, 40dvh, 390px);
-}
-
-.decoding-byte-microscope.is-stage-4 {
-  flex-basis: clamp(345px, 42dvh, 380px);
-}
-
-.decoding-byte-microscope.is-stage-5 {
-  flex-basis: clamp(270px, 32dvh, 310px);
-}
-
-.decoding-byte-microscope.is-stage-6 {
-  flex-basis: clamp(360px, 46dvh, 420px);
 }
 
 .decoding-byte-microscope > header {
@@ -1481,15 +1457,6 @@
 
   .decoding-ascii-ruler__bar {
     grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 1023px) {
-  .decoding-byte-microscope .decoding-byte-scroll {
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
   }
 }
 

@@ -1,4 +1,13 @@
-import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  Match,
+  Show,
+  Switch,
+} from "solid-js";
+import { DisclosureChevron } from "../../../shared/ui/DisclosureChevron";
 import { defaultControls } from "../domain/forensics.ts";
 import type { DecodingControls, LabPayload } from "../domain/protocol.ts";
 import {
@@ -48,14 +57,31 @@ export function BytePanel(props: {
   const stageIndex = createMemo(() => props.stageIndex ?? inferredStage(props.payload));
   const controls = createMemo(() => props.controls ?? defaultControls(stageIndex()));
   const [inspect, setInspect] = createSignal<ByteDetail | null>(null);
+  const [expanded, setExpanded] = createSignal(true);
+  const panelId = createUniqueId();
+
+  createEffect(stageIndex, () => {
+    setExpanded(true);
+  });
 
   return (
     <section
       aria-label="原始字节流"
-      class={`decoding-byte-panel decoding-byte-microscope is-stage-${stageIndex()}`}
+      class={`decoding-byte-panel decoding-byte-microscope is-stage-${stageIndex()}${
+        expanded() ? "" : " is-collapsed"
+      }`}
     >
       <header>
-        <h3>字节流显微镜</h3>
+        <button
+          aria-controls={panelId}
+          aria-expanded={expanded() ? "true" : "false"}
+          class="decoding-byte-panel__toggle"
+          onClick={() => setExpanded((open) => !open)}
+          type="button"
+        >
+          <DisclosureChevron expandDirection="down" open={expanded()} size={13} />
+          <h3>字节流显微镜</h3>
+        </button>
         <Show
           fallback={
             <div class="decoding-byte-panel__notes">
@@ -68,76 +94,78 @@ export function BytePanel(props: {
           {(detail) => <ByteInspector detail={detail()} />}
         </Show>
       </header>
-      <div class="decoding-byte-scroll" tabindex={0}>
-        <Switch>
-          <Match when={props.payload.kind === "codes"}>
-            <CodesMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as CodesPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-          <Match when={props.payload.kind === "bits"}>
-            <BitsMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as BitsPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-          <Match when={props.payload.kind === "bmp" && stageIndex() === 5}>
-            <PixelLsbMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as BmpPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-          <Match when={props.payload.kind === "bmp"}>
-            <BmpMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as BmpPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-          <Match when={props.payload.kind === "files"}>
-            <FilesMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as FilesPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-          <Match when={props.payload.kind === "repair"}>
-            <RepairHeadersMicroscope
-              controls={controls()}
-              focus={props.focus}
-              onInspect={setInspect}
-              onFillControl={props.onFillControl}
-              onFocus={props.onFocus}
-              payload={props.payload as RepairPayload}
-              stageIndex={stageIndex()}
-            />
-          </Match>
-        </Switch>
-      </div>
+      <Show when={expanded()}>
+        <div class="decoding-byte-scroll" id={panelId}>
+          <Switch>
+            <Match when={props.payload.kind === "codes"}>
+              <CodesMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as CodesPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+            <Match when={props.payload.kind === "bits"}>
+              <BitsMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as BitsPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+            <Match when={props.payload.kind === "bmp" && stageIndex() === 5}>
+              <PixelLsbMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as BmpPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+            <Match when={props.payload.kind === "bmp"}>
+              <BmpMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as BmpPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+            <Match when={props.payload.kind === "files"}>
+              <FilesMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as FilesPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+            <Match when={props.payload.kind === "repair"}>
+              <RepairHeadersMicroscope
+                controls={controls()}
+                focus={props.focus}
+                onInspect={setInspect}
+                onFillControl={props.onFillControl}
+                onFocus={props.onFocus}
+                payload={props.payload as RepairPayload}
+                stageIndex={stageIndex()}
+              />
+            </Match>
+          </Switch>
+        </div>
+      </Show>
     </section>
   );
 }
