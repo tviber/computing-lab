@@ -99,6 +99,7 @@ function TooltipSurface(props: {
       align={props.align ?? "center"}
       class={`ui-tooltip-content${props.class ? ` ${props.class}` : ""}`}
       collisionPadding={12}
+      container={document.body}
       side={props.side ?? "top"}
       sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
     >
@@ -221,6 +222,7 @@ export function HintLayer(props: HintLayerProps) {
         align={props.align ?? "center"}
         class="ui-tooltip-content"
         collisionPadding={12}
+        container={document.body}
         side={props.side ?? "top"}
         sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
       >

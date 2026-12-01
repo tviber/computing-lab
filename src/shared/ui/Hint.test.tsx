@@ -48,6 +48,14 @@ describe("Hint", () => {
     expect(onKeyDown).toHaveBeenCalledOnce();
   });
 
+  it("portals the tip out of the trigger's text content", () => {
+    render(() => <Hint content="全加器：三个 1 位输入相加。">Full Adder</Hint>);
+
+    const trigger = screen.getByRole("button", { name: "Full Adder" });
+    expect(trigger).not.toHaveTextContent("全加器");
+    expect(document.body.querySelector(".ui-tooltip-content")).toHaveTextContent("全加器");
+  });
+
   it("shares one layer across triggers", () => {
     const hints = createTooltipController<HintPayload>();
     render(() => (
