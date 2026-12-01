@@ -42,14 +42,11 @@ function bitSolution(payload: LabPayload, text: string): BitSolution {
 }
 
 async function slider(control: Locator, value: number) {
-  const min = Number(await control.getAttribute("min"));
-  const max = Number(await control.getAttribute("max"));
-  const box = await control.boundingBox();
-  if (!box || max <= min) throw new Error("range slider is not measurable");
-  const ratio = (value - min) / (max - min);
-  // Click at the thumb-center track position; this behaves like the learner
-  // dragging directly to a known calibration mark and avoids lost key repeats.
-  await control.click({ position: { x: 8 + ratio * (box.width - 16), y: box.height / 2 } });
+  // The shared slider keeps the native range input as its accessible control,
+  // but it is visually absorbed into the custom thumb. Filling the range is the
+  // reliable way to exercise the same input/change path without clicking an
+  // invisible, pointer-events:none element.
+  await control.fill(String(value), { force: true });
   await expect(control).toHaveValue(String(value));
 }
 
@@ -431,15 +428,20 @@ test("mobile keeps the stage before tools without horizontal overflow", async ({
   await page.goto("/labs/decoding");
   await start(page);
   await page.getByRole("button", { name: "工具", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "取证工具抽屉" })).toBeVisible();
+  const tools = page.getByRole("dialog", { name: "取证工具抽屉" });
+  await expect(tools).toBeVisible();
   await expect(page.getByRole("separator", { name: "调整代码面板宽度" })).toBeHidden();
+  const sheet = await tools.boundingBox();
+  expect(sheet).not.toBeNull();
+  expect(sheet!.width).toBeGreaterThan(360);
+  expect(sheet!.y + sheet!.height).toBeGreaterThanOrEqual(844);
+  expect(sheet!.y).toBeGreaterThan(0);
   const layout = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     viewport: innerWidth,
-    stageBottom: document.querySelector(".decoding-stage")!.getBoundingClientRect().bottom,
-    toolTop: document.querySelector(".decoding-tools")!.getBoundingClientRect().top,
+    stageVisible: document.querySelector(".decoding-stage")!.getBoundingClientRect().height > 0,
   }));
   expect(layout.width).toBeLessThanOrEqual(layout.viewport);
-  expect(layout.toolTop).toBeGreaterThanOrEqual(layout.stageBottom);
+  expect(layout.stageVisible).toBe(true);
   await page.screenshot({ path: shot("mobile"), fullPage: true });
 });

@@ -70,6 +70,26 @@ it("automatically creates tickets and lets the player explicitly choose either s
   expect(document.querySelector(".rush-actor-chef.has-chef-burst")).toBeInTheDocument();
 });
 
+it("offers one-tap ticket selection, cooking, and serving on touch layouts", async () => {
+  vi.useFakeTimers();
+  renderManual([
+    { id: "quick", request: "炒饭", trueDish: "蛋炒饭", arrival: 0, urgent: false, cook: 30 },
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
+  await vi.advanceTimersByTimeAsync(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "选最急的小票 · 1 号" }));
+  await vi.advanceTimersByTimeAsync(0);
+  fireEvent.click(screen.getByRole("button", { name: "🔥 放进 A 灶 · 1 号" }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.getByRole("button", { name: /灶A正在制作蛋炒饭/ })).toBeInTheDocument();
+
+  await vi.advanceTimersByTimeAsync(3000);
+  fireEvent.click(screen.getByRole("button", { name: "🥡 一键出餐 · 1 号" }));
+  await vi.advanceTimersByTimeAsync(800);
+  expect(screen.getByText(/🥡 准时 1/)).toBeInTheDocument();
+});
+
 it("shows which ready table is urgent and enforces one plate per runner", async () => {
   vi.useFakeTimers();
   renderManual([

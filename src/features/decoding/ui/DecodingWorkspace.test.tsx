@@ -1,13 +1,27 @@
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { buildExtractionCode } from "../domain/extractionCode.ts";
 import { createDecodingPreviewActions, decodingPreviewFixtures } from "../preview/fixtures.ts";
 import { DecodingWorkspace } from "./DecodingWorkspace.tsx";
 
+if (!globalThis.ResizeObserver) {
+  class ResizeObserverMock implements ResizeObserver {
+    constructor(_callback: ResizeObserverCallback) {}
+    disconnect() {}
+    observe(_target: Element, _options?: ResizeObserverOptions) {}
+    unobserve(_target: Element) {}
+  }
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    configurable: true,
+    value: ResizeObserverMock,
+  });
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
@@ -143,6 +157,40 @@ it("restores the per-session drag width when the stage six drawer opens", () => 
   expect(screen.getByRole("separator", { name: "调整代码面板宽度" })).toHaveAttribute(
     "aria-valuenow",
     "590",
+  );
+});
+
+it("turns the tools drawer into a modal sheet on narrow screens", async () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "initial");
+  if (!scene) throw new Error("missing initial scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  expect(screen.queryByRole("separator", { name: "调整代码面板宽度" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "工具" }));
+  flush();
+
+  const dialog = await screen.findByRole("dialog", { name: "取证工具抽屉" });
+  expect(within(dialog).getByRole("button", { name: "破案笔记" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "收起工具" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "取证工具抽屉" })).not.toBeInTheDocument(),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "工具" }));
+  await screen.findByRole("dialog", { name: "取证工具抽屉" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "取证工具抽屉" })).not.toBeInTheDocument(),
   );
 });
 

@@ -592,7 +592,7 @@ export function FilesMicroscope(
                 <div class="decoding-ascii-slice">
                   <For each={slice()}>
                     {(byte, index) => (
-                      <span
+                      <button
                         aria-label={`第 ${index() + 1} 个字节 ${byte}${
                           isPrintableAscii(byte) ? `，字符 ${byteText(byte)}` : ""
                         }`}
@@ -612,9 +612,18 @@ export function FilesMicroscope(
                           })
                         }
                         title={`${byte} · ${byteText(byte)}`}
+                        onClick={() =>
+                          props.onInspect?.({
+                            value: byte,
+                            offset: index(),
+                            label: "ASCII 字节",
+                            context: `${file()?.id ?? "文件"} · 第 ${index() + 1} 个`,
+                          })
+                        }
+                        type="button"
                       >
                         <code>{byte}</code>
-                      </span>
+                      </button>
                     )}
                   </For>
                 </div>

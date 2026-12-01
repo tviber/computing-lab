@@ -1240,23 +1240,25 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .decoding-workbench-page .page-layout-content {
-    overflow-y: auto;
+    overflow: hidden;
   }
   .decoding-workbench {
-    flex: initial;
-    min-height: auto;
+    flex: 1 1 0;
+    min-height: 0;
   }
   .decoding-bench-grid,
   .decoding-drawer-open {
     grid-template-columns: var(--decoding-sidebar-width) minmax(0, 1fr);
-    flex: initial;
-    min-height: 620px;
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
   }
   .decoding-bench-grid.decoding-sidebar-collapsed,
   .decoding-bench-grid.decoding-sidebar-collapsed.decoding-drawer-open {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .decoding-bench-grid.decoding-sidebar-collapsed .decoding-sidebar,
   .decoding-bench-grid.decoding-sidebar-collapsed .decoding-stage,
@@ -1268,6 +1270,9 @@
     flex-direction: row;
     gap: 0;
     padding: 0;
+  }
+  .decoding-sidebar:not(.is-collapsed) {
+    max-height: min(42dvh, 320px);
   }
   .decoding-sidebar.is-collapsed .decoding-sidebar__collapsed-toggle {
     display: grid;
@@ -1325,19 +1330,21 @@
   }
   .decoding-tools {
     grid-column: 2;
-    min-height: 300px;
+    min-height: 0;
   }
   .decoding-resizer {
     display: none;
   }
   .decoding-stage {
-    min-height: 620px;
-    overflow: visible;
+    min-height: 0;
+    overflow: hidden;
   }
   .decoding-stage-body {
-    flex: 0 0 auto;
-    overflow: visible;
-    scrollbar-gutter: auto;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
   }
   .decoding-instrument-host {
     flex: 0 0 auto;
@@ -1353,6 +1360,7 @@
   .decoding-bench-grid,
   .decoding-drawer-open {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
   }
   .decoding-sidebar:not(.is-collapsed) {
@@ -1363,7 +1371,7 @@
   }
   .decoding-stage {
     min-height: 0;
-    overflow: visible;
+    overflow: hidden;
   }
   .decoding-instrument-host {
     flex: 0 0 auto;
@@ -1387,6 +1395,100 @@
   .decoding-block-code {
     max-height: 42vh;
   }
+}
+
+@media (max-width: 767px) {
+  .decoding-workbench-page .page-layout-content {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .decoding-workbench,
+  .decoding-bench-grid,
+  .decoding-drawer-open,
+  .decoding-bench-grid.decoding-sidebar-collapsed,
+  .decoding-bench-grid.decoding-sidebar-collapsed.decoding-drawer-open {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+  .decoding-bench-grid,
+  .decoding-drawer-open,
+  .decoding-bench-grid.decoding-sidebar-collapsed,
+  .decoding-bench-grid.decoding-sidebar-collapsed.decoding-drawer-open {
+    grid-template-rows: auto auto;
+  }
+  .decoding-sidebar:not(.is-collapsed),
+  .decoding-sidebar__nav {
+    max-height: none;
+    overflow: visible;
+  }
+  .decoding-stage {
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+  }
+  .decoding-stage-body {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    overscroll-behavior-y: auto;
+    scrollbar-gutter: auto;
+  }
+  .decoding-instrument-host {
+    min-height: 0;
+    padding: 0;
+  }
+  .decoding-instrument-host > * {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .decoding-stage-body {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .decoding-intro > .button {
+    min-height: 44px;
+  }
+
+  .decoding-quiet-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+}
+
+.decoding-sheet-backdrop {
+  background: rgb(15 23 42 / 42%);
+  backdrop-filter: blur(2px);
+}
+
+.decoding-sheet[data-presentation="sheet"] {
+  width: min(760px, 100vw);
+  max-width: 100vw;
+  height: min(78dvh, 760px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -24px 70px rgb(15 23 42 / 28%);
+}
+
+.decoding-tools--sheet {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.decoding-tools--sheet > header {
+  min-height: 54px;
+  padding: 5px 10px;
 }
 
 @media (pointer: coarse) {

@@ -10,6 +10,7 @@ import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSessi
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
 import { Icon } from "../../../shared/ui/Icon";
+import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import type { CompensateLateOrder } from "../domain/compensate.ts";
 import { compensateLateOrdersFromRush } from "../domain/compensate.ts";
 import type {
@@ -46,6 +47,7 @@ import "./lunchShift.css";
 import "./lunchStageLayout.css";
 
 const MAIN_STAGES = LUNCH_STAGES.filter((stage) => stage.index !== 5);
+type MobilePanel = "stage" | "rules";
 
 export function LunchShiftLabPage() {
   const runtime = useLabRuntime();
@@ -64,6 +66,7 @@ export function LunchShiftLabPage() {
   const [stageFiveOrders, setStageFiveOrders] = createSignal<CompensateLateOrder[] | null>(null);
   const [stageFiveReport, setStageFiveReport] = createSignal<RushReport | null>(null);
   const [dockHighlight, setDockHighlight] = createSignal(false);
+  const [mobilePanel, setMobilePanel] = createSignal<MobilePanel>("stage");
   let dockHighlightTimer: number | undefined;
   onCleanup(() => window.clearTimeout(dockHighlightTimer));
 
@@ -124,6 +127,7 @@ export function LunchShiftLabPage() {
       setStageFiveOrders(null);
       setStageFiveReport(null);
       setSubmitError(null);
+      setMobilePanel(state().stageIndex === 5 ? "rules" : "stage");
     },
   );
 
@@ -191,8 +195,17 @@ export function LunchShiftLabPage() {
     );
   };
   const waitingNote = () => "代码改过了，先跑一遍规则，再开门。";
+  const selectMobilePanel = (panel: MobilePanel) => {
+    if (panel === "rules") setDockCollapsed(false);
+    setMobilePanel(panel);
+    if (window.matchMedia?.("(max-width: 767px)").matches) {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>(".page-layout-content")?.scrollTo({ top: 0 });
+      });
+    }
+  };
   const focusRules = () => {
-    setDockCollapsed(false);
+    selectMobilePanel("rules");
     setDockHighlight(true);
     window.clearTimeout(dockHighlightTimer);
     dockHighlightTimer = window.setTimeout(() => setDockHighlight(false), 2200);
@@ -205,6 +218,21 @@ export function LunchShiftLabPage() {
         behavior: "smooth",
       });
     });
+  };
+  const submitCurrentStage = () => {
+    if (stageIndex() === 1) return void submitJudge(1, manualDraft());
+    if (stageIndex() === 2) return void submitJudge(2, intakeDraft());
+    if (stageIndex() === 3) return void submitJudge(3, queueDraft());
+    if (stageIndex() === 4) return void submitJudge(4, finalDraft());
+  };
+  const canSubmitCurrentStage = () => {
+    if (submitting()) return false;
+    if (stageIndex() === 1) return manualDraft().actions.length > 0 && Boolean(manualReport());
+    if (stageIndex() === 2) return intakeDraft().assignment !== null;
+    if (stageIndex() === 3) return queueDraft().priority !== null;
+    if (stageIndex() === 4)
+      return finalDraft().assignment !== null && finalDraft().priority !== null;
+    return false;
   };
 
   const finalReplay = createMemo(() =>
@@ -235,7 +263,7 @@ export function LunchShiftLabPage() {
 
   return (
     <AppPageLayout
-      class="lunch-lab"
+      class={`lunch-lab mobile-panel-${mobilePanel()}`}
       topbar={<LabSaveIndicator controls={session.saveIndicator} />}
       topbarProps={{ title: labStageTitle("lunch-shift", stage()?.title) }}
     >
@@ -290,9 +318,27 @@ export function LunchShiftLabPage() {
           {(_) => (
             <main
               aria-label="设计餐馆系统实验区"
-              class={`lunch-workspace${dockCollapsed() ? " is-stage-only" : ""}`}
+              class={`lunch-workspace${dockCollapsed() ? " is-stage-only" : ""} mobile-panel-${mobilePanel()}`}
             >
-              <section aria-label="餐馆舞台" class="lunch-stage-shell">
+              <nav aria-label="运行画面和规则编辑切换" class="lunch-mobile-tabs">
+                <button
+                  aria-controls="lunch-stage-panel"
+                  aria-pressed={mobilePanel() === "stage" ? "true" : "false"}
+                  onClick={() => selectMobilePanel("stage")}
+                  type="button"
+                >
+                  运行画面
+                </button>
+                <button
+                  aria-controls="lunch-rules-panel"
+                  aria-pressed={mobilePanel() === "rules" ? "true" : "false"}
+                  onClick={() => selectMobilePanel("rules")}
+                  type="button"
+                >
+                  规则编辑
+                </button>
+              </nav>
+              <section aria-label="餐馆舞台" class="lunch-stage-shell" id="lunch-stage-panel">
                 <RushGame
                   automation={stageAutomation()}
                   onNextStage={
@@ -302,17 +348,7 @@ export function LunchShiftLabPage() {
                   }
                   onRunComplete={onRunComplete}
                   onRequestRules={focusRules}
-                  onSubmit={
-                    stageIndex() === 1
-                      ? () => void submitJudge(1, manualDraft())
-                      : stageIndex() === 2
-                        ? () => void submitJudge(2, intakeDraft())
-                        : stageIndex() === 3
-                          ? () => void submitJudge(3, queueDraft())
-                          : stageIndex() === 4
-                            ? () => void submitJudge(4, finalDraft())
-                            : undefined
-                  }
+                  onSubmit={stageIndex() < 5 ? submitCurrentStage : undefined}
                   passed={passedStages().includes(stageIndex())}
                   ready={stageReady()}
                   seeds={stageSeeds()}
@@ -325,6 +361,7 @@ export function LunchShiftLabPage() {
               <aside
                 aria-label="规则和结果"
                 class={`lunch-stage-dock${dockHighlight() ? " is-highlighted" : ""}`}
+                id="lunch-rules-panel"
               >
                 <header class="lunch-stage-dock-head">
                   <div class="lunch-stage-dock-head-row">
@@ -498,6 +535,26 @@ export function LunchShiftLabPage() {
                   <Icon name="chevron-left" size={14} />
                   <span>右栏</span>
                 </button>
+              </Show>
+
+              <Show when={stageIndex() < 5}>
+                <MobileActionBar class="lunch-mobile-actions">
+                  <button
+                    class="button button-secondary"
+                    onClick={() => selectMobilePanel(mobilePanel() === "stage" ? "rules" : "stage")}
+                    type="button"
+                  >
+                    {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
+                  </button>
+                  <Button
+                    class="button button-primary"
+                    disabled={!canSubmitCurrentStage()}
+                    onClick={submitCurrentStage}
+                    type="button"
+                  >
+                    {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
+                  </Button>
+                </MobileActionBar>
               </Show>
             </main>
           )}
