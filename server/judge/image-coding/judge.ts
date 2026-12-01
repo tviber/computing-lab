@@ -22,6 +22,7 @@ import {
   type LabJudgeError,
   type ProjectRow,
 } from "../pipeline.ts";
+import { judgeEvidence } from "../../knowledge.ts";
 import { judgeGallery } from "./hiddenSet.ts";
 
 /** The body keys each stage reads; stored as the submission snapshot. */
@@ -104,6 +105,7 @@ export function judgeImageCoding(
       total,
       passed,
       testSummary: summaryOf(result),
+      evidence: judgeEvidence(project.labId, stageIndex, result),
     });
     if (passed) {
       const progress = advanceStage(db, project, stageIndex, nextCodingStage);

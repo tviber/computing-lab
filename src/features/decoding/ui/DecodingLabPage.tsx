@@ -56,7 +56,9 @@ export function DecodingLabPage() {
     >
       <DecodingWorkspace
         actions={controller.actions}
+        attempts={controller.attempts}
         model={controller.model}
+        onHintOpen={controller.onHintOpen}
         resetControls={controller.resetControls}
       />
     </AppPageLayout>

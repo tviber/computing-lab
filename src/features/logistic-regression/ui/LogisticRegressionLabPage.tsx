@@ -8,6 +8,7 @@ import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { StageRail } from "../../../shared/lab/StageRail";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
+import { Icon } from "../../../shared/ui/Icon";
 import { HintDisclosure } from "../../../shared/ui/HintDisclosure";
 import { MathText } from "../../../shared/ui/MathFormula";
 import { Disclosure } from "../../../shared/ui/Disclosure";
@@ -88,6 +89,26 @@ function readDockWidth(): number {
   return 400;
 }
 
+/**
+ * Widest the dock may get before the stage column drops below its own floor.
+ *
+ * `lrStageLayout.css` enforces that floor in the grid, so this is not what keeps
+ * the phone readable — it keeps the *stored* width equal to the *rendered* one,
+ * so the drag handle never detaches from the dock edge and a drag that hits the
+ * limit simply stops instead of being silently overridden by the grid.
+ *
+ * The floor and the gap are read back from the stylesheet so the two cannot
+ * drift apart.
+ */
+function dockWidthLimit(resizer: Element | null): number {
+  const workspace = resizer?.closest(".lr-workspace");
+  if (!(workspace instanceof HTMLElement)) return DOCK_MAX;
+  const style = getComputedStyle(workspace);
+  const stageMin = Number.parseFloat(style.getPropertyValue("--lr-stage-min")) || 0;
+  const gap = Number.parseFloat(style.columnGap) || 0;
+  return Math.max(DOCK_MIN, workspace.getBoundingClientRect().width - stageMin - gap);
+}
+
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -110,10 +131,11 @@ export function LogisticRegressionLabPage() {
     dragStart = { x: event.clientX, width: dockWidth() };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const onResizeMove = (event: PointerEvent) => {
+  const onResizeMove = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     if (!dragStart) return;
     const next = dragStart.width - (event.clientX - dragStart.x);
-    setDockWidth(Math.max(DOCK_MIN, Math.min(DOCK_MAX, Math.round(next))));
+    const limit = dockWidthLimit(event.currentTarget);
+    setDockWidth(Math.max(DOCK_MIN, Math.min(DOCK_MAX, limit, Math.round(next))));
   };
   const onResizeUp = () => {
     if (!dragStart) return;
@@ -485,18 +507,46 @@ export function LogisticRegressionLabPage() {
     </>
   );
 
+  /**
+   * Progressive disclosure, same rule as `StageBrief`: the first hint is always
+   * readable, every further hint waits for one more failed submission. Reporting
+   * opens through `onOpenChange` is what feeds the teacher dashboard's
+   * help-seeking counts.
+   *
+   * After the stage is passed the hints stay readable for review but are no
+   * longer recorded: reading them back is not help-seeking, and counting it
+   * would turn a "掌握" into a "勉强通过" after the fact.
+   */
+  const visibleHints = () => {
+    const all = stage()?.hints ?? [];
+    if (activePassed()) return all;
+    const unlocked = Math.min(all.length, 1 + Math.max(0, project.attemptsOf(activeIndex())));
+    return all.slice(0, unlocked);
+  };
+  const lockedHints = () =>
+    activePassed() ? 0 : Math.max(0, (stage()?.hints?.length ?? 0) - visibleHints().length);
+
   const hints = () => (
-    <HintDisclosure>
-      <ul class="lr-hint-list">
-        <For each={stage()?.hints ?? []}>
-          {(hint) => (
-            <li>
-              <MathText>{hint}</MathText>
-            </li>
-          )}
-        </For>
-      </ul>
-    </HintDisclosure>
+    <div class="lr-hint-stack">
+      <For each={visibleHints()}>
+        {(hint, index) => (
+          <HintDisclosure
+            onOpenChange={(open) => {
+              if (open && !activePassed()) project.recordHint(activeIndex(), index() + 1);
+            }}
+          >
+            <ul class="lr-hint-list">
+              <li>
+                <MathText>{hint}</MathText>
+              </li>
+            </ul>
+          </HintDisclosure>
+        )}
+      </For>
+      <Show when={lockedHints() > 0}>
+        <p class="lr-panel-note">还有 {lockedHints()} 条提示，提交判定后逐条解锁。</p>
+      </Show>
+    </div>
   );
 
   return (
@@ -648,9 +698,11 @@ export function LogisticRegressionLabPage() {
                     aria-label="打开右侧面板"
                     class="lr-dock-reopen"
                     onClick={() => setDockCollapsed(false)}
+                    title="打开右侧面板"
                     type="button"
                   >
-                    展开面板
+                    <Icon name="chevron-left" size={14} />
+                    <span>右栏</span>
                   </button>
                   <div
                     aria-hidden="true"

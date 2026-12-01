@@ -6,9 +6,12 @@
  */
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url);
-const SRC = new URL("../src", import.meta.url);
+// `URL.pathname` yields "/C:/..." on Windows, which no fs API accepts, so the
+// roots are converted to native paths to keep this check runnable everywhere.
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const SRC = fileURLToPath(new URL("../src", import.meta.url));
 
 /**
  * Shared top-level classes that are intentionally declared in more than one
@@ -120,9 +123,8 @@ function allowlisted(selector, entries) {
 }
 
 const occurrences = new Map();
-const root = ROOT.pathname;
-for (const absolutePath of await cssFiles(SRC.pathname)) {
-  const file = relative(root, absolutePath);
+for (const absolutePath of await cssFiles(SRC)) {
+  const file = relative(ROOT, absolutePath);
   const css = stripComments(await readFile(absolutePath, "utf8"));
   parseRules(css, 0, css.length, file, [], occurrences);
 }

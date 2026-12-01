@@ -3,8 +3,11 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server.tsbuildinfo",
     "target": "ES2023",
     "lib": ["ES2023"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
+    // The API runs directly on Node's TypeScript loader, so every relative
+    // import in the server graph must carry an explicit extension. NodeNext
+    // makes `tsc` fail locally instead of letting the process crash at runtime.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",

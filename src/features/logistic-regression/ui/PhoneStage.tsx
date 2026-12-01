@@ -1,6 +1,9 @@
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
+import { Icon } from "../../../shared/ui/Icon";
+import { createStatusBarClock } from "./useStatusBarClock.ts";
+
 export type PhoneSmsChip = {
   word: string;
   weight: number;
@@ -40,6 +43,7 @@ export function PhoneStage(props: {
   footer?: JSX.Element;
   empty?: string;
 }) {
+  const clock = createStatusBarClock();
   const inboxCount = () => props.sms.filter((item) => item.verdict === "inbox").length;
   const spamCount = () => props.sms.filter((item) => item.verdict === "spam").length;
 
@@ -55,10 +59,20 @@ export function PhoneStage(props: {
 
       <div class="lr-phone-wrap">
         <div class="lr-phone">
+          {/* Device chrome: the whole strip is decorative, so screen readers skip
+              it. The clock is live wall-clock time and the right-hand glyphs are
+              the shared filled SVG set (never characters). */}
           <div class="lr-phone-status" aria-hidden="true">
-            <span>9:41</span>
-            <span class="lr-phone-notch" />
-            <span>5G ▮▮▮</span>
+            <span class="lr-phone-clock">{clock()}</span>
+            <span class="lr-phone-island" />
+            <span class="lr-phone-status-icons">
+              {/* Sizes differ per glyph because each keeps its own ink box; they
+                  are tuned so all three read at the same optical height as the
+                  clock (≈11pt of ink, like a real iPhone status bar). */}
+              <Icon name="signal" size={19} />
+              <Icon name="wifi" size={22} />
+              <Icon name="battery" size={26} />
+            </span>
           </div>
           <div class="lr-phone-app">
             <p class="lr-phone-app-title">拦截中心</p>

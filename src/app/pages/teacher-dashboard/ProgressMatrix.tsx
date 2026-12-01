@@ -13,53 +13,65 @@ function CellView(props: {
   openTitle?: string;
   opensDialog?: boolean;
 }) {
+  /**
+   * A pass on attempt 4 is weaker evidence than a pass on attempt 1, so the
+   * ordinal is shown next to the mark instead of staying in the payload only.
+   */
+  const attempts = () => props.cell?.attempts ?? 1;
+  const attemptNote = () => (attempts() > 1 ? `第 ${attempts()} 次提交` : undefined);
+
   return (
-    <Switch fallback={<span class="cell-empty">—</span>}>
-      <Match when={props.cell?.passed}>
-        <Show
-          fallback={
-            <span class="cell-pass">
-              <Icon name="check" size={14} />
-            </span>
-          }
-          when={props.onOpen}
-        >
-          {(open) => (
-            <Button
-              class="cell-pass"
-              onClick={(event) => open()(event)}
-              title={props.openTitle ?? "查看提交详情"}
-              type="button"
-            >
-              <Icon name="check" size={14} />
-            </Button>
-          )}
-        </Show>
-      </Match>
-      <Match when={props.cell}>
-        {(cell) => (
+    <span class="cell-wrap" title={attemptNote()}>
+      <Switch fallback={<span class="cell-empty">—</span>}>
+        <Match when={props.cell?.passed}>
           <Show
             fallback={
-              <span class="cell-score">
-                {cell().score}/{cell().total}
+              <span class="cell-pass">
+                <Icon name="check" size={14} />
               </span>
             }
             when={props.onOpen}
           >
             {(open) => (
               <Button
-                aria-haspopup={props.opensDialog ? "dialog" : undefined}
-                class="cell-score"
+                class="cell-pass"
                 onClick={(event) => open()(event)}
+                title={props.openTitle ?? "查看提交详情"}
                 type="button"
               >
-                {cell().score}/{cell().total}
+                <Icon name="check" size={14} />
               </Button>
             )}
           </Show>
-        )}
-      </Match>
-    </Switch>
+        </Match>
+        <Match when={props.cell}>
+          {(cell) => (
+            <Show
+              fallback={
+                <span class="cell-score">
+                  {cell().score}/{cell().total}
+                </span>
+              }
+              when={props.onOpen}
+            >
+              {(open) => (
+                <Button
+                  aria-haspopup={props.opensDialog ? "dialog" : undefined}
+                  class="cell-score"
+                  onClick={(event) => open()(event)}
+                  type="button"
+                >
+                  {cell().score}/{cell().total}
+                </Button>
+              )}
+            </Show>
+          )}
+        </Match>
+      </Switch>
+      <Show when={attemptNote()}>
+        <span class="cell-attempts">×{attempts()}</span>
+      </Show>
+    </span>
   );
 }
 

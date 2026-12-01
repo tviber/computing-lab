@@ -3,15 +3,15 @@
  * stage selection, node/wire manipulation, undo, reset, and public test runs.
  */
 
-import { runCases } from "../domain/evaluate";
+import { runCases } from "../domain/evaluate.ts";
 import {
   availableGraphSequence,
   emptyGraph,
   withoutNodes,
   type CircuitEdge,
   type CircuitNode,
-} from "../domain/graph";
-import { publicCasesFor } from "./publicCases";
+} from "../domain/graph.ts";
+import { publicCasesFor } from "./publicCases.ts";
 import {
   componentMap,
   finishNodeMove,

@@ -160,11 +160,12 @@
   border-style: dashed;
 }
 
+/* Flat fill, no border: this sits inside the dock panel, which already has one. */
 .lunch-answer-card {
   display: grid;
   gap: 8px;
   padding: 10px 11px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--subtle);
 }

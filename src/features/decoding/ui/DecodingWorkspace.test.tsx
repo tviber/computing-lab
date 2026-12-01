@@ -31,7 +31,28 @@ it("removes the duplicate evidence topbar and uses the left stage sidebar", () =
   expect(sidebar).toHaveTextContent("1 / 6");
   expect(screen.getByText("第一张密码纸")).toBeVisible();
   expect(screen.getByText("数字配上字符表，才变成文字。")).toBeVisible();
+  expect(sidebar).toHaveTextContent("待取证");
+  expect(sidebar).not.toHaveTextContent("先完成上一关");
   expect(screen.getByRole("button", { name: "收起关卡栏" })).toBeVisible();
+});
+
+it("keeps the byte microscope and instrument in one workbench scroll surface", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "bmp-stage");
+  if (!scene) throw new Error("missing bmp scene");
+  render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  const body = document.querySelector<HTMLElement>(".decoding-stage-body");
+  const footer = document.querySelector<HTMLElement>(".decoding-stage-footer");
+  expect(body).toContainElement(document.querySelector(".decoding-byte-panel"));
+  expect(body).toContainElement(screen.getByRole("region", { name: "取证操作台" }));
+  expect(body).not.toContainElement(footer);
 });
 
 it("collapses into a compact rail and expands again without covering the bench", () => {

@@ -6,6 +6,7 @@ import { useLabCatalog } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { DashboardControls } from "./teacher-dashboard/DashboardControls";
 import { firstParam } from "./teacher-dashboard/model";
+import { MisconceptionPanel } from "./teacher-dashboard/MisconceptionPanel";
 import { LAB_OPTIONS } from "./teacher-dashboard/options";
 import { ProgressMatrix } from "./teacher-dashboard/ProgressMatrix";
 import { SubmissionDetailDrawer } from "./teacher-dashboard/SubmissionDetailDrawer";
@@ -150,14 +151,17 @@ export function TeacherDashboardPage() {
 
             <Show
               fallback={
-                <ProgressMatrix
-                  isAdmin={isAdmin()}
-                  lab={lab()}
-                  onClearRecords={data.clearRecords}
-                  onOpenDetail={data.openDetail}
-                  onOpenPreview={openPreview}
-                  payload={payload()}
-                />
+                <>
+                  <ProgressMatrix
+                    isAdmin={isAdmin()}
+                    lab={lab()}
+                    onClearRecords={data.clearRecords}
+                    onOpenDetail={data.openDetail}
+                    onOpenPreview={openPreview}
+                    payload={payload()}
+                  />
+                  <MisconceptionPanel study={data.study()} />
+                </>
               }
               when={kind() === "task" && classId()}
             >

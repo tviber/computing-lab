@@ -14,7 +14,7 @@
   min-height: 0;
   flex-direction: column;
   gap: var(--space-4);
-  overflow-y: auto;
+  overflow: visible;
   padding: clamp(12px, 1.2vw, 16px);
   border-right: 1px solid var(--border);
   background: linear-gradient(160deg, #fff 0%, #f5f8fb 100%);
@@ -37,14 +37,14 @@
 
 .decoding-instrument__case-clue > span {
   color: var(--warning-ink);
-  font: 700 9px/1.3 var(--font-mono);
+  font: 700 11px/1.3 var(--font-sans);
   letter-spacing: 0.08em;
 }
 
 .decoding-instrument__case-clue p {
   margin: 0;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -52,7 +52,7 @@
   margin: 0;
   color: var(--topic-encoding);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -233,7 +233,7 @@
 .decoding-instrument__slot-tabs button small {
   color: var(--topic-encoding);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -253,12 +253,12 @@
 
 .decoding-instrument__phase > span {
   color: var(--primary);
-  font: 700 11px/1.4 var(--font-mono);
+  font: 700 12px/1.4 var(--font-sans);
 }
 
 .decoding-instrument__phase small {
   color: var(--muted);
-  font: 9px/1.4 var(--font-mono);
+  font: 500 11px/1.4 var(--font-sans);
 }
 
 .decoding-instrument__prediction-tabs {
@@ -287,7 +287,7 @@
 .decoding-instrument__prediction-tabs button small {
   color: var(--topic-encoding);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -305,7 +305,7 @@
 .decoding-instrument__prediction-copy {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -316,9 +316,31 @@
   gap: 8px;
 }
 
-.decoding-instrument__verify-row > span {
+.decoding-instrument__verify-button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.decoding-instrument__verify-button:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+.decoding-instrument__phase-badge {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--subtle);
   color: var(--muted);
-  font: 9px/1.4 var(--font-mono);
+  font: 600 10px/1.4 var(--font-mono);
+  white-space: nowrap;
 }
 
 .decoding-instrument__verify-note {
@@ -385,7 +407,7 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  overflow: auto;
+  overflow: visible;
   background: radial-gradient(ellipse at 52% 46%, rgb(19 47 60 / 62%), transparent 73%), #101e28;
   color: #ecf5f2;
 }
@@ -400,7 +422,7 @@
   padding: 0 16px;
   color: #94aaad;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.08em;
 }
@@ -643,7 +665,7 @@
   gap: 6px 12px;
   color: #b4c9c5;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .decoding-scope__caption code {
@@ -694,7 +716,7 @@
 
 .decoding-instrument__adopt-row > span {
   color: #96d8ad;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .decoding-instrument__audio-error {
@@ -743,7 +765,7 @@
   display: grid;
   gap: 4px;
   color: #b4c9c5;
-  font-size: 10px;
+  font-size: 11.5px;
   line-height: 1.4;
   text-align: center;
 }
@@ -751,19 +773,19 @@
 .decoding-instrument__repair-grid figcaption strong {
   display: block;
   color: #e4f1ec;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 650;
 }
 
 .decoding-instrument__repair-grid figcaption span {
   color: #6e908e;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .decoding-instrument__repair-grid figcaption small {
   color: #78918e;
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .decoding-instrument__repair-grid figure.is-repaired figcaption strong {
@@ -795,7 +817,6 @@
   }
 
   .decoding-instrument__controls {
-    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }

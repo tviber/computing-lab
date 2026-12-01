@@ -55,8 +55,27 @@ CREATE TABLE IF NOT EXISTS submissions (
   total          INTEGER NOT NULL,
   passed         INTEGER NOT NULL,
   test_summary   TEXT NOT NULL,
+  -- 1-based submission ordinal for this (project, stage): a first-try pass and
+  -- a seventh-attempt pass are different evidence even when both say passed=1.
+  attempt_no     INTEGER NOT NULL DEFAULT 1,
+  -- KcEvidence[] JSON: which knowledge components this attempt demonstrated.
+  kc_evidence    TEXT NOT NULL DEFAULT '[]',
   submitted_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+
+-- Help-seeking events. A hint disclosure open is an event, not a draft field:
+-- the teacher report counts them per stage and the mastery rule treats two or
+-- more opens as a sign the pass leaned on help.
+CREATE TABLE IF NOT EXISTS hint_events (
+  id          TEXT PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES student_projects (id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  lab_id      TEXT NOT NULL,
+  stage_index INTEGER NOT NULL CHECK (stage_index > 0),
+  level       INTEGER NOT NULL CHECK (level > 0),
+  opened_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 
 -- First guided CPU answer is an immutable event, separate from the final
 -- answer set submitted for grading.
@@ -160,6 +179,13 @@ CREATE INDEX IF NOT EXISTS idx_submissions_user ON submissions (user_id, lab_id)
 -- Dashboard lookup: latest submission per (user, lab, stage).
 CREATE INDEX IF NOT EXISTS idx_submissions_user_stage
   ON submissions (user_id, lab_id, stage_index, submitted_at DESC);
+-- Dashboard/study lookups select the highest attempt per (user, lab, stage).
+CREATE INDEX IF NOT EXISTS idx_submissions_study
+  ON submissions (user_id, lab_id, stage_index, attempt_no DESC);
+CREATE INDEX IF NOT EXISTS idx_hint_events_project_stage
+  ON hint_events (project_id, stage_index);
+CREATE INDEX IF NOT EXISTS idx_hint_events_lab_user
+  ON hint_events (lab_id, user_id, stage_index);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_class_members_user ON class_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_task_sheets_owner ON task_sheets (owner_user_id);

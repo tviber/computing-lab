@@ -77,21 +77,34 @@ async function submitAndContinue(page: Page, stageIndex: number) {
   await start(page);
 }
 
-async function assertViewportLocked(page: Page) {
+async function assertSingleWorkbenchScroll(page: Page) {
   const bounds = await page.evaluate(() => ({
     document: document.documentElement.scrollHeight,
     viewport: innerHeight,
     mainBottom: document.querySelector(".decoding-workbench")!.getBoundingClientRect().bottom,
-    screenBottom: document.querySelector(".decoding-instrument__screen")!.getBoundingClientRect()
-      .bottom,
-    streamOverflow:
-      document.querySelector(".decoding-byte-scroll")!.scrollHeight >
-      document.querySelector(".decoding-byte-scroll")!.clientHeight,
+    stageBody: (() => {
+      const element = document.querySelector<HTMLElement>(".decoding-stage-body")!;
+      return {
+        overflowY: getComputedStyle(element).overflowY,
+        scrollable: element.scrollHeight > element.clientHeight,
+      };
+    })(),
+    nested: [
+      document.querySelector<HTMLElement>(".decoding-instrument__controls")!,
+      document.querySelector<HTMLElement>(".decoding-instrument__screen")!,
+    ].map((element) => ({
+      overflowY: getComputedStyle(element).overflowY,
+      scrollable: element.scrollHeight > element.clientHeight,
+    })),
   }));
   expect(bounds.document).toBeLessThanOrEqual(bounds.viewport);
   expect(bounds.mainBottom).toBeLessThanOrEqual(bounds.viewport);
-  expect(bounds.screenBottom).toBeLessThan(bounds.viewport);
-  expect(bounds.streamOverflow).toBe(true);
+  expect(bounds.stageBody.overflowY).toBe("auto");
+  expect(bounds.stageBody.scrollable).toBe(true);
+  for (const pane of bounds.nested) {
+    expect(pane.overflowY).toBe("visible");
+    expect(pane.scrollable).toBe(false);
+  }
 }
 
 test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", async ({ page }) => {
@@ -215,10 +228,10 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.screenshot({ path: shot("bmp-upside-down-blue") });
   await expect(page.getByText("SIGNAL LOCKED", { exact: true })).toBeVisible();
   await expect(page.locator(".decoding-instrument__rule")).toBeVisible();
-  await assertViewportLocked(page);
+  await assertSingleWorkbenchScroll(page);
   await page.screenshot({ path: shot("cat-1440") });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await assertViewportLocked(page);
+  await assertSingleWorkbenchScroll(page);
   await page.screenshot({ path: shot("cat-1280") });
   await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);

@@ -104,8 +104,8 @@ describe("image-coding routes", () => {
     expect(await response.json()).toMatchObject({ error: "invalid-side" });
   });
 
-  it("judges stage 1 against the hidden sixteen-card gallery and advances", async () => {
-    const { call } = await setup();
+  it("judges stage 1 against the hidden sixteen-card gallery and records KC evidence", async () => {
+    const { call, db } = await setup();
     const side = minimalPassingSide(judgeGallery())!;
 
     const fail = await judge(call, { stageIndex: 1, n: 4 });
@@ -125,6 +125,17 @@ describe("image-coding routes", () => {
 
     const project = await call("/project");
     expect(await project.json()).toMatchObject({ passedStages: [1], currentStage: 2 });
+
+    const submission = db
+      .prepare(
+        "SELECT attempt_no AS attemptNo, kc_evidence AS kcEvidence FROM submissions ORDER BY attempt_no DESC LIMIT 1",
+      )
+      .get() as { attemptNo: number; kcEvidence: string };
+    const evidence = JSON.parse(submission.kcEvidence) as { kc: string; status: string }[];
+    expect(submission.attemptNo).toBe(2);
+    expect(evidence).toHaveLength(3);
+    expect(evidence.every((entry) => entry.kc.startsWith("image-coding."))).toBe(true);
+    expect(evidence.every((entry) => entry.status === "demonstrated")).toBe(true);
   });
 
   it("rejects a non-integer submission with 400 instead of rounding it", async () => {

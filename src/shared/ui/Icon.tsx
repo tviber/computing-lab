@@ -1,7 +1,11 @@
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 
-export type IconName =
+/**
+ * Outline glyphs: `stroke: currentColor` on a 24×24 viewBox, scaled by `size`.
+ * These are the general-purpose UI icons.
+ */
+export type StrokeIconName =
   | "arrow-right"
   | "check"
   | "chevron-down"
@@ -19,7 +23,17 @@ export type IconName =
   | "warning"
   | "x";
 
-const PATHS: Record<IconName, () => JSX.Element> = {
+/**
+ * Filled glyphs: `fill: currentColor`, no stroke. Icons that mimic real device
+ * chrome live here because Apple draws status-bar symbols solid, and an outlined
+ * stand-in reads as a generic UI icon instead of a phone.
+ */
+export type SolidIconName = "battery" | "signal" | "wifi";
+
+/** Every icon name the shared set can render. */
+export type IconName = StrokeIconName | SolidIconName;
+
+const STROKE_PATHS: Record<StrokeIconName, () => JSX.Element> = {
   "arrow-right": () => (
     <>
       <path d="M5 12h14" />
@@ -84,16 +98,106 @@ const PATHS: Record<IconName, () => JSX.Element> = {
   x: () => <path d="M18 6 6 18M6 6l12 12" />,
 };
 
+const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
+  /** Four signal bars, bottom-aligned with growing height, like the iOS glyph. */
+  signal: () => (
+    <>
+      <rect height="5.5" rx="1.4" width="3.8" x="1.5" y="15" />
+      <rect height="8.5" rx="1.4" width="3.8" x="7" y="12" />
+      <rect height="12" rx="1.4" width="3.8" x="12.5" y="8.5" />
+      <rect height="15.5" rx="1.4" width="3.8" x="18" y="5" />
+    </>
+  ),
+  /**
+   * Three concentric arcs plus the apex dot, the way iOS draws wifi. The arcs are
+   * stroked with round caps instead of being filled wedges: at status-bar size a
+   * hinting-friendly 1.9-unit stroke stays crisp where a 1-unit filled band turns
+   * into a blob.
+   */
+  wifi: () => (
+    <>
+      <path
+        d="M4.3 11.61A9.4 9.4 0 0 1 19.7 11.61"
+        fill="none"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-width="1.9"
+      />
+      <path
+        d="M6.68 13.27A6.5 6.5 0 0 1 17.32 13.27"
+        fill="none"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-width="1.9"
+      />
+      <path
+        d="M9.05 14.93A3.6 3.6 0 0 1 14.95 14.93"
+        fill="none"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-width="1.9"
+      />
+      <circle cx="12" cy="17" r="1.15" />
+    </>
+  ),
+  /** Battery body ring + charge level + the positive nub on the right. */
+  battery: () => (
+    <>
+      <rect
+        fill="none"
+        height="11"
+        rx="3.4"
+        stroke="currentColor"
+        stroke-width="1.8"
+        width="18"
+        x="1"
+        y="6.5"
+      />
+      <rect height="7" rx="1.6" width="12" x="3.1" y="8.5" />
+      <rect height="4.6" rx="1.3" width="2.6" x="19" y="9.7" />
+    </>
+  ),
+};
+
+/**
+ * Narrows an icon name to the filled set.
+ *
+ * @param name Any renderable icon name.
+ * @returns Whether the glyph is drawn with `fill` instead of `stroke`.
+ */
+function isStroke(name: IconName): name is StrokeIconName {
+  return !(name in SOLID_PATHS);
+}
+
+/**
+ * Renders the glyph for one icon name with the right drawing mode baked in.
+ *
+ * @param name Icon to draw.
+ * @returns The glyph elements, without the wrapping `<svg>`.
+ */
+function renderGlyph(name: IconName): JSX.Element {
+  if (isStroke(name)) return STROKE_PATHS[name]();
+  return SOLID_PATHS[name]();
+}
+
+/**
+ * The one icon component for the whole app.
+ *
+ * @param props.name Icon from the shared set.
+ * @param props.size Square pixel size; defaults to 14.
+ * @param props.title Accessible label. Without it the icon is `aria-hidden`.
+ */
 export function Icon(props: { name: IconName; size?: number; title?: string }) {
   const size = () => props.size ?? 14;
+  const solid = () => !isStroke(props.name);
   return (
     <svg
       aria-hidden={props.title ? undefined : "true"}
       class="ui-icon"
-      fill="none"
+      fill={solid() ? "currentColor" : "none"}
       height={size()}
       role={props.title ? "img" : undefined}
-      stroke="currentColor"
+      stroke={solid() ? "none" : "currentColor"}
       stroke-linecap="round"
       stroke-linejoin="round"
       stroke-width="2"
@@ -103,7 +207,7 @@ export function Icon(props: { name: IconName; size?: number; title?: string }) {
       <Show when={props.title}>
         <title>{props.title}</title>
       </Show>
-      {PATHS[props.name]()}
+      {renderGlyph(props.name)}
     </svg>
   );
 }

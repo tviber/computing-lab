@@ -303,14 +303,24 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
         <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
             <div>
-              <p>证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关</p>
+              <p>
+                证据盘 E–01 / 第 {String(stage()?.index ?? 1).padStart(2, "0")} 关
+                {(props.attempts ?? 0) > 1 ? ` · 已提交 ${props.attempts} 次` : ""}
+              </p>
               <h2>{stage()?.title ?? "正在读取证据盘…"}</h2>
             </div>
             <div class="decoding-heading-actions">
               <button
                 aria-expanded={hintOpen() ? "true" : "false"}
                 class="decoding-quiet-button"
-                onClick={() => setHintOpen(!hintOpen())}
+                onClick={() => {
+                  const next = !hintOpen();
+                  setHintOpen(next);
+                  // One hint per stage, so the level is always 1. Recording on
+                  // open (not on render) is what makes the count a help-seeking
+                  // signal rather than a hint-existence signal.
+                  if (next) props.onHintOpen?.(1);
+                }}
                 type="button"
               >
                 提示
@@ -331,45 +341,47 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               {stage()?.hint}
             </p>
           </Show>
-          <Show when={props.model.payload}>
-            {(payload) => (
-              <BytePanel
-                controls={props.model.controls}
-                focus={focus()}
-                onFillControl={(patch) => props.actions.setControls(patch)}
-                onFocus={setFocus}
-                payload={payload()}
-                stageIndex={stage()?.index}
-              />
-            )}
-          </Show>
-          <div
-            class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
-            inert={introStage() !== null}
-            onChange={() => setPulse(false)}
-            onInput={() => setPulse(false)}
-            onClick={() => setPulse(false)}
-            ref={(el) => {
-              instrument = el;
-            }}
-          >
-            <Show keyed when={stage()?.index}>
-              {(_) => (
-                <ForensicInstrument
-                  actions={props.actions}
+          <div class="decoding-stage-body">
+            <Show when={props.model.payload}>
+              {(payload) => (
+                <BytePanel
+                  controls={props.model.controls}
                   focus={focus()}
-                  model={props.model}
+                  onFillControl={(patch) => props.actions.setControls(patch)}
                   onFocus={setFocus}
+                  payload={payload()}
+                  stageIndex={stage()?.index}
                 />
               )}
             </Show>
+            <div
+              class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
+              inert={introStage() !== null}
+              onChange={() => setPulse(false)}
+              onInput={() => setPulse(false)}
+              onClick={() => setPulse(false)}
+              ref={(el) => {
+                instrument = el;
+              }}
+            >
+              <Show keyed when={stage()?.index}>
+                {(_) => (
+                  <ForensicInstrument
+                    actions={props.actions}
+                    focus={focus()}
+                    model={props.model}
+                    onFocus={setFocus}
+                  />
+                )}
+              </Show>
+            </div>
+            <Show when={caseComplete() && sidebarCollapsed()}>
+              <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
+                <Icon name="check" size={13} />
+                E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
+              </p>
+            </Show>
           </div>
-          <Show when={caseComplete() && sidebarCollapsed()}>
-            <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
-              <Icon name="check" size={13} />
-              E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
-            </p>
-          </Show>
           <footer class="decoding-stage-footer">
             <div class="decoding-stage-status" aria-live="polite">
               <Show when={props.model.feedback.error}>
