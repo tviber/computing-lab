@@ -67,13 +67,6 @@
   line-height: 1.12;
 }
 
-.home-lede {
-  max-width: 30em;
-  color: var(--secondary);
-  font-size: 15px;
-  line-height: 1.75;
-}
-
 .home-hero-actions {
   margin-top: var(--space-6);
 }
@@ -86,14 +79,6 @@
 .home-hero-showcase {
   display: grid;
   gap: var(--space-3);
-}
-
-.home-availability {
-  max-width: 32em;
-  margin-top: var(--space-3);
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.75;
 }
 
 .featured-lab-deck {

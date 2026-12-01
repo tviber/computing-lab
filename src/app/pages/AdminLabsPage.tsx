@@ -145,7 +145,6 @@ export function AdminLabsPage() {
             <section class="profile-intro">
               <p class="eyebrow">管理 / ADMIN</p>
               <h1 id="labs-page-title">实验管理</h1>
-              <p>管理实验对学生和教师的开放状态。</p>
             </section>
             <Show when={pageError()}>
               {(msg) => (
