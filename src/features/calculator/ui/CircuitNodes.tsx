@@ -180,7 +180,7 @@ export function CircuitNodes(props: {
                 <For each={outputs()}>
                   {(port) => {
                     const anchor = createMemo(() =>
-                      portAnchor(node(), port, "out", props.components),
+                      portAnchor(node(), port, "out", props.components, portSpacing()),
                     );
                     const portClass = () =>
                       `port is-out${valueClass(props.portValues[`${node().id}#${port}`])}`;
@@ -231,7 +231,7 @@ export function CircuitNodes(props: {
                 <For each={inputs()}>
                   {(port) => {
                     const anchor = createMemo(() =>
-                      portAnchor(node(), port, "in", props.components),
+                      portAnchor(node(), port, "in", props.components, portSpacing()),
                     );
                     const portClass = () =>
                       `port is-in${valueClass(props.portValues[`${node().id}#${port}`])}`;

@@ -17,7 +17,6 @@ export function CircuitWires(props: {
   onSelectEdge: (edgeId: string) => void;
   selectedEdgeId: string | null;
   edgeAction: "delete" | "select";
-  pendingWirePath: string | null;
 }) {
   return (
     <g class="wires">
@@ -111,10 +110,6 @@ export function CircuitWires(props: {
           );
         }}
       </For>
-
-      <Show when={props.pendingWirePath}>
-        {(path) => <path class="wire is-pending" d={path()} />}
-      </Show>
     </g>
   );
 }
