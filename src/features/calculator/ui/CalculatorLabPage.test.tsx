@@ -24,7 +24,7 @@ describe("CalculatorLabPage autosave", () => {
       const payload =
         init?.method === "PUT"
           ? null
-          : { currentStage: 1, passedStages: [], unlockedSubmodules: [], drafts: {} };
+          : { currentStage: 2, passedStages: [1], unlockedSubmodules: [], drafts: {} };
       return new Response(JSON.stringify(payload), {
         headers: { "content-type": "application/json" },
       });
@@ -59,7 +59,6 @@ describe("CalculatorLabPage autosave", () => {
 describe("CalculatorLabPage full-adder guide", () => {
   const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
   it.each([
-    { reason: "missing pass", passedStages: [1], unlockedSubmodules: [halfAdder] },
     { reason: "missing shelf component", passedStages: [1, 2], unlockedSubmodules: [] },
     {
       reason: "custom namesake",
@@ -163,7 +162,7 @@ describe("CalculatorLabPage takeaway", () => {
 
     await renderAppAt("/classes/c1/labs/calculator");
 
-    await screen.findByText(/用一根导线把输入 A 连到输出 Y/);
+    await screen.findByText(/接好后/);
     expect(screen.queryByText(/本关收获/)).not.toBeInTheDocument();
   });
 
@@ -232,7 +231,7 @@ describe("CalculatorLabPage takeaway", () => {
       ),
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    await screen.findByText(/用一根导线把输入 A 连到输出 Y/);
+    await screen.findByText(/接好后/);
     expect(screen.queryByText(/本关收获/)).not.toBeInTheDocument();
 
     resolveJudge(

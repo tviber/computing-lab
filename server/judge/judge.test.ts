@@ -215,18 +215,23 @@ describe("judge persistence and unlocking", () => {
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(project.currentStage).toBe(1);
 
-    const outcome = judgeSubmission(db, project, 2, halfAdderGraph());
+    const first = judgeSubmission(db, project, 1, wireGraph());
+    if ("error" in first) throw new Error(first.error);
+    expect(first.passed).toBe(true);
+
+    const afterWire = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
+    const outcome = judgeSubmission(db, afterWire, 2, halfAdderGraph());
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(true);
     expect(outcome.score).toBe(outcome.total);
     expect(outcome.currentStage).toBe(3);
-    expect(outcome.passedStages).toEqual([2]);
+    expect(outcome.passedStages).toEqual([1, 2]);
     expect(outcome.testSummary.counterexample).toBeNull();
     expect(outcome.unlockedComponent).toBe("HalfAdder");
 
     const reloaded = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(reloaded.currentStage).toBe(3);
-    expect(reloaded.passedStages).toEqual([2]);
+    expect(reloaded.passedStages).toEqual([1, 2]);
     expect((reloaded.unlockedSubmodules as ComponentDef[]).map((s) => s.name)).toEqual([
       "HalfAdder",
     ]);
@@ -241,6 +246,9 @@ describe("judge persistence and unlocking", () => {
   it("judges with a learner-made component but never persists the submitted list", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
+    const first = judgeSubmission(db, project, 1, wireGraph());
+    if ("error" in first) throw new Error(first.error);
+    const afterWire = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     const custom = { name: "PackedHalfAdder", graph: halfAdderGraph(), custom: true };
     const graph: CircuitGraph = {
       nodes: [
@@ -274,7 +282,7 @@ describe("judge persistence and unlocking", () => {
       ],
     };
 
-    const outcome = judgeSubmission(db, project, 2, graph, [custom]);
+    const outcome = judgeSubmission(db, afterWire, 2, graph, [custom]);
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(true);
     // The submitted component list is an evaluation view only: the library
@@ -289,6 +297,13 @@ describe("judge persistence and unlocking", () => {
 
   it("never lets a stale tab's judgement overwrite another tab's fresh components", () => {
     const { db, userId, classId } = setup();
+    const first = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      1,
+      wireGraph(),
+    );
+    if ("error" in first) throw new Error(first.error);
     // Tab A's project view — read before tab B created anything.
     const staleProject = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     // Tab B creates a component and autosaves it through the OCC path —
@@ -353,6 +368,13 @@ describe("judge persistence and unlocking", () => {
 
   it("does not advance on a partial pass but records the score", () => {
     const { db, userId, classId } = setup();
+    const first = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      1,
+      wireGraph(),
+    );
+    if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     // Fully wired but wrong: Carry is OR instead of AND, so exactly one
     // hidden case fails — a genuine partial pass, not a structural fail.
@@ -377,8 +399,8 @@ describe("judge persistence and unlocking", () => {
     const outcome = judgeSubmission(db, project, 2, wrongCarry);
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(false);
-    expect(outcome.currentStage).toBe(1);
-    expect(outcome.passedStages).toEqual([]);
+    expect(outcome.currentStage).toBe(2);
+    expect(outcome.passedStages).toEqual([1]);
     expect(outcome.unlockedComponent).toBeNull();
     expect(Object.keys(outcome.testSummary.categories).length).toBeGreaterThan(0);
     // A failed run exposes the first failing case as a minimal counterexample.
@@ -387,7 +409,7 @@ describe("judge persistence and unlocking", () => {
     expect(counterexample!.actual).not.toEqual(counterexample!.expected);
 
     const count = db
-      .prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id = ?")
+      .prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id = ? AND stage_index = 2")
       .get(userId) as { n: number };
     expect(count.n).toBe(1);
   });
@@ -418,38 +440,54 @@ describe("judge persistence and unlocking", () => {
     expect(side.currentStage).toBe(2);
   });
 
-  it("accepts a core stage submission in any order", () => {
+  it("refuses a later core stage until its predecessors are passed", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    // neg4Graph needs the Add4 component, so it cannot pass yet — the point
-    // is that judging stage 5 is allowed rather than stage-locked.
-    const outcome = judgeSubmission(db, project, 5, neg4Graph());
+    expect(judgeSubmission(db, project, 5, neg4Graph())).toMatchObject({
+      error: "stage-locked",
+      status: 409,
+    });
+
+    db.prepare("UPDATE student_projects SET passed_stages = ?, current_stage = ? WHERE id = ?").run(
+      JSON.stringify([1, 2, 3, 4]),
+      5,
+      project.id,
+    );
+    const unlocked = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
+    const outcome = judgeSubmission(db, unlocked, 5, neg4Graph());
     expect("error" in outcome ? outcome.error : null).not.toBe("stage-locked");
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(false);
   });
 
-  it("persists out-of-order passes in passed_stages", () => {
+  it("persists sequential passes and unlocks the next stage each time", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
 
-    // Stage 3 first (the primitive-only full adder needs no components).
-    const stage2 = judgeSubmission(db, project, 3, fullAdderPrimitiveGraph());
-    if ("error" in stage2) throw new Error(stage2.error);
-    expect(stage2.passed).toBe(true);
-    expect(stage2.passedStages).toEqual([3]);
-    expect(stage2.currentStage).toBe(4);
-    expect(stage2.unlockedComponent).toBe("FullAdder");
-
-    // Stage 2 afterwards still counts.
-    const after2 = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const stage1 = judgeSubmission(db, after2, 2, halfAdderGraph());
+    const stage1 = judgeSubmission(db, project, 1, wireGraph());
     if ("error" in stage1) throw new Error(stage1.error);
     expect(stage1.passed).toBe(true);
-    expect(stage1.passedStages).toEqual([2, 3]);
+    expect(stage1.passedStages).toEqual([1]);
+    expect(stage1.currentStage).toBe(2);
+
+    const after1 = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
+    const stage2 = judgeSubmission(db, after1, 2, halfAdderGraph());
+    if ("error" in stage2) throw new Error(stage2.error);
+    expect(stage2.passed).toBe(true);
+    expect(stage2.passedStages).toEqual([1, 2]);
+    expect(stage2.currentStage).toBe(3);
+    expect(stage2.unlockedComponent).toBe("HalfAdder");
+
+    const after2 = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
+    const stage3 = judgeSubmission(db, after2, 3, fullAdderPrimitiveGraph());
+    if ("error" in stage3) throw new Error(stage3.error);
+    expect(stage3.passed).toBe(true);
+    expect(stage3.passedStages).toEqual([1, 2, 3]);
+    expect(stage3.currentStage).toBe(4);
+    expect(stage3.unlockedComponent).toBe("FullAdder");
 
     const reloaded = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    expect(reloaded.passedStages).toEqual([2, 3]);
+    expect(reloaded.passedStages).toEqual([1, 2, 3]);
     expect(reloaded.currentStage).toBe(4);
     expect((reloaded.unlockedSubmodules as ComponentDef[]).map((s) => s.name)).toEqual(
       expect.arrayContaining(["HalfAdder", "FullAdder"]),
@@ -458,6 +496,13 @@ describe("judge persistence and unlocking", () => {
 
   it("fails a structurally invalid graph without running cases", () => {
     const { db, userId, classId } = setup();
+    const first = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      1,
+      wireGraph(),
+    );
+    if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     // Two wires into Sum's `in` port plus a missing B pin: the bug from issue
     // #44 — this graph must fail before any truth-table case runs.
@@ -483,7 +528,7 @@ describe("judge persistence and unlocking", () => {
     expect(outcome.testSummary.error).toContain("缺少输出引脚 Carry");
 
     const row = db
-      .prepare("SELECT score, passed FROM submissions WHERE user_id = ?")
+      .prepare("SELECT score, passed FROM submissions WHERE user_id = ? AND stage_index = 2")
       .get(userId) as { score: number; passed: number };
     expect(row).toEqual({ score: 0, passed: 0 });
   });

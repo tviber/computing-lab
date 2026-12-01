@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { halfAdderGraph } from "../../src/features/calculator/domain/fixtures";
+import { halfAdderGraph, wireGraph } from "../../src/features/calculator/domain/fixtures";
 
 test("the full-adder guide stays in the lower left until acknowledged and stays dismissed on reload", async ({
   page,
@@ -22,6 +22,10 @@ test("the full-adder guide stays in the lower left until acknowledged and stays 
     true,
   );
   const lab = `classes/${membership.classId}/labs/calculator`;
+  const stageOne = await page.request.post(`/api/${lab}/judge`, {
+    data: { stageIndex: 1, expectedGeneration: 0, graph: wireGraph() },
+  });
+  expect(await stageOne.json()).toMatchObject({ passed: true });
   await page.goto(`${lab}?stage=2`);
   const confirm = page.getByRole("button", { name: "我知道了" });
   await expect(page.getByRole("heading", { name: "实现ALU - 半加器", exact: true })).toBeVisible();
