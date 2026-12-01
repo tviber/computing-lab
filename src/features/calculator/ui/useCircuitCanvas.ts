@@ -53,18 +53,15 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     midpointY: number;
   } | null = null;
   let panRef: {
-    pointerId: number;
     startX: number;
     startY: number;
     startScrollLeft: number;
-    moved: boolean;
-    axis: "horizontal" | "vertical" | null;
+    locked: boolean;
   } | null = null;
 
   const [compact, setCompact] = createSignal(isCompactViewport());
   const [mode, setModeSignal] = createSignal<CircuitCanvasMode>("pan");
   const [zoom, setZoom] = createSignal(1);
-  const [panning, setPanning] = createSignal(false);
   const [marquee, setMarqueeSignal] = createSignal<{
     start: { x: number; y: number };
     current: { x: number; y: number };
@@ -181,15 +178,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     return true;
   };
 
-  const clearPan = () => {
-    const pan = panRef;
-    panRef = null;
-    setPanning(false);
-    if (pan && svgRef?.hasPointerCapture?.(pan.pointerId)) {
-      svgRef.releasePointerCapture(pan.pointerId);
-    }
-  };
-
   const onPortPointerDown = (event: PointerEvent) => {
     event.stopPropagation();
     if (readOnly()) return false;
@@ -257,12 +245,10 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       const wrapper = wrapperRef;
       if (!wrapper || !claimPointer(event)) return;
       panRef = {
-        pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
         startScrollLeft: wrapper.scrollLeft,
-        moved: false,
-        axis: null,
+        locked: false,
       };
       svgRef?.setPointerCapture?.(event.pointerId);
       return;
@@ -292,17 +278,14 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     if (pan) {
       const dx = event.clientX - pan.startX;
       const dy = event.clientY - pan.startY;
-      if (!pan.axis) {
+      if (!pan.locked) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < PAN_AXIS_LOCK) return;
         if (Math.abs(dx) <= Math.abs(dy)) {
-          pan.axis = "vertical";
-          clearPan();
+          panRef = null;
           activePointerId = null;
           return;
         }
-        pan.axis = "horizontal";
-        pan.moved = true;
-        setPanning(true);
+        pan.locked = true;
       }
       if (wrapperRef) wrapperRef.scrollLeft = pan.startScrollLeft - dx;
       return;
@@ -335,8 +318,8 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const endPointerInteraction = (event?: PointerEvent) => {
     if (event && activePointerId !== null && event.pointerId !== activePointerId) return;
     if (panRef) {
-      if (panRef.moved) suppressClick = true;
-      clearPan();
+      if (panRef.locked) suppressClick = true;
+      panRef = null;
       activePointerId = null;
       return;
     }
@@ -372,7 +355,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
 
   const setMode = (next: CircuitCanvasMode) => {
     if (readOnly()) return;
-    clearPan();
+    panRef = null;
     finishNodeDrag();
     activePointerId = null;
     updateMarquee(null);
@@ -390,28 +373,17 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     const next = clampZoom(Math.min(1, availableWidth / bounds().width));
     setZoom(next);
     wrapper.scrollLeft = 0;
-    wrapper.scrollTop = 0;
   };
 
   const resetZoom = () => {
-    const wrapper = wrapperRef;
-    const previous = zoom();
-    if (!wrapper || previous === 1) {
-      setZoom(1);
-      return;
-    }
-    const centerX = (wrapper.scrollLeft + wrapper.clientWidth / 2) / previous;
     setZoom(1);
-    requestAnimationFrame(() => {
-      wrapper.scrollLeft = Math.max(0, centerX - wrapper.clientWidth / 2);
-      wrapper.scrollTop = 0;
-    });
+    if (wrapperRef) wrapperRef.scrollLeft = 0;
   };
 
   const pinchStart = (event: TouchEvent) => {
     if (readOnly() || !compact() || event.touches.length !== 2) return;
     event.preventDefault();
-    clearPan();
+    panRef = null;
     finishNodeDrag();
     activePointerId = null;
     updateMarquee(null);
@@ -598,7 +570,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     compact,
     mode,
     zoom,
-    panning,
     portSpacing,
     readOnly,
     setSvgRef: (element: SVGSVGElement) => {

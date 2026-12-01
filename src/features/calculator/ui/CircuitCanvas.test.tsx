@@ -374,11 +374,11 @@ describe("CircuitCanvas", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "全览" }));
     flush();
-    expect(screen.getByLabelText("画布缩放 50%")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "画布缩放恢复到 100%" }));
+    fireEvent.click(screen.getByRole("button", { name: "恢复 100% 缩放" }));
     flush();
-    expect(screen.getByLabelText("画布缩放 100%")).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
   it("pans the canvas horizontally with one finger in pan mode", () => {
@@ -410,7 +410,6 @@ describe("CircuitCanvas", () => {
       pointerType: "touch",
     });
     flush();
-    expect(wrapper).not.toHaveClass("is-panning");
     fireEvent.pointerMove(svg, {
       clientX: 240,
       clientY: 200,
@@ -418,11 +417,8 @@ describe("CircuitCanvas", () => {
       pointerType: "touch",
     });
     flush();
-    expect(wrapper).toHaveClass("is-panning");
     expect(wrapper.scrollLeft).toBe(180);
     fireEvent.pointerUp(svg, { pointerId: 7, pointerType: "touch" });
-    flush();
-    expect(wrapper).not.toHaveClass("is-panning");
   });
 
   it("leaves vertical drags over the canvas to native page scrolling", () => {
@@ -460,7 +456,6 @@ describe("CircuitCanvas", () => {
       pointerType: "touch",
     });
     flush();
-    expect(wrapper).not.toHaveClass("is-panning");
     expect(wrapper.scrollLeft).toBe(120);
     fireEvent.pointerUp(svg, { pointerId: 8, pointerType: "touch" });
   });
@@ -564,7 +559,7 @@ describe("CircuitCanvas", () => {
       ],
     });
     flush();
-    expect(screen.getByLabelText("画布缩放 200%")).toBeInTheDocument();
+    expect(screen.getByText("200%")).toBeInTheDocument();
   });
 
   it("finishes an active node move when the touch tool changes", () => {

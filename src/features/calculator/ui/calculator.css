@@ -341,10 +341,6 @@
   cursor: grab;
 }
 
-.circuit-canvas-shell.is-compact .circuit-canvas-wrap.is-panning .circuit-canvas {
-  cursor: grabbing;
-}
-
 .circuit-canvas-mobile-tools {
   display: flex;
   align-items: center;

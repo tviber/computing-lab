@@ -48,9 +48,10 @@ test("calculator canvas pans horizontally while vertical drags still scroll the 
   expect(await canvas.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
   await page.getByRole("button", { name: "全览" }).click();
-  await expect(page.getByLabel(/画布缩放 \d+%/)).not.toHaveText("100%");
-  await page.getByRole("button", { name: "画布缩放恢复到 100%" }).click();
-  await expect(page.getByLabel("画布缩放 100%")).toBeVisible();
+  const zoom = page.locator(".circuit-canvas-mode-hint output");
+  await expect(zoom).not.toHaveText("100%");
+  await page.getByRole("button", { name: "恢复 100% 缩放" }).click();
+  await expect(zoom).toHaveText("100%");
 
   await scroller.evaluate((element) => {
     element.scrollTop = 0;
