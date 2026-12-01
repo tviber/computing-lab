@@ -43,7 +43,11 @@ test("built showcase includes no classroom chunks or API requests; every lab ope
   await expect(cards.locator(".topic-dot")).toHaveCount(LAB_IDS.length);
   await expect(cards.locator(".category-label")).toHaveCount(LAB_IDS.length);
   await filter.getByRole("radio", { name: /数据与编码/ }).click();
-  await expect(cards).toHaveCount(3);
+  // Count from the catalogue itself so a merge/split of same-category labs
+  // never needs a hard-coded number here.
+  await expect(cards).toHaveCount(
+    Object.values(labMetadata).filter((meta) => meta.category === "data-encoding").length,
+  );
   await expect(page.getByRole("heading", { name: "实现ALU" })).toHaveCount(0);
   await filter.getByRole("radio", { name: /全部/ }).click();
   await expect(cards).toHaveCount(LAB_IDS.length);

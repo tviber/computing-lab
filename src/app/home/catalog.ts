@@ -11,7 +11,7 @@ export const HOME_HERO_TITLE = "计算机怎么处理信息？";
 
 export const HOME_FEATURED_LABS = [
   "calculator",
-  "image-sampling",
+  "image-coding",
   "lunch-shift",
   "logistic-regression",
 ] as const satisfies readonly [LabId, ...LabId[]];

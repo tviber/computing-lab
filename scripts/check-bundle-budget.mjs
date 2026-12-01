@@ -11,9 +11,8 @@ export const BUNDLE_BUDGETS = {
   entryGzipBytes: 92 * KIB,
   routeGzipBytes: {
     calculator: 138 * KIB,
-    "color-quantization": 258 * KIB,
     decoding: 252 * KIB,
-    "image-sampling": 262 * KIB,
+    "image-coding": 131 * KIB,
     "logistic-regression": 416 * KIB,
     "lunch-shift": 208 * KIB,
     "stats-foundations": 140 * KIB,

@@ -162,12 +162,12 @@ describe("architecture boundaries", () => {
   });
 
   it.each([
-    'type X = import("../../image-sampling/domain/downsample.ts").Resolution;',
-    'type X = typeof import("../../image-sampling/domain/downsample.ts");',
-    'type X = Array<import("../../image-sampling/domain/downsample.ts").Resolution>;',
+    'type X = import("../../image-coding/domain/downsample.ts").Resolution;',
+    'type X = typeof import("../../image-coding/domain/downsample.ts");',
+    'type X = Array<import("../../image-coding/domain/downsample.ts").Resolution>;',
   ])("includes import types in cross-feature contracts but not runtime edges: %s", (code) => {
     const source = ts.createSourceFile("probe.ts", code, ts.ScriptTarget.Latest, true);
-    const specifier = "../../image-sampling/domain/downsample.ts";
+    const specifier = "../../image-coding/domain/downsample.ts";
     expect(dependencySpecifiers(source, false)).toEqual([specifier]);
     expect(dependencySpecifiers(source, true)).toEqual([]);
     const featureRoot = join(featuresRoot, "calculator");

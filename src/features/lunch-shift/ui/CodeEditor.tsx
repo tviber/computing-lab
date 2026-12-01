@@ -1,6 +1,6 @@
 /**
  * Shared CodeMirror wrapper for the lunch-shift Python editors — same
- * configuration as the color-quantization lab's editor.
+ * configuration as the other Python labs' editors.
  */
 
 import { PythonEditor } from "../../../shared/ui/PythonEditor";

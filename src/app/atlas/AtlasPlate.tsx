@@ -7,7 +7,7 @@ import {
   type LabId,
 } from "../../shared/lab/labMetadata";
 
-type Specimen = "circuit" | "bytes" | "receipt" | "coin-toss" | "curve" | "sampling" | "ink";
+type Specimen = "circuit" | "bytes" | "receipt" | "coin-toss" | "curve" | "transmission";
 
 const topicSpecimens: Record<LabCategory, Specimen> = {
   "computer-architecture": "circuit",
@@ -18,8 +18,7 @@ const topicSpecimens: Record<LabCategory, Specimen> = {
 
 const specialPlates: Partial<Record<LabId, Specimen>> = {
   "stats-foundations": "coin-toss",
-  "image-sampling": "sampling",
-  "color-quantization": "ink",
+  "image-coding": "transmission",
 };
 
 type SpecimenDefinition = {
@@ -328,10 +327,14 @@ const specimenDefinitions: Record<Specimen, SpecimenDefinition> = {
       </g>
     ),
   },
-  sampling: {
-    spec: "16×16 → 8×8",
+  transmission: {
+    spec: "16×16 → 256 bit",
     art: () => (
       <g>
+        <circle cx="222" cy="22" fill="var(--ink-cyan)" opacity="0.9" r="4.5" />
+        <circle cx="222" cy="38" fill="var(--ink-magenta)" opacity="0.9" r="4.5" />
+        <circle cx="222" cy="58" fill="var(--ink-yellow)" opacity="0.9" r="4.5" />
+        <circle cx="222" cy="74" fill="var(--primary)" opacity="0.9" r="4.5" />
         <rect
           fill="var(--surface)"
           height="62"
@@ -374,63 +377,6 @@ const specimenDefinitions: Record<Specimen, SpecimenDefinition> = {
             fill-rule="evenodd"
           />
         </svg>
-      </g>
-    ),
-  },
-  ink: {
-    spec: "3-INK · QUANTIZE",
-    art: () => (
-      <g>
-        <rect
-          fill="var(--surface)"
-          height="50"
-          rx="5"
-          stroke="var(--border-strong)"
-          stroke-width="1.4"
-          width="46"
-          x="36"
-          y="23"
-        />
-        <rect fill="var(--primary)" height="12" rx="2" width="14" x="43" y="30" />
-        <rect fill="var(--ink-cyan)" height="12" rx="2" width="14" x="61" y="30" />
-        <rect fill="var(--ink-magenta)" height="12" rx="2" width="14" x="43" y="46" />
-        <rect fill="var(--ink-yellow)" height="12" rx="2" width="14" x="61" y="46" />
-        <rect fill="var(--topic-encoding)" height="5" rx="1.5" width="32" x="43" y="62" />
-        <path
-          d="M92 48h20m-5-5 5 5-5 5"
-          fill="none"
-          stroke="var(--muted)"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.6"
-        />
-        <circle
-          cx="144"
-          cy="48"
-          fill="var(--ink-cyan)"
-          opacity="0.88"
-          r="20"
-          stroke="var(--surface)"
-          stroke-width="1.5"
-        />
-        <circle
-          cx="164"
-          cy="48"
-          fill="var(--ink-magenta)"
-          opacity="0.86"
-          r="20"
-          stroke="var(--surface)"
-          stroke-width="1.5"
-        />
-        <circle
-          cx="184"
-          cy="48"
-          fill="var(--ink-yellow)"
-          opacity="0.86"
-          r="20"
-          stroke="var(--surface)"
-          stroke-width="1.5"
-        />
       </g>
     ),
   },

@@ -8,6 +8,8 @@ import {
   referenceSolutions,
 } from "../../features/calculator/domain/fixtures";
 import { CALCULATOR_STAGES } from "../../features/calculator/domain/stages";
+import { minimalPassingSide } from "../../features/image-coding/domain/solvability";
+import { publicBadges } from "../../features/image-coding/domain/fixtures";
 import { STATS_FOUNDATIONS_STAGES } from "../../features/stats-foundations/domain/stages";
 import type { LocalProject } from "./specs";
 import { localSpecs } from "./specs";
@@ -687,17 +689,17 @@ describe("browser lab host", () => {
     });
   });
 
-  it.each([
-    ["image-sampling", { width: 16, height: 16 }],
-    ["color-quantization", { toners: [0, 1, 2, 3, 4, 5, 6, 7] }],
-  ] as const)("grades %s with its public gallery", async (labId, input) => {
-    const transport = createLocalTransport(localStorage);
-    expect(
-      await transport.judge("browser", labId, { ...input, stageIndex: 1, expectedGeneration: 0 }),
-    ).toMatchObject({ passed: true, passedStages: [1] });
-    expect(await createLocalTransport(localStorage).load("browser", labId)).toMatchObject({
-      passedStages: [1],
-      currentStage: 2,
-    });
-  });
+  it.each([["image-coding", { n: minimalPassingSide(publicBadges()) ?? 16 }]] as const)(
+    "grades %s with its public gallery",
+    async (labId, input) => {
+      const transport = createLocalTransport(localStorage);
+      expect(
+        await transport.judge("browser", labId, { ...input, stageIndex: 1, expectedGeneration: 0 }),
+      ).toMatchObject({ passed: true, passedStages: [1] });
+      expect(await createLocalTransport(localStorage).load("browser", labId)).toMatchObject({
+        passedStages: [1],
+        currentStage: 2,
+      });
+    },
+  );
 });

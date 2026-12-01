@@ -79,7 +79,7 @@ describe("HomePage lab visibility", () => {
           ? {
               labs: LAB_IDS.map((id) => ({
                 id,
-                visible: id === "calculator" || id === "decoding" || id === "image-sampling",
+                visible: id === "calculator" || id === "decoding" || id === "image-coding",
                 visibleClassIds: ["c1"],
               })),
             }

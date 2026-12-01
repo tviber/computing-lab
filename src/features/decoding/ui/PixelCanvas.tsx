@@ -1,6 +1,6 @@
 /**
  * Pixel-faithful canvas renderer for an RGB PixelMatrix — the decoded-image
- * preview. Same convention as the image-sampling BitmapCanvas: nearest-pixel
+ * preview. Same convention as the bit-mask canvases in `image-coding`: nearest-pixel
  * scaling, thin grid between cells when zoomed far enough.
  */
 

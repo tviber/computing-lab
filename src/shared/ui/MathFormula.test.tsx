@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MathFormula, MathText } from "./MathFormula";
 import { publicCasesFor } from "../../features/calculator/lesson/publicCases";
 import { CALCULATOR_STAGES } from "../../features/calculator/domain/stages";
-import { IMAGE_SAMPLING_STAGES } from "../../features/image-sampling/domain/stages";
+import { IMAGE_CODING_STAGES } from "../../features/image-coding/domain/stages";
 import { LOGISTIC_REGRESSION_STAGES } from "../../features/logistic-regression/domain/stages";
 import { STATS_FOUNDATIONS_STAGES } from "../../features/stats-foundations/domain/stages";
 import { AnnotatedMathText } from "../../features/calculator/ui/CalculatorTerms";
@@ -25,7 +25,7 @@ describe("explicit classroom math", () => {
       LOGISTIC_REGRESSION_STAGES,
       CALCULATOR_STAGES,
       CALCULATOR_STAGES.flatMap((stage) => publicCasesFor(stage.index)),
-      IMAGE_SAMPLING_STAGES,
+      IMAGE_CODING_STAGES,
     ]).filter((text) => text.includes("$"));
     expect(prose.length).toBeGreaterThan(50);
     for (const text of prose) {

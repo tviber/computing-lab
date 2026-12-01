@@ -4,9 +4,8 @@
  */
 
 import { calculatorKnowledge } from "../src/features/calculator/domain/knowledgeComponents.ts";
-import { colorQuantizationKnowledge } from "../src/features/color-quantization/domain/knowledgeComponents.ts";
 import { decodingKnowledge } from "../src/features/decoding/domain/knowledgeComponents.ts";
-import { imageSamplingKnowledge } from "../src/features/image-sampling/domain/knowledgeComponents.ts";
+import { imageCodingKnowledge } from "../src/features/image-coding/domain/knowledgeComponents.ts";
 import { logisticRegressionKnowledge } from "../src/features/logistic-regression/domain/knowledgeComponents.ts";
 import { lunchShiftKnowledge } from "../src/features/lunch-shift/domain/knowledgeComponents.ts";
 import { statsFoundationsKnowledge } from "../src/features/stats-foundations/domain/knowledgeComponents.ts";
@@ -24,8 +23,7 @@ const CATALOGS: Record<string, KcCatalog> = {
   "lunch-shift": lunchShiftKnowledge,
   "stats-foundations": statsFoundationsKnowledge,
   "logistic-regression": logisticRegressionKnowledge,
-  "image-sampling": imageSamplingKnowledge,
-  "color-quantization": colorQuantizationKnowledge,
+  "image-coding": imageCodingKnowledge,
 };
 
 export function knowledgeCatalogFor(labId: string): KcCatalog | undefined {

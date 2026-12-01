@@ -109,8 +109,7 @@ test("other formula-heavy labs preserve data and render their teaching math", as
   for (const [labId, stages] of [
     ["logistic-regression", [2, 3, 5, 6, 7]],
     ["calculator", [2, 5, 6, 7]],
-    ["image-sampling", [1, 4]],
-    ["color-quantization", [1]],
+    ["image-coding", [1, 3]],
   ] as const) {
     for (const stage of stages) {
       await openStage(page, labId, stage);
