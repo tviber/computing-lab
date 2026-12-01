@@ -133,6 +133,36 @@ describe("teacher lab routes", () => {
     ]);
   });
 
+  it("keeps image-coding closed to every class by default", async () => {
+    const { app } = await setup();
+    const teacher = await login(app, "teacher", "teacher-pass");
+    const student = await login(app, "20260101", "student-pass");
+
+    const teacherResponse = await request(app, "GET", "/api/teacher/labs", undefined, teacher);
+    const { labs } = (await teacherResponse.json()) as {
+      labs: {
+        id: string;
+        hidden: boolean;
+        openClassIds: string[] | null;
+        classes: { classId: string; adminAllowed: boolean; teacherOpen: boolean; open: boolean }[];
+      }[];
+    };
+    expect(labs.find((lab) => lab.id === "image-coding")).toMatchObject({
+      hidden: false,
+      openClassIds: [],
+      classes: [{ classId: "c1", adminAllowed: false, teacherOpen: false, open: false }],
+    });
+
+    const catalogResponse = await request(app, "GET", "/api/labs", undefined, student);
+    const catalog = (await catalogResponse.json()) as {
+      labs: { id: string; visible: boolean; visibleClassIds: string[] }[];
+    };
+    expect(catalog.labs.find((lab) => lab.id === "image-coding")).toMatchObject({
+      visible: false,
+      visibleClassIds: [],
+    });
+  });
+
   it("gates a class's students but not its teacher or other classes", async () => {
     const { app } = await setup();
     const teacher = await login(app, "teacher", "teacher-pass");

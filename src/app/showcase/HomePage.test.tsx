@@ -16,7 +16,7 @@ describe("showcase home catalog", () => {
     for (const label of Object.values(LAB_CATEGORY_LABELS)) {
       expect(within(filter).getByRole("radio", { name: new RegExp(label) })).toBeVisible();
     }
-    expect(screen.getAllByRole("article")).toHaveLength(7);
+    expect(screen.getAllByRole("article")).toHaveLength(6);
     expect(
       screen.getAllByRole("link", { name: "进入实验" }).map((link) => link.getAttribute("href")),
     ).toEqual(LAB_IDS.map((id) => `/labs/${id}`));
@@ -29,10 +29,9 @@ describe("showcase home catalog", () => {
     fireEvent.click(within(filter).getByRole("radio", { name: /数据与编码/ }));
     flush();
 
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "解码侦探" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "空间采样" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "颜色量化" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "极限传图" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "实现ALU" })).toBeNull();
   });
 });

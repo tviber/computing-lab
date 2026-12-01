@@ -14,8 +14,8 @@ const labs = [
     visibleClassIds: [],
   },
   {
-    id: "image-sampling",
-    stageCount: 3,
+    id: "image-coding",
+    stageCount: 5,
     hidden: false,
     openClassIds: null,
     visible: true,

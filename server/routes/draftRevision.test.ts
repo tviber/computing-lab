@@ -4,7 +4,7 @@ import { hashPassword } from "../auth/password.ts";
 import { createSession } from "../auth/session.ts";
 import { openMemoryDb, newId } from "../db/client.ts";
 import { attachDb, attachSession, type AppVariables } from "../http/context.ts";
-import { imageSamplingRoutes } from "./imageSampling.ts";
+import { imageCodingRoutes } from "./imageCoding.ts";
 
 async function setup() {
   const db = openMemoryDb();
@@ -14,6 +14,9 @@ async function setup() {
     "实验班",
     "invite-1",
   );
+  db.prepare(
+    "INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES ('image-coding', 0, ?)",
+  ).run(JSON.stringify([classId]));
   const studentId = newId();
   db.prepare(
     "INSERT INTO users (id, student_no, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
@@ -26,13 +29,13 @@ async function setup() {
   );
   const app = new Hono<{ Variables: AppVariables }>();
   app.use("/api/*", attachDb(db), attachSession());
-  app.route("/api/classes/:classId/labs/image-sampling", imageSamplingRoutes());
+  app.route("/api/classes/:classId/labs/image-coding", imageCodingRoutes());
   const cookie = `lab_session=${createSession(db, studentId).id}`;
   return { app, classId, cookie, db, studentId };
 }
 
 const url = (classId: string, path: string) =>
-  `http://lab.test/api/classes/${classId}/labs/image-sampling${path}`;
+  `http://lab.test/api/classes/${classId}/labs/image-coding${path}`;
 
 const putDraft = (
   app: Hono<{ Variables: AppVariables }>,
@@ -55,7 +58,7 @@ const projectOf = async (
 ) => {
   const project = await app.fetch(new Request(url(classId, "/project"), { headers: { cookie } }));
   return (await project.json()) as {
-    drafts: Record<string, { code?: string }>;
+    drafts: Record<string, { n?: number }>;
     draftRevisions: Record<string, number>;
   };
 };
@@ -65,7 +68,7 @@ describe("draft optimistic concurrency", () => {
     const { app, classId, cookie } = await setup();
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
-      draft: { a: 1 },
+      draft: { n: 2 },
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "invalid-revision" });
@@ -77,7 +80,7 @@ describe("draft optimistic concurrency", () => {
       const res = await putDraft(app, classId, cookie, {
         stageIndex: 1,
         expectedRevision,
-        draft: { a: 1 },
+        draft: { n: 2 },
       });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: "invalid-revision" });
@@ -89,10 +92,10 @@ describe("draft optimistic concurrency", () => {
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "first" },
+      draft: { n: 3 },
     });
     expect(await res.json()).toMatchObject({ ok: true, applied: true, revision: 1 });
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toBe("first");
+    expect((await projectOf(app, classId, cookie)).drafts["1"].n).toBe(3);
   });
 
   it("assigns strictly increasing revisions per accepted write", async () => {
@@ -100,15 +103,15 @@ describe("draft optimistic concurrency", () => {
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a" },
+      draft: { n: 4 },
     });
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
-      draft: { code: "b" },
+      draft: { n: 5 },
     });
     expect(await res.json()).toMatchObject({ applied: true, revision: 2 });
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toBe("b");
+    expect((await projectOf(app, classId, cookie)).drafts["1"].n).toBe(5);
   });
 
   it("rejects a stale expected revision and reports the stored one", async () => {
@@ -117,12 +120,12 @@ describe("draft optimistic concurrency", () => {
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a1" },
+      draft: { n: 3 },
     });
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
-      draft: { code: "a2" },
+      draft: { n: 4 },
     });
 
     // Device B still believes revision 1 is latest — its write is refused
@@ -130,11 +133,11 @@ describe("draft optimistic concurrency", () => {
     const stale = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
-      draft: { code: "from-b" },
+      draft: { n: 5 },
     });
     expect(stale.status).toBe(200);
     expect(await stale.json()).toMatchObject({ ok: true, applied: false, revision: 2 });
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toBe("a2");
+    expect((await projectOf(app, classId, cookie)).drafts["1"].n).toBe(4);
   });
 
   it("rejects a write that skips ahead of the stored revision", async () => {
@@ -142,15 +145,15 @@ describe("draft optimistic concurrency", () => {
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a" },
+      draft: { n: 4 },
     });
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 3,
-      draft: { code: "jump" },
+      draft: { n: 7 },
     });
     expect(await res.json()).toMatchObject({ applied: false, revision: 1 });
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toBe("a");
+    expect((await projectOf(app, classId, cookie)).drafts["1"].n).toBe(4);
   });
 
   it("tracks revisions independently per stage", async () => {
@@ -158,14 +161,14 @@ describe("draft optimistic concurrency", () => {
     const one = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "s1" },
+      draft: { n: 3 },
     });
     expect(await one.json()).toMatchObject({ applied: true, revision: 1 });
     // Stage 2 starts its own counter — stage 1's revision does not lift it.
     const two = await putDraft(app, classId, cookie, {
       stageIndex: 2,
       expectedRevision: 0,
-      draft: { code: "s2" },
+      draft: { n: 3 },
     });
     expect(await two.json()).toMatchObject({ applied: true, revision: 1 });
   });
@@ -178,12 +181,12 @@ describe("draft optimistic concurrency", () => {
       putDraft(app, classId, cookie, {
         stageIndex: 1,
         expectedRevision: 0,
-        draft: { code: "from-a" },
+        draft: { n: 4 },
       }),
       putDraft(app, classId, cookie, {
         stageIndex: 1,
         expectedRevision: 0,
-        draft: { code: "from-b" },
+        draft: { n: 5 },
       }),
     ]);
     const bodies = (await Promise.all([a.json(), b.json()])) as {
@@ -195,7 +198,7 @@ describe("draft optimistic concurrency", () => {
     const loser = bodies.find((r) => !r.applied);
     expect(winner?.revision).toBe(1);
     expect(loser?.revision).toBe(1);
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toMatch(/from-(a|b)/);
+    expect([4, 5]).toContain((await projectOf(app, classId, cookie)).drafts["1"].n);
   });
 
   it("round-trips expectedRevision through the project payload", async () => {
@@ -203,12 +206,12 @@ describe("draft optimistic concurrency", () => {
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a1" },
+      draft: { n: 3 },
     });
     const second = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
-      draft: { code: "a2" },
+      draft: { n: 4 },
     });
     expect(await second.json()).toMatchObject({ applied: true, revision: 2 });
 
@@ -219,7 +222,7 @@ describe("draft optimistic concurrency", () => {
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: project.draftRevisions["1"],
-      draft: { code: "a3" },
+      draft: { n: 5 },
     });
     expect(await res.json()).toMatchObject({ applied: true, revision: 3 });
   });
@@ -229,12 +232,12 @@ describe("draft optimistic concurrency", () => {
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a1" },
+      draft: { n: 3 },
     });
     const stale = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "b-stale" },
+      draft: { n: 5 },
     });
     expect(await stale.json()).toMatchObject({ applied: false, revision: 1 });
 
@@ -243,10 +246,10 @@ describe("draft optimistic concurrency", () => {
     const retry = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
-      draft: { code: "b-rebased" },
+      draft: { n: 6 },
     });
     expect(await retry.json()).toMatchObject({ applied: true, revision: 2 });
-    expect((await projectOf(app, classId, cookie)).drafts["1"].code).toBe("b-rebased");
+    expect((await projectOf(app, classId, cookie)).drafts["1"].n).toBe(6);
   });
 
   it("still reads legacy {revision, saveToken} revision objects", async () => {
@@ -256,7 +259,7 @@ describe("draft optimistic concurrency", () => {
     const first = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
-      draft: { code: "a1" },
+      draft: { n: 3 },
     });
     expect(await first.json()).toMatchObject({ applied: true });
     db.prepare("UPDATE student_projects SET draft_revisions = ? WHERE user_id = ?").run(
@@ -268,7 +271,7 @@ describe("draft optimistic concurrency", () => {
     const res = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 5,
-      draft: { code: "a2" },
+      draft: { n: 4 },
     });
     expect(await res.json()).toMatchObject({ applied: true, revision: 6 });
   });

@@ -37,6 +37,32 @@ describe("TeacherDashboardPage", () => {
     await waitFor(() => expect(router.location.pathname).toBe("/classes/c12/dashboard"));
   });
 
+  it.each(["image-sampling", "color-quantization"])(
+    "maps legacy %s dashboard links to image-coding",
+    async (legacyLabId) => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+        const path = String(input);
+        if (path.includes("/api/labs")) return Response.json({ labs: [] });
+        return Response.json({
+          classId: "c11",
+          className: "2026-高二信息技术-11",
+          rows: [],
+        });
+      });
+
+      await renderAppAt(`/classes/c11/dashboard?lab=${legacyLabId}`, {
+        auth: multiClassTeacher,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByRole("combobox", { name: "选择实验" })).toHaveValue("image-coding"),
+      );
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes("dashboard?lab=image-coding")),
+      ).toBe(true);
+    },
+  );
+
   it("renders decoding parts in the failure drawer", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const path = String(input);

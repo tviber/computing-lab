@@ -44,7 +44,7 @@ src/features/<lab>/domain/knowledgeComponents.ts
 不是草稿字段：它不该被自动保存覆盖，也不该在重置草稿时消失。
 
 写入点是 `insertSubmission`；判题器把自己完整的结果传给 `judgeEvidence(labId, stage, result)`，
-所以 `image-sampling` 的 `accuracy`、`lunch-shift` 的 `report` 都能进证据，而不只是 `testSummary`。
+所以 `image-coding` 的 `accuracy`、`lunch-shift` 的 `report` 都能进证据，而不只是 `testSummary`。
 
 ## 掌握判定
 

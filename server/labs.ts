@@ -6,9 +6,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { CALCULATOR_STAGES } from "../src/features/calculator/domain/stages.ts";
-import { COLOR_QUANT_STAGES } from "../src/features/color-quantization/domain/stages.ts";
 import { DECODING_STAGES } from "../src/features/decoding/domain/stages.ts";
-import { IMAGE_SAMPLING_STAGES } from "../src/features/image-sampling/domain/stages.ts";
+import { IMAGE_CODING_STAGES } from "../src/features/image-coding/domain/stages.ts";
 import { LUNCH_STAGES } from "../src/features/lunch-shift/domain/stages.ts";
 import { LOGISTIC_REGRESSION_CORE_STAGES } from "../src/features/logistic-regression/domain/stages.ts";
 import { STATS_FOUNDATIONS_STAGES } from "../src/features/stats-foundations/domain/stages.ts";
@@ -26,6 +25,8 @@ export type LabInfo = {
   stageCount: number;
   /** Labs awaiting review stay closed until an administrator opens them. */
   defaultHidden?: boolean;
+  /** Default class scope; [] means no class is open until an admin changes it. */
+  defaultOpenClassIds?: readonly string[] | null;
 };
 
 /**
@@ -44,8 +45,7 @@ const LAB_SPECS: Record<LabId, Omit<LabInfo, "id">> = {
   "lunch-shift": { stageCount: LUNCH_STAGES.length },
   "stats-foundations": { stageCount: STATS_FOUNDATIONS_STAGES.length },
   "logistic-regression": { stageCount: LOGISTIC_REGRESSION_CORE_STAGES.length },
-  "image-sampling": { stageCount: IMAGE_SAMPLING_STAGES.length },
-  "color-quantization": { stageCount: COLOR_QUANT_STAGES.length },
+  "image-coding": { stageCount: IMAGE_CODING_STAGES.length },
 };
 
 export const LAB_REGISTRY: LabInfo[] = LAB_IDS.map((id) => {
@@ -54,6 +54,7 @@ export const LAB_REGISTRY: LabInfo[] = LAB_IDS.map((id) => {
     id,
     stageCount: LAB_SPECS[id].stageCount,
     defaultHidden: LAB_SPECS[id].defaultHidden ?? meta.defaultHidden,
+    defaultOpenClassIds: LAB_SPECS[id].defaultOpenClassIds ?? meta.defaultOpenClassIds,
   };
 });
 
@@ -77,9 +78,11 @@ function visibilityRows(db: DatabaseSync): Map<string, LabVisibility> {
 }
 
 function defaultVisibility(labId: string): LabVisibility {
+  const lab = LAB_REGISTRY.find((candidate) => candidate.id === labId);
+  const defaultOpenClassIds = lab?.defaultOpenClassIds;
   return {
-    hidden: LAB_REGISTRY.find((lab) => lab.id === labId)?.defaultHidden ?? false,
-    openClassIds: null,
+    hidden: lab?.defaultHidden ?? false,
+    openClassIds: defaultOpenClassIds == null ? null : [...defaultOpenClassIds],
   };
 }
 

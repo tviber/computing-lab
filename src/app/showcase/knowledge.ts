@@ -4,9 +4,8 @@
  */
 
 import { calculatorKnowledge } from "../../features/calculator/domain/knowledgeComponents";
-import { colorQuantizationKnowledge } from "../../features/color-quantization/domain/knowledgeComponents";
 import { decodingKnowledge } from "../../features/decoding/domain/knowledgeComponents";
-import { imageSamplingKnowledge } from "../../features/image-sampling/domain/knowledgeComponents";
+import { imageCodingKnowledge } from "../../features/image-coding/domain/knowledgeComponents";
 import { logisticRegressionKnowledge } from "../../features/logistic-regression/domain/knowledgeComponents";
 import { lunchShiftKnowledge } from "../../features/lunch-shift/domain/knowledgeComponents";
 import { statsFoundationsKnowledge } from "../../features/stats-foundations/domain/knowledgeComponents";
@@ -19,8 +18,7 @@ const CATALOGS: Partial<Record<LabId, KcCatalog>> = {
   "lunch-shift": lunchShiftKnowledge,
   "stats-foundations": statsFoundationsKnowledge,
   "logistic-regression": logisticRegressionKnowledge,
-  "image-sampling": imageSamplingKnowledge,
-  "color-quantization": colorQuantizationKnowledge,
+  "image-coding": imageCodingKnowledge,
 };
 
 export function localEvidence(labId: LabId, stageIndex: number, judgment: JudgeView): KcEvidence[] {

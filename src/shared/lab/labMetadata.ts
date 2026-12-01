@@ -27,6 +27,8 @@ export type LabMetadataEntry = {
   category: LabCategory;
   /** Labs awaiting review stay closed until an administrator opens them. */
   defaultHidden?: boolean;
+  /** Class scope before an administrator saves this lab; [] means no class. */
+  defaultOpenClassIds?: readonly string[] | null;
 };
 
 export const labMetadata = {
@@ -57,15 +59,12 @@ export const labMetadata = {
     description: "先当黑客骗过关键词拦截器，再手调词权、训练模型，最后回头攻破自己训出来的分类器。",
     category: "artificial-intelligence",
   },
-  "image-sampling": {
-    title: "空间采样",
-    description: "把信号图压成格子发到低带宽接收端：格子数越少越省，但差异特征会先被抹平。",
+  "image-coding": {
+    title: "极限传图",
+    description:
+      "十六张证件要穿过一条只能传格子的窄通道：先调分辨率，再造假通行证，然后用四支粉圈地、改写映射表，最后在 256 比特里决定宽度、高度和色深。",
     category: "data-encoding",
-  },
-  "color-quantization": {
-    title: "颜色量化",
-    description: "只用几种墨粉把原稿印给接收端：两个源色落进同一只粉，那部分差异就丢了。",
-    category: "data-encoding",
+    defaultOpenClassIds: [],
   },
 } as const satisfies Record<string, LabMetadataEntry>;
 

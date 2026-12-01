@@ -7,9 +7,8 @@ import { attachDb, attachSession, type AppVariables } from "../http/context.ts";
 import { LAB_IDS, type LabId } from "../../src/shared/lab/labMetadata.ts";
 import type { CalculatorProjectPayload } from "../../src/features/calculator/domain/protocol.ts";
 import { calculatorRoutes } from "./calculator.ts";
-import { colorQuantizationRoutes } from "./colorQuantization.ts";
 import { decodingRoutes } from "./decoding.ts";
-import { imageSamplingRoutes } from "./imageSampling.ts";
+import { imageCodingRoutes } from "./imageCoding.ts";
 import { lunchShiftRoutes } from "./lunchShift.ts";
 import { logisticRegressionRoutes } from "./logisticRegression.ts";
 import { statsFoundationsRoutes } from "./statsFoundations.ts";
@@ -92,39 +91,19 @@ const LAB_CASES: LabCase[] = [
     judgeBody: { stageIndex: 4, expectedGeneration: 0, draft: { eta: 0.1, epochs: 12 } },
   },
   {
-    labId: "image-sampling",
-    mount: imageSamplingRoutes,
+    labId: "image-coding",
+    mount: imageCodingRoutes,
     gatedStage: 3,
     draftBody: {
       stageIndex: 1,
       expectedRevision: 0,
       expectedGeneration: 0,
-      draft: { width: 16, height: 16, code: "x" },
+      draft: { n: 8 },
     },
     judgeBody: {
       stageIndex: 3,
       expectedGeneration: 0,
-      width: 16,
-      height: 16,
-      code: "def choose_size(imgs):\n return 16",
-    },
-  },
-  {
-    labId: "color-quantization",
-    mount: colorQuantizationRoutes,
-    gatedStage: 3,
-    draftBody: {
-      stageIndex: 2,
-      expectedRevision: 0,
-      expectedGeneration: 0,
-      draft: { toners: [0, 1], code: "x" },
-    },
-    judgeBody: {
-      stageIndex: 3,
-      expectedGeneration: 0,
-      toners: [0, 1, 2, 3],
-      table: null,
-      code: "",
+      toners: [1, 6],
     },
   },
 ];
@@ -137,6 +116,9 @@ async function setupEnv() {
     "教师测试班",
     "invite-staff",
   );
+  db.prepare(
+    "INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES ('image-coding', 0, ?)",
+  ).run(JSON.stringify([classId]));
   const mkUser = async (no: string, role: string, memberRole: string | null) => {
     const id = newId();
     db.prepare(

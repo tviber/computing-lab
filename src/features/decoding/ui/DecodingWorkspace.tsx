@@ -341,45 +341,47 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               {stage()?.hint}
             </p>
           </Show>
-          <Show when={props.model.payload}>
-            {(payload) => (
-              <BytePanel
-                controls={props.model.controls}
-                focus={focus()}
-                onFillControl={(patch) => props.actions.setControls(patch)}
-                onFocus={setFocus}
-                payload={payload()}
-                stageIndex={stage()?.index}
-              />
-            )}
-          </Show>
-          <div
-            class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
-            inert={introStage() !== null}
-            onChange={() => setPulse(false)}
-            onInput={() => setPulse(false)}
-            onClick={() => setPulse(false)}
-            ref={(el) => {
-              instrument = el;
-            }}
-          >
-            <Show keyed when={stage()?.index}>
-              {(_) => (
-                <ForensicInstrument
-                  actions={props.actions}
+          <div class="decoding-stage-body">
+            <Show when={props.model.payload}>
+              {(payload) => (
+                <BytePanel
+                  controls={props.model.controls}
                   focus={focus()}
-                  model={props.model}
+                  onFillControl={(patch) => props.actions.setControls(patch)}
                   onFocus={setFocus}
+                  payload={payload()}
+                  stageIndex={stage()?.index}
                 />
               )}
             </Show>
+            <div
+              class={`decoding-instrument-host${pulse() ? " decoding-first-pulse" : ""}`}
+              inert={introStage() !== null}
+              onChange={() => setPulse(false)}
+              onInput={() => setPulse(false)}
+              onClick={() => setPulse(false)}
+              ref={(el) => {
+                instrument = el;
+              }}
+            >
+              <Show keyed when={stage()?.index}>
+                {(_) => (
+                  <ForensicInstrument
+                    actions={props.actions}
+                    focus={focus()}
+                    model={props.model}
+                    onFocus={setFocus}
+                  />
+                )}
+              </Show>
+            </div>
+            <Show when={caseComplete() && sidebarCollapsed()}>
+              <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
+                <Icon name="check" size={13} />
+                E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
+              </p>
+            </Show>
           </div>
-          <Show when={caseComplete() && sidebarCollapsed()}>
-            <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
-              <Icon name="check" size={13} />
-              E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
-            </p>
-          </Show>
           <footer class="decoding-stage-footer">
             <div class="decoding-stage-status" aria-live="polite">
               <Show when={props.model.feedback.error}>
