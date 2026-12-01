@@ -36,7 +36,7 @@ export type CircuitGraph = { nodes: CircuitNode[]; edges: CircuitEdge[] };
 /** A reusable black-box component, either unlocked by a stage or made by a learner. */
 export type ComponentDef = { name: string; graph: CircuitGraph; custom?: boolean };
 
-export const GATE_INPUT_PORTS: Record<GateKind, string[]> = {
+const GATE_INPUT_PORTS: Record<GateKind, string[]> = {
   and: ["in0", "in1"],
   or: ["in0", "in1"],
   xor: ["in0", "in1"],
@@ -46,7 +46,7 @@ export const GATE_INPUT_PORTS: Record<GateKind, string[]> = {
   buffer: ["in"],
 };
 
-export const GATE_OUTPUT_PORTS: Record<GateKind, string[]> = {
+const GATE_OUTPUT_PORTS: Record<GateKind, string[]> = {
   and: ["out"],
   or: ["out"],
   xor: ["out"],
@@ -120,7 +120,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Only the container is checked here; individual entries remain untrusted. */
-export function isGraph(value: unknown): value is { nodes: unknown[]; edges: unknown[] } {
+function isGraph(value: unknown): value is { nodes: unknown[]; edges: unknown[] } {
   return isRecord(value) && Array.isArray(value.nodes) && Array.isArray(value.edges);
 }
 

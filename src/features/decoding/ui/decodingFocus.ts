@@ -57,7 +57,3 @@ export function focusContainsByte(focus: DecodingFocus, offset: number): boolean
     ? offset >= focus.start && offset < focus.end
     : false;
 }
-
-export function focusContainsPixel(focus: DecodingFocus, pixelIndex: number): boolean {
-  return focus?.kind === "pixel" && focus.pixelIndex === pixelIndex;
-}

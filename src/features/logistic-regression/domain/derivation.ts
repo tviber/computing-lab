@@ -50,7 +50,7 @@ p_i, & y_i=1,\\
 1-p_i, & y_i=0.
 \end{cases}`;
 
-export const BCE_SAMPLE_TEX = String.raw`L(p,y)=-\left[y\ln p+(1-y)\ln(1-p)\right]`;
+const BCE_SAMPLE_TEX = String.raw`L(p,y)=-\left[y\ln p+(1-y)\ln(1-p)\right]`;
 
 export const LIKELIHOOD_STEPS: DerivationStep[] = [
   {

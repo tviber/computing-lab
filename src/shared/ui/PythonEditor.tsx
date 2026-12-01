@@ -17,6 +17,7 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { createEffect, onSettled, untrack } from "solid-js";
+import type { EditorInsertRequest } from "./editorInsert";
 import "./pythonCode.css";
 
 const PYTHON_HIGHLIGHT_STYLE = HighlightStyle.define([
@@ -55,7 +56,7 @@ export function PythonEditor(props: {
   onChange: (value: string) => void;
   value: string;
   /** Mobile shortcut insertion at the current cursor; the object identity is the trigger. */
-  insertRequest?: { text: string; nonce: number } | null;
+  insertRequest?: EditorInsertRequest | null;
 }) {
   let hostEl: HTMLDivElement | undefined;
   let view: EditorView | undefined;

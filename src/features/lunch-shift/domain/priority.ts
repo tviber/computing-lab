@@ -7,8 +7,8 @@
  * first-come-first-served.
  */
 
-export const PRIORITY_WAITS = 31; // wait ∈ 0..30
-export const PRIORITY_COOKS = [1, 3] as const;
+const PRIORITY_WAITS = 31; // wait ∈ 0..30
+const PRIORITY_COOKS = [1, 3] as const;
 export const PRIORITY_TABLE_SIZE = 2 * PRIORITY_WAITS * PRIORITY_COOKS.length; // 124
 
 /** Canonical cell index: urgent × wait × cook, urgent outermost. */
@@ -31,6 +31,17 @@ export function priorityValue(
 
 /** Code snapshot bound for teacher review — same policy as other labs. */
 export const MAX_CODE_CHARS = 8000;
+
+export const PRIORITY_STARTER_CODE = `def priority(urgent, wait, cook):
+    # 返回分数。分高的先做；同分就谁先来谁先做
+    # urgent：True 是加急，False 是普通
+    # wait：0 是刚到，30 是快超时
+    # cook：1 是短菜，3 是长菜，不是秒数
+    score = 0
+    if urgent:
+        score = 0      # 加急给几分？
+    return score
+`;
 
 export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
     # 加急加 1 分；wait 过 10 再加 1 分

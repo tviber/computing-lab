@@ -1,10 +1,10 @@
 export const EPS = 1e-12;
 export const BLIND_GUESS_LOSS = Math.LN2;
 
-export const MIN_ETA = 0.001;
-export const MAX_ETA = 5.0;
-export const MIN_EPOCHS = 1;
-export const MAX_EPOCHS = 30;
+const MIN_ETA = 0.001;
+const MAX_ETA = 5.0;
+const MIN_EPOCHS = 1;
+const MAX_EPOCHS = 30;
 export const MIN_THRESHOLD = 0.05;
 export const MAX_THRESHOLD = 0.95;
 export const MIN_SAMPLE_SIZE = 100;
@@ -29,10 +29,6 @@ export function clampEpochs(epochs: number): number {
 
 export function clampThreshold(threshold: number): number {
   return Number(clamp(threshold, MIN_THRESHOLD, MAX_THRESHOLD).toFixed(2));
-}
-
-export function clampSampleSize(sampleSize: number): number {
-  return Math.round(clamp(sampleSize, MIN_SAMPLE_SIZE, MAX_SAMPLE_SIZE));
 }
 
 export function sigmoid(z: number): number {

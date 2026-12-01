@@ -52,7 +52,7 @@ function isNarrowRail() {
   return window.matchMedia?.(narrowRailQuery).matches ?? false;
 }
 
-export function LabProgressTools(props: LabResetControlsProps) {
+function LabProgressTools(props: LabResetControlsProps) {
   const [open, setOpen] = createSignal(false);
   const [scope, setScope] = createSignal<LabResetScope["scope"]>("stage");
   const [showError, setShowError] = createSignal(false);

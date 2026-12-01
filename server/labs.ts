@@ -86,7 +86,7 @@ function defaultVisibility(labId: string): LabVisibility {
   };
 }
 
-export function labVisibility(db: DatabaseSync, labId: string): LabVisibility {
+function labVisibility(db: DatabaseSync, labId: string): LabVisibility {
   return visibilityRows(db).get(labId) ?? defaultVisibility(labId);
 }
 
@@ -145,11 +145,7 @@ function labClassSwitches(db: DatabaseSync): Map<string, Map<string, boolean>> {
 }
 
 /** A teacher's stored switch for one class, when they set one. */
-export function labClassSwitch(
-  db: DatabaseSync,
-  labId: string,
-  classId: string,
-): boolean | undefined {
+function labClassSwitch(db: DatabaseSync, labId: string, classId: string): boolean | undefined {
   const row = db
     .prepare("SELECT open FROM lab_class_settings WHERE lab_id = ? AND class_id = ?")
     .get(labId, classId) as { open: number } | undefined;

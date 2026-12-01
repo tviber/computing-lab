@@ -195,14 +195,6 @@
   margin-top: var(--space-2);
 }
 
-.lunch-stage-dock-empty {
-  padding: var(--space-4);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-control);
-  color: var(--secondary);
-  font-size: 13px;
-}
-
 /* Collapsed dock: the restore control becomes a narrow column beside the stage.
    It used to float over the stage, which covered the game's footnote and the
    controls underneath it. */

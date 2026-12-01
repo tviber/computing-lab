@@ -3,35 +3,10 @@
   flex-direction: column;
 }
 
-.calculator-identity {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.calculator-identity h1 {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.calculator-identity p {
-  color: var(--muted);
-  font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-}
-
 .calculator-status {
   display: flex;
   align-items: center;
   gap: 14px;
-}
-
-.calculator-user {
-  color: var(--secondary);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .calculator-layout {
@@ -521,8 +496,7 @@
   gap: 14px;
 }
 
-.custom-component-field,
-.custom-component-port-field {
+.custom-component-field {
   display: grid;
   gap: 6px;
   color: var(--secondary);
@@ -530,8 +504,7 @@
   font-weight: 650;
 }
 
-.custom-component-field input,
-.custom-component-port-field input {
+.custom-component-field input {
   width: 100%;
   min-height: 38px;
   padding: 7px 10px;
@@ -1444,7 +1417,6 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
   }
 
   .custom-component-field input,
-  .custom-component-port-field input,
   .custom-component-actions .button,
   .custom-component-dialog .icon-button {
     min-height: 44px;

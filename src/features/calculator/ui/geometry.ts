@@ -5,13 +5,13 @@
 import type { CircuitGraph, CircuitNode } from "../domain/graph";
 import { portsForNode, type ComponentCatalog } from "../lesson/state";
 
-export const NODE_WIDTH = 78;
+const NODE_WIDTH = 78;
 export const HEADER_HEIGHT = 22;
 export const COLLAPSED_NODE_HEIGHT = HEADER_HEIGHT + 8;
 export const PORT_SPACING = 18;
 export const TOUCH_PORT_SPACING = 44;
-export const PIN_WIDTH = 64;
-export const PIN_HEIGHT = 30;
+const PIN_WIDTH = 64;
+const PIN_HEIGHT = 30;
 
 export function isPinNode(node: CircuitNode): boolean {
   return node.kind === "input" || node.kind === "output" || node.kind === "const";

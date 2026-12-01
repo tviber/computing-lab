@@ -52,7 +52,7 @@ const TERM_PATTERN = new RegExp(
   "g",
 );
 
-export function CalculatorTerm(props: { term: CalculatorTerm }) {
+function CalculatorTerm(props: { term: CalculatorTerm }) {
   return <abbr title={`${props.term}：${CALCULATOR_TERM_NOTES[props.term]}`}>{props.term}</abbr>;
 }
 

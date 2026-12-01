@@ -138,12 +138,7 @@ function AnonymousLanding() {
   return (
     <AppPageLayout class="home-page" topbarProps={{ showAccount: false, showHomeLink: false }}>
       <main class="page-content">
-        <HomeHero
-          eyebrow="校内信息技术实验"
-          labs={HOME_FEATURED_LABS}
-          lede="先搭一段逻辑电路，再拆开一张位图文件头，最后训练一个垃圾短信分类器。每一步都在浏览器里完成，结果当场可见。"
-          title={HOME_HERO_TITLE}
-        >
+        <HomeHero eyebrow="校内信息技术实验" labs={HOME_FEATURED_LABS} title={HOME_HERO_TITLE}>
           <AppLink class="button button-primary" href="/login">
             登录 <Icon name="arrow-right" size={14} />
           </AppLink>
@@ -291,12 +286,7 @@ function ClassroomHome() {
   return (
     <AppPageLayout class="home-page" topbarProps={{ showHomeLink: false }}>
       <main class="page-content">
-        <HomeHero
-          eyebrow="校内信息技术实验"
-          labs={HOME_FEATURED_LABS}
-          lede="选一个实验开始，进度会自动保存。未完成的实验可以从上次的关卡继续。"
-          title={HOME_HERO_TITLE}
-        >
+        <HomeHero eyebrow="校内信息技术实验" labs={HOME_FEATURED_LABS} title={HOME_HERO_TITLE}>
           <Show when={resumeLab()}>
             {(lab) => (
               <AppLink

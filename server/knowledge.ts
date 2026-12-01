@@ -26,14 +26,6 @@ const CATALOGS: Record<string, KcCatalog> = {
   "image-coding": imageCodingKnowledge,
 };
 
-export function knowledgeCatalogFor(labId: string): KcCatalog | undefined {
-  return CATALOGS[labId];
-}
-
-export function stageKnowledge(labId: string, stageIndex: number): StageKnowledgeClaim | undefined {
-  return CATALOGS[labId]?.stages.find((claim) => claim.stageIndex === stageIndex);
-}
-
 /** Every KC of a lab, flattened — used by the teacher report. */
 export function allKnowledge(labId: string): StageKnowledgeClaim[] {
   return [...(CATALOGS[labId]?.stages ?? [])];

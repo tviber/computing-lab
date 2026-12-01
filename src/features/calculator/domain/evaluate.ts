@@ -258,7 +258,7 @@ export type JudgeCase = {
   outputs: Record<string, Bit>;
 };
 
-export function runCase(
+function runCase(
   graph: CircuitGraph,
   testCase: JudgeCase,
   components: Record<string, CircuitGraph>,

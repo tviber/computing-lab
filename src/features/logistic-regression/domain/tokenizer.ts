@@ -137,7 +137,7 @@ function tagSegments(
   return tokens;
 }
 
-export function analyzeTokens(
+function analyzeTokens(
   text: string,
   trainVocab: ReadonlySet<string>,
   wordToIndex?: ReadonlyMap<string, number>,

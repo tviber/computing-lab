@@ -19,6 +19,7 @@ import {
   sampleLikelihoodCurve,
 } from "../domain/statsMath.ts";
 import { ConceptQuestion } from "./ConceptQuestion.tsx";
+import { StatMetric } from "./StatMetric.tsx";
 
 type Props = {
   draft: LikelihoodDraft;
@@ -107,31 +108,41 @@ export function LikelihoodPanel(props: Props) {
 
       <div class="sf-visual">
         <div class="sf-metrics-row">
-          <div class={`sf-metric-card ${isNearPeak() ? "is-good" : ""}`}>
-            <span class="sf-metric-label">
-              你猜的正面概率 <MathFormula>{String.raw`p`}</MathFormula>
-            </span>
-            <strong class="sf-metric-value sf-mono">{roundTo(props.draft.p, 2)}</strong>
-            <span class="sf-metric-sub">
-              {isNearPeak() ? "已到达似然峰顶附近。" : "拖动滑块寻找峰顶 / 谷底。"}
-            </span>
-          </div>
-          <div class="sf-metric-card">
-            <span class="sf-metric-label">
-              似然 <MathFormula>{String.raw`L(p)=p^7(1-p)^3`}</MathFormula>
-            </span>
-            <strong class="sf-metric-value sf-mono">
-              <MathFormula>{String.raw`${expParts()[0]}\times10^{${Number(expParts()[1])}}`}</MathFormula>
-            </strong>
-            <span class="sf-metric-sub">越大表示该参数下这串记录越可能出现</span>
-          </div>
-          <div class="sf-metric-card">
-            <span class="sf-metric-label">
-              负对数似然 <MathFormula>{String.raw`-\ln L(p)`}</MathFormula>
-            </span>
-            <strong class="sf-metric-value sf-mono">{roundTo(currentNll(), 3)}</strong>
-            <span class="sf-metric-sub">越小越好（逻辑回归的损失函数）</span>
-          </div>
+          <StatMetric
+            good={isNearPeak()}
+            label={
+              <>
+                你猜的正面概率 <MathFormula>{String.raw`p`}</MathFormula>
+              </>
+            }
+            mono
+            sub={isNearPeak() ? "已到达似然峰顶附近。" : "拖动滑块寻找峰顶 / 谷底。"}
+            value={roundTo(props.draft.p, 2)}
+          />
+          <StatMetric
+            label={
+              <>
+                似然 <MathFormula>{String.raw`L(p)=p^7(1-p)^3`}</MathFormula>
+              </>
+            }
+            mono
+            sub="越大表示该参数下这串记录越可能出现"
+            value={
+              <MathFormula>
+                {String.raw`${expParts()[0]}\times10^{${Number(expParts()[1])}}`}
+              </MathFormula>
+            }
+          />
+          <StatMetric
+            label={
+              <>
+                负对数似然 <MathFormula>{String.raw`-\ln L(p)`}</MathFormula>
+              </>
+            }
+            mono
+            sub="越小越好（逻辑回归的损失函数）"
+            value={roundTo(currentNll(), 3)}
+          />
         </div>
 
         <div class="sf-chart-card">

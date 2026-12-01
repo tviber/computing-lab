@@ -21,8 +21,8 @@ import { rushDeadline, type RushState } from "./rushGame.ts";
 import { RUSH_SCENARIO } from "./scenarios.ts";
 import { simulate } from "./simulator.ts";
 
-export const COMPENSATE_OVERTIMES = 31; // overtime ∈ 0..30, clamped like wait
-export const COMPENSATE_PRICES = 31; // price ∈ 0..30 元, clamped
+const COMPENSATE_OVERTIMES = 31; // overtime ∈ 0..30, clamped like wait
+const COMPENSATE_PRICES = 31; // price ∈ 0..30 元, clamped
 export const COMPENSATE_TABLE_SIZE = 2 * COMPENSATE_OVERTIMES * 2 * COMPENSATE_PRICES; // 3844
 
 export function compensateIndex(
@@ -71,7 +71,7 @@ export function checkCompensateTable(raw: unknown): {
 }
 
 /** How much overtime (拍 beyond the deadline) one order carries. */
-export function overtimeOf(wait: number, urgent: boolean): number {
+function overtimeOf(wait: number, urgent: boolean): number {
   return Math.max(0, wait - (urgent ? 9 : 18) + 1);
 }
 
@@ -130,7 +130,7 @@ export const REVIEW_RISK: Record<
 export const COMPENSATE_PASS_REVIEWS = 400; // 预计差评 ≤ 4.00 单
 export const COMPENSATE_PASS_SPEND = 70; // 补偿总花费 ≤ 70 元
 
-export function tierOf(overtime: number, delivered: boolean): CompensateTier {
+function tierOf(overtime: number, delivered: boolean): CompensateTier {
   if (!delivered) return "lost";
   if (overtime <= 3) return "mild";
   if (overtime <= 8) return "bad";

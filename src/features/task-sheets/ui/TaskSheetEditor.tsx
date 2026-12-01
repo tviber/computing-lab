@@ -18,7 +18,7 @@ import { FillEditor } from "./FillEditor";
 import { ShortEditor } from "./ShortEditor";
 import { TaskCheckbox } from "./TaskCheckbox";
 
-export const QUESTION_KIND_LABELS: Record<Question["type"], string> = {
+const QUESTION_KIND_LABELS: Record<Question["type"], string> = {
   fill: "填空题",
   choice: "选择题",
   short: "简答题",

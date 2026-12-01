@@ -40,17 +40,17 @@ import {
 
 export type { SaveStatus };
 
-export const MAX_MESSAGE_CHARS = 120;
+const MAX_MESSAGE_CHARS = 120;
 const STAGE_INDEXES = [1, 2, 3, 4, 5, 6, 7] as const;
 const MAX_STAGE_INDEX = STAGE_INDEXES[STAGE_INDEXES.length - 1];
 
-export function defaultHackDraft(): HackDraft {
+function defaultHackDraft(): HackDraft {
   return {
     variants: Object.fromEntries(HACK_TARGETS.map((target) => [target.id, target.original])),
   };
 }
 
-export function defaultWeightsDraft(): WeightsDraft {
+function defaultWeightsDraft(): WeightsDraft {
   return {
     weights: {
       限时: 2,
@@ -67,7 +67,7 @@ export function defaultWeightsDraft(): WeightsDraft {
   };
 }
 
-export function defaultTrainDraft(): TrainDraft {
+function defaultTrainDraft(): TrainDraft {
   return {
     eta: 0.01,
     epochs: 10,
@@ -76,11 +76,11 @@ export function defaultTrainDraft(): TrainDraft {
   };
 }
 
-export function defaultRedTeamDraft(): RedTeamDraft {
+function defaultRedTeamDraft(): RedTeamDraft {
   return { spam: "", ham: "" };
 }
 
-export function defaultLikelihoodDraft(): LikelihoodDraft {
+function defaultLikelihoodDraft(): LikelihoodDraft {
   return {
     yCase: 1,
     single: null,
@@ -88,7 +88,7 @@ export function defaultLikelihoodDraft(): LikelihoodDraft {
   };
 }
 
-export function defaultLogLossDraft(): LogLossDraft {
+function defaultLogLossDraft(): LogLossDraft {
   return {
     logBoth: null,
     expand: null,
@@ -96,7 +96,7 @@ export function defaultLogLossDraft(): LogLossDraft {
   };
 }
 
-export function defaultChainRuleDraft(): ChainRuleDraft {
+function defaultChainRuleDraft(): ChainRuleDraft {
   return {
     eye: null,
     sigmoid: null,
@@ -228,7 +228,7 @@ export function sanitizeChainRuleDraft(raw: unknown): ChainRuleDraft {
   };
 }
 
-export function defaultDraftForStage(stageIndex: number): LogisticRegressionDraft {
+function defaultDraftForStage(stageIndex: number): LogisticRegressionDraft {
   switch (stageIndex) {
     case 1:
       return defaultHackDraft();

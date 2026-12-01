@@ -1,10 +1,12 @@
-import { Button } from "@ui-sdk/solid/button";
 import { createMemo, createSignal, Show } from "solid-js";
+import { createEditorInsertion } from "../../../shared/ui/editorInsert";
 import type { StoveDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
 import { baselineStoveTable, checkStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
 import { practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
+import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
+import { STOVE_SHORTCUTS } from "./dockShortcuts.ts";
 import { runStoveTable } from "./pyodideRunner.ts";
 import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
@@ -18,15 +20,7 @@ export function StoveDock(props: {
 }) {
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const [insertRequest, setInsertRequest] = createSignal<{
-    text: string;
-    nonce: number;
-  } | null>(null);
-  let insertNonce = 0;
-  const insert = (text: string) => {
-    insertNonce += 1;
-    setInsertRequest({ text: `${text}\n`, nonce: insertNonce });
-  };
+  const insertion = createEditorInsertion();
   const source = () => (props.draft.code.trim() ? props.draft.code : STOVE_STARTER_CODE);
   const comparison = createMemo(() => {
     if (!props.draft.assignment) return null;
@@ -54,15 +48,13 @@ export function StoveDock(props: {
   };
   return (
     <section class="lunch-dock" aria-label="快慢灶分流规则">
-      <header class="lunch-dock-head">
-        <div>
-          <p class="eyebrow">第 2 关 · 给每张单选灶</p>
-          <h2>B 灶先留给快单</h2>
-        </div>
-        <span class={`lunch-dock-state${props.draft.assignment ? " is-ready" : ""}`}>
-          {props.draft.assignment ? "这版规则能用了" : "先用默认规则跑"}
-        </span>
-      </header>
+      <DockHeader
+        eyebrow="第 2 关 · 给每张单选灶"
+        idleLabel="先用默认规则跑"
+        ready={Boolean(props.draft.assignment)}
+        readyLabel="这版规则能用了"
+        title="B 灶先留给快单"
+      />
       <p class="lunch-dock-copy lunch-dock-goal">
         牛肉面要煮 8 秒。别让两碗面把 A、B 都占住，B 要留给加急单和蛋炒饭。
       </p>
@@ -110,49 +102,26 @@ export function StoveDock(props: {
         留给马上要来的加急炒饭。
       </p>
       <TouchCodeChips
-        items={[
-          "if urgent:",
-          "if stove_b_free:",
-          "if cook <= 3:",
-          'return "B"',
-          'return "A"',
-          'return "wait"',
-        ]}
+        items={STOVE_SHORTCUTS}
         label="分灶规则快捷插入"
-        onInsert={insert}
+        onInsert={insertion.insertLine}
       />
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
-        insertRequest={insertRequest()}
+        insertRequest={insertion.request()}
         value={source()}
         onChange={(code) => props.onChange({ code, assignment: null })}
       />
-      <div class="lunch-dock-actions">
-        <Button
-          class="button button-secondary"
-          disabled={running()}
-          onClick={() => void run()}
-          type="button"
-        >
-          {running() ? "正在运行…" : "运行这版规则"}
-        </Button>
-        <Button
-          class="button button-primary"
-          disabled={props.submitting || !props.draft.assignment}
-          onClick={props.onSubmit}
-          type="button"
-        >
-          {props.submitting ? "正在提交…" : "提交判题"}
-        </Button>
-      </div>
-      <Show when={error()}>
-        {(message) => (
-          <p class="test-error" role="alert">
-            {message()}
-          </p>
-        )}
-      </Show>
+      <DockActions
+        canSubmit={Boolean(props.draft.assignment)}
+        onRun={() => void run()}
+        onSubmit={props.onSubmit}
+        runLabel="运行这版规则"
+        running={running()}
+        submitting={props.submitting}
+      />
+      <DockError message={error()} />
       <p class="lunch-dock-note" role="status">
         {props.draft.assignment
           ? "这版规则能用了。重新开门就会按它走。"

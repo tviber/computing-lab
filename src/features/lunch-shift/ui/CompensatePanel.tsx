@@ -28,7 +28,7 @@ import type { RushReport } from "../domain/rushGame.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { runCompensateTable } from "./pyodideRunner.ts";
 
-export const COMPENSATE_STARTER = `def compensate(urgent, overtime, delivered, price):
+const COMPENSATE_STARTER = `def compensate(urgent, overtime, delivered, price):
     # 0 不补偿 / 1 送小食（2 元）/ 2 退款（送到的退一半，没送到的全退）
     if not delivered:
         return 2

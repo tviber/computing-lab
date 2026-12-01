@@ -10,7 +10,7 @@
  * describes what is on screen.
  */
 
-import { badgeToMask, type BadgeImage } from "../domain/badge.ts";
+import { badgeToMask } from "../domain/badge.ts";
 import { bitmaskFromBase64, bitmaskToBase64, cloneMask, setBit } from "../domain/bits.ts";
 import { clampSide } from "../domain/downsample.ts";
 import { officialBadge } from "../domain/fixtures.ts";
@@ -106,7 +106,7 @@ export type ImageCodingLessonAction =
   | { type: "dismiss-message" }
   | { type: "message"; text: string };
 
-export function emptyDraft(): StageDraft {
+function emptyDraft(): StageDraft {
   return { n: null, board: "", toners: [], table: null, width: null, height: null, bits: null };
 }
 
@@ -150,22 +150,6 @@ export function createImageCodingLessonState(
 export function boardMaskOf(draft: StageDraft) {
   if (!draft.board) return badgeToMask(officialBadge());
   return bitmaskFromBase64(16, 16, draft.board) ?? badgeToMask(officialBadge());
-}
-
-/** Stage 2's working badge: official artwork with the student's edits applied. */
-export function boardBadgeOf(draft: StageDraft): BadgeImage {
-  const official = officialBadge();
-  if (!draft.board) return official;
-  const mask = bitmaskFromBase64(16, 16, draft.board);
-  if (!mask) return official;
-  const cells = new Uint8Array(official.cells.length);
-  for (let i = 0; i < cells.length; i += 1) {
-    // Keep the official colours wherever the student left the ink pattern alone,
-    // and paint new ink with the frame ink so the canvas stays legible.
-    const ink = mask.cells[i] === 1;
-    cells[i] = ink ? official.cells[i] || 1 : 0;
-  }
-  return { width: official.width, height: official.height, cells };
 }
 
 function withDraft(

@@ -268,5 +268,3 @@ export const localSpecs: Record<LabId, LocalSpec> = {
       STATS_FOUNDATIONS_STAGES.length + 1,
   },
 };
-
-export { mergeCustomComponents };

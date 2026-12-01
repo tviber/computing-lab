@@ -16,6 +16,7 @@ import {
   SIGMOID_W_MAX,
   SIGMOID_W_MIN,
 } from "../domain/statsMath.ts";
+import { StatMetric } from "./StatMetric.tsx";
 
 type Props = {
   draft: SigmoidBridgeDraft;
@@ -98,31 +99,41 @@ export function SigmoidBridgePanel(props: Props) {
       <div class="sf-visual">
         <Show when={!isLinear()}>
           <div class="sf-metrics-row">
-            <div class={`sf-metric-card ${accGood() ? "is-good" : ""}`}>
-              <span class="sf-metric-label">分类准确率</span>
-              <strong class="sf-metric-value">
-                {Math.round(fit().accuracy * 100)}% ({fit().correctCount}/10)
-              </strong>
-              <span class="sf-metric-sub">
-                目标{" "}
-                <MathFormula>{String.raw`\ge ${Math.round(SIGMOID_ACCURACY_THRESHOLD * 100)}\%`}</MathFormula>
-              </span>
-            </div>
-            <div class={`sf-metric-card ${lossGood() ? "is-good" : ""}`}>
-              <span class="sf-metric-label">平均对数损失 (负对数似然)</span>
-              <strong class="sf-metric-value sf-mono">{roundTo(fit().logLoss, 3)}</strong>
-              <span class="sf-metric-sub">
-                目标 <MathFormula>{String.raw`\le ${SIGMOID_LOGLOSS_THRESHOLD}`}</MathFormula>
-                （越小越好）
-              </span>
-            </div>
-            <div class="sf-metric-card">
-              <span class="sf-metric-label">
-                50% 分界点 <MathFormula>{String.raw`x_0=-b/w`}</MathFormula>
-              </span>
-              <strong class="sf-metric-value sf-mono">{roundTo(fit().boundaryX, 2)} 小时</strong>
-              <span class="sf-metric-sub">超过此时长预测为「通过」</span>
-            </div>
+            <StatMetric
+              good={accGood()}
+              label="分类准确率"
+              sub={
+                <>
+                  目标{" "}
+                  <MathFormula>
+                    {String.raw`\ge ${Math.round(SIGMOID_ACCURACY_THRESHOLD * 100)}\%`}
+                  </MathFormula>
+                </>
+              }
+              value={`${Math.round(fit().accuracy * 100)}% (${fit().correctCount}/10)`}
+            />
+            <StatMetric
+              good={lossGood()}
+              label="平均对数损失 (负对数似然)"
+              mono
+              sub={
+                <>
+                  目标 <MathFormula>{String.raw`\le ${SIGMOID_LOGLOSS_THRESHOLD}`}</MathFormula>
+                  （越小越好）
+                </>
+              }
+              value={roundTo(fit().logLoss, 3)}
+            />
+            <StatMetric
+              label={
+                <>
+                  50% 分界点 <MathFormula>{String.raw`x_0=-b/w`}</MathFormula>
+                </>
+              }
+              mono
+              sub="超过此时长预测为「通过」"
+              value={`${roundTo(fit().boundaryX, 2)} 小时`}
+            />
           </div>
         </Show>
 

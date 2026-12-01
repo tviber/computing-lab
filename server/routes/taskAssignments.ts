@@ -157,7 +157,7 @@ function isoDate(value: unknown): value is string {
 }
 
 /** Compare instants, not formatted timestamps: dueAt may carry a UTC offset. */
-export function isLateSubmission(submittedAt: string | null, dueAt: string | null): boolean {
+function isLateSubmission(submittedAt: string | null, dueAt: string | null): boolean {
   if (submittedAt === null || dueAt === null) return false;
   const submitted = Date.parse(submittedAt);
   const due = Date.parse(dueAt);

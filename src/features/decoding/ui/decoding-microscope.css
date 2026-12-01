@@ -291,40 +291,6 @@
   color: var(--muted);
 }
 
-.decoding-ascii-ruler__markers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.decoding-ascii-ruler__markers span {
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: var(--subtle);
-  color: var(--muted);
-  font: 500 10px/1.4 var(--font-mono);
-}
-
-.decoding-ascii-ruler__markers .is-space {
-  background: var(--warning-soft);
-  color: var(--warning-ink);
-}
-
-.decoding-ascii-ruler__markers .is-upper {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.decoding-ascii-ruler__markers .is-visible {
-  background: var(--success-soft);
-  color: var(--success-ink);
-}
-
-.decoding-ascii-ruler__markers .is-garbage {
-  border: 1px dashed var(--border);
-  background: transparent;
-}
-
 .decoding-code-strip {
   display: grid;
   gap: 5px;

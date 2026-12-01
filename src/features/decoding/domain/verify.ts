@@ -150,11 +150,7 @@ export function checkText(actual: string, expected: string, label = "解码出�
   return { id: "text", label, ok: detail === "", detail: detail || null };
 }
 
-export function checkPixels(
-  actual: PixelMatrix,
-  expected: PixelMatrix,
-  flipHint?: string,
-): PartVerdict {
+function checkPixels(actual: PixelMatrix, expected: PixelMatrix, flipHint?: string): PartVerdict {
   const detail = pixelsDetail(actual, expected, flipHint);
   return { id: "pixels", label: "像素矩阵", ok: detail === "", detail: detail || null };
 }

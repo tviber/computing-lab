@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { LabeledSlider } from "../../../shared/ui/LabeledSlider";
 import { MathFormula, MathText } from "../../../shared/ui/MathFormula";
+import { StatMetric } from "./StatMetric.tsx";
 import type { LinearRegressionDraft } from "../domain/protocol.ts";
 import type { StatsConceptQuestion } from "../domain/stages.ts";
 import {
@@ -63,34 +64,47 @@ export function LinearRegressionPanel(props: Props) {
     <div class={`sf-panel sf-panel-split${chartOpen() ? "" : " is-chart-collapsed"}`}>
       <div class="sf-visual">
         <div class="sf-metrics-row">
-          <div class={`sf-metric-card ${mseGood() ? "is-good" : ""}`}>
-            <span class="sf-metric-label">
-              均方误差 <MathFormula>{String.raw`\mathrm{MSE}`}</MathFormula>
-            </span>
-            <strong class="sf-metric-value">{roundTo(fit().mse, 2)}</strong>
-            <span class="sf-metric-sub">
-              目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>（理论最优{" "}
-              <MathFormula>{String.raw`\approx ${roundTo(optimal.mse, 2)}`}</MathFormula>）
-            </span>
-            <span class="sf-metric-sub sf-metric-compact">
-              目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>
-            </span>
-          </div>
-          <div class="sf-metric-card">
-            <span class="sf-metric-label">当前直线公式</span>
-            <strong class="sf-metric-value sf-mono">
-              <MathFormula>{String.raw`y=${roundTo(fit().slope, 2)}x ${fit().intercept >= 0 ? "+" : "-"} ${Math.abs(roundTo(fit().intercept, 1))}`}</MathFormula>
-            </strong>
-            <span class="sf-metric-sub">
-              <MathText>{String.raw`调斜率 $w$，直线绕 $(0,b)$ 旋转；调截距 $b$，直线上下平移`}</MathText>
-            </span>
-          </div>
-          <div class="sf-metric-card">
-            <span class="sf-metric-label">预测 30°C 销量</span>
-            <strong class="sf-metric-value">{Math.round(fit().predictAt30)} 杯</strong>
-            <span class="sf-metric-sub">实际 30°C 那天卖了 76 杯</span>
-            <span class="sf-metric-sub sf-metric-compact">实际 76 杯</span>
-          </div>
+          <StatMetric
+            compactSub={
+              <>
+                目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>
+              </>
+            }
+            good={mseGood()}
+            label={
+              <>
+                均方误差 <MathFormula>{String.raw`\mathrm{MSE}`}</MathFormula>
+              </>
+            }
+            sub={
+              <>
+                目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>
+                （理论最优{" "}
+                <MathFormula>{String.raw`\approx ${roundTo(optimal.mse, 2)}`}</MathFormula>）
+              </>
+            }
+            value={roundTo(fit().mse, 2)}
+          />
+          <StatMetric
+            label="当前直线公式"
+            mono
+            sub={
+              <MathText>
+                {String.raw`调斜率 $w$，直线绕 $(0,b)$ 旋转；调截距 $b$，直线上下平移`}
+              </MathText>
+            }
+            value={
+              <MathFormula>
+                {String.raw`y=${roundTo(fit().slope, 2)}x ${fit().intercept >= 0 ? "+" : "-"} ${Math.abs(roundTo(fit().intercept, 1))}`}
+              </MathFormula>
+            }
+          />
+          <StatMetric
+            compactSub="实际 76 杯"
+            label="预测 30°C 销量"
+            sub="实际 30°C 那天卖了 76 杯"
+            value={`${Math.round(fit().predictAt30)} 杯`}
+          />
         </div>
 
         <div class="sf-chart-collapse-row">

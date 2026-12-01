@@ -57,7 +57,7 @@ export function hslToRgb(color: PlaneColor): RGB {
   ];
 }
 
-export function rgbCss(rgb: RGB): string {
+function rgbCss(rgb: RGB): string {
   return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
@@ -68,17 +68,4 @@ export function planeCss(color: PlaneColor): string {
 /** Integer perceived brightness (0..255) used by the bit-budget signal. */
 export function luminanceOf(rgb: RGB): number {
   return Math.floor((299 * rgb[0] + 587 * rgb[1] + 114 * rgb[2]) / 1000);
-}
-
-/** Clamps an arbitrary point onto the 0..100 plane. */
-export function clampPlanePoint(point: PlanePoint): PlanePoint {
-  const clamp = (value: number) =>
-    Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0;
-  return { lightness: clamp(point.lightness), saturation: clamp(point.saturation) };
-}
-
-/** Plane point → percentage pair for CSS positioning inside the territory map. */
-export function planeCssPosition(point: PlanePoint): { left: string; top: string } {
-  const { lightness, saturation } = clampPlanePoint(point);
-  return { left: `${lightness}%`, top: `${saturation}%` };
 }

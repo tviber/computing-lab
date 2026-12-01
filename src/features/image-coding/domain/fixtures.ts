@@ -13,7 +13,7 @@ import { generateBadge, generateBadges } from "./generateBadge.ts";
 import type { BitMask } from "./bits.ts";
 
 /** Seed behind the eight public cards (shipped with the bundle). */
-export const PUBLIC_BADGE_SEED = 0x2c1d0b;
+const PUBLIC_BADGE_SEED = 0x2c1d0b;
 export const PUBLIC_BADGE_COUNT = 8;
 
 /** Independent seed for the stage-2 official artwork. */

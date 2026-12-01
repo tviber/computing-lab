@@ -26,7 +26,7 @@ import { mergedColorPairs, territoryGrid } from "../domain/territories.ts";
 import type { CodingStageDef } from "../domain/stages.ts";
 import { nnTable, type MappingTable } from "../domain/quantize.ts";
 
-export const PLANE_SIZE = 100;
+const PLANE_SIZE = 100;
 
 export type ColorTerritoryPanelProps = {
   stage: CodingStageDef;

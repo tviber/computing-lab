@@ -96,7 +96,7 @@ const logLossKc: Kc = {
   summary: "在准确率达标后继续调陡曲线，把平均对数损失压到 0.35 以下。",
 };
 
-export const stages: readonly StageKnowledgeClaim[] = [
+const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [linearMse, squaredResidual] },
   {
     stageIndex: 2,

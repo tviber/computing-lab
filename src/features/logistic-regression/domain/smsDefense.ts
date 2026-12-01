@@ -21,7 +21,7 @@ export const KEYWORD_BLACKLIST = [
 ] as const;
 
 /** Words that still smell like an advert after the banned ones are gone. */
-export const SPAM_SIGNALS = [
+const SPAM_SIGNALS = [
   "限时",
   "名额",
   "优惠",
@@ -46,12 +46,12 @@ export type KeywordFilterVerdict = {
   hits: string[];
 };
 
-export function keywordFilter(text: string): KeywordFilterVerdict {
+function keywordFilter(text: string): KeywordFilterVerdict {
   const hits = KEYWORD_BLACKLIST.filter((word) => text.includes(word));
   return { blocked: hits.length > 0, hits: [...hits] };
 }
 
-export function spamSignalsIn(text: string): string[] {
+function spamSignalsIn(text: string): string[] {
   return SPAM_SIGNALS.filter((word) => text.includes(word));
 }
 
