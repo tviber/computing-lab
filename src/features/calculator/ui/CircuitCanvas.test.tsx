@@ -529,6 +529,53 @@ describe("CircuitCanvas", () => {
     expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("follows a mouse with a dashed pending wire but ignores touch pointers", () => {
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "a", kind: "input", name: "A", x: 40, y: 40, value: 0 }],
+          edges: [],
+        }}
+        pendingWire={{ from: { node: "a", port: "out" } }}
+        portValues={{ "a#out": 0 }}
+        selectedNodeId={null}
+      />
+    ));
+    const svg = container.querySelector(".circuit-canvas")!;
+
+    fireEvent.pointerMove(svg, {
+      clientX: 240,
+      clientY: 160,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    flush();
+    const pending = container.querySelector(".wire.is-pending");
+    expect(pending).not.toBeNull();
+    const firstPath = pending!.getAttribute("d");
+
+    fireEvent.pointerMove(svg, {
+      clientX: 300,
+      clientY: 220,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    flush();
+    expect(container.querySelector(".wire.is-pending")!.getAttribute("d")).not.toBe(firstPath);
+
+    fireEvent.pointerMove(svg, {
+      clientX: 320,
+      clientY: 240,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+    flush();
+    expect(container.querySelector(".wire.is-pending")).toBeNull();
+  });
+
   it("zooms with a two-finger pinch inside the canvas", () => {
     vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
     const { container } = render(() => (

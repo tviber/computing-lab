@@ -83,6 +83,13 @@ test("calculator canvas pans horizontally while vertical drags still scroll the 
   ).toBeLessThan(12);
 });
 
+test("tapping an output port on touch does not show a mouse wire preview", async ({ page }) => {
+  await page.goto("/labs/calculator", { waitUntil: "networkidle" });
+
+  await page.getByRole("button", { name: "A 输出 out", exact: true }).tap();
+  await expect(page.locator(".wire.is-pending")).toHaveCount(0);
+});
+
 test("coarse pointer keeps deck tabs and chart epochs tappable", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);

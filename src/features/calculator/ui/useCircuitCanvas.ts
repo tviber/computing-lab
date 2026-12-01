@@ -10,7 +10,7 @@ import {
   rectangleBetween,
 } from "./circuitCanvasModel";
 import type { ComponentizeForm } from "./CustomComponentDialog";
-import { canvasBounds, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
+import { canvasBounds, PORT_SPACING, portAnchor, TOUCH_PORT_SPACING, wirePath } from "./geometry";
 
 export type CircuitCanvasMode = "pan" | "wire" | "marquee";
 
@@ -69,6 +69,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const [selectedNodeIds, setSelectedNodeIds] = createSignal<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = createSignal<string | null>(null);
   const [componentDialogOpen, setComponentDialogOpen] = createSignal(false);
+  const [cursor, setCursor] = createSignal<{ x: number; y: number } | null>(null);
   const [collapsedOverrides, setCollapsedOverrides] = createSignal<Record<string, boolean>>({});
 
   const readOnly = () => options.readOnly ?? false;
@@ -100,6 +101,15 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const marqueeRectangle = createMemo(() => {
     const current = marquee();
     return current ? rectangleBetween(current.start, current.current) : null;
+  });
+  const pendingWirePath = createMemo(() => {
+    const pending = options.pendingWire;
+    const currentCursor = cursor();
+    if (!pending || !currentCursor) return null;
+    const fromNode = nodesById().get(pending.from.node);
+    if (!fromNode) return null;
+    const from = portAnchor(fromNode, pending.from.port, "out", options.components, portSpacing());
+    return wirePath(from, currentCursor);
   });
   const finishNodeDrag = () => {
     if (!dragRef) return;
@@ -170,12 +180,17 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const onPortPointerDown = (event: PointerEvent) => {
     event.stopPropagation();
     if (readOnly()) return false;
+    setCursor(event.pointerType === "mouse" ? toCanvas(event) : null);
     if (!claimPointer(event)) {
       event.preventDefault();
       return false;
     }
     (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
     return true;
+  };
+
+  const onPointerLeave = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") setCursor(null);
   };
 
   const onNodePointerDown = (event: PointerEvent, node: CircuitNode) => {
@@ -262,7 +277,11 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    if (readOnly() || activePointerId === null || event.pointerId !== activePointerId) return;
+    if (readOnly()) return;
+    if (options.pendingWire) {
+      setCursor(event.pointerType === "mouse" ? toCanvas(event) : null);
+    }
+    if (activePointerId === null || event.pointerId !== activePointerId) return;
     const pan = panRef;
     if (pan) {
       const dx = event.clientX - pan.startX;
@@ -550,6 +569,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     selection,
     selectedNode,
     marqueeRectangle,
+    pendingWirePath,
     selectedNodeIds,
     selectedEdgeId,
     componentDialogOpen,
@@ -570,6 +590,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     onPortPointerDown,
     onCanvasPointerDown,
     onPointerMove,
+    onPointerLeave,
     endPointerInteraction,
     handleCanvasClick,
     consumeSuppressClick,
