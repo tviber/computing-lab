@@ -560,7 +560,7 @@ p {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-height: 38px;
+    min-height: 44px;
     padding: 4px 6px 4px 12px;
     border-bottom: 1px solid var(--border);
     color: var(--secondary);
@@ -572,7 +572,7 @@ p {
   .mobile-sticky-preview-toggle {
     display: inline-flex;
     align-items: center;
-    min-height: 34px;
+    min-height: 44px;
     padding: 4px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);

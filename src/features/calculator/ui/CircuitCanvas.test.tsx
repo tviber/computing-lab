@@ -537,6 +537,9 @@ describe("CircuitCanvas", () => {
 
     expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("width", "44");
     expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("height", "44");
+    const portHits = [...container.querySelectorAll(".port-hit")];
+    expect(portHits).not.toHaveLength(0);
+    for (const hit of portHits) expect(hit).toHaveAttribute("r", "22");
     fireEvent.pointerDown(container.querySelector(".circuit-node")!, {
       clientX: 100,
       clientY: 100,

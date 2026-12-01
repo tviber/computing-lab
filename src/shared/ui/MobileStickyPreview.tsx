@@ -19,7 +19,8 @@ export type MobileStickyPreviewProps = {
  * single sticky block so the learner never has to scroll away from feedback.
  */
 export function MobileStickyPreview(props: MobileStickyPreviewProps) {
-  const [expanded, setExpanded] = createSignal(props.defaultExpanded ?? false);
+  const [userExpanded, setUserExpanded] = createSignal<boolean | null>(null);
+  const expanded = () => userExpanded() ?? props.defaultExpanded ?? false;
   const collapsible = () => props.collapsible ?? true;
 
   return (
@@ -36,7 +37,7 @@ export function MobileStickyPreview(props: MobileStickyPreviewProps) {
               <button
                 aria-expanded={expanded() ? "true" : "false"}
                 class="mobile-sticky-preview-toggle"
-                onClick={() => setExpanded((current) => !current)}
+                onClick={() => setUserExpanded(!expanded())}
                 type="button"
               >
                 {expanded() ? "收起" : "展开"}

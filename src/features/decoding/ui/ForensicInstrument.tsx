@@ -737,6 +737,7 @@ export function ForensicInstrument(props: Props) {
 
       <MobileStickyPreview
         class="decoding-mobile-output"
+        defaultExpanded={manualPixels() !== null}
         label="OUTPUT / E-01"
         summary={outputSummary()}
       >

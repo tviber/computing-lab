@@ -556,7 +556,7 @@
   }
 }
 
-@media (pointer: coarse) {
+@media (max-width: 767px), (pointer: coarse) {
   .coding-chip,
   .coding-pair-button {
     justify-content: center;

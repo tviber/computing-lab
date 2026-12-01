@@ -106,6 +106,7 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
               onDeleteEdge={canvas.deleteEdge}
               onSelectEdge={canvas.selectEdge}
               pendingWirePath={canvas.pendingWirePath()}
+              portSpacing={canvas.portSpacing()}
               portValues={props.portValues}
               readOnly={canvas.readOnly()}
               selectedEdgeId={canvas.selectedEdgeId()}
@@ -121,6 +122,7 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
               onStartWire={canvas.startWire}
               onToggleCollapse={canvas.toggleCollapse}
               onToggleInput={canvas.toggleInput}
+              portSpacing={canvas.portSpacing()}
               portValues={props.portValues}
               readOnly={canvas.readOnly()}
               selectedNodeId={props.selectedNodeId}

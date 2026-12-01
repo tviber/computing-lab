@@ -9,6 +9,7 @@ export function CircuitWires(props: {
   edges: readonly CircuitEdge[];
   nodesById: Map<string, CircuitNode>;
   components: ComponentCatalog;
+  portSpacing?: number;
   portValues: Record<string, Bit | null>;
   collapsedOf: (node: CircuitNode) => boolean;
   readOnly: boolean;
@@ -30,8 +31,20 @@ export function CircuitWires(props: {
             if (!fromNode || !toNode || props.collapsedOf(fromNode) || props.collapsedOf(toNode)) {
               return null;
             }
-            const from = portAnchor(fromNode, current.from.port, "out", props.components);
-            const to = portAnchor(toNode, current.to.port, "in", props.components);
+            const from = portAnchor(
+              fromNode,
+              current.from.port,
+              "out",
+              props.components,
+              props.portSpacing,
+            );
+            const to = portAnchor(
+              toNode,
+              current.to.port,
+              "in",
+              props.components,
+              props.portSpacing,
+            );
             return {
               edge: current,
               fromNode,

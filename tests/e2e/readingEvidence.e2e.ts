@@ -41,7 +41,15 @@ for (const width of [1440, 390]) {
     // Stage 1 evidence: a colliding pair, the box where the two originals differ,
     // and the receiver's grid that no longer tells them apart.
     await page.goto(`${labs}/image-coding?stage=1`);
+    // The stage rail is an overlay drawer on narrow screens, so reset lives
+    // one tap away instead of always occupying the workbench.
+    if (width < 1024) {
+      await page.locator(".lab-rail-toggle").click();
+    }
     await expect(page.getByRole("button", { name: "重置进度" })).toBeEnabled();
+    if (width < 1024) {
+      await page.locator(".lab-rail-backdrop").click({ position: { x: 4, y: 4 } });
+    }
     const side = page.getByRole("spinbutton", { name: "正方形边长 n" });
     await side.fill("4");
     const pairs = page.locator(".coding-pair-list li button");

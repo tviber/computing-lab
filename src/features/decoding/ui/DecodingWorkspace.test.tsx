@@ -93,6 +93,31 @@ it("collapses into a compact rail and expands again without covering the bench",
   expect(window.localStorage.getItem("computing-lab:decoding:sidebar-collapsed")).toBe("0");
 });
 
+it("opens the narrow stage rail as an overlay and closes it with Escape", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 820 });
+  const scene = decodingPreviewFixtures.find((entry) => entry.id === "initial");
+  if (!scene) throw new Error("missing initial scene");
+  const { container } = render(() => (
+    <DecodingWorkspace
+      actions={createDecodingPreviewActions(() => undefined)}
+      model={scene.model}
+    />
+  ));
+  flush();
+
+  fireEvent.click(screen.getByRole("button", { name: "展开关卡栏" }));
+  flush();
+  expect(container.querySelector(".decoding-sidebar-backdrop")).toBeInTheDocument();
+  expect(container.querySelector(".decoding-bench-grid")).not.toHaveClass(
+    "decoding-sidebar-collapsed",
+  );
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  flush();
+  expect(container.querySelector(".decoding-sidebar-backdrop")).toBeNull();
+  expect(screen.getByRole("button", { name: "展开关卡栏" })).toBeVisible();
+});
+
 it("keeps the final intelligence in the sidebar after all six stages pass", () => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1400 });
   const scene = decodingPreviewFixtures.find((entry) => entry.id === "initial");

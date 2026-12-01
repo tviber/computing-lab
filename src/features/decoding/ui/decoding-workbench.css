@@ -1274,6 +1274,31 @@
   .decoding-sidebar:not(.is-collapsed) {
     max-height: min(42dvh, 320px);
   }
+
+  .decoding-bench-grid:not(.decoding-sidebar-collapsed) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .decoding-bench-grid:not(.decoding-sidebar-collapsed) .decoding-sidebar {
+    position: fixed;
+    z-index: 81;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    width: min(360px, calc(100vw - 16px));
+    max-height: min(76dvh, 640px);
+    box-shadow: 0 24px 64px rgb(15 23 42 / 24%);
+  }
+
+  .decoding-sidebar-backdrop {
+    position: fixed;
+    z-index: 80;
+    inset: 0;
+    border: 0;
+    background: rgb(15 23 42 / 36%);
+    cursor: pointer;
+    backdrop-filter: blur(1px);
+  }
   .decoding-sidebar.is-collapsed .decoding-sidebar__collapsed-toggle {
     display: grid;
     width: 100%;

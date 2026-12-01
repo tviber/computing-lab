@@ -923,14 +923,13 @@
   }
 
   .decoding-mobile-output .mobile-sticky-preview-sticky {
-    max-height: min(46dvh, 380px);
+    max-height: none;
   }
 
   .decoding-mobile-output .mobile-sticky-preview-content.is-expanded {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
+    overflow: visible;
   }
 
   .decoding-mobile-output .decoding-instrument__screen {

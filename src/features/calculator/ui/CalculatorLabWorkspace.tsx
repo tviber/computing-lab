@@ -20,7 +20,7 @@ import { BusReadout } from "./BusReadout";
 import { AnnotatedText, AnnotatedMathText, CalculatorTermGuide } from "./CalculatorTerms";
 import { CircuitCanvas } from "./CircuitCanvas";
 import { CustomComponentDialog, type ComponentizeForm } from "./CustomComponentDialog";
-import { nodeDropPosition } from "./geometry";
+import { nodeDropPosition, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
 import { StageRail } from "./StageRail";
 import { TestPanel } from "./TestPanel";
 import "./calculator.css";
@@ -93,7 +93,12 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
     props.dispatch({
       type: "add-node",
       ...node,
-      ...nodeDropPosition(node, graph(), componentDefinitions()),
+      ...nodeDropPosition(
+        node,
+        graph(),
+        componentDefinitions(),
+        window.matchMedia?.("(max-width: 1023px)").matches ? TOUCH_PORT_SPACING : PORT_SPACING,
+      ),
     });
 
   return (

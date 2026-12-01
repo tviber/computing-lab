@@ -122,6 +122,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const resolvedDrawerWidth = () =>
     clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
   const narrowLayout = createMemo(() => viewportWidth() <= 1023);
+  const overlaySidebar = createMemo(() => narrowLayout() && !sidebarCollapsed());
   const drawerPressure = createMemo(
     () => drawerOpen() && viewportWidth() - resolvedDrawerWidth() < 820,
   );
@@ -142,6 +143,20 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const handleStageClick = () => {
     if (narrowLayout()) setSidebarCollapsed(true);
   };
+
+  createEffect(
+    () => overlaySidebar(),
+    (overlay) => {
+      if (!overlay) return;
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        setSidebarCollapsed(true);
+      };
+      window.addEventListener("keydown", onKeyDown);
+      onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+    },
+  );
 
   const setDrawerSize = (width: number, remember = true) => {
     const nextWidth = clampDrawerWidth(width);
@@ -449,6 +464,14 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
         }${sidebarCollapsed() ? " decoding-sidebar-collapsed" : ""}`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
       >
+        <Show when={overlaySidebar()}>
+          <button
+            aria-label="关闭关卡栏"
+            class="decoding-sidebar-backdrop"
+            onClick={() => setSidebarCollapsed(true)}
+            type="button"
+          />
+        </Show>
         <DecodingStageSidebar
           collapsed={sidebarCollapsed()}
           model={props.model}

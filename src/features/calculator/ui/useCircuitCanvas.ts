@@ -9,7 +9,7 @@ import {
   rectangleBetween,
 } from "./circuitCanvasModel";
 import type { ComponentizeForm } from "./CustomComponentDialog";
-import { canvasBounds, portAnchor, wirePath } from "./geometry";
+import { canvasBounds, PORT_SPACING, portAnchor, TOUCH_PORT_SPACING, wirePath } from "./geometry";
 
 export type CircuitCanvasMode = "pan" | "wire" | "marquee";
 
@@ -36,6 +36,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     startX: number;
     startY: number;
     moved: boolean;
+    capture: Element | null;
   } | null = null;
   let suppressClick = false;
   let marqueeRef: {
@@ -65,6 +66,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const [collapsedOverrides, setCollapsedOverrides] = createSignal<Record<string, boolean>>({});
 
   const readOnly = () => options.readOnly ?? false;
+  const portSpacing = () => (compact() ? TOUCH_PORT_SPACING : PORT_SPACING);
   const updateMarquee = (
     next: { start: { x: number; y: number }; current: { x: number; y: number } } | null,
   ) => {
@@ -77,7 +79,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       ? (collapsedOverrides()[node.id] ?? node.collapsed ?? false)
       : (node.collapsed ?? false);
 
-  const bounds = createMemo(() => canvasBounds(options.graph, options.components));
+  const bounds = createMemo(() => canvasBounds(options.graph, options.components, portSpacing()));
   const nodesById = createMemo(() => new Map(options.graph.nodes.map((node) => [node.id, node])));
   const selection = createMemo(() => inspectComponentSelection(options.graph, selectedNodeIds()));
   const actionableNodeIds = createMemo(() => {
@@ -99,7 +101,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     if (!pending || !currentCursor) return null;
     const fromNode = nodesById().get(pending.from.node);
     if (!fromNode) return null;
-    const from = portAnchor(fromNode, pending.from.port, "out", options.components);
+    const from = portAnchor(fromNode, pending.from.port, "out", options.components, portSpacing());
     return wirePath(from, currentCursor);
   });
 
@@ -207,13 +209,15 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       startX: point.x,
       startY: point.y,
       moved: false,
+      // Capturing on pointerdown would retarget the follow-up click away from
+      // the pin hit rect, so capture only once the drag actually starts.
+      capture: event.currentTarget as Element,
     };
     setSelectedNodeIds([node.id]);
     options.dispatch({ type: "start-node-move", id: node.id });
     options.dispatch({ type: "select-node", id: node.id });
 
     if (!claimPointer(event)) return;
-    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
   };
 
   const onCanvasPointerDown = (event: PointerEvent) => {
@@ -259,6 +263,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       return;
     }
     drag.moved = true;
+    drag.capture?.setPointerCapture?.(event.pointerId);
     options.dispatch({
       type: "move-node",
       id: drag.id,
@@ -276,12 +281,17 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     }
     const nodeDrag = dragRef;
     if (nodeDrag?.moved) suppressClick = true;
+    if (event && nodeDrag?.capture?.hasPointerCapture?.(event.pointerId)) {
+      nodeDrag.capture.releasePointerCapture?.(event.pointerId);
+    }
     const currentMarquee = marqueeRef;
     if (currentMarquee) {
       const point = event ? toCanvas(event) : currentMarquee.current;
       const rectangle = rectangleBetween(currentMarquee.start, point);
       if (rectangle.width >= MARQUEE_MIN_SIZE && rectangle.height >= MARQUEE_MIN_SIZE) {
-        setSelectedNodeIds(marqueeSelection(options.graph.nodes, options.components, rectangle));
+        setSelectedNodeIds(
+          marqueeSelection(options.graph.nodes, options.components, rectangle, portSpacing()),
+        );
       } else {
         setSelectedNodeIds([]);
       }
@@ -505,6 +515,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     compact,
     mode,
     zoom,
+    portSpacing,
     readOnly,
     setSvgRef: (element: SVGSVGElement) => {
       svgRef = element;

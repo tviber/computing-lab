@@ -8,6 +8,7 @@ import { HEADER_HEIGHT, isPinNode, nodeSize, PORT_SPACING, portAnchor } from "./
 export function CircuitNodes(props: {
   nodes: readonly CircuitNode[];
   components: ComponentCatalog;
+  portSpacing?: number;
   portValues: Record<string, Bit | null>;
   selectedNodeId: string | null;
   selectedNodeIds: readonly string[];
@@ -25,7 +26,8 @@ export function CircuitNodes(props: {
     <g class="nodes">
       <For each={props.nodes} keyed={(node) => node.id}>
         {(node) => {
-          const size = createMemo(() => nodeSize(node(), props.components));
+          const portSpacing = () => props.portSpacing ?? PORT_SPACING;
+          const size = createMemo(() => nodeSize(node(), props.components, portSpacing()));
           const inputs = createMemo(() => portsForNode(node(), props.components, "in"));
           const outputs = createMemo(() => portsForNode(node(), props.components, "out"));
           const isSelected = createMemo(
@@ -64,7 +66,7 @@ export function CircuitNodes(props: {
                           <text
                             class="port-label is-in"
                             x={5}
-                            y={HEADER_HEIGHT + index() * PORT_SPACING + PORT_SPACING / 2 + 3}
+                            y={HEADER_HEIGHT + index() * portSpacing() + portSpacing() / 2 + 3}
                           >
                             {port}
                           </text>
@@ -76,7 +78,7 @@ export function CircuitNodes(props: {
                             class="port-label is-out"
                             text-anchor="start"
                             x={size().width + 9}
-                            y={HEADER_HEIGHT + index() * PORT_SPACING + PORT_SPACING / 2 + 3}
+                            y={HEADER_HEIGHT + index() * portSpacing() + portSpacing() / 2 + 3}
                           >
                             {port}
                           </text>
@@ -170,11 +172,10 @@ export function CircuitNodes(props: {
                 </g>
               </Show>
 
-              {/* Output ports start a wire. The visible dot stays r=5.
-                  PORT_SPACING=18 makes r=9 the largest non-overlapping
-                  disc; anything larger would steal taps from the next port.
-                  The port interaction is therefore supplemented by the
-                  selected-node action bar on coarse pointers. */}
+              {/* Output ports start a wire. The visible dot stays r=5. Desktop
+                  keeps the original 18px rhythm and r=9 hit disc; compact
+                  layouts use 44px spacing so r=22 discs meet the touch target
+                  without stealing taps from the next port. */}
               <Show when={!isCollapsed()}>
                 <For each={outputs()}>
                   {(port) => {
@@ -197,7 +198,7 @@ export function CircuitNodes(props: {
                                 props.onStartWire(node().id, port);
                               }}
                               onPointerDown={props.onPortPointerDown}
-                              r={9}
+                              r={portSpacing() / 2}
                               role="button"
                             />
                             <circle
@@ -248,7 +249,7 @@ export function CircuitNodes(props: {
                                 props.onCompleteWire(node().id, port);
                               }}
                               onPointerDown={props.onPortPointerDown}
-                              r={9}
+                              r={portSpacing() / 2}
                               role="button"
                             />
                             <circle

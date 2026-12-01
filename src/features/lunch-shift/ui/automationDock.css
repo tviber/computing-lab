@@ -387,3 +387,10 @@
     flex: 1 1 100%;
   }
 }
+
+@media (max-width: 767px) {
+  .lunch-dock-details ul {
+    max-height: none;
+    overflow-y: visible;
+  }
+}

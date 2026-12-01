@@ -212,6 +212,11 @@
 }
 
 @media (max-width: 767px) {
+  .rush-game .rush-settlement {
+    max-height: none;
+    overflow-y: visible;
+  }
+
   .rush-game .rush-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
