@@ -1,6 +1,6 @@
 # 《极限传图》image-coding 合并 Lab — 系统设计
 
-> 作者：高见远（Architect）· 状态：待评审 · 范围：设计文档，不含实现代码
+> 作者：高见远（Architect）· 状态：已归档 · 范围：历史设计文档，不含实现承诺
 > 目标：把 `image-sampling`（空间采样）与 `color-quantization`（颜色量化）合并为一个新 Lab `image-coding`，
 > 5 关全部围绕「把一张边境证件压进极小流量发到接收端」这一件事，交互核心是「亲手破坏 / 亲手重建」。
 > 完全取消 Python 代码题与说教卡片（不引入 Pyodide）。

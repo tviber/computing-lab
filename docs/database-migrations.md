@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v28**.
+  **v1 through v30**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,22 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v28 path intact.
+upgrade.** The current policy keeps every v1-v30 path intact.
+
+## History map
+
+| Versions | What changed                                                                            |
+| -------- | --------------------------------------------------------------------------------------- |
+| v2-v9    | Core persistence, roles, task sheets, lab visibility, and early lab records             |
+| v10-v24  | CPU, lunch-shift, decoding, and ML curriculum rewrites, including targeted stage resets |
+| v25-v27  | Decoding workbench rebuilds and the stage-6 BMP contract change                         |
+| v28-v29  | Logistic-regression curriculum rewrite and staged derivation Bonus                      |
+| v30      | Teaching-effectiveness fields and hint events                                           |
+
+The reset-heavy middle range stays in source because a production database can
+still begin at any of those versions. The step comments record why each reset
+was necessary; new curriculum work should prefer mapping old data when a
+faithful mapping exists.
 
 ## Layout
 
@@ -105,6 +120,13 @@ submissions. Core stages 1–4, their drafts/revisions/submissions and
 `currentStage` at the first unfinished core stage are preserved. Every
 logistic-regression project generation increases so a stale open tab cannot
 restore the old derivation draft.
+
+## Teaching-effectiveness record (v30)
+
+The v30 step is additive. `submissions` gains `attempt_no` and `kc_evidence`;
+`hint_events` records each opened hint level separately. Existing submissions
+are backfilled with their within-stage attempt ordinal, so no project progress,
+draft, submission artefact or account record is removed.
 
 ## Verification
 

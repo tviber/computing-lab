@@ -6,6 +6,8 @@ current architecture, product, or implementation contracts.
 
 - [Research archive](research/README.md) — learner-study records, curriculum
   inventory, candidate research, and earlier interaction-primitive studies.
+- [Image-coding design archive](design/image-coding-plan.md) — the 2026-11
+  implementation plan for merging space sampling and color quantization.
 
 Current documentation:
 

@@ -72,7 +72,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
     const labId = lab as LabId;
     const { localSpecs } = await import("./specs");
     // KC catalogs are per-lab teaching copy, not boot data: load them with the
-    // first judgement so none of the seven catalogs sits in the entry chunk.
+    // first judgement so none of the six catalogs sits in the entry chunk.
     const evidenceOf = operation === "judge" ? (await import("./knowledge")).localEvidence : null;
     const spec = localSpecs[labId];
     const run = () => {

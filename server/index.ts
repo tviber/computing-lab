@@ -1,10 +1,10 @@
 /**
  * Minimal Lab Runtime API server.
  *
- *   node server/index.ts            # API on :8788, serves dist/ when built
+ *   node server/index.ts            # API on :8788, serves dist-classroom/ when built
  *   LAB_PORT=9000 LAB_DB_PATH=…     # env overrides
  *
- * The same process can serve the built SPA (dist/) with history-API fallback
+ * The same process can serve the built classroom SPA (dist-classroom/) with history-API fallback
  * for single-process deployments and E2E; production currently uses Caddy for
  * static dist files and this as a separate Node ≥22.13 API service.
  */
