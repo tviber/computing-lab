@@ -14,13 +14,3 @@ export const PYODIDE_WORKER_RELEASED_MESSAGE = "Python 环境已释放，请重�
 
 /** Fallback when a worker's failure message isn't a string. */
 export const PYODIDE_RUN_FAILED_MESSAGE = "运行失败";
-
-export class PythonRunError extends Error {
-  constructor(
-    message: string,
-    readonly pythonTraceback: string | null = null,
-  ) {
-    super(message);
-    this.name = "PythonRunError";
-  }
-}

@@ -66,39 +66,6 @@
   line-height: 1.25;
 }
 
-.decoding-instrument__dial {
-  display: grid;
-  max-width: 360px;
-  gap: 8px;
-  color: var(--secondary);
-  font-size: 12px;
-}
-
-.decoding-instrument__dial > span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.decoding-instrument__dial strong {
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.decoding-instrument__dial input[type="range"] {
-  width: 100%;
-  margin: 4px 0;
-  accent-color: var(--topic-encoding);
-}
-
-.decoding-instrument__dial small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .decoding-instrument__slider {
   width: min(100%, 360px);
 }
@@ -240,15 +207,13 @@
   font-family: var(--font-mono);
 }
 
-.decoding-instrument__file-tabs,
-.decoding-instrument__slot-tabs {
+.decoding-instrument__file-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.decoding-instrument__file-tabs button,
-.decoding-instrument__slot-tabs button {
+.decoding-instrument__file-tabs button {
   display: inline-flex;
   min-height: 38px;
   align-items: center;
@@ -263,23 +228,20 @@
   cursor: pointer;
 }
 
-.decoding-instrument__file-tabs button[aria-pressed="true"],
-.decoding-instrument__slot-tabs button[aria-pressed="true"] {
+.decoding-instrument__file-tabs button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--primary);
   color: white;
 }
 
-.decoding-instrument__file-tabs button span,
-.decoding-instrument__slot-tabs button small {
+.decoding-instrument__file-tabs button span {
   color: var(--topic-encoding);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
 }
 
-.decoding-instrument__file-tabs button[aria-pressed="true"] span,
-.decoding-instrument__slot-tabs button[aria-pressed="true"] small {
+.decoding-instrument__file-tabs button[aria-pressed="true"] span {
   color: #9ed5c8;
 }
 
@@ -881,7 +843,6 @@
   .decoding-instrument__segmented button,
   .decoding-instrument__channels button,
   .decoding-instrument__file-tabs button,
-  .decoding-instrument__slot-tabs button,
   .decoding-instrument__prediction-tabs button,
   .decoding-instrument__probe-button,
   .decoding-instrument__link,

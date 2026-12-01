@@ -109,7 +109,7 @@ const allocation: KnowledgeComponent = {
   summary: "把同一份比特分给宽度、高度和色深，优先保住卡片之间真正不同的维度。",
 };
 
-export const stages: readonly StageKnowledgeClaim[] = [
+const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [grid, aliasing, distinctness] },
   { stageIndex: 2, kcs: [manyToOne, editFloor, originalArtwork] },
   { stageIndex: 3, kcs: [nearestToner, tonerSlots, mergedInk] },
@@ -155,7 +155,7 @@ function make(kc: KnowledgeComponent, status: KcStatus, detail?: string): KcEvid
   };
 }
 
-export function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
+function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
   const claim = stages.find((entry) => entry.stageIndex === stageIndex);
   if (!claim) return [];
 

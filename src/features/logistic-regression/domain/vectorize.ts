@@ -127,7 +127,7 @@ function bucketOf(label: 0 | 1, pred: 0 | 1): "tp" | "fp" | "tn" | "fn" {
   return "fn";
 }
 
-export function computeMetricsFromPredictions(
+function computeMetricsFromPredictions(
   preds: readonly MessagePrediction[],
   threshold = 0.5,
 ): ClassificationMetrics {
@@ -274,13 +274,4 @@ export function extractTopWords(
     topSpam: positive.slice(0, topN),
     topHam: negative.slice(0, topN),
   };
-}
-
-export function evaluateModelOnMessages(
-  model: TrainedModel,
-  messages: readonly CorpusMessage[],
-  threshold = 0.5,
-): { predictions: MessagePrediction[]; metrics: ClassificationMetrics } {
-  const vecSet = vectorizeMessages(messages, model.wordToIndex);
-  return evaluateVecSet(vecSet, model.weights, model.bias, clampThreshold(threshold));
 }

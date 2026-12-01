@@ -49,7 +49,7 @@ export function membershipsOf(db: DatabaseSync, user: SessionUser): Membership[]
     .all(user.id) as Membership[];
 }
 
-export function membershipOf(db: DatabaseSync, userId: string, classId: string): Membership | null {
+function membershipOf(db: DatabaseSync, userId: string, classId: string): Membership | null {
   const row = db
     .prepare(
       `SELECT m.class_id AS classId, c.name AS className, m.role

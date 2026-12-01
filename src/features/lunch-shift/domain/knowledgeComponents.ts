@@ -94,7 +94,7 @@ const pipelineGain: Kc = {
   summary: "判断整条流水线比默认分灶多救了几单，而不是单看某一环。",
 };
 
-export const stages: readonly StageKnowledgeClaim[] = [
+const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [manualLoop, stovePacing, urgentFirst] },
   { stageIndex: 2, kcs: [stoveRouting, fastLane, routingGain] },
   { stageIndex: 3, kcs: [queueScoring, urgentJump, slackFirst] },
@@ -272,7 +272,7 @@ function finalPlans(summary: Extract<LunchTestSummary, { kind: "final" }>): Reco
   };
 }
 
-export function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
+function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
   const claim = stages.find((entry) => entry.stageIndex === stageIndex);
   if (!claim) return [];
 

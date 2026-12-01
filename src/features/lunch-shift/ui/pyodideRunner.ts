@@ -9,8 +9,6 @@ import {
   WORKER_RUN_TIMEOUT_MS,
 } from "../../../shared/worker/createWorkerClient.ts";
 
-export { PythonRunError } from "../../../shared/worker/workerErrors.ts";
-
 const client = createWorkerClient(
   () => new Worker(new URL("./pyodide.worker.ts", import.meta.url), { type: "module" }),
 );

@@ -15,7 +15,7 @@
  * gallery can only be told apart while those two inks stay on different toners.
  */
 
-import { maskKey, type BitMask } from "./bits.ts";
+import { maskKey } from "./bits.ts";
 import {
   badgePrintableKey,
   badgeToMask,
@@ -48,7 +48,7 @@ export type BadgeParams = {
 const clampMark = (value: number): number => Math.max(2, Math.min(13, value));
 
 /** Paints one badge from its parameters. Integer rectangles only. */
-export function renderBadge(params: BadgeParams): BadgeImage {
+function renderBadge(params: BadgeParams): BadgeImage {
   const badge = makeBadge();
   const inset = params.frameInset;
   const far = 16 - inset;
@@ -103,7 +103,7 @@ export function renderBadge(params: BadgeParams): BadgeImage {
  * The shared geometry of one family: everything except the two differences
  * that separate its two members (mark gesture and stripe ink).
  */
-export function familyParams(seed: number, family: number): BadgeParams {
+function familyParams(seed: number, family: number): BadgeParams {
   const rng = makeRng((seed ^ Math.imul(family + 1, 0x9e3779b1)) >>> 0);
   const offset = family % 4;
   const order = rngShuffleIndices(rng, MARK_GRID.length * MARK_GRID.length);
@@ -135,7 +135,7 @@ export function familyParams(seed: number, family: number): BadgeParams {
  * Member 0 paints a 2×2 ivory mark, member 1 a single ivory mark two lattices
  * away; both are erased by the print, which is what the stage-3 trap needs.
  */
-export function badgeParams(seed: number, index: number): BadgeParams {
+function badgeParams(seed: number, index: number): BadgeParams {
   const base = familyParams(seed, Math.floor(index / 2));
   const variant = index % 2;
   const anchor = base.marks[0];
@@ -179,9 +179,4 @@ export function generateBadges(seed: number, count: number): BadgeImage[] {
     throw new Error(`badge pool exhausted for seed ${seed}: ${out.length}/${count}`);
   }
   return out;
-}
-
-/** Ink mask of a badge, exported here so callers need one import less. */
-export function badgeMask(badge: BadgeImage): BitMask {
-  return badgeToMask(badge);
 }

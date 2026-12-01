@@ -13,6 +13,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import type { CompensateLateOrder } from "../domain/compensate.ts";
 import { compensateLateOrdersFromRush } from "../domain/compensate.ts";
+import { PRIORITY_STARTER_CODE } from "../domain/priority.ts";
 import type {
   FullAutoDraft,
   StoveDraft,
@@ -40,7 +41,7 @@ import {
 import { CompensatePanel } from "./CompensatePanel.tsx";
 import { FullAutoDock } from "./FullAutoDock.tsx";
 import { StoveDock } from "./StoveDock.tsx";
-import { PriorityDock, QUEUE_STARTER } from "./PriorityDock.tsx";
+import { PriorityDock } from "./PriorityDock.tsx";
 import { warmPyodide } from "./pyodideRunner.ts";
 import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
 import "./lunchShift.css";
@@ -160,7 +161,7 @@ export function LunchShiftLabPage() {
   const assignmentReady = (code: string, table: StoveDraft["assignment"]) =>
     table !== null || untouched(code, STOVE_STARTER_CODE);
   const priorityReady = (code: string, table: QueueDraft["priority"]) =>
-    table !== null || untouched(code, QUEUE_STARTER);
+    table !== null || untouched(code, PRIORITY_STARTER_CODE);
   const finalOrders = () => state().aiOrders ?? [];
   const stageSeeds = () =>
     stageIndex() >= 4

@@ -45,18 +45,6 @@ function highlightedRange(
   return nodes;
 }
 
-export function PythonCode(props: { ariaLabel?: string; class?: string; code: string }) {
-  const highlighted = createMemo(() => {
-    const tree = pythonLanguage.parser.parse(props.code);
-    return highlightedRange(props.code, tree, 0, props.code.length);
-  });
-  return (
-    <pre aria-label={props.ariaLabel} class={`python-code${props.class ? ` ${props.class}` : ""}`}>
-      <code>{highlighted()}</code>
-    </pre>
-  );
-}
-
 /**
  * Highlighted, editable Python. Parsing the assembled source preserves syntax
  * context around every blank, including blank expressions inside conditions

@@ -19,7 +19,7 @@ export type MilkTeaPoint = {
 };
 
 /** 10 days of campus milk tea sales. True underlying trend ~ 3.2 * temp - 22 + small noise. */
-export const MILK_TEA_DATA: readonly MilkTeaPoint[] = [
+const MILK_TEA_DATA: readonly MilkTeaPoint[] = [
   { day: 1, temp: 16, cups: 28 },
   { day: 2, temp: 18, cups: 36 },
   { day: 3, temp: 19, cups: 38 },
@@ -210,7 +210,7 @@ export type StudyPoint = {
   passed: 0 | 1;
 };
 
-export const STUDY_QUIZ_DATA: readonly StudyPoint[] = [
+const STUDY_QUIZ_DATA: readonly StudyPoint[] = [
   { id: 1, name: "小宇", hours: 0.5, passed: 0 },
   { id: 2, name: "小琪", hours: 1.5, passed: 0 },
   { id: 3, name: "阿哲", hours: 2.0, passed: 0 },

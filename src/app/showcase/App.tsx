@@ -27,14 +27,14 @@ function LegacyRedirect() {
   return null;
 }
 
-export const showcaseRoutes = defineRoutes([
+const showcaseRoutes = defineRoutes([
   { path: "/", component: ShowcaseHomePage },
   ...LAB_IDS.map((id) => ({ path: `/labs/${id}`, component: APP_LABS[id].component })),
   { path: "/labs/ml-intro", component: LegacyRedirect },
   { path: "*404", component: NotFoundPage },
 ]);
 
-export function createShowcaseRouter(history: RouterHistory = browserHistory()) {
+function createShowcaseRouter(history: RouterHistory = browserHistory()) {
   const base = resolveRuntimeBasePath(normalizeBasePath(import.meta.env.BASE_URL));
   return createRouter({
     routes: showcaseRoutes,

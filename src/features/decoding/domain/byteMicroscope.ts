@@ -85,7 +85,7 @@ export type LsbByteReadout = Readonly<{
 const clampByte = (value: number | undefined): number =>
   Number.isFinite(value) ? Math.min(255, Math.max(0, Math.round(value!))) : 0;
 
-export function asciiChar(code: number): string {
+function asciiChar(code: number): string {
   return code >= 32 && code <= 126 ? String.fromCharCode(code) : "·";
 }
 
@@ -262,10 +262,6 @@ export function cribRows(
   controls: Pick<DecodingControls, "shift" | "table">,
 ): CodeByteRow[] {
   return codeByteRows(codes, controls, 3);
-}
-
-export function visibleSpaceCount(codes: readonly number[]): number {
-  return codes.filter((code) => code === 32).length;
 }
 
 /** Stable byte ranges used by the microscope legend and inspectable headers. */

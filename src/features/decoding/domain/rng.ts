@@ -8,7 +8,7 @@
  * duplicating ~15 lines keeps decoding from importing another feature's code.
  */
 
-export function fnv1a(text: string): number {
+function fnv1a(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);
@@ -25,10 +25,6 @@ export function seedFor(userId: string, labId: string, stageIndex: number): numb
 export function hiddenChannelIndexForSeed(seed: number): 0 | 1 | 2 {
   const value = (seed >>> 0) % 3;
   return value === 1 ? 1 : value === 2 ? 2 : 0;
-}
-
-export function hiddenChannelForSeed(seed: number): "r" | "g" | "b" {
-  return (["r", "g", "b"] as const)[hiddenChannelIndexForSeed(seed)];
 }
 
 export function makeRng(seed: number): () => number {

@@ -1,11 +1,17 @@
 import { Button } from "@ui-sdk/solid/button";
 import { createSignal, Show } from "solid-js";
-import { checkPriorityTable, PRIORITY_REFERENCE_CODE } from "../domain/priority.ts";
+import { createEditorInsertion } from "../../../shared/ui/editorInsert";
+import {
+  checkPriorityTable,
+  PRIORITY_REFERENCE_CODE,
+  PRIORITY_STARTER_CODE,
+} from "../domain/priority.ts";
 import type { FullAutoDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
 import { checkStoveTable, STOVE_REFERENCE_CODE, STOVE_STARTER_CODE } from "../domain/stove.ts";
+import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
-import { QUEUE_STARTER } from "./PriorityDock.tsx";
+import { PRIORITY_SHORTCUTS, STOVE_SHORTCUTS } from "./dockShortcuts.ts";
 import { runPriorityTable, runStoveTable } from "./pyodideRunner.ts";
 import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
@@ -19,22 +25,12 @@ export function FullAutoDock(props: {
 }) {
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const [assignInsert, setAssignInsert] = createSignal<{
-    text: string;
-    nonce: number;
-  } | null>(null);
-  const [queueInsert, setQueueInsert] = createSignal<{
-    text: string;
-    nonce: number;
-  } | null>(null);
-  let insertNonce = 0;
-  const insertInto = (setter: (request: { text: string; nonce: number }) => void, text: string) => {
-    insertNonce += 1;
-    setter({ text: `${text}\n`, nonce: insertNonce });
-  };
+  const assignInsertion = createEditorInsertion();
+  const queueInsertion = createEditorInsertion();
   const assignSource = () =>
     props.draft.assignCode.trim() ? props.draft.assignCode : STOVE_STARTER_CODE;
-  const queueSource = () => (props.draft.queueCode.trim() ? props.draft.queueCode : QUEUE_STARTER);
+  const queueSource = () =>
+    props.draft.queueCode.trim() ? props.draft.queueCode : PRIORITY_STARTER_CODE;
   const ready = () => props.draft.assignment !== null && props.draft.priority !== null;
   const result = () => (props.result?.kind === "final" ? props.result : null);
   const run = async () => {
@@ -73,15 +69,13 @@ export function FullAutoDock(props: {
   };
   return (
     <section class="lunch-dock" aria-label="整店自动规则">
-      <header class="lunch-dock-head">
-        <div>
-          <p class="eyebrow">第 4 关 · 整店自动跑</p>
-          <h2>两条规则一起值晚班</h2>
-        </div>
-        <span class={`lunch-dock-state${ready() ? " is-ready" : ""}`}>
-          {ready() ? "两条规则都能用了" : "先用默认规则跑"}
-        </span>
-      </header>
+      <DockHeader
+        eyebrow="第 4 关 · 整店自动跑"
+        idleLabel="先用默认规则跑"
+        ready={ready()}
+        readyLabel="两条规则都能用了"
+        title="两条规则一起值晚班"
+      />
       <p class="lunch-dock-copy lunch-dock-goal">
         <code>assign_stove</code> 管去哪口灶，<code>priority</code> 管谁先下锅。返回 wait
         的单先等着，把灶让给更急的。跑堂自己送，你负责开门、暂停、看结果。
@@ -113,21 +107,14 @@ export function FullAutoDock(props: {
         这里的 <code>cook</code> 是秒数：蛋炒饭 3、鸡腿饭 5、牛肉面 8。
       </p>
       <TouchCodeChips
-        items={[
-          "if urgent:",
-          "if stove_b_free:",
-          "if cook <= 3:",
-          'return "B"',
-          'return "A"',
-          'return "wait"',
-        ]}
+        items={STOVE_SHORTCUTS}
         label="分灶规则快捷插入"
-        onInsert={(text) => insertInto(setAssignInsert, text)}
+        onInsert={assignInsertion.insertLine}
       />
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
-        insertRequest={assignInsert()}
+        insertRequest={assignInsertion.request()}
         value={assignSource()}
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
@@ -138,49 +125,26 @@ export function FullAutoDock(props: {
         <code>wait</code>。
       </p>
       <TouchCodeChips
-        items={[
-          "if urgent:",
-          "if wait >= 10:",
-          "if cook <= 3:",
-          "return 10",
-          "return 100",
-          "return 0",
-        ]}
+        items={PRIORITY_SHORTCUTS}
         label="排单规则快捷插入"
-        onInsert={(text) => insertInto(setQueueInsert, text)}
+        onInsert={queueInsertion.insertLine}
       />
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
-        insertRequest={queueInsert()}
+        insertRequest={queueInsertion.request()}
         value={queueSource()}
         onChange={(queueCode) => props.onChange({ ...props.draft, queueCode, priority: null })}
       />
-      <div class="lunch-dock-actions">
-        <Button
-          class="button button-secondary"
-          disabled={running()}
-          onClick={() => void run()}
-          type="button"
-        >
-          {running() ? "正在运行…" : "运行这两条规则"}
-        </Button>
-        <Button
-          class="button button-primary"
-          disabled={props.submitting || !ready()}
-          onClick={props.onSubmit}
-          type="button"
-        >
-          {props.submitting ? "正在提交…" : "提交判题"}
-        </Button>
-      </div>
-      <Show when={error()}>
-        {(message) => (
-          <p class="test-error" role="alert">
-            {message()}
-          </p>
-        )}
-      </Show>
+      <DockActions
+        canSubmit={ready()}
+        onRun={() => void run()}
+        onSubmit={props.onSubmit}
+        runLabel="运行这两条规则"
+        running={running()}
+        submitting={props.submitting}
+      />
+      <DockError message={error()} />
       <p class="lunch-dock-note" role="status">
         {ready()
           ? "两条规则都能用了。重新开门就用这一版。"

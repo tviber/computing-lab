@@ -21,8 +21,6 @@ import {
 } from "./palette.ts";
 import { planeDist2 } from "./plane.ts";
 
-export { SOURCE_COLOR_COUNT, TONER_COUNT, TO_PAPER };
-
 /** One entry per source ink: a toner index (0..7) or `TO_PAPER`. */
 export type MappingTable = readonly number[];
 
@@ -76,24 +74,6 @@ export function countOverrides(table: MappingTable, reference: MappingTable): nu
     if (table[i] !== reference[i]) differing += 1;
   }
   return differing;
-}
-
-/** Source inks that a table folds onto the same target (paper included). */
-export function mergeGroups(table: MappingTable): Map<number, number[]> {
-  const groups = new Map<number, number[]>();
-  for (let i = 0; i < SOURCE_COLOR_COUNT; i += 1) {
-    const target = table[i] ?? TO_PAPER;
-    const bucket = groups.get(target) ?? [];
-    bucket.push(i + 1);
-    groups.set(target, bucket);
-  }
-  return groups;
-}
-
-/** True when the table only uses toners the printer can actually reach. */
-export function tableWithinLoadout(table: MappingTable, loadout: readonly number[]): boolean {
-  const allowed = new Set(loadout);
-  return table.every((value) => value === TO_PAPER || allowed.has(value));
 }
 
 /** Integers inside the rack, deduplicated, ascending. Null when malformed. */

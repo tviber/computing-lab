@@ -70,16 +70,6 @@ export function passingLoadout(entries: readonly BadgeEntry[], slots = 4): numbe
   return null;
 }
 
-/** Stage 3: some loadout of at most `slots` cartridges fails. */
-export function failingLoadout(entries: readonly BadgeEntry[], slots = 4): number[] | null {
-  for (let size = 1; size <= slots; size += 1) {
-    for (const toners of subsetsOfSize(size)) {
-      if (!loadoutPasses(entries, toners)) return toners;
-    }
-  }
-  return null;
-}
-
 export function hasPassingLoadout(entries: readonly BadgeEntry[], slots = 4): boolean {
   return passingLoadout(entries, slots) !== null;
 }

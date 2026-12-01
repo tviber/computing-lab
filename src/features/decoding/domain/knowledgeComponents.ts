@@ -133,7 +133,7 @@ const rules: readonly StageRule[] = [
   },
 ];
 
-export const stages: readonly StageKnowledgeClaim[] = rules;
+const stages: readonly StageKnowledgeClaim[] = rules;
 
 function clip(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();

@@ -4,6 +4,7 @@
  */
 
 import { PythonEditor } from "../../../shared/ui/PythonEditor";
+import type { EditorInsertRequest } from "../../../shared/ui/editorInsert";
 
 export function CodeEditor(props: {
   ariaLabel: string;
@@ -11,7 +12,7 @@ export function CodeEditor(props: {
   onChange: (value: string) => void;
   height?: string;
   disabled?: boolean;
-  insertRequest?: { text: string; nonce: number } | null;
+  insertRequest?: EditorInsertRequest | null;
 }) {
   return (
     <PythonEditor
