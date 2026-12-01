@@ -15,6 +15,12 @@ import { useTeacherDashboardData } from "./teacher-dashboard/useTeacherDashboard
 import "./dashboard.css";
 import "../../features/task-sheets/ui/taskSheets.css";
 
+const LEGACY_DASHBOARD_LABS: Record<string, string> = {
+  "ml-intro": "logistic-regression",
+  "image-sampling": "image-coding",
+  "color-quantization": "image-coding",
+};
+
 export function TeacherDashboardPage() {
   const params = useParams<{ classId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,8 +37,9 @@ export function TeacherDashboardPage() {
   const assignmentParam = createMemo(() => firstParam(searchParams.assignment));
 
   createEffect(labParam, (currentLab) => {
-    if (currentLab === "ml-intro") {
-      setSearchParams({ lab: "logistic-regression" }, { replace: true });
+    const target = currentLab ? LEGACY_DASHBOARD_LABS[currentLab] : undefined;
+    if (target) {
+      setSearchParams({ lab: target }, { replace: true });
     }
   });
 

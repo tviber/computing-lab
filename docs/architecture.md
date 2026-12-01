@@ -93,7 +93,9 @@ POST judge 跑隐藏用例并推进 `passedStages`。每个实验只提供 spec�
 的 feature 目录、路由、实验 API、专属资产、e2e/单测和 Slidev
 构建/编辑链路都已退役。数据库仍保留历史兼容的字段与迁移脚本，以便维持旧部署数据的可读性，
 但当前应用不会再读取或写入已删除实验的记录；本次没有做破坏性数据迁移。
-`image-sampling` 与 `color-quantization` 已合并为 `image-coding`：旧路由由前端重定向到新实验，旧进度记录不再读取，但保留可读。
+`image-sampling` 与 `color-quantization` 已合并为 `image-coding`：校内课堂版保留两个旧路由的重定向；
+默认展示版不再注册旧路径，旧书签会显示页面不存在。旧进度记录不再读取，但保留可读。
+`image-coding` 默认不向任何班级开放，管理员或教师按班级开启后学生才可使用。
 
 被移除实验的教学问题和重新实现门槛见 [retired-labs.md](retired-labs.md)。该记录不
 是运行时契约，也不要求恢复任何通用 `LessonRuntime`、`Stepper`、`ScenarioCodec` 或

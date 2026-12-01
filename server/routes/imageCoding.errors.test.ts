@@ -39,6 +39,9 @@ async function setup() {
     "实验班",
     "invite-errors",
   );
+  db.prepare(
+    "INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES ('image-coding', 0, ?)",
+  ).run(JSON.stringify([classId]));
   const studentId = newId();
   db.prepare(
     "INSERT INTO users (id, student_no, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",

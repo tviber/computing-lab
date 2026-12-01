@@ -116,6 +116,9 @@ async function setupEnv() {
     "教师测试班",
     "invite-staff",
   );
+  db.prepare(
+    "INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES ('image-coding', 0, ?)",
+  ).run(JSON.stringify([classId]));
   const mkUser = async (no: string, role: string, memberRole: string | null) => {
     const id = newId();
     db.prepare(

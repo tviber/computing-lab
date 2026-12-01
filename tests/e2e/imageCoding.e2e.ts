@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 
 /**
  * 《极限传图》 — the two stages a student meets first, driven through the real
- * classroom API: a teacher opens the lab, a staged student plays.
+ * classroom API: an admin opens the lab, a staged student plays.
  *
  * Stage 1 is checked end to end because its answer is a single number the test
  * can type; stage 2 is checked for its *feedback loop* (paint a cell, watch the
@@ -25,6 +25,11 @@ async function enterLesson(page: Page, request: APIRequestContext, asStudent: bo
     });
     expect(admin.ok()).toBe(true);
     const { memberships } = (await admin.json()) as { memberships: { classId: string }[] };
+    const classId = memberships[0].classId;
+    const opened = await request.put("/api/admin/labs/image-coding/visibility", {
+      data: { hidden: false, openClassIds: [classId] },
+    });
+    expect(opened.ok()).toBe(true);
     studentNo = `coder-${randomUUID().slice(0, 18)}`;
     password = randomUUID();
     const student = await request.post("/api/admin/users", {
@@ -32,7 +37,7 @@ async function enterLesson(page: Page, request: APIRequestContext, asStudent: bo
         studentNo,
         name: "传图练习学生",
         password,
-        classId: memberships[0].classId,
+        classId,
         role: "user",
       },
     });

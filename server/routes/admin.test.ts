@@ -1012,7 +1012,12 @@ describe("lab visibility", () => {
     expect(before.labs.map((lab) => lab.id)).not.toContain("audio-encoding");
     expect(before.labs.map((lab) => lab.id)).not.toContain("is-sim");
     expect(before.labs.every((lab) => lab.hidden === false)).toBe(true);
-    expect(before.labs.every((lab) => lab.openClassIds === null)).toBe(true);
+    expect(before.labs.find((lab) => lab.id === "image-coding")?.openClassIds).toEqual([]);
+    expect(
+      before.labs
+        .filter((lab) => lab.id !== "image-coding")
+        .every((lab) => lab.openClassIds === null),
+    ).toBe(true);
     expect(before.labs.every((lab) => lab.visible === true)).toBe(true);
 
     const toggled = await request(
