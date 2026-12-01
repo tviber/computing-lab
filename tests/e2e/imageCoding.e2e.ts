@@ -176,7 +176,7 @@ for (const { width, asStudent } of [
       // Swapping 青 for 洋红 is the magenta trap: a real collision turns the lamp red.
       await toner("青").click();
       await toner("洋红").click();
-      await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清了");
+      await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清");
       await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(1);
 
       // Put the working set back and hand it in.

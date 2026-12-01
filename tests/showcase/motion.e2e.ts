@@ -18,7 +18,7 @@ test("featured deck keeps its selection, keyboard focus and layout on desktop an
     await expect(sampling).toBeChecked();
     await expect(page.getByRole("figure")).toHaveCount(1);
     await expect(page.getByRole("figure")).toContainText("极限传图");
-    await expect(page.locator(".featured-lab-description")).toContainText("窄通道");
+    await expect(page.locator(".featured-lab-description")).toContainText("调整采样分辨率");
     await tabs.getByRole("radio", { name: "逻辑回归" }).click();
     await expect(page.getByRole("figure")).toContainText("逻辑回归");
     await expect(page.getByRole("link", { name: "进入实验", exact: true })).toHaveCount(

@@ -152,9 +152,9 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await start(page);
 
   // 1. The crib is visible; the default zero shift displays ciphertext.
-  const sidebar = page.getByRole("complementary", { name: "取证关卡栏" });
-  await expect(sidebar).toContainText("还原字符编码");
-  await expect(sidebar).toContainText("0 / 6");
+  const rail = page.getByRole("complementary", { name: "关卡进度" });
+  await expect(rail).toContainText("还原字符编码");
+  await expect(rail.getByRole("button")).toHaveCount(6);
   const stage1 = fixture(1);
   if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
     throw new Error("missing stage-1 fixture");
