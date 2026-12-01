@@ -359,7 +359,7 @@ describe("CircuitCanvas", () => {
     expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "框选" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "适应画布" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "全览" })).toBeInTheDocument();
     expect(screen.getByText("双指缩放")).toBeInTheDocument();
     expect(container.querySelector(".circuit-canvas-wrap")).not.toHaveClass("is-touch-editing");
 
@@ -372,9 +372,97 @@ describe("CircuitCanvas", () => {
       configurable: true,
       value: 410,
     });
-    fireEvent.click(screen.getByRole("button", { name: "适应画布" }));
+    fireEvent.click(screen.getByRole("button", { name: "全览" }));
     flush();
     expect(screen.getByLabelText("画布缩放 50%")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "画布缩放恢复到 100%" }));
+    flush();
+    expect(screen.getByLabelText("画布缩放 100%")).toBeInTheDocument();
+  });
+
+  it("pans the canvas horizontally with one finger in pan mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const wrapper = container.querySelector(".circuit-canvas-wrap") as HTMLElement;
+    Object.defineProperty(wrapper, "scrollLeft", {
+      configurable: true,
+      value: 120,
+      writable: true,
+    });
+    const svg = container.querySelector(".circuit-canvas")!;
+    fireEvent.pointerDown(svg, {
+      clientX: 300,
+      clientY: 200,
+      pointerId: 7,
+      pointerType: "touch",
+    });
+    flush();
+    expect(wrapper).not.toHaveClass("is-panning");
+    fireEvent.pointerMove(svg, {
+      clientX: 240,
+      clientY: 200,
+      pointerId: 7,
+      pointerType: "touch",
+    });
+    flush();
+    expect(wrapper).toHaveClass("is-panning");
+    expect(wrapper.scrollLeft).toBe(180);
+    fireEvent.pointerUp(svg, { pointerId: 7, pointerType: "touch" });
+    flush();
+    expect(wrapper).not.toHaveClass("is-panning");
+  });
+
+  it("leaves vertical drags over the canvas to native page scrolling", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const wrapper = container.querySelector(".circuit-canvas-wrap") as HTMLElement;
+    Object.defineProperty(wrapper, "scrollLeft", {
+      configurable: true,
+      value: 120,
+      writable: true,
+    });
+    const svg = container.querySelector(".circuit-canvas")!;
+    fireEvent.pointerDown(svg, {
+      clientX: 300,
+      clientY: 200,
+      pointerId: 8,
+      pointerType: "touch",
+    });
+    fireEvent.pointerMove(svg, {
+      clientX: 296,
+      clientY: 220,
+      pointerId: 8,
+      pointerType: "touch",
+    });
+    flush();
+    expect(wrapper).not.toHaveClass("is-panning");
+    expect(wrapper.scrollLeft).toBe(120);
+    fireEvent.pointerUp(svg, { pointerId: 8, pointerType: "touch" });
   });
 
   it("selects a node first, then drags it in touch pan mode", () => {
