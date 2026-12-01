@@ -7,7 +7,7 @@ import { practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
 import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { STOVE_SHORTCUTS } from "./dockShortcuts.ts";
-import { runStoveTable } from "./pyodideRunner.ts";
+import { runStoveTable } from "../runtime/pyodideRunner.ts";
 import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 

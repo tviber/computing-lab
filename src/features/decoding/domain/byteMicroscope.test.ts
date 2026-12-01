@@ -5,6 +5,7 @@ import {
   bmpPixelGroups,
   bitStreamView,
   codeByteRows,
+  hiddenTextAtChannel,
   lsbByteForPixels,
   readLittleEndian32,
 } from "./byteMicroscope.ts";
@@ -72,6 +73,21 @@ describe("byte microscope", () => {
       char: "H",
       printable: true,
     });
+  });
+
+  it("reads the length-prefixed hidden text from one channel", () => {
+    const text = "HELLO WORLD";
+    const codes = [text.length, ...[...text].map((char) => char.charCodeAt(0))];
+    const bits = codes.map((code) => code.toString(2).padStart(8, "0")).join("");
+    const carrier: PixelMatrix = [
+      Array.from({ length: bits.length }, (_, index) => [
+        Number(bits[index]),
+        index & 1,
+        (index >> 1) & 1,
+      ]),
+    ];
+    expect(hiddenTextAtChannel(carrier, 0)).toBe(text);
+    expect(hiddenTextAtChannel(carrier, 1)).toBeNull();
   });
 
   it("groups a bit stream with the current offset, width and order", () => {

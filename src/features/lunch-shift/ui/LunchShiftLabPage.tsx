@@ -4,11 +4,10 @@ import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { useLabRuntime } from "../../../shared/lab/runtime";
-import { StageBrief } from "../../../shared/lab/StageBrief";
 import { StageRail } from "../../../shared/lab/StageRail";
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
-import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
+import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import type { CompensateLateOrder } from "../domain/compensate.ts";
@@ -28,7 +27,7 @@ import type {
 import type { RushReport, RushState } from "../domain/rushGame.ts";
 import { finalRushSeeds, practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
 import { baselineStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
-import { LUNCH_STAGES, lunchStageAffectedByReset, MANUAL_PASS_ON_TIME } from "../domain/stages.ts";
+import { LUNCH_STAGES, lunchStageAffectedByReset } from "../domain/stages.ts";
 import {
   createLunchLessonState,
   draftOf,
@@ -38,11 +37,8 @@ import {
   type LunchLessonAction,
   type LunchLessonState,
 } from "../lesson/state.ts";
-import { CompensatePanel } from "./CompensatePanel.tsx";
-import { FullAutoDock } from "./FullAutoDock.tsx";
-import { StoveDock } from "./StoveDock.tsx";
-import { PriorityDock } from "./PriorityDock.tsx";
-import { warmPyodide } from "./pyodideRunner.ts";
+import { LunchStageDock } from "./LunchStageDock.tsx";
+import { warmPyodide } from "../runtime/pyodideRunner.ts";
 import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
 import "./lunchShift.css";
 import "./lunchStageLayout.css";
@@ -326,183 +322,46 @@ export function LunchShiftLabPage() {
                 />
               </section>
 
-              <aside
-                aria-label="规则和结果"
-                class={`lunch-stage-dock lab-dock${dockHighlight() ? " is-highlighted" : ""}`}
-                id="lunch-rules-panel"
-              >
-                <header class="lunch-stage-dock-head">
-                  <div class="lunch-stage-dock-head-row">
-                    <strong>{stage()?.title ?? "餐馆系统"}</strong>
-                    <button
-                      aria-label="收起右栏，先看舞台"
-                      class="lunch-stage-dock-toggle"
-                      onClick={() => setDockCollapsed(true)}
-                      title="收起右栏，先看舞台"
-                      type="button"
-                    >
-                      收起
-                      <Icon name="chevron-right" size={14} />
-                    </button>
-                  </div>
-                  <p>左边是店，右边写规则、看成绩。1 拍 = 0.1 秒。</p>
-                </header>
-                <div class="lunch-stage-dock-scroll">
-                  <div class="lunch-stage-dock-content">
-                    <Show when={stage()}>
-                      {(current) => (
-                        <StageBrief
-                          hints={current().hints ?? []}
-                          judgeNoteTitle="怎么算过关"
-                          judgeNote={current().judgeNote}
-                          attempts={project.attemptsOf(current().index)}
-                          onHintOpen={(level) => project.recordHint(current().index, level)}
-                          passed={passedStages().includes(current().index)}
-                          takeawayTitle="记住这句"
-                          takeaway={current().takeaway}
-                          task={current().task}
-                          taskTitle="怎么玩"
-                        />
-                      )}
-                    </Show>
-
-                    <Show when={state().message}>
-                      {(message) => (
-                        <DismissibleAlert onDismiss={() => dispatch({ type: "dismiss-message" })}>
-                          {message()}
-                        </DismissibleAlert>
-                      )}
-                    </Show>
-                    <Show when={project.loadError ?? submitError()}>
-                      {(error) => (
-                        <p class="test-error" role="alert">
-                          {error()}
-                        </p>
-                      )}
-                    </Show>
-                    <Show when={!project.projectLoaded && !project.loadError}>
-                      <p class="home-loading" role="status">
-                        正在载入…
-                      </p>
-                    </Show>
-
-                    <Show when={project.projectLoaded && stageIndex() === 1}>
-                      <section class="lunch-manual-dock" aria-label="手动午市提交">
-                        <p>这关不写代码。点小票下锅，菜好了再点小票送餐。跑完这一轮就能提交。</p>
-                        <div class="lunch-stage-dock-actions">
-                          <Button
-                            class="button button-primary"
-                            disabled={
-                              submitting() || manualDraft().actions.length === 0 || !manualReport()
-                            }
-                            onClick={() => void submitJudge(1, manualDraft())}
-                            type="button"
-                          >
-                            {submitting() ? "正在提交…" : "提交本关"}
-                          </Button>
-                          <span class="lunch-dock-note">
-                            过关：跑完整轮，8 单里准时送到至少 {MANUAL_PASS_ON_TIME} 单。
-                          </span>
-                        </div>
-                        <Show when={manualReport()}>
-                          {(report) => (
-                            <div class="lunch-dock-metrics" role="status">
-                              <span>
-                                <strong>{report().onTime}</strong>准时
-                              </span>
-                              <span>
-                                <strong>{report().late}</strong>晚送
-                              </span>
-                              <span>
-                                <strong>{report().lost}</strong>离席
-                              </span>
-                              <span>
-                                <strong>{report().mistakes}</strong>错单
-                              </span>
-                            </div>
-                          )}
-                        </Show>
-                        <Show when={outcomeForStage(1)?.testSummary.kind === "manual"}>
-                          <p
-                            class={
-                              outcomeForStage(1)?.passed
-                                ? "lunch-feedback success"
-                                : "lunch-feedback"
-                            }
-                          >
-                            {outcomeForStage(1)?.passed
-                              ? "成绩记下了。下一关去写 B 灶的规则，让加急单和快菜先走。"
-                              : `这轮没过：8 单里至少要有 ${MANUAL_PASS_ON_TIME} 单准时。再开一局。`}
-                          </p>
-                        </Show>
-                      </section>
-                    </Show>
-
-                    <Show when={project.projectLoaded && stageIndex() === 2}>
-                      <StoveDock
-                        draft={intakeDraft()}
-                        onChange={(draft) => dispatch({ type: "update-intake", draft })}
-                        onSubmit={() => void submitJudge(2, intakeDraft())}
-                        result={summaryFor(2, "intake")}
-                        submitting={submitting()}
-                      />
-                    </Show>
-
-                    <Show when={project.projectLoaded && stageIndex() === 3}>
-                      <PriorityDock
-                        draft={queueDraft()}
-                        onChange={(draft) => dispatch({ type: "update-queue", draft })}
-                        onSubmit={() => void submitJudge(3, queueDraft())}
-                        passed={passedStages().includes(3)}
-                        result={summaryFor(3, "queue")}
-                        submitting={submitting()}
-                      />
-                    </Show>
-
-                    <Show when={project.projectLoaded && stageIndex() === 4}>
-                      <FullAutoDock
-                        draft={finalDraft()}
-                        onChange={(draft) => dispatch({ type: "update-final", draft })}
-                        onSubmit={() => void submitJudge(4, finalDraft())}
-                        result={summaryFor(4, "final")}
-                        submitting={submitting()}
-                      />
-                    </Show>
-
-                    <Show when={project.projectLoaded && stageIndex() === 5}>
-                      <Show when={!compensationReady()}>
-                        <p class="lunch-dock-note">
-                          先回第 4 关把规则跑通、存好。第 5 关只认那一轮晚市的结果。
-                        </p>
-                      </Show>
-                      <Show when={compensationReady()}>
-                        <CompensatePanel
-                          draft={compensateDraft()}
-                          onChange={(draft) => dispatch({ type: "update-compensate", draft })}
-                          orders={compensationOrders()}
-                          runReport={stageFiveReport() ?? finalReplay().report}
-                          onSubmit={() => void submitJudge(5, compensateDraft())}
-                          result={summaryFor(5, "compensate")}
-                          submitted={passedStages().includes(5)}
-                          submitting={submitting()}
-                        />
-                      </Show>
-                    </Show>
-                  </div>
-                </div>
-              </aside>
+              <LunchStageDock
+                attemptsOf={project.attemptsOf}
+                compensationOrders={compensationOrders}
+                compensationReady={compensationReady}
+                compensateDraft={compensateDraft()}
+                dispatch={dispatch}
+                finalDraft={finalDraft()}
+                finalReplay={finalReplay()}
+                highlighted={dockHighlight()}
+                intakeDraft={intakeDraft()}
+                loadError={project.loadError}
+                manualDraft={manualDraft()}
+                manualReport={manualReport()}
+                onCollapse={() => setDockCollapsed(true)}
+                outcomeForStage={outcomeForStage}
+                passedStages={passedStages()}
+                projectLoaded={project.projectLoaded}
+                queueDraft={queueDraft()}
+                recordHint={project.recordHint}
+                stage={stage()}
+                stageFiveReport={stageFiveReport()}
+                stageIndex={stageIndex()}
+                state={state()}
+                submitError={submitError()}
+                submitJudge={(index, draft) => void submitJudge(index, draft)}
+                submitting={submitting()}
+                summaryFor={summaryFor}
+              />
 
               <Show when={dockCollapsed()}>
-                <button
+                <Hint
                   aria-label="打开右栏"
                   class="lunch-stage-dock-reopen lab-dock-reopen"
+                  content="打开右栏"
                   onClick={() => setDockCollapsed(false)}
-                  title="打开右栏"
                   type="button"
                 >
                   <Icon name="chevron-left" size={14} />
                   <span>右栏</span>
-                </button>
+                </Hint>
               </Show>
 
               <MobileActionBar class="lunch-mobile-actions">

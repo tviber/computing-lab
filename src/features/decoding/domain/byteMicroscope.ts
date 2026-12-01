@@ -205,6 +205,26 @@ export function lsbByteForPixels(
   };
 }
 
+/** Read the length-prefixed uppercase payload hidden in one channel's LSBs. */
+export function hiddenTextAtChannel(pixels: PixelMatrix, channel: 0 | 1 | 2): string | null {
+  const flat = pixels.flat();
+  const groupCount = Math.floor(flat.length / 8);
+  const readGroup = (group: number): number => {
+    let value = 0;
+    const start = group * 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value * 2 + (flat[start + bit][channel] & 1);
+    }
+    return value;
+  };
+  const length = groupCount > 0 ? readGroup(0) : 0;
+  if (length < 6 || length > 100 || length >= groupCount) return null;
+  const codes = Array.from({ length }, (_, index) => readGroup(index + 1));
+  if (!codes.every(isPrintableAscii)) return null;
+  const text = codes.map((code) => String.fromCharCode(code)).join("");
+  return /^[A-Z0-9 ]+$/.test(text) && text.includes(" ") ? text : null;
+}
+
 export function codeByteRows(
   codes: readonly number[],
   controls: Pick<DecodingControls, "shift" | "table">,

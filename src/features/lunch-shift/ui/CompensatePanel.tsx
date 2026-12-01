@@ -26,7 +26,7 @@ import type { CompensateDraft, LunchTestSummary } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
 import type { RushReport } from "../domain/rushGame.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
-import { runCompensateTable } from "./pyodideRunner.ts";
+import { runCompensateTable } from "../runtime/pyodideRunner.ts";
 
 const COMPENSATE_STARTER = `def compensate(urgent, overtime, delivered, price):
     # 0 不补偿 / 1 送小食（2 元）/ 2 退款（送到的退一半，没送到的全退）
