@@ -162,8 +162,8 @@ export function evaluateLogisticRegressionSubmission(
         baselineAcc: run.baselineAcc,
       },
       detail: passed
-        ? `${draft.epochs} 轮、η=${draft.eta}，两项损失都达标。这个模型已经保存，下一关用它做测试。`
-        : `还没达标。当前 η=${draft.eta}、${draft.epochs} 轮，训练损失 ${finalEpoch.trainLoss.toFixed(3)}、验证损失 ${finalEpoch.valLoss.toFixed(3)}。`,
+        ? `${draft.epochs} 轮、$\\eta=${draft.eta}$，两项损失都达标。这个模型已经保存，下一关用它做测试。`
+        : `还没达标。当前 $\\eta=${draft.eta}$、${draft.epochs} 轮，训练损失 ${finalEpoch.trainLoss.toFixed(3)}、验证损失 ${finalEpoch.valLoss.toFixed(3)}。`,
     };
   } else if (stageIndex === 4) {
     const draft = sanitizeRedTeamDraft(rawDraft);
@@ -221,7 +221,7 @@ export function evaluateLogisticRegressionSubmission(
     testSummary = {
       parts: evaluation.parts,
       detail: passed
-        ? "三步都对了：两边同时取 ln，连乘变成连加，再加负号得到二元交叉熵。这一步不需要直接拆分 n 项乘积。"
+        ? "三步都对了：两边同时取 $\\ln$，连乘变成连加，再加负号得到二元交叉熵。这一步不需要直接拆分 $n$ 项乘积。"
         : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先找能保住等号、又把乘法降成加法的操作。`,
     };
   } else {

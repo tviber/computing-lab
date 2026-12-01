@@ -12,11 +12,12 @@ describe("calculator term annotations", () => {
     expect(screen.getByText("XOR")).toHaveAttribute("title", expect.stringContaining("异或门"));
   });
 
-  it("renders the stage 2 half-adder identity from the lesson description", () => {
-    const { container } = render(() => <AnnotatedMathText text={getStage(2)!.description} />);
-
-    expect(container.querySelector("annotation")).toHaveTextContent(
-      String.raw`A+B=2\,\mathrm{Carry}+\mathrm{Sum}`,
+  it("renders indexed bit variables from the lesson description as KaTeX", () => {
+    const { container } = render(() => <AnnotatedMathText text={getStage(7)!.description} />);
+    const formulas = Array.from(container.querySelectorAll("annotation")).map(
+      (annotation) => annotation.textContent,
     );
+
+    expect(formulas).toEqual(expect.arrayContaining(["A_0", "A_3", "B_i"]));
   });
 });

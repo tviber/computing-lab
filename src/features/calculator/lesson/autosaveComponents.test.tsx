@@ -45,7 +45,9 @@ const AUTOSAVE_DELAY_MS = 1500;
 describe("calculator component-library autosave lifecycle", () => {
   let calls: Call[];
   let app: Hono<{ Variables: AppVariables }>;
+  let db: ReturnType<typeof openMemoryDb>;
   let scopeId: string;
+  let studentId: string;
   let cookie: string;
   let exposed: {
     getState: () => CalculatorLessonState;
@@ -57,14 +59,14 @@ describe("calculator component-library autosave lifecycle", () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     calls = [];
-    const db = openMemoryDb();
+    db = openMemoryDb();
     scopeId = newId();
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES (?, ?, ?)").run(
       scopeId,
       "实验班",
       "invite-1",
     );
-    const studentId = newId();
+    studentId = newId();
     db.prepare(
       "INSERT INTO users (id, student_no, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
     ).run(studentId, "stu-1", "stu-1", await hashPassword("pass"), "user");
@@ -245,7 +247,16 @@ describe("calculator component-library autosave lifecycle", () => {
   const selectStage = (stageIndex: number) =>
     dispatch({ type: "select-stage", stageIndex, force: true });
 
+  const passStagesFor = (stageIndex: number) => {
+    const passedStages = Array.from({ length: stageIndex - 1 }, (_, index) => index + 1);
+    if (passedStages.length === 0) return;
+    db.prepare(
+      "UPDATE student_projects SET passed_stages = ?, current_stage = ? WHERE user_id = ? AND lab_id = 'calculator'",
+    ).run(JSON.stringify(passedStages), stageIndex, studentId);
+  };
+
   const submitJudge = async (stageIndex: number, graph: CircuitGraph) => {
+    passStagesFor(stageIndex);
     const result = await api.post<CalculatorJudgeResult>(
       `/api/classes/${scopeId}/labs/calculator/judge`,
       { stageIndex, expectedGeneration: 0, graph, components: currentState().unlockedSubmodules },
@@ -473,7 +484,7 @@ describe("calculator component-library autosave lifecycle", () => {
     await deliver(judgeCall!);
     await pending;
 
-    expect(currentState().passedStages).toEqual([2]);
+    expect(currentState().passedStages).toEqual([1, 2]);
     expect(componentNames()).toEqual(["HalfAdder"]);
     expect(currentState().judgeOutcome).toBeNull();
     expect(currentState().message).toBeNull();

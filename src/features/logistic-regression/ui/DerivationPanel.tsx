@@ -30,8 +30,8 @@ import { JudgeVerdictCard } from "./JudgeVerdictCard.tsx";
 import "./lrDerivation.css";
 
 const Y_CASE_OPTIONS = [
-  { value: "0", label: "y = 0（正常短信）" },
-  { value: "1", label: "y = 1（垃圾短信）" },
+  { value: "0", label: "$y=0$（正常短信）" },
+  { value: "1", label: "$y=1$（垃圾短信）" },
 ] as const;
 
 const LIKELIHOOD_FINAL_TEX = String.raw`L(\theta)=\prod_{i=1}^{n}p_i^{y_i}(1-p_i)^{1-y_i}`;
@@ -48,19 +48,19 @@ const LOG_RULES: readonly Rule[] = [
     id: "product",
     label: "乘法变加法",
     tex: String.raw`\ln(ab)=\ln a+\ln b`,
-    note: "连乘里每个因子各取一次 ln，就能把乘号拆成加号。",
+    note: "连乘里每个因子各取一次 $\\ln$，就能把乘号拆成加号。",
   },
   {
     id: "power",
     label: "指数搬下来",
     tex: String.raw`\ln(a^b)=b\ln a`,
-    note: "猜对概率里的指数 y 和 1-y 会搬到 ln 前面。",
+    note: "猜对概率里的指数 $y$ 和 $1-y$ 会搬到 $\\ln$ 前面。",
   },
   {
     id: "monotonic",
     label: "位置不变",
     tex: String.raw`\ln\text{ 是单调递增函数}`,
-    note: "两边同时取 ln 不会改变最大值出现在哪里，所以可以放心这样做。",
+    note: "两边同时取 $\\ln$ 不会改变最大值出现在哪里，所以可以放心这样做。",
   },
 ];
 
@@ -85,7 +85,9 @@ function LikelihoodReasoning(props: {
         <div>
           <p class="eyebrow">推理过程 · 先分情况</p>
           <h3 id="lr-bonus-reasoning-title">标签只有两种，猜对概率先写成两段</h3>
-          <p>模型只给出 p；真实标签 y 负责从两条分支里选一条。</p>
+          <p>
+            <MathText>{"模型只给出 $p$；真实标签 $y$ 负责从两条分支里选一条。"}</MathText>
+          </p>
         </div>
         <span class="lr-bonus-reasoning-tag">先分后合</span>
       </header>
@@ -95,8 +97,12 @@ function LikelihoodReasoning(props: {
           <span class="eyebrow">分段函数</span>
           <MathFormula display>{LIKELIHOOD_CASES_TEX}</MathFormula>
           <div aria-label="真实标签对应的猜对概率" class="lr-bonus-case-branches">
-            <span data-active={props.draft.yCase === 1 ? "true" : undefined}>y = 1 → p</span>
-            <span data-active={props.draft.yCase === 0 ? "true" : undefined}>y = 0 → 1 - p</span>
+            <span data-active={props.draft.yCase === 1 ? "true" : undefined}>
+              <MathText>{String.raw`$y=1\to p$`}</MathText>
+            </span>
+            <span data-active={props.draft.yCase === 0 ? "true" : undefined}>
+              <MathText>{String.raw`$y=0\to 1-p$`}</MathText>
+            </span>
           </div>
         </div>
 
@@ -106,7 +112,10 @@ function LikelihoodReasoning(props: {
             <SegmentedPicker
               label="真实标签"
               onChange={(next) => props.onChange({ ...props.draft, yCase: next === "1" ? 1 : 0 })}
-              options={Y_CASE_OPTIONS}
+              options={Y_CASE_OPTIONS.map((option) => ({
+                ...option,
+                label: <MathText>{option.label}</MathText>,
+              }))}
               value={props.draft.yCase === 1 ? "1" : "0"}
             />
           </div>
@@ -116,7 +125,9 @@ function LikelihoodReasoning(props: {
               <span>猜对概率</span>
             </div>
             <MathFormula display>{branch().tex}</MathFormula>
-            <p>{branch().caption}</p>
+            <p>
+              <MathText>{branch().caption}</MathText>
+            </p>
           </div>
         </div>
       </div>
@@ -144,7 +155,9 @@ function RuleBook(props: { rules: readonly Rule[]; class?: string; numbered?: bo
               </Show>
             </div>
             <MathFormula display>{rule.tex}</MathFormula>
-            <p>{rule.note}</p>
+            <p>
+              <MathText>{rule.note}</MathText>
+            </p>
           </div>
         )}
       </For>
@@ -336,7 +349,9 @@ function ChainRail(props: {
           <p class="eyebrow">三个步骤接成一条链</p>
           <MathFormula display>{CHAIN_TEX}</MathFormula>
           <Show when={!props.cancelled}>
-            <p>分子和分母里现在各藏着一个 p(1-p)。找到它们，再约分。</p>
+            <p>
+              <MathText>{"分子和分母里现在各藏着一个 $p(1-p)$。找到它们，再约分。"}</MathText>
+            </p>
           </Show>
         </div>
       </Show>
@@ -481,7 +496,9 @@ export function DerivationPanel(props: {
         <section class="lr-bonus-cancel-section" aria-labelledby="lr-bonus-cancel-heading">
           <div>
             <p class="eyebrow">最后一下</p>
-            <h3 id="lr-bonus-cancel-heading">两个 p(1-p) 可以一起划掉</h3>
+            <h3 id="lr-bonus-cancel-heading">
+              <MathText>{"两个 $p(1-p)$ 可以一起划掉"}</MathText>
+            </h3>
             <p>看上面的整条链，点一下让分子和分母的同一对因子同时消失。</p>
           </div>
           <Button

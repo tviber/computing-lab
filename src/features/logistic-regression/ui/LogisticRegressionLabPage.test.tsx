@@ -283,7 +283,7 @@ describe("LogisticRegressionLabPage", () => {
     expect(reasoning!.querySelector(".katex-error")).toBeNull();
     const branchBoard = reasoning!.querySelector(".lr-bonus-branch-board");
     expect(branchBoard?.querySelector("annotation")).toHaveTextContent("P_i=p_i");
-    fireEvent.click(screen.getByRole("radio", { name: "y = 0（正常短信）" }));
+    fireEvent.click(screen.getByRole("radio", { name: /正常短信/ }));
     flush();
     expect(branchBoard?.querySelector("annotation")).toHaveTextContent("P_i=1-p_i");
 

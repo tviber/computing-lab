@@ -34,15 +34,16 @@ describe("calculator lesson state", () => {
     }
   });
 
-  it("keeps the mainline open and gates side challenges on local passes", () => {
+  it("unlocks mainline stages in order and gates side challenges on local passes", () => {
     const state = createCalculatorLessonState();
-    for (const index of [1, 2, 3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(true);
+    expect(isStageUnlocked(state, 1)).toBe(true);
+    for (const index of [2, 3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(false);
     expect(isStageUnlocked(state, 7)).toBe(false);
     expect(isStageUnlocked(state, 8)).toBe(false);
     for (const index of [9, 10, 11]) expect(isStageUnlocked(state, index)).toBe(false);
-    // Selecting a core stage works even with no passes yet.
-    expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(4);
-    // Selecting a locked optional stage is a no-op.
+    // Selecting a core stage before its predecessor is passed is a no-op.
+    expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(1);
+    // Selecting a locked optional stage is also a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 7 }).stageIndex).toBe(1);
   });
 
@@ -486,7 +487,7 @@ describe("calculator lesson state", () => {
       apply(createCalculatorLessonState(2), {
         type: "load-project",
         currentStage: 2,
-        passedStages: [],
+        passedStages: [1],
         unlockedSubmodules: [],
         drafts: { 2: halfAdderGraph() },
       }),
@@ -502,7 +503,7 @@ describe("calculator lesson state", () => {
     const loaded = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 2,
-      passedStages: [],
+      passedStages: [1],
       unlockedSubmodules: [],
       drafts: { 2: halfAdderGraph() },
     });
@@ -515,7 +516,7 @@ describe("calculator lesson state", () => {
         passed: true,
         categories: { basic: { passed: 3, total: 3 }, carry: { passed: 1, total: 1 } },
         counterexample: null,
-        passedStages: [2],
+        passedStages: [1, 2],
         error: null,
         unlockedComponent: "HalfAdder",
         componentsRevision: null,
@@ -523,7 +524,7 @@ describe("calculator lesson state", () => {
       },
     });
     expect(judged.currentStage).toBe(3);
-    expect(judged.passedStages).toEqual([2]);
+    expect(judged.passedStages).toEqual([1, 2]);
     expect(judged.unlockedSubmodules.map((s) => s.name)).toEqual(["HalfAdder"]);
     expect(judged.message).toContain("HalfAdder");
     expect(isStageUnlocked(judged, 3)).toBe(true);
@@ -543,7 +544,7 @@ describe("calculator lesson state", () => {
     const loaded = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 2,
-      passedStages: [],
+      passedStages: [1],
       unlockedSubmodules: [],
       drafts: {},
       componentsRevision: 0,
@@ -557,7 +558,7 @@ describe("calculator lesson state", () => {
         passed: true,
         categories: { basic: { passed: 4, total: 4 } },
         counterexample: null,
-        passedStages: [2],
+        passedStages: [1, 2],
         error: null,
         unlockedComponent: "HalfAdder",
         componentsRevision: 2,
@@ -583,7 +584,7 @@ describe("calculator lesson state", () => {
     let loaded = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 2,
-      passedStages: [],
+      passedStages: [1],
       unlockedSubmodules: [],
       drafts: {},
       componentsRevision: 0,
@@ -599,7 +600,7 @@ describe("calculator lesson state", () => {
         passed: true,
         categories: { basic: { passed: 4, total: 4 } },
         counterexample: null,
-        passedStages: [2],
+        passedStages: [1, 2],
         error: null,
         unlockedComponent: "HalfAdder",
         componentsRevision: 2,
@@ -625,7 +626,7 @@ describe("calculator lesson state", () => {
     expect(graphOf(loaded).nodes.length).toBeGreaterThan(0);
   });
 
-  it("restores a core stage even before its predecessors are passed", () => {
+  it("does not reopen a core stage before its predecessor is passed", () => {
     const loaded = apply(createCalculatorLessonState(), {
       type: "load-project",
       currentStage: 2,
@@ -634,7 +635,7 @@ describe("calculator lesson state", () => {
       drafts: {},
       stageIndex: 4,
     });
-    expect(loaded.stageIndex).toBe(4);
+    expect(loaded.stageIndex).toBe(1);
   });
 
   it("falls back to the first stage when the requested stage is still locked", () => {
@@ -808,7 +809,7 @@ describe("calculator lesson state", () => {
       x: 10,
       y: 10,
     });
-    const stage2 = apply(edited, { type: "select-stage", stageIndex: 2 });
+    const stage2 = apply(edited, { type: "select-stage", stageIndex: 2, force: true });
     const undone = apply(stage2, { type: "undo" });
     expect(undone).toBe(stage2);
 
