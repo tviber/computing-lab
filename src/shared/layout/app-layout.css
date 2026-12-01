@@ -391,6 +391,9 @@
   overflow: hidden;
 }
 
+/* Only the workspace stretches to the viewport. The rail keeps the shared
+   sticky card behaviour (`.lab-rail-zone`) and hugs its stage list — stretching
+   it leaves a large empty tray under the last stage. */
 .lab-shell-fill .lab-page-grid {
   height: 100%;
   min-height: 0;
@@ -399,6 +402,7 @@
 }
 
 .lab-shell-fill .lab-rail-zone {
+  align-self: start;
   top: 0;
   max-height: 100%;
 }
