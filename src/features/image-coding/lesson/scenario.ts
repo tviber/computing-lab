@@ -29,6 +29,9 @@ function parseNumberList(raw: unknown): number[] | null {
 
 export function parseCodingScenario(search: Record<string, unknown>): CodingScenario {
   const integer = (value: unknown): number | null => {
+    // `Number("")` and `Number(null)` are both 0; treat blank as "absent"
+    // instead of clamping it up to MIN_SIDE.
+    if (value === null || (typeof value === "string" && value.trim() === "")) return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? Math.round(parsed) : null;
   };
@@ -89,10 +92,17 @@ export function codingScenarioActions(
     });
   }
   if (scenario.toners) {
+    // Removals before additions: toggling on first can overshoot the stage's
+    // slot cap when the draft is already full (e.g. [4,5,6,7] -> [0,1,2,3]).
     for (let index = 0; index < 8; index += 1) {
       const wanted = scenario.toners.includes(index);
       const loaded = draft.toners.includes(index);
-      if (wanted !== loaded) actions.push({ type: "toggle-toner", index });
+      if (loaded && !wanted) actions.push({ type: "toggle-toner", index });
+    }
+    for (let index = 0; index < 8; index += 1) {
+      const wanted = scenario.toners.includes(index);
+      const loaded = draft.toners.includes(index);
+      if (wanted && !loaded) actions.push({ type: "toggle-toner", index });
     }
   }
   if (scenario.table) {

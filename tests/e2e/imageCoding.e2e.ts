@@ -154,6 +154,61 @@ for (const { width, asStudent } of [
       await page
         .locator(".coding-panel.map-hacker")
         .screenshot({ path: testInfo.outputPath("stage-4-table.png") });
+
+      // ---- stage 3: merged inks stay amber while the cards still separate ----
+      await page.goto(`${labUrl}?stage=3`);
+      const territory = page.locator(".coding-panel.color-territory");
+      await expect(territory).toBeVisible();
+      const toner = (name: string) => territory.getByRole("button", { name, exact: true });
+
+      // [black, blue, cyan, red] merges a pair but every card keeps its shape.
+      for (const name of ["黑", "靛蓝", "青", "红"]) await toner(name).click();
+      await expect(territory.locator(".coding-merged")).toContainText("被合并的颜色对");
+      await expect(territory.locator(".coding-merged")).toContainText("形状仍可区分");
+      await expect(territory.locator(".coding-merged.has-merge")).toHaveCount(1);
+      await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(0);
+
+      // Swapping 青 for 洋红 is the magenta trap: a real collision turns the lamp red.
+      await toner("青").click();
+      await toner("洋红").click();
+      await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清了");
+      await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(1);
+
+      // Put the working set back and hand it in.
+      await toner("洋红").click();
+      await toner("青").click();
+      await page.getByRole("button", { name: "提交判定" }).click();
+      await expect(verdict).toBeVisible();
+      await expect(verdict.getByRole("heading", { name: "通过", exact: true })).toBeVisible();
+      await territory.screenshot({ path: testInfo.outputPath("stage-3-territory.png") });
+
+      // ---- stage 5: the budget bar gates the transfer ----
+      await page.goto(`${labUrl}?stage=5`);
+      const budgetPanel = page.locator(".coding-panel.bit-budget");
+      await expect(budgetPanel).toBeVisible();
+      const presets = budgetPanel.getByRole("group", { name: "传输预设" });
+      const widthSlider = budgetPanel.getByRole("slider", { name: "传输宽度" });
+      const heightSlider = budgetPanel.getByRole("slider", { name: "传输高度" });
+
+      await presets.getByRole("button", { name: "8×8×3" }).click();
+      await expect(budgetPanel.locator(".coding-budget")).toContainText("192");
+      await expect(budgetPanel.locator(".coding-budget")).toContainText("还剩 64");
+
+      // Over budget needs the sliders: 16×16×3 = 768 > 256. The panel warns and
+      // the judge refuses — the bar is the lesson, not a disabled button.
+      await widthSlider.fill("16");
+      await heightSlider.fill("16");
+      await expect(budgetPanel.locator(".coding-note.is-bad")).toContainText("超预算了");
+      await expect(budgetPanel.locator(".coding-budget-fill.is-over")).toHaveCount(1);
+      await page.getByRole("button", { name: "提交判定" }).click();
+      await expect(verdict).toBeVisible();
+      await expect(verdict.getByRole("heading", { name: "未通过", exact: true })).toBeVisible();
+
+      await presets.getByRole("button", { name: "8×8×3" }).click();
+      await page.getByRole("button", { name: "提交判定" }).click();
+      await expect(verdict).toBeVisible();
+      await expect(verdict.getByRole("heading", { name: "通过", exact: true })).toBeVisible();
+      await budgetPanel.screenshot({ path: testInfo.outputPath("stage-5-budget.png") });
     }
 
     await expect(page.locator("vite-error-overlay")).toHaveCount(0);

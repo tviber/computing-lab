@@ -48,6 +48,22 @@ describe("parseCodingScenario", () => {
     });
   });
 
+  it("treats empty query params as absent, not as side 2", () => {
+    // `?n=`, `?w=`, `?h=` parse to "" and Number("") is 0; clamping that to
+    // MIN_SIDE would silently override the student's draft with 2.
+    expect(parseCodingScenario({ n: "", w: "", h: "", bits: "", stage: "" })).toEqual({
+      stageIndex: null,
+      n: null,
+      width: null,
+      height: null,
+      bits: null,
+      toners: null,
+      table: null,
+    });
+    expect(parseCodingScenario({ n: null, w: null, h: null }).n).toBeNull();
+    expect(parseCodingScenario({ n: "  " }).n).toBeNull();
+  });
+
   it("round-trips through the query string form", () => {
     const scenario = {
       stageIndex: 5,
@@ -109,6 +125,31 @@ describe("codingScenarioActions", () => {
       { type: "toggle-toner", index: 1 },
       { type: "toggle-toner", index: 6 },
     ]);
+  });
+
+  it("empties the old loadout before filling a new one, so a full slot never blocks", () => {
+    // Draft already holds 4 toners; a share link asks for 4 different ones.
+    // Removals must run first or the additions would hit the 4-slot cap.
+    const state = createImageCodingLessonState(3, true);
+    const primed = codingScenarioActions(state, {
+      ...parseCodingScenario({}),
+      stageIndex: 3,
+      toners: [4, 5, 6, 7],
+    }).reduce((s, action) => transitionImageCodingLesson(s, action), state);
+    expect(draftOf(primed).toners).toEqual([4, 5, 6, 7]);
+
+    const actions = codingScenarioActions(primed, {
+      ...parseCodingScenario({}),
+      stageIndex: 3,
+      toners: [0, 1, 2, 3],
+    });
+    const order = actions
+      .filter((action) => action.type === "toggle-toner")
+      .map((action) => (action as { type: "toggle-toner"; index: number }).index);
+    expect(order).toEqual([4, 5, 6, 7, 0, 1, 2, 3]);
+
+    const applied = actions.reduce((s, action) => transitionImageCodingLesson(s, action), primed);
+    expect(draftOf(applied).toners).toEqual([0, 1, 2, 3]);
   });
 
   it("replays a mapping table through the reducer without exceeding the quota", () => {

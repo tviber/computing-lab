@@ -10,11 +10,11 @@ test("coarse pointer keeps deck tabs and chart epochs tappable", async ({ page }
   await page.goto("/");
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
 
-  const sampling = page.getByRole("radio", { name: "空间采样" });
+  const sampling = page.getByRole("radio", { name: "极限传图" });
   const tabBox = await sampling.boundingBox();
   expect(tabBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await sampling.tap();
-  await expect(page.getByRole("figure")).toContainText("空间采样");
+  await expect(page.getByRole("figure")).toContainText("极限传图");
 
   await page.addInitScript(() => {
     localStorage.setItem(

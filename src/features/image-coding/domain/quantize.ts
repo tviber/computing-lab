@@ -10,7 +10,7 @@
 
 import { badgeToMask } from "./badge.ts";
 import type { BadgeImage } from "./badge.ts";
-import { downsampleMask, clampSide, MAX_SIDE, MIN_SIDE } from "./downsample.ts";
+import { downsampleMask, MAX_SIDE, MIN_SIDE } from "./downsample.ts";
 import {
   PAPER,
   SOURCE_COLORS,

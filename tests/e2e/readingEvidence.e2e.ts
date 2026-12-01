@@ -59,8 +59,10 @@ for (const width of [1440, 390]) {
     await page.goto(`${labs}/image-coding?stage=2`);
     const board = page.getByRole("grid", { name: "16×16 证件画板" });
     await expect(board).toBeVisible();
-    await expect(page.getByText("官方 8×8 通行码")).toBeVisible();
-    await expect(page.getByText("你的 8×8 通行码")).toBeVisible();
+    // `exact` keeps the figcaption apart from the stage note that quotes the
+    // same phrase inside "过关条件：…官方 8×8…".
+    await expect(page.getByText("官方 8×8 通行码", { exact: true })).toBeVisible();
+    await expect(page.getByText("你的 8×8 通行码", { exact: true })).toBeVisible();
     const cells = board.getByRole("gridcell");
     for (let index = 0; index < 8; index += 1) await cells.nth(index).click();
     await expect(page.locator(".coding-meters")).toContainText("与原图差异：8");

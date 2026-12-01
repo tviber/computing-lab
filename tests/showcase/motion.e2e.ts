@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { LAB_IDS } from "../../src/shared/lab/labMetadata";
 
 test("featured deck keeps its selection, keyboard focus and layout on desktop and mobile", async ({
   page,
@@ -12,15 +13,17 @@ test("featured deck keeps its selection, keyboard focus and layout on desktop an
     const first = tabs.getByRole("radio", { name: "实现ALU" });
     await first.focus();
     await first.press("ArrowRight");
-    const sampling = tabs.getByRole("radio", { name: "空间采样" });
+    const sampling = tabs.getByRole("radio", { name: "极限传图" });
     await expect(sampling).toBeFocused();
     await expect(sampling).toBeChecked();
     await expect(page.getByRole("figure")).toHaveCount(1);
-    await expect(page.getByRole("figure")).toContainText("空间采样");
-    await expect(page.locator(".featured-lab-description")).toContainText("低带宽接收端");
+    await expect(page.getByRole("figure")).toContainText("极限传图");
+    await expect(page.locator(".featured-lab-description")).toContainText("窄通道");
     await tabs.getByRole("radio", { name: "逻辑回归" }).click();
     await expect(page.getByRole("figure")).toContainText("逻辑回归");
-    await expect(page.getByRole("link", { name: "进入实验", exact: true })).toHaveCount(7);
+    await expect(page.getByRole("link", { name: "进入实验", exact: true })).toHaveCount(
+      LAB_IDS.length,
+    );
     expect(
       await page.locator(".page-layout-content").evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
@@ -69,7 +72,7 @@ test("reduced motion leaves the deck, catalog and changed sampling result visibl
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("radio", { name: "空间采样" }).click();
+  await page.getByRole("radio", { name: "极限传图" }).click();
   await expect(page.getByRole("figure")).toBeVisible();
   await expect
     .poll(() =>
