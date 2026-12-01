@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fullAdderPrimitiveGraph } from "../../src/features/calculator/domain/fixtures";
+import {
+  fullAdderPrimitiveGraph,
+  halfAdderGraph,
+  wireGraph,
+} from "../../src/features/calculator/domain/fixtures";
 
 async function createStudent(page: Page) {
   const admin = await page.request.post("/api/auth/login", {
@@ -21,6 +25,20 @@ async function createStudent(page: Page) {
   return { classId, studentNo, password };
 }
 
+async function passCalculatorCoreStages(page: Page, lab: string) {
+  for (const [stageIndex, graph] of [
+    [1, wireGraph()],
+    [2, halfAdderGraph()],
+    [3, fullAdderPrimitiveGraph()],
+  ] as const) {
+    const project = await (await page.request.get(`/api/${lab}/project`)).json();
+    const judged = await page.request.post(`/api/${lab}/judge`, {
+      data: { stageIndex, expectedGeneration: project.projectGeneration, graph },
+    });
+    expect(await judged.json()).toMatchObject({ passed: true });
+  }
+}
+
 test("partial reset removes a lost FullAdder from a retained draft and resumes autosave", async ({
   page,
 }) => {
@@ -29,10 +47,7 @@ test("partial reset removes a lost FullAdder from a retained draft and resumes a
     true,
   );
   const lab = `classes/${classId}/labs/calculator`;
-  const pass = await page.request.post(`/api/${lab}/judge`, {
-    data: { stageIndex: 3, expectedGeneration: 0, graph: fullAdderPrimitiveGraph() },
-  });
-  expect(await pass.json()).toMatchObject({ passed: true });
+  await passCalculatorCoreStages(page, lab);
   await page.goto(`${lab}?stage=2`);
   await page.getByRole("button", { name: "FullAdder", exact: true }).click();
   await page.getByRole("button", { name: "XOR", exact: true }).click();
@@ -71,7 +86,9 @@ test("repeated gates and constants occupy free slots and reset cancellation pres
   expect((await page.request.post("/api/auth/login", { data: { studentNo, password } })).ok()).toBe(
     true,
   );
-  await page.goto(`classes/${classId}/labs/calculator?stage=4`);
+  const lab = `classes/${classId}/labs/calculator`;
+  await passCalculatorCoreStages(page, lab);
+  await page.goto(`${lab}?stage=4`);
   for (const name of ["常量 0", "常量 1"]) {
     const add = page.getByRole("button", { name, exact: true });
     await add.click();
