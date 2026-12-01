@@ -65,7 +65,7 @@ for (const width of [1440, 390]) {
     // Stage 2 evidence: the 8×8 pass code, the difference counter, and the
     // painted board that produced both.
     await page.goto(`${labs}/image-coding?stage=2`);
-    const board = page.getByRole("grid", { name: "16×16 证件画板" });
+    const board = page.getByRole("grid", { name: "16×16 卡片图画板" });
     await expect(board).toBeVisible();
     // `exact` keeps the figcaption apart from the stage note that quotes the
     // same phrase inside "过关条件：…官方 8×8…".

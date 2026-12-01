@@ -43,8 +43,8 @@ export function MapHackPanel(props: MapHackPanelProps) {
 
   return (
     <section class="coding-panel map-hacker">
-      <h3>焊死的粉盒</h3>
-      <div class="coding-chips" aria-label="已焊死的粉" role="group">
+      <h3>固定的墨粉</h3>
+      <div class="coding-chips" aria-label="固定的墨粉" role="group">
         <For each={loadout()}>
           {(index) => (
             <span class="coding-chip is-locked">
@@ -66,7 +66,7 @@ export function MapHackPanel(props: MapHackPanelProps) {
       </div>
 
       <table class="coding-table">
-        <caption>源色 → 粉</caption>
+        <caption>源色 → 墨粉</caption>
         <thead>
           <tr>
             <th scope="col">源色</th>
@@ -98,7 +98,7 @@ export function MapHackPanel(props: MapHackPanelProps) {
                     {label(current())}
                   </td>
                   <td>
-                    <div class="coding-chips" role="group" aria-label={`${color.name} 的候选粉`}>
+                    <div class="coding-chips" role="group" aria-label={`${color.name} 的可选墨粉`}>
                       <For each={targets()}>
                         {(target) => (
                           <button
@@ -158,8 +158,8 @@ export function MapHackPanel(props: MapHackPanelProps) {
           </ul>
           <p class={`coding-note${shapesHold() ? "" : " is-bad"}`}>
             {shapesHold()
-              ? "形状仍可区分：颜色并块只抹掉颜色差异，证件靠形状仍分得清。"
-              : "接收端已经分不清了：有证件印出来完全一样。"}
+              ? "形状仍可区分。颜色合并只抹掉颜色差异，卡片图还能靠形状区分。"
+              : "接收端已经分不清。有卡片图印出来完全一样。"}
           </p>
         </Show>
       </div>

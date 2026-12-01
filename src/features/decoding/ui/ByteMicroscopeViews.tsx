@@ -98,7 +98,7 @@ export function CodesMicroscope(
         </div>
       </div>
 
-      <section aria-label="密码纸字节切片" class="decoding-code-strip">
+      <section aria-label="字符编码字节切片" class="decoding-code-strip">
         <div class="decoding-microscope__section-title">
           <strong>整串字节</strong>
           <span>
@@ -520,7 +520,7 @@ export function FilesMicroscope(
   return (
     <div class="decoding-microscope decoding-microscope--files">
       <div class="decoding-microscope__summary">
-        <span>先看字节指纹，再通电验证。</span>
+        <span>先看字节指纹，再验证读取。</span>
         <span class="decoding-microscope__chip">前 {FILE_SLICE_SIZE} 字节</span>
       </div>
 
@@ -868,7 +868,7 @@ export function RepairHeadersMicroscope(
   return (
     <div class="decoding-microscope decoding-microscope--repair">
       <div class="decoding-microscope__summary">
-        <span>同一组字段并排看差异，再换右侧读法芯片。</span>
+        <span>同一组字段并排看差异，再换右侧读法。</span>
         <span class="decoding-microscope__chip">字节值不变</span>
       </div>
       <div class="decoding-repair-scroll">
@@ -973,7 +973,7 @@ export function RepairHeadersMicroscope(
         </table>
       </div>
       <p class="decoding-microscope__note">
-        起点、高度、宽度是同一组字节的不同读法；颜色不对时，问题通常在右侧通道芯片。
+        起点、高度、宽度是同一组字节的不同读法。颜色不对时，问题通常在右侧通道设置。
       </p>
     </div>
   );

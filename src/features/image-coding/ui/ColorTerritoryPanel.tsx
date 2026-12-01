@@ -94,13 +94,13 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
 
   return (
     <section class="coding-panel color-territory">
-      <h3>四支粉，八种源色</h3>
+      <h3>四支墨粉，八种源色</h3>
       <p class="coding-note">
         已装 <strong>{props.toners.length}</strong> / {slots()}{" "}
-        支。源色印到平面距离最近的那支粉，纸白永远免费。
+        支。每种源色分配给明度和饱和度平面上最近的墨粉，纸白始终可用。
       </p>
 
-      <div aria-label="粉槽" class="coding-chips" role="group">
+      <div aria-label="墨粉槽" class="coding-chips" role="group">
         <For each={TONER_RACK}>
           {(toner, index) => (
             <button
@@ -122,7 +122,7 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
 
       <div class="coding-plane-wrap">
         <canvas
-          aria-label="色盘势力范围"
+          aria-label="颜色分区图"
           class="coding-plane"
           height={PLANE_SIZE}
           ref={(element) => {
@@ -153,7 +153,7 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
       </p>
 
       <div class="coding-territories">
-        <h4>领地归属</h4>
+        <h4>源色到墨粉</h4>
         <ul class="coding-territory-list">
           <For each={SOURCE_COLORS}>
             {(color, index) => {
@@ -190,7 +190,7 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
         </h4>
         <Show
           when={merged().length > 0}
-          fallback={<p class="coding-ok">没有两种源色落进同一支粉：印出来的差异都还在。</p>}
+          fallback={<p class="coding-ok">没有两种源色落进同一支墨粉，印出来的差异都还在。</p>}
         >
           <ul class="coding-merge-list">
             <For each={merged()}>
@@ -204,8 +204,8 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
           </ul>
           <p class={`coding-note${shapesHold() ? "" : " is-bad"}`}>
             {shapesHold()
-              ? "形状仍可区分：颜色并块只抹掉颜色差异，证件靠形状仍分得清。"
-              : "接收端已经分不清了：有证件印出来完全一样。"}
+              ? "形状仍可区分。颜色合并只抹掉颜色差异，卡片图还能靠形状区分。"
+              : "接收端已经分不清。有卡片图印出来完全一样。"}
           </p>
         </Show>
       </div>

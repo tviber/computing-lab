@@ -146,7 +146,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await page.goto("labs/logistic-regression", { waitUntil: "networkidle" });
   await expect(page.getByRole("main", { name: "逻辑回归实验区" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 先当黑客，骗过老规则", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 绕过关键词过滤", exact: true }),
   ).toBeVisible();
   const intro = page.getByRole("dialog");
   await expect(intro).toContainText("这关要做的");
@@ -157,7 +157,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(bannedWords.getByRole("listitem")).toHaveCount(KEYWORD_BLACKLIST.length);
   await expect(bannedWords).toContainText("免费");
   await expect(page.getByRole("list", { name: "短信列表" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /接管拦截器/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeDisabled();
 
   // The untouched adverts are still caught, and the phone says so.
   await expect(page.getByText(/老规则抓到/).first()).toBeVisible();
@@ -167,11 +167,11 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(firstAd).toHaveValue(HACK_TARGETS[0].original);
   await firstAd.fill(DISGUISED[HACK_TARGETS[0].id]);
   await secondAd.fill(DISGUISED[HACK_TARGETS[1].id]);
-  await expect(page.getByText(/混进去了/).first()).toBeVisible();
+  await expect(page.getByText(/已通过过滤/).first()).toBeVisible();
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
 
   await submitStage(page, 1);
-  await expect(page.getByRole("button", { name: /接管拦截器/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeEnabled();
 
   // The draft survives a reload, intro card and all. Passing stage 1 moved the
   // lab on to stage 2, so the reload pins the stage back to 1 explicitly.
@@ -183,7 +183,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 2
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 接管拦截器，手调词权", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 手动调整词权重", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   const phone = page.getByRole("list", { name: "短信列表" });
@@ -204,13 +204,13 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 3
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 让机器自己学", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 训练分类模型", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   await expect(page.getByLabel("训练前后验证短信表现对比")).toBeVisible();
   await page.getByRole("radio", { name: /适中/ }).click();
   await expect(page.getByRole("button", { name: "提交第 3 关判定" })).toBeEnabled();
-  await expect(page.getByText(/机器自己学到的红黑榜/)).toBeVisible();
+  await expect(page.getByText(/模型学到的词权重/)).toBeVisible();
   await expect(page.locator(".lr-baseline-grid .lr-stat-box.is-ok")).toHaveCount(1);
 
   await submitStage(page, 3);
@@ -218,7 +218,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 4
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 回头攻破自己的模型", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 测试模型盲区", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   const presets = page.getByRole("button", { name: /给我一个起点/ });

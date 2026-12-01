@@ -46,7 +46,7 @@ const manyToOne: KnowledgeComponent = {
 const editFloor: KnowledgeComponent = {
   id: `${LAB}.edit-floor`,
   label: "最少改动",
-  summary: "在保持通行码不变的前提下，安排足够多的原图改动来通过伪造校验。",
+  summary: "在保持通行码不变的前提下，让原图改动达到规定的 8 格。",
 };
 
 const originalArtwork: KnowledgeComponent = {
@@ -63,14 +63,14 @@ const nearestToner: KnowledgeComponent = {
 
 const tonerSlots: KnowledgeComponent = {
   id: `${LAB}.toner-slots`,
-  label: "粉槽预算",
-  summary: "在给定粉槽数内完成调色板选择，超出槽位的墨粉不算有效方案。",
+  label: "墨粉槽预算",
+  summary: "在给定墨粉槽数内完成调色板选择，超出槽位的墨粉不算有效方案。",
 };
 
 const mergedInk: KnowledgeComponent = {
   id: `${LAB}.merged-ink`,
   label: "并色失认",
-  summary: "两种源色落进同一支粉后，接收端再也分不出依赖这部分差异的卡片。",
+  summary: "两种源色落进同一支墨粉后，接收端再也分不出依赖这部分差异的卡片。",
 };
 
 const defaultMap: KnowledgeComponent = {
@@ -178,7 +178,7 @@ export function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence
   const pairDetail =
     collisions === 0
       ? "没有卡片印成同一种信号"
-      : `${collisions} 对撞脸：${labels.slice(0, 3).join("、")}`;
+      : `${collisions} 对冲突：${labels.slice(0, 3).join("、")}`;
   const budgetDetail =
     budgetUsed === null || budgetLimit === null
       ? "用量未知"
@@ -237,12 +237,12 @@ export function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence
         make(
           nearestToner,
           met ? "demonstrated" : (identified ?? 0) > 0 ? "partial" : "missing",
-          `${accuracyDetail}；按明度与饱和度选最近墨粉`,
+          `${accuracyDetail}，按明度与饱和度选最近墨粉`,
         ),
         make(
           tonerSlots,
           within ? "demonstrated" : "missing",
-          within ? `${budgetDetail}，粉槽选择有效` : `${budgetDetail}，先拿掉一支粉`,
+          within ? `${budgetDetail}，墨粉槽选择有效` : `${budgetDetail}，先去掉一支墨粉`,
         ),
         make(mergedInk, collisionStatus(collisions, met), pairDetail),
       ];
@@ -255,7 +255,7 @@ export function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence
           met ? "demonstrated" : (identified ?? 0) > 0 ? "partial" : "missing",
           met
             ? "当前映射已保住全部卡片，可以不是最近色默认表"
-            : `${accuracyDetail}，默认表并非唯一答案`,
+            : `${accuracyDetail}，默认表不是唯一答案`,
         ),
         make(
           remapBudget,

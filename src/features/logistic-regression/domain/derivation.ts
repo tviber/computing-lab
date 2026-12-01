@@ -183,7 +183,7 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
 export const CHAIN_RULE_STEPS: DerivationStep[] = [
   {
     id: "eye",
-    eyebrow: "车厢 ① · 损失对概率",
+    eyebrow: "步骤 ① · 损失对概率",
     question: String.raw`先求 $\dfrac{\partial L}{\partial p}$。哪一张卡才是对的？`,
     correct: "quotient",
     cheat: String.raw`$(\ln u)'=u'/u$，而且 $(1-p)$ 对 $p$ 求导会翻出一个负号。`,
@@ -212,7 +212,7 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
   },
   {
     id: "sigmoid",
-    eyebrow: "车厢 ② · 概率对分数",
+    eyebrow: "步骤 ② · 概率对分数",
     question: String.raw`把 $p=\sigma(z)$ 看成复合函数。按条件中的链式法则展开，哪张卡正确写出了两层导数？`,
     correct: "chain-expanded",
     cheat: String.raw`先把 $p$ 写成 $g(f(z))$：外层 $g(u)=u^{-1}$，内层 $f(z)=1+e^{-z}$。分别求两层导数再相乘，注意两个负号。`,
@@ -245,7 +245,7 @@ f(z)&=1+e^{-z},\\[2pt]
   },
   {
     id: "zj",
-    eyebrow: "车厢 ③ · 分数对权重",
+    eyebrow: "步骤 ③ · 分数对权重",
     question: String.raw`$z=\sum_k w_kx_k+b$。对 $w_j$ 求偏导，只剩什么？`,
     correct: "xj",
     cheat: "求和里只有 w_j 那一项带着 w_j；其他项、偏置 b 和别的权重都当常数，导数为 0。",
@@ -335,7 +335,7 @@ function evaluateSteps(
       id: `step-${step.id}`,
       label: step.eyebrow,
       ok,
-      detail: ok ? "选对了" : "这张卡片不对，再看看小抄",
+      detail: ok ? "选对了" : "这张卡片不对，再看看提示",
     };
   });
   return { parts, solvedSteps: parts.filter((part) => part.ok).length };
@@ -370,7 +370,7 @@ export function evaluateChainRuleDraft(draft: ChainRuleDraft): DerivationEvaluat
     id: "cancel",
     label: "约分抵消",
     ok: cancelled,
-    detail: cancelled ? "两个 p(1-p) 一起划掉" : "三节拼好后，点一下 ⚡ 约分抵消",
+    detail: cancelled ? "两个 p(1-p) 一起约掉" : "三个步骤连接好后，点击 ⚡ 约分抵消",
   });
   const passed = cancelled && solvedSteps === CHAIN_RULE_STEPS.length;
   return {

@@ -56,13 +56,13 @@ export const labMetadata = {
   },
   "logistic-regression": {
     title: "逻辑回归",
-    description: "先当黑客骗过关键词拦截器，再手调词权、训练模型，最后回头攻破自己训出来的分类器。",
+    description: "先绕过关键词过滤，再手动调整权重、训练模型，最后测试模型的分类盲区。",
     category: "artificial-intelligence",
   },
   "image-coding": {
     title: "极限传图",
     description:
-      "十六张证件要穿过一条只能传格子的窄通道：先调分辨率，再造假通行证，然后用四支粉圈地、改写映射表，最后在 256 比特里决定宽度、高度和色深。",
+      "用五步处理同一批 16 张卡片图：调整采样分辨率、构造降采样通行码、选择四种墨粉、修正颜色映射，最后在 256 比特内分配宽、高和色深。",
     category: "data-encoding",
     defaultOpenClassIds: [],
   },

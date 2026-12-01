@@ -1,33 +1,10 @@
-/* Viewport-locked lunch lab shell. The stage never leaves the primary viewport. */
+/* Viewport-locked lunch lab shell. The stage never leaves the primary viewport;
+   the shared `.lab-shell-fill` block owns the page/rail plumbing. */
 
 .lunch-lab {
-  --lunch-stage-pad: 12px;
+  --lab-shell-pad: 12px;
   --lunch-dock-w: clamp(320px, 29vw, 390px);
   min-height: 0;
-}
-
-.lunch-lab .page-layout-content {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.lunch-lab .page-content {
-  height: 100%;
-  max-height: 100%;
-  padding-block: var(--lunch-stage-pad);
-  overflow: hidden;
-}
-
-.lunch-lab .lab-page-grid {
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-  align-items: stretch;
-}
-
-.lunch-lab .lab-rail-zone {
-  top: 0;
-  max-height: 100%;
 }
 
 .lunch-workspace {
@@ -281,35 +258,10 @@
 }
 
 @media (max-width: 960px) {
-  .lunch-lab .lab-page-grid {
+  .lunch-lab.lab-shell-fill .lab-page-grid {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
-  }
-
-  .lunch-lab .lab-rail-zone {
-    position: relative;
-    top: auto;
-    height: 54px;
-    max-height: 54px;
-    grid-template-rows: 52px;
-    overflow: visible;
-    z-index: 40;
-  }
-
-  .lunch-lab .lab-page-grid.is-collapsed .lab-rail-zone {
-    max-height: 54px;
-  }
-
-  .lunch-lab .lab-rail-scroll {
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    max-height: min(320px, 50dvh);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
   }
 
   .lunch-workspace {
@@ -353,10 +305,10 @@
 
 @media (max-width: 640px) {
   .lunch-lab {
-    --lunch-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
-  .lunch-lab .page-content {
+  .lunch-lab.lab-shell-fill .page-content {
     padding-inline: 6px;
   }
 
@@ -375,16 +327,16 @@
 
 @media (max-width: 767px) {
   .lunch-lab {
-    --lunch-stage-pad: 4px;
+    --lab-shell-pad: 4px;
   }
 
-  .lunch-lab .page-layout-content {
+  .lunch-lab.lab-shell-fill .page-layout-content {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
   }
 
-  .lunch-lab .page-content {
+  .lunch-lab.lab-shell-fill .page-content {
     flex: 0 0 auto;
     height: auto;
     max-height: none;
@@ -393,7 +345,7 @@
     overflow: visible;
   }
 
-  .lunch-lab .lab-page-grid {
+  .lunch-lab.lab-shell-fill .lab-page-grid {
     height: auto;
     min-height: 100%;
     max-height: none;
@@ -498,13 +450,13 @@
 /* The stacked tablet layout splits the viewport too tightly for the 280px
    diorama. Let it scroll as one page instead of clipping the stage. */
 @media (min-width: 768px) and (max-width: 960px) {
-  .lunch-lab .page-layout-content {
+  .lunch-lab.lab-shell-fill .page-layout-content {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
   }
 
-  .lunch-lab .page-content {
+  .lunch-lab.lab-shell-fill .page-content {
     flex: 0 0 auto;
     height: auto;
     max-height: none;
@@ -512,7 +464,7 @@
     overflow: visible;
   }
 
-  .lunch-lab .lab-page-grid {
+  .lunch-lab.lab-shell-fill .lab-page-grid {
     height: auto;
     min-height: 0;
     grid-template-rows: auto auto;
@@ -546,7 +498,7 @@
 
 @media (max-height: 720px) and (min-width: 961px) {
   .lunch-lab {
-    --lunch-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
   .lunch-stage-dock-head {

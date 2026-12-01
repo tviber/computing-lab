@@ -173,7 +173,7 @@ export function checkRedTeamHam(inspection: MessageInspection): RedTeamCheck {
   if (text.length > RED_TEAM_RULES.maxChars) reasons.push("超过 80 字，短信框装不下");
   if (keywordFilter(text).blocked) reasons.push("别直接写被拉黑的词，否则一眼就被拦");
   if (inspection.probability <= RED_TEAM_RULES.hamMinProbability) {
-    reasons.push(`垃圾概率只有 ${pct(inspection.probability)}，要吓到 70% 以上`);
+    reasons.push(`垃圾概率只有 ${pct(inspection.probability)}，需要高于 70%`);
   }
   return {
     ok: reasons.length === 0,

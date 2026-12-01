@@ -153,7 +153,7 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
 
   // 1. The crib is visible; the default zero shift displays ciphertext.
   const sidebar = page.getByRole("complementary", { name: "取证关卡栏" });
-  await expect(sidebar).toContainText("第一张密码纸");
+  await expect(sidebar).toContainText("还原字符编码");
   await expect(sidebar).toContainText("0 / 6");
   const stage1 = fixture(1);
   if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
@@ -248,7 +248,7 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
       name: slotFor(wrongDecoder(stage4.expected.verdicts[0].decoder)),
     })
     .click();
-  await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+  await page.getByRole("button", { name: "验证读取 / 接入解码器" }).click();
   await expect(page.getByText("判断错误", { exact: true })).toBeVisible();
   await expect(page.locator(".decoding-instrument__wrong-hint").first()).toContainText(/更像/);
 
@@ -258,7 +258,7 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
     const decoder = stage4.expected.verdicts[index].decoder;
     await prediction.getByRole("button", { name: slotFor(decoder) }).click();
-    await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+    await page.getByRole("button", { name: "验证读取 / 接入解码器" }).click();
     await expect(page.getByText("判断正确", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
     if (decoder === "audio") {

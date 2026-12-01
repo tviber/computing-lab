@@ -146,7 +146,7 @@ export function RedTeamPanel(props: {
         <h3 class="lr-panel-heading">两条硬指标</h3>
         <p class="lr-panel-note">
           模型只看短信里出现过哪些词，读不懂语序。一条广告要压到 30%
-          以下混进收件箱，一条正常短信要顶到 70% 以上，让模型误杀。
+          以下通过过滤，一条正常短信要高于 70%，让模型误判。
         </p>
         <ul aria-label="第 4 关的硬指标" class="lr-redteam-kpis">
           <li class="lr-redteam-kpi">

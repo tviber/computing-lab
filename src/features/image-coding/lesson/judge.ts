@@ -223,7 +223,7 @@ function stageThree(
     passed,
     identified: report.identified,
     total: report.total,
-    budget: { used: used.length, limit: slots, withinBudget, label: "已用粉槽" },
+    budget: { used: used.length, limit: slots, withinBudget, label: "已用墨粉槽" },
     collisions,
     evidence,
     palette,

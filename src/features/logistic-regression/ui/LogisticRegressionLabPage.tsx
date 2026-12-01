@@ -266,8 +266,8 @@ export function LogisticRegressionLabPage() {
         note: check.blocked
           ? `老规则抓到「${check.hits.join("」「")}」`
           : check.ok
-            ? `混进去了 · 营销词：${check.signals.join("、")}`
-            : `混进去了，但还差点意思${
+            ? `已通过过滤 · 营销词：${check.signals.join("、")}`
+            : `已通过过滤，但营销词不足${
                 check.lacksSignal ? `（营销词 ${check.signals.length} / 2）` : ""
               }`,
       };
@@ -551,7 +551,7 @@ export function LogisticRegressionLabPage() {
 
   return (
     <AppPageLayout
-      class="lr-lab"
+      class="lr-lab lab-shell-fill"
       topbar={<LabSaveIndicator controls={session.saveIndicator} />}
       topbarProps={{ title: labStageTitle("logistic-regression", stage()?.title) }}
     >

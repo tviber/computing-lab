@@ -65,7 +65,7 @@ function selectPrediction(decoder: "文字" | "图像" | "声音") {
 }
 
 function verifyCurrentFile() {
-  fireEvent.click(screen.getByRole("button", { name: "通电验证 / 接入解码器" }));
+  fireEvent.click(screen.getByRole("button", { name: "验证读取 / 接入解码器" }));
   flush();
 }
 

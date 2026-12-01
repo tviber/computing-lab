@@ -122,7 +122,7 @@ test("other formula-heavy labs preserve data and render their teaching math", as
           await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(2);
         }
         if (stage === 7) {
-          await expect(page.getByText("三节车厢", { exact: true })).toBeVisible();
+          await expect(page.getByText("三个步骤", { exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: /约分抵消/ })).toHaveCount(0);
           const reference = page.getByRole("button", { name: /速查.*求导规则.*链式法则/ });
           await expect(reference).toBeVisible();

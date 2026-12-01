@@ -23,7 +23,6 @@ import {
 import { BytePanel } from "./BytePanel.tsx";
 import { DecodingConsole } from "./DecodingConsole.tsx";
 import type { DecodingFocus } from "./decodingFocus.ts";
-import { DecodingStageSidebar } from "./DecodingStageSidebar.tsx";
 import { ExtractionCodeFill } from "./ExtractionCodeFill.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
@@ -35,7 +34,6 @@ const PythonEditor = lazy(() =>
 );
 
 const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
-const SIDEBAR_KEY = "computing-lab:decoding:sidebar-collapsed";
 const DRAWER_MIN_WIDTH = 360;
 const DRAWER_MAX_WIDTH = 760;
 const RESIZER_KEYBOARD_STEP = 24;
@@ -61,24 +59,6 @@ function rememberDrawerWidth(width: number | null): void {
   }
 }
 
-function storedSidebarCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberSidebarCollapsed(collapsed: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Storage can be unavailable in private/embedded contexts.
-  }
-}
-
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
@@ -86,7 +66,6 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
   const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
-  const [sidebarCollapsed, setSidebarCollapsed] = createSignal(storedSidebarCollapsed());
   const [focus, setFocus] = createSignal<DecodingFocus>(null);
   const [extractionChannel, setExtractionChannel] = createSignal<0 | 1 | 2>(0);
   const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
@@ -122,41 +101,6 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const resolvedDrawerWidth = () =>
     clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
   const narrowLayout = createMemo(() => viewportWidth() <= 1023);
-  const overlaySidebar = createMemo(() => narrowLayout() && !sidebarCollapsed());
-  const drawerPressure = createMemo(
-    () => drawerOpen() && viewportWidth() - resolvedDrawerWidth() < 820,
-  );
-  const autoCollapseSidebar = createMemo(() => narrowLayout() || drawerPressure());
-
-  const toggleSidebar = () => {
-    const next = !sidebarCollapsed();
-    setSidebarCollapsed(next);
-    if (!autoCollapseSidebar()) rememberSidebarCollapsed(next);
-  };
-
-  const selectStage = (stageIndex: number) => {
-    props.actions.selectStage(stageIndex);
-    setDrawerOpen(false);
-    if (narrowLayout()) setSidebarCollapsed(true);
-  };
-
-  const handleStageClick = () => {
-    if (narrowLayout()) setSidebarCollapsed(true);
-  };
-
-  createEffect(
-    () => overlaySidebar(),
-    (overlay) => {
-      if (!overlay) return;
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        setSidebarCollapsed(true);
-      };
-      window.addEventListener("keydown", onKeyDown);
-      onCleanup(() => window.removeEventListener("keydown", onKeyDown));
-    },
-  );
 
   const setDrawerSize = (width: number, remember = true) => {
     const nextWidth = clampDrawerWidth(width);
@@ -243,9 +187,6 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     setHintOpen(false);
     setPulse(false);
     setFocus(null);
-  });
-  createEffect(autoCollapseSidebar, (forced) => {
-    setSidebarCollapsed(forced ? true : storedSidebarCollapsed());
   });
   createEffect(narrowLayout, (narrow) => {
     if (narrow) setDrawerOpen(false);
@@ -457,29 +398,14 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   );
 
   return (
-    <main aria-label="解码实验区" class="page-content decoding-workbench">
+    <main aria-label="解码实验区" class="decoding-workbench">
       <div
         class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
           codeTabActive() ? " decoding-drawer-code" : ""
-        }${sidebarCollapsed() ? " decoding-sidebar-collapsed" : ""}`}
+        }`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
       >
-        <Show when={overlaySidebar()}>
-          <button
-            aria-label="关闭关卡栏"
-            class="decoding-sidebar-backdrop"
-            onClick={() => setSidebarCollapsed(true)}
-            type="button"
-          />
-        </Show>
-        <DecodingStageSidebar
-          collapsed={sidebarCollapsed()}
-          model={props.model}
-          onSelect={selectStage}
-          onToggle={toggleSidebar}
-          resetControls={props.resetControls}
-        />
-        <section aria-label="破译工作台" class="decoding-stage" onClick={handleStageClick}>
+        <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
             <div>
               <p>
@@ -554,7 +480,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
                 )}
               </Show>
             </div>
-            <Show when={caseComplete() && sidebarCollapsed()}>
+            <Show when={caseComplete()}>
               <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
                 <Icon name="check" size={13} />
                 E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}

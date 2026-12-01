@@ -158,7 +158,7 @@ export function ExtractionCodeFill(props: {
         }
       >
         <div
-          aria-label="通道候选芯片"
+          aria-label="通道候选参数"
           class="decoding-block-options"
           id={`${groupId}-channel-options`}
           role="group"

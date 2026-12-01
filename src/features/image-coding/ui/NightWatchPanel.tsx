@@ -146,7 +146,7 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
               <th scope="col">n</th>
               <th scope="col">格子数</th>
               <th scope="col">认得出</th>
-              <th scope="col">撞脸对</th>
+              <th scope="col">冲突对</th>
             </tr>
           </thead>
           <tbody>
@@ -171,12 +171,9 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
       </div>
 
       <p class="coding-summary">
-        {side()}×{side()}：认出 <strong>{report().identified}</strong> / {report().total} 张，撞脸{" "}
+        {side()}×{side()}：认出 <strong>{report().identified}</strong> / {report().total} 张，冲突{" "}
         <strong>{pairs().length}</strong> 对。
-        <span class="coding-note">
-          {" "}
-          这张表只统计公开的 8 张；判题图谱另有 8 张未公开证件，只会更严。
-        </span>
+        <span class="coding-note"> 这张表只统计公开的 8 张。判题题库另有 8 张未公开卡片图。</span>
       </p>
 
       <div class="coding-columns">
@@ -192,10 +189,10 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
         </figure>
 
         <div class="coding-pairs">
-          <h4>撞脸的证件</h4>
+          <h4>冲突的卡片图</h4>
           <Show
             when={pairs().length > 0}
-            fallback={<p class="coding-ok">这一档没有撞脸：八张都能分开。</p>}
+            fallback={<p class="coding-ok">这一档没有冲突。八张都能分开。</p>}
           >
             <ol class="coding-pair-list">
               <For each={pairs()}>

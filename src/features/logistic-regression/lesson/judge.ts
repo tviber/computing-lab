@@ -74,21 +74,21 @@ export function evaluateLogisticRegressionSubmission(
     passed = evaluation.passed;
     const parts: LogisticRegressionPartSummary[] = evaluation.items.map((item) => ({
       id: `variant-${item.id}`,
-      label: item.ok ? "已绕过老规则" : "还没混过去",
+      label: item.ok ? "已绕过老规则" : "还没通过",
       ok: item.ok,
       detail: item.ok ? `命中营销词：${item.signals.join("、")}` : buildVariantProblem(item),
     }));
     parts.push({
       id: "distinct",
-      label: "两条广告不重样",
+      label: "两条广告内容不同",
       ok: !evaluation.duplicates,
       detail: evaluation.duplicates ? "两条改得一模一样，换一条思路" : "两条各有各的说法",
     });
     testSummary = {
       parts,
       detail: passed
-        ? "两条广告都没碰到黑名单，还保住了广告味儿。老规则确实拦不住会换词的人。"
-        : "还有广告被老规则拦住，或者营销味儿丢了。换词、拆词、掺点日常词都可以试试。",
+        ? "两条广告都避开了黑名单，也保留了营销词。只检查关键词的规则拦不住改写。"
+        : "还有广告被老规则拦住，或缺少营销词。可以换词、拆词，或加入日常用词。",
     };
   } else if (stageIndex === 2) {
     const draft = sanitizeWeightsDraft(rawDraft);
@@ -122,7 +122,7 @@ export function evaluateLogisticRegressionSubmission(
         },
       ],
       detail: passed
-        ? "6 条全分对了。可短信一变种，手调就顶不住——下一关让机器自己学。"
+        ? "6 条全部分对。短信一变种，手动调权重就不够用，下一关让模型自己更新权重。"
         : "还有短信分错，或者空短信的起始概率太高。先调偏置，再动词权重。",
     };
   } else if (stageIndex === 3) {
@@ -162,7 +162,7 @@ export function evaluateLogisticRegressionSubmission(
         baselineAcc: run.baselineAcc,
       },
       detail: passed
-        ? `${draft.epochs} 轮、η=${draft.eta}，两项损失都达标。这个模型已经存下来，下一关拿它当靶子。`
+        ? `${draft.epochs} 轮、η=${draft.eta}，两项损失都达标。这个模型已经保存，下一关用它做测试。`
         : `还没达标。当前 η=${draft.eta}、${draft.epochs} 轮，训练损失 ${finalEpoch.trainLoss.toFixed(3)}、验证损失 ${finalEpoch.valLoss.toFixed(3)}。`,
     };
   } else if (stageIndex === 4) {
@@ -195,8 +195,8 @@ export function evaluateLogisticRegressionSubmission(
         },
       ],
       detail: passed
-        ? "两处盲区都被你找到了：广告绕过了词表，正常短信被词袋吓到。模型不是万能的。"
-        : "还差一点。左边会实时显示每个词的贡献，改一个词就能看到概率跳一下。",
+        ? "两个盲区都找到了：广告绕过了词表，正常短信被词袋模型误判。"
+        : "还差一点。左侧会显示每个词的权重，改一个词就能看到概率变化。",
     };
   } else if (stageIndex === 5) {
     const draft = sanitizeLikelihoodDraft(rawDraft);
@@ -208,7 +208,7 @@ export function evaluateLogisticRegressionSubmission(
     testSummary = {
       parts: evaluation.parts,
       detail: passed
-        ? "两张卡都对了：单条短信的猜对概率可以统一写成 $p^y(1-p)^{1-y}$，所有短信同时猜对则把各自的把握连乘成似然。"
+        ? "两张卡都对了：单条短信的猜对概率可以统一写成 $p^y(1-p)^{1-y}$，所有短信同时猜对则把各自概率相乘，得到似然。"
         : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先拨动标签开关，再想想“同时发生”该用哪种运算。`,
     };
   } else if (stageIndex === 6) {
@@ -221,7 +221,7 @@ export function evaluateLogisticRegressionSubmission(
     testSummary = {
       parts: evaluation.parts,
       detail: passed
-        ? "三步都对了：两边同时取 ln，连乘变连加，再加负号得到二元交叉熵。你没有硬拆 n 项乘积的乘法法则。"
+        ? "三步都对了：两边同时取 ln，连乘变成连加，再加负号得到二元交叉熵。这一步不需要直接拆分 n 项乘积。"
         : `已经选对 ${evaluation.solvedSteps} / ${evaluation.total} 张。先找能保住等号、又把乘法降成加法的操作。`,
     };
   } else {
@@ -235,10 +235,10 @@ export function evaluateLogisticRegressionSubmission(
     testSummary = {
       parts: evaluation.parts,
       detail: passed
-        ? "三节车厢全对，两个 $p(1-p)$ 也一起划掉了。梯度公式 $(p-y)x_j$ 是你亲手接出来的。"
+        ? "三个步骤全对，两个 $p(1-p)$ 也一起约掉了。梯度公式 $(p-y)x_j$ 可以由此得到。"
         : stepsOk
-          ? "三节车厢都接好了，最后点一下「⚡ 约分抵消」，看看两个 $p(1-p)$ 怎么消失。"
-          : "还有车厢没接对。小抄里只有基本求导规则，先判断题目在问哪一层。",
+          ? "三个步骤都连接好了。最后点击「⚡ 约分抵消」，观察两个 $p(1-p)$ 怎样消除。"
+          : "还有步骤没选对。提示里只有基本求导规则，先判断题目在问哪一层。",
     };
   }
 

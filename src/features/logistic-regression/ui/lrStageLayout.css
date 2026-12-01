@@ -1,39 +1,15 @@
 /* Viewport-locked shell for the spam-defence lab: fixed phone stage on the
-   left, scrollable tool dock on the right. Mirrors lunch-shift's shell so the
-   two labs feel like the same product. */
+   left, scrollable tool dock on the right. The shared `.lab-shell-fill` block
+   owns the page/rail plumbing so both simulation labs stay in sync. */
 
 .lr-lab {
-  --lr-stage-pad: 12px;
+  --lab-shell-pad: 12px;
   --lr-dock-w: 400px;
   /* Narrowest stage column that can still host the desktop phone chrome: the
      dynamic island (126) plus two 28px status insets plus the 77px icon cluster
      need a 336px status strip, so the frame below it needs 368px. */
   --lr-stage-min: 368px;
   min-height: 0;
-}
-
-.lr-lab .page-layout-content {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.lr-lab .page-content {
-  height: 100%;
-  max-height: 100%;
-  padding-block: var(--lr-stage-pad);
-  overflow: hidden;
-}
-
-.lr-lab .lab-page-grid {
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-  align-items: stretch;
-}
-
-.lr-lab .lab-rail-zone {
-  top: 0;
-  max-height: 100%;
 }
 
 .lr-workspace {
@@ -1035,31 +1011,6 @@
     gap: 8px;
   }
 
-  .lr-lab .lab-rail-zone {
-    position: relative;
-    top: auto;
-    height: 54px;
-    max-height: 54px;
-    grid-template-rows: 52px;
-    overflow: visible;
-    z-index: 40;
-  }
-
-  .lr-lab .lab-page-grid.is-collapsed .lab-rail-zone {
-    max-height: 54px;
-  }
-
-  .lr-lab .lab-rail-scroll {
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    max-height: min(320px, 50dvh);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
-  }
-
   .lr-workspace {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 54%) minmax(0, 46%);
@@ -1134,7 +1085,7 @@
 
 @media (max-width: 640px) {
   .lr-lab {
-    --lr-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
   .lr-lab .page-content {
@@ -1170,7 +1121,7 @@
 
 @media (max-height: 720px) and (min-width: 961px) {
   .lr-lab {
-    --lr-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
   .lr-stage-head {

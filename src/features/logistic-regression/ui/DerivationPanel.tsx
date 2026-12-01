@@ -206,11 +206,11 @@ function ActiveStepCard(props: {
 
       <Show when={wrong()}>
         <p class="lr-bonus-feedback is-warn" role="status">
-          这张卡还接不上。读一遍卡片下面的解释，再看一眼小抄。
+          这张卡还接不上。读一遍卡片下面的解释，再看一眼提示。
         </p>
       </Show>
 
-      <Disclosure class="lr-bonus-cheat" summary="卡住了？展开小抄">
+      <Disclosure class="lr-bonus-cheat" summary="卡住了？展开提示">
         <p class="lr-bonus-cheat-body">
           <MathText>{props.step.cheat}</MathText>
         </p>
@@ -302,8 +302,8 @@ function ChainRail(props: {
   return (
     <div class="lr-bonus-chain">
       <div class="lr-bonus-chain-head">
-        <p class="eyebrow">三节车厢</p>
-        <p>每接对一节，下一道题才会出现。</p>
+        <p class="eyebrow">三个步骤</p>
+        <p>每选对一个步骤，下一道题才会出现。</p>
       </div>
       <div class="lr-bonus-chain-rail">
         <For each={cars}>
@@ -333,7 +333,7 @@ function ChainRail(props: {
       </div>
       <Show when={props.cancellationReady}>
         <div class="lr-bonus-chain-formula" aria-live="polite">
-          <p class="eyebrow">三节接成一条链</p>
+          <p class="eyebrow">三个步骤接成一条链</p>
           <MathFormula display>{CHAIN_TEX}</MathFormula>
           <Show when={!props.cancelled}>
             <p>分子和分母里现在各藏着一个 p(1-p)。找到它们，再约分。</p>
@@ -358,7 +358,7 @@ function CompletionBoard(props: { stageIndex: DerivationStageIndex; passed: bool
               ? "似然已经搭好"
               : props.stageIndex === 6
                 ? "交叉熵已经出现"
-                : "梯度公式已经被你约出来了"}
+                : "梯度公式已经化简"}
           </h3>
         </div>
       </div>
@@ -378,7 +378,7 @@ function CompletionBoard(props: { stageIndex: DerivationStageIndex; passed: bool
         {props.stageIndex === 5
           ? "下一关会处理这条连乘：短信一多，它会小到电脑存不下。"
           : props.stageIndex === 6
-            ? "下一关把这团损失拆成三节车厢，看看它怎样对权重求导。"
+            ? "下一关把损失拆成三个求导步骤，看看它怎样对权重求导。"
             : "推导闭环了：最大化似然 → BCE 损失 → 链式法则 → 训练代码里的那一行更新。"}
       </p>
     </section>
@@ -511,7 +511,7 @@ export function DerivationPanel(props: {
           {stageComplete()
             ? "可以提交，看看判题怎么复盘这一步。"
             : stageIndex() === 7
-              ? "先把三节车厢接好，再点击约分，提交按钮才会亮。"
+              ? "先把三个步骤连接好，再点击约分，提交按钮才会亮。"
               : "把本关的卡片都接对，提交按钮才会亮。"}
         </p>
       </div>

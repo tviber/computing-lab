@@ -10,8 +10,7 @@ describe("JudgeVerdictCard", () => {
         passed
         summary={{
           parts: [],
-          detail:
-            "三节车厢全对，两个 $p(1-p)$ 也一起划掉了。梯度公式 $(p-y)x_j$ 是你亲手接出来的。",
+          detail: "三个步骤全对，两个 $p(1-p)$ 也一起约掉了。梯度公式 $(p-y)x_j$ 可以由此得到。",
         }}
       />
     ));

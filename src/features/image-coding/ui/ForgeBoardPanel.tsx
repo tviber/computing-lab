@@ -77,11 +77,11 @@ export function ForgeBoardPanel(props: ForgeBoardPanelProps) {
 
   return (
     <section class="coding-panel forge-board">
-      <h3>画一张自己的通行证</h3>
+      <h3>构造一张 16×16 卡片图</h3>
       <div class="coding-columns">
         <div class="coding-board">
           <SampleGrid
-            ariaLabel="16×16 证件画板"
+            ariaLabel="16×16 卡片图画板"
             cellLabel={(x, y) => `格子 ${x},${y}`}
             cellSize={18}
             mask={props.board}

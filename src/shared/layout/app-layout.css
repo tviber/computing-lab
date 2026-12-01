@@ -373,6 +373,69 @@
   scrollbar-width: thin;
 }
 
+/*
+ * Viewport-locked lab shell. Labs whose stage owns the whole viewport (the
+ * simulation-style labs) opt in with `.lab-shell-fill` on `AppPageLayout`
+ * instead of re-declaring the same page-content/rail plumbing. The vertical
+ * gutter is tunable through `--lab-shell-pad`.
+ */
+.lab-shell-fill {
+  min-height: 0;
+}
+
+.lab-shell-fill .page-layout-content {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lab-shell-fill .page-content {
+  height: 100%;
+  max-height: 100%;
+  padding-block: var(--lab-shell-pad, var(--space-3));
+  overflow: hidden;
+}
+
+.lab-shell-fill .lab-page-grid {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  align-items: stretch;
+}
+
+.lab-shell-fill .lab-rail-zone {
+  top: 0;
+  max-height: 100%;
+}
+
+/* Below the single-column breakpoint the rail collapses into a compact bar
+   whose stage list drops over the workspace instead of pushing it down. */
+@media (max-width: 960px) {
+  .lab-shell-fill .lab-rail-zone {
+    position: relative;
+    top: auto;
+    height: 54px;
+    max-height: 54px;
+    grid-template-rows: 52px;
+    overflow: visible;
+    z-index: 40;
+  }
+
+  .lab-shell-fill .lab-page-grid.is-collapsed .lab-rail-zone {
+    max-height: 54px;
+  }
+
+  .lab-shell-fill .lab-rail-scroll {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    max-height: min(320px, 50dvh);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+}
+
 .lab-rail-scroll[data-more-above] {
   --top-alpha: 0.4;
 }

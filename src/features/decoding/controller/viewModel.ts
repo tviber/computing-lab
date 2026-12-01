@@ -104,9 +104,14 @@ export type DecodingLabActions = {
 export type DecodingWorkspaceProps = {
   model: DecodingLabViewModel;
   actions: DecodingLabActions;
-  resetControls?: LabResetControlsProps;
   /** Submissions already made on the current stage. */
   attempts?: number;
   /** Records a hint open so the teacher dashboard can count help-seeking. */
   onHintOpen?: (level: number) => void;
+};
+
+/** What the controller hands the page: the workspace props plus the shared
+ *  reset controls, which the page passes straight to `LabPageShell`. */
+export type DecodingLabController = DecodingWorkspaceProps & {
+  resetControls: LabResetControlsProps;
 };

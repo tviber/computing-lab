@@ -33,7 +33,7 @@ describe("repair code blocks", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "代码插槽 channels" }));
     flush();
-    expect(screen.getByRole("group", { name: "通道顺序候选芯片" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "通道顺序候选参数" })).toBeVisible();
     expect(screen.getByRole("button", { name: "候选 [r, g, b]" })).toBeVisible();
   });
 
