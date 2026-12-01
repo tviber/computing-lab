@@ -73,6 +73,7 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
             onClick={canvas.handleCanvasClick}
             onPointerCancel={(event) => canvas.endPointerInteraction(event)}
             onPointerDown={canvas.onCanvasPointerDown}
+            onPointerLeave={canvas.onPointerLeave}
             onPointerMove={canvas.onPointerMove}
             onPointerUp={(event) => canvas.endPointerInteraction(event)}
             ref={(element) => canvas.setSvgRef(element)}
@@ -116,6 +117,7 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
               nodesById={canvas.nodesById()}
               onDeleteEdge={canvas.deleteEdge}
               onSelectEdge={canvas.selectEdge}
+              pendingWirePath={canvas.pendingWirePath()}
               portSpacing={canvas.portSpacing()}
               portValues={props.portValues}
               readOnly={canvas.readOnly()}

@@ -786,6 +786,12 @@
   stroke-width: 3.5;
 }
 
+.wire.is-pending {
+  stroke: var(--focus);
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
 .circuit-node {
   cursor: grab;
 }
