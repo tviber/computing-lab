@@ -77,6 +77,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   );
   let pulseUsed = false;
   let instrument: HTMLDivElement | undefined;
+  let benchGrid: HTMLDivElement | undefined;
   let extractionInitialized = false;
   let repairInitialized = false;
   let repairRunTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,7 +183,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
 
   createEffect(stageIndex, (index) => {
     setIntroStage(index ?? null);
-    setDrawerOpen(index === 6 && !narrowLayout());
+    setDrawerOpen(false);
     setDrawerTab(index === 6 ? "code" : "notes");
     setHintOpen(false);
     setPulse(false);
@@ -217,7 +218,8 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const beginResize = (event: PointerEvent) => {
     event.preventDefault();
     const onMove = (moveEvent: PointerEvent) => {
-      setDrawerSize(window.innerWidth - moveEvent.clientX - 8);
+      const right = benchGrid?.getBoundingClientRect().right ?? window.innerWidth;
+      setDrawerSize(right - moveEvent.clientX);
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -404,6 +406,9 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
           codeTabActive() ? " decoding-drawer-code" : ""
         }`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
+        ref={(el) => {
+          benchGrid = el;
+        }}
       >
         <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
@@ -547,6 +552,13 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
         </section>
         <Show when={!narrowLayout()}>
           <Show when={drawerOpen()}>
+            <button
+              aria-label="关闭工具面板"
+              class="decoding-drawer-scrim"
+              onClick={() => setDrawerOpen(false)}
+              tabindex="-1"
+              type="button"
+            />
             <div
               aria-label="调整代码面板宽度"
               aria-orientation="vertical"
