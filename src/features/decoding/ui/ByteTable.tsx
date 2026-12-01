@@ -51,7 +51,11 @@ export function ByteTable(props: {
                   const offset = () => start + column();
                   const range = () => rangeAt(offset());
                   const focused = () => focusContainsByte(props.focus ?? null, offset());
-                  const clickable = () =>
+                  const inspectable = () =>
+                    Boolean(props.onInspect) ||
+                    Boolean(props.onSelectByte) ||
+                    (range()?.tone !== undefined && range()?.tone !== "plain");
+                  const keyboardFocusable = () =>
                     Boolean(props.onSelectByte) ||
                     (range()?.tone !== undefined && range()?.tone !== "plain");
                   const classes = () =>
@@ -85,7 +89,7 @@ export function ByteTable(props: {
                     >
                       <Show
                         fallback={<span class="decoding-byte-map__value">{byte}</span>}
-                        when={clickable()}
+                        when={inspectable()}
                       >
                         <button
                           aria-label={`data[${offset()}]，字节值 ${byte}${
@@ -94,6 +98,7 @@ export function ByteTable(props: {
                           class="decoding-byte-map__cell"
                           onClick={activate}
                           onFocus={activate}
+                          tabindex={keyboardFocusable() ? undefined : -1}
                           type="button"
                         >
                           {byte}

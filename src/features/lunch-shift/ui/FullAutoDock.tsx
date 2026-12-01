@@ -7,6 +7,7 @@ import { checkStoveTable, STOVE_REFERENCE_CODE, STOVE_STARTER_CODE } from "../do
 import { CodeEditor } from "./CodeEditor.tsx";
 import { QUEUE_STARTER } from "./PriorityDock.tsx";
 import { runPriorityTable, runStoveTable } from "./pyodideRunner.ts";
+import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 
 export function FullAutoDock(props: {
@@ -18,6 +19,19 @@ export function FullAutoDock(props: {
 }) {
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [assignInsert, setAssignInsert] = createSignal<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  const [queueInsert, setQueueInsert] = createSignal<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  let insertNonce = 0;
+  const insertInto = (setter: (request: { text: string; nonce: number }) => void, text: string) => {
+    insertNonce += 1;
+    setter({ text: `${text}\n`, nonce: insertNonce });
+  };
   const assignSource = () =>
     props.draft.assignCode.trim() ? props.draft.assignCode : STOVE_STARTER_CODE;
   const queueSource = () => (props.draft.queueCode.trim() ? props.draft.queueCode : QUEUE_STARTER);
@@ -98,9 +112,22 @@ export function FullAutoDock(props: {
       <p class="lunch-dock-note">
         这里的 <code>cook</code> 是秒数：蛋炒饭 3、鸡腿饭 5、牛肉面 8。
       </p>
+      <TouchCodeChips
+        items={[
+          "if urgent:",
+          "if stove_b_free:",
+          "if cook <= 3:",
+          'return "B"',
+          'return "A"',
+          'return "wait"',
+        ]}
+        label="分灶规则快捷插入"
+        onInsert={(text) => insertInto(setAssignInsert, text)}
+      />
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
+        insertRequest={assignInsert()}
         value={assignSource()}
         onChange={(assignCode) => props.onChange({ ...props.draft, assignCode, assignment: null })}
       />
@@ -110,9 +137,22 @@ export function FullAutoDock(props: {
         <code>wait</code> 是 0–30，0 是刚到，30 是快超时。可以只用 <code>urgent</code> 和{" "}
         <code>wait</code>。
       </p>
+      <TouchCodeChips
+        items={[
+          "if urgent:",
+          "if wait >= 10:",
+          "if cook <= 3:",
+          "return 10",
+          "return 100",
+          "return 0",
+        ]}
+        label="排单规则快捷插入"
+        onInsert={(text) => insertInto(setQueueInsert, text)}
+      />
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
+        insertRequest={queueInsert()}
         value={queueSource()}
         onChange={(queueCode) => props.onChange({ ...props.draft, queueCode, priority: null })}
       />

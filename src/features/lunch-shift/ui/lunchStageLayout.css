@@ -41,6 +41,14 @@
   overflow: hidden;
 }
 
+.lunch-mobile-tabs {
+  display: none;
+}
+
+.lunch-mobile-actions {
+  display: none;
+}
+
 .lunch-stage-shell {
   display: flex;
   min-width: 0;
@@ -362,6 +370,177 @@
 
   .lunch-stage-dock-toggle {
     min-height: 36px;
+  }
+}
+
+@media (max-width: 767px) {
+  .lunch-lab {
+    --lunch-stage-pad: 4px;
+  }
+
+  .lunch-lab .page-layout-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lunch-lab .page-content {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    min-height: 100%;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .lunch-lab .lab-page-grid {
+    height: auto;
+    min-height: 100%;
+    max-height: none;
+    gap: 4px;
+    align-items: start;
+  }
+
+  .lunch-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px;
+    height: auto;
+    align-items: start;
+    overflow: visible;
+  }
+
+  .lunch-mobile-tabs {
+    position: sticky;
+    z-index: 44;
+    top: 0;
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--subtle);
+  }
+
+  .lunch-mobile-tabs button {
+    flex: 1 1 0;
+    min-height: 44px;
+    border: 0;
+    border-radius: calc(var(--radius-control) - 2px);
+    background: transparent;
+    color: var(--secondary);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .lunch-mobile-tabs button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--primary);
+    box-shadow: 0 1px 3px rgb(23 40 61 / 12%);
+  }
+
+  .lunch-workspace .lunch-stage-shell,
+  .lunch-workspace .lunch-stage-dock {
+    grid-column: 1;
+    grid-row: 2;
+    height: auto;
+    min-height: max(600px, calc(100dvh - 246px));
+    overflow: visible;
+  }
+
+  .lunch-workspace .lunch-stage-shell > .rush-game {
+    height: auto;
+    min-height: inherit;
+  }
+
+  .lunch-workspace.mobile-panel-stage .lunch-stage-dock,
+  .lunch-workspace.mobile-panel-rules .lunch-stage-shell {
+    display: none;
+  }
+
+  .lunch-workspace .lunch-stage-dock {
+    border-radius: var(--radius-panel);
+  }
+
+  .lunch-workspace.is-stage-only.mobile-panel-rules .lunch-stage-dock {
+    display: flex;
+  }
+
+  .lunch-workspace .lunch-stage-dock-reopen {
+    display: none;
+  }
+
+  .lunch-workspace .lunch-stage-dock-scroll {
+    padding-bottom: 20px;
+    overflow: visible;
+  }
+
+  .lunch-workspace .lunch-stage-dock-toggle {
+    display: none;
+  }
+
+  .lunch-mobile-actions {
+    display: block;
+    z-index: 46;
+  }
+
+  .lunch-workspace:has(.lunch-mobile-actions) .lunch-dock-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .lunch-stage-dock-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .rush-settlement-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .submit-row .button-primary {
+    display: none;
+  }
+}
+
+/* The stacked tablet layout splits the viewport too tightly for the 280px
+   diorama. Let it scroll as one page instead of clipping the stage. */
+@media (min-width: 768px) and (max-width: 960px) {
+  .lunch-lab .page-layout-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lunch-lab .page-content {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .lunch-lab .lab-page-grid {
+    height: auto;
+    min-height: 0;
+    grid-template-rows: auto auto;
+  }
+
+  .lunch-workspace,
+  .lunch-workspace.is-stage-only {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+
+  .lunch-stage-shell {
+    min-height: 560px;
+  }
+
+  .lunch-stage-shell > .rush-game {
+    height: auto;
+    min-height: inherit;
+  }
+
+  .lunch-stage-dock {
+    height: auto;
+    max-height: none;
+  }
+
+  .lunch-stage-dock-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
   }
 }
 

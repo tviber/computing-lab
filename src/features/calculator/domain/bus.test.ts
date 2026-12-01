@@ -55,7 +55,7 @@ describe("readBus", () => {
     expect(reading.bits).toEqual([0, 1, null, 1]);
     expect(reading.unsigned).toBeNull();
     expect(reading.signed).toBeNull();
-    expect(reading.placeValue).toBeNull();
+    expect(reading.placeValue).toBe("8×0 + 4×1 + 2×? + 1×1 = ?");
   });
 
   it("reads the implied sign bit as a virtual -16 MSB", () => {
@@ -159,7 +159,7 @@ describe("readBus", () => {
     const reading = readBus(lowBits, { A3: 0, R3: 1, R2: 0, R1: 1, R0: 1 });
     expect(reading.signBit).toBeNull();
     expect(reading.signed).toBeNull();
-    expect(reading.placeValue).toBeNull();
+    expect(reading.placeValue).toBe("-16×? + 8×1 + 4×0 + 2×1 + 1×1 = ?");
   });
 
   it("supports a width-1 bus", () => {

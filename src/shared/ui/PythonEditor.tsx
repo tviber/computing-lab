@@ -54,6 +54,8 @@ export function PythonEditor(props: {
   height?: string;
   onChange: (value: string) => void;
   value: string;
+  /** Mobile shortcut insertion at the current cursor; the object identity is the trigger. */
+  insertRequest?: { text: string; nonce: number } | null;
 }) {
   let hostEl: HTMLDivElement | undefined;
   let view: EditorView | undefined;
@@ -140,6 +142,19 @@ export function PythonEditor(props: {
     () => props.height ?? "220px",
     (height) => {
       view?.dispatch({ effects: themeComp.reconfigure(buildTheme(height)) });
+    },
+  );
+
+  createEffect(
+    () => props.insertRequest,
+    (request) => {
+      if (!view || !request) return;
+      const { from, to } = view.state.selection.main;
+      view.dispatch({
+        changes: { from, to, insert: request.text },
+        selection: { anchor: from + request.text.length },
+      });
+      view.focus();
     },
   );
 

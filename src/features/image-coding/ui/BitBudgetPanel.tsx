@@ -54,7 +54,7 @@ function LevelTile(props: {
         role="img"
         style={{
           "--grid-columns": String(props.width),
-          "--grid-cell": `${props.cellSize}px`,
+          "--grid-cell-max": `${props.cellSize}px`,
         }}
       >
         <For each={cells()}>

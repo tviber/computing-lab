@@ -69,6 +69,27 @@ export function HackPanel(props: {
                 </Button>
               </div>
 
+              <div class={`lr-live-verdict ${check().blocked ? "is-blocked" : "is-cleared"}`}>
+                <strong>{check().blocked ? "已拦截" : "已放行"}</strong>
+                <span>
+                  {check().blocked ? (
+                    <>
+                      命中{" "}
+                      <For each={check().hits}>
+                        {(hit, hitIndex) => (
+                          <>
+                            <mark>{hit}</mark>
+                            {hitIndex() < check().hits.length - 1 ? "、" : ""}
+                          </>
+                        )}
+                      </For>
+                    </>
+                  ) : (
+                    "未命中黑名单"
+                  )}
+                </span>
+              </div>
+
               <textarea
                 aria-label={`改写第 ${order()} 条广告（${target.tag}）`}
                 class="lr-textarea"

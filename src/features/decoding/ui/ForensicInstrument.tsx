@@ -18,6 +18,8 @@ import {
 import { classifyFileBytes, labelOf, wrongDecoderHint } from "../domain/fileFingerprint.ts";
 import type { DecoderChoice, DecodingControls } from "../domain/protocol.ts";
 import type { DecodingLabActions, DecodingLabViewModel } from "../controller/viewModel.ts";
+import { LabeledSlider } from "../../../shared/ui/LabeledSlider";
+import { MobileStickyPreview } from "../../../shared/ui/MobileStickyPreview";
 import { pixelFocus, rangeFocus, type DecodingFocus } from "./decodingFocus.ts";
 import { PixelCanvas } from "./PixelCanvas.tsx";
 import "./decoding-controls.css";
@@ -362,6 +364,42 @@ export function ForensicInstrument(props: Props) {
       return repairFaultPixels(sample.bytes, sample.id);
     });
   });
+  const outputSummary = () => {
+    const index = stage()?.index;
+    const result = output()?.lastRun;
+    if (output()?.runError) return "运行失败 · 展开查看错误";
+    if (index === 1 || index === 2) {
+      const text = result && "text" in result ? result.text : "等待读取…";
+      return (
+        <>
+          <span class="decoding-output-summary-label">当前读法</span>
+          <code class="decoding-output-summary-value">{text}</code>
+        </>
+      );
+    }
+    if (index === 3) {
+      return targetDiff() === null
+        ? "等待解码像素"
+        : targetDiff() === 0
+          ? "SIGNAL LOCKED · 0 px misaligned"
+          : `${targetDiff()} px misaligned · ${controls().width}px 宽 · offset ${controls().offset}`;
+    }
+    if (index === 4) {
+      return `${currentFile()?.id ?? "当前文件"} · ${
+        currentVerified()
+          ? `${labelOf(currentVerified()!)} 已接入`
+          : currentPrediction()
+            ? `${labelOf(currentPrediction()!)} · 待通电`
+            : "尚未贴标签"
+      }`;
+    }
+    if (index === 5) {
+      return `${controls().channel.toUpperCase()} 通道 · BIT ${controls().bitPlane}${
+        hiddenSignal() ? ` · 已发现 ${hiddenSignal()}` : ""
+      }`;
+    }
+    return result && "images" in result ? "三张图像已返回" : "等待 batch repair";
+  };
 
   return (
     <section aria-label="取证操作台" class="decoding-instrument">
@@ -378,25 +416,24 @@ export function ForensicInstrument(props: Props) {
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">字符表 / CHAR TABLE</p>
             <h2>把数字拧回字符</h2>
-            <label class="decoding-instrument__dial" for={`${controlId}-shift`}>
-              <span>
-                <span>字符偏移</span>
-                <strong>
-                  {controls().shift > 0 ? "+" : ""}
-                  {controls().shift}
-                </strong>
-              </span>
-              <input
-                aria-label="字符偏移"
-                id={`${controlId}-shift`}
-                max="26"
-                min="-26"
-                onInput={(event) => set({ shift: Number(event.currentTarget.value) })}
-                type="range"
-                value={controls().shift}
-              />
-              <small>ASCII 字符表 · A–Z</small>
-            </label>
+            <LabeledSlider
+              class="decoding-instrument__slider"
+              label="字符偏移"
+              max={26}
+              min={-26}
+              onChange={(shift) => set({ shift })}
+              quickLabel="字符偏移快捷值"
+              quickValues={[
+                { label: "-13", value: -13 },
+                { label: "0", value: 0 },
+                { label: "+13", value: 13 },
+              ]}
+              step={1}
+              value={controls().shift}
+              valueText={`${controls().shift > 0 ? "+" : ""}${controls().shift}`}
+            >
+              <small class="decoding-instrument__slider-note">ASCII 字符表 · A–Z</small>
+            </LabeledSlider>
           </div>
         </Show>
 
@@ -433,21 +470,22 @@ export function ForensicInstrument(props: Props) {
                 低位先读
               </button>
             </div>
-            <label class="decoding-instrument__dial" for={`${controlId}-bit-offset`}>
-              <span>
-                <span>起始偏移</span>
-                <strong>{controls().bitOffset} bit</strong>
-              </span>
-              <input
-                aria-label="起始位偏移"
-                id={`${controlId}-bit-offset`}
-                max="7"
-                min="0"
-                onInput={(event) => set({ bitOffset: Number(event.currentTarget.value) })}
-                type="range"
-                value={controls().bitOffset}
-              />
-            </label>
+            <LabeledSlider
+              class="decoding-instrument__slider"
+              label="起始位偏移"
+              max={7}
+              min={0}
+              onChange={(bitOffset) => set({ bitOffset })}
+              quickLabel="起始位偏移快捷值"
+              quickValues={[
+                { label: "0 bit", value: 0 },
+                { label: "1 bit", value: 1 },
+                { label: "7 bit", value: 7 },
+              ]}
+              step={1}
+              suffix=" bit"
+              value={controls().bitOffset}
+            />
           </div>
         </Show>
 
@@ -455,36 +493,47 @@ export function ForensicInstrument(props: Props) {
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">BMP 显影 / LIVE DECODE</p>
             <h2>让雪花对齐成猫</h2>
-            <label class="decoding-instrument__dial" for={`${controlId}-width`}>
-              <span>
-                <span>Width · 每行像素</span>
-                <strong>{controls().width} px</strong>
-              </span>
-              <input
-                aria-label="Width"
-                id={`${controlId}-width`}
-                max="32"
-                min="1"
-                onInput={(event) => set({ width: Number(event.currentTarget.value) })}
-                type="range"
-                value={controls().width}
-              />
-            </label>
-            <label class="decoding-instrument__dial" for={`${controlId}-offset`}>
-              <span>
-                <span>Offset · 数据起点</span>
-                <strong>{controls().offset} byte</strong>
-              </span>
-              <input
-                aria-label="Offset"
-                id={`${controlId}-offset`}
-                max="96"
-                min="0"
-                onInput={(event) => set({ offset: Number(event.currentTarget.value) })}
-                type="range"
-                value={controls().offset}
-              />
-            </label>
+            <LabeledSlider
+              class="decoding-instrument__slider"
+              label={
+                <>
+                  Width<span aria-hidden="true"> · 每行像素</span>
+                </>
+              }
+              max={32}
+              min={1}
+              onChange={(width) => set({ width })}
+              quickLabel="Width 快捷值"
+              quickValues={[
+                { label: "8", value: 8 },
+                { label: "16", value: 16 },
+                { label: "24", value: 24 },
+              ]}
+              step={1}
+              suffix=" px"
+              value={controls().width}
+            />
+            <LabeledSlider
+              class="decoding-instrument__slider"
+              label={
+                <>
+                  Offset<span aria-hidden="true"> · 数据起点</span>
+                </>
+              }
+              max={96}
+              min={0}
+              onChange={(offset) => set({ offset })}
+              quickLabel="Offset 快捷值"
+              quickValues={[
+                { label: "0", value: 0 },
+                { label: "10", value: 10 },
+                { label: "54", value: 54 },
+                { label: "96", value: 96 },
+              ]}
+              step={1}
+              suffix=" byte"
+              value={controls().offset}
+            />
             <label class="field-select decoding-instrument__select" for={`${controlId}-colors`}>
               <span>颜色通道</span>
               <select
@@ -611,24 +660,22 @@ export function ForensicInstrument(props: Props) {
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">X-RAY / BIT PLANE</p>
             <h2>把光线降到最低位</h2>
-            <label class="decoding-instrument__dial" for={`${controlId}-plane`}>
-              <span>
-                <span>位平面</span>
-                <strong>
-                  Bit {controls().bitPlane}
-                  {controls().bitPlane === 0 ? " · LSB" : ""}
-                </strong>
-              </span>
-              <input
-                aria-label="位平面"
-                id={`${controlId}-plane`}
-                max="7"
-                min="0"
-                onInput={(event) => set({ bitPlane: Number(event.currentTarget.value) })}
-                type="range"
-                value={controls().bitPlane}
-              />
-            </label>
+            <LabeledSlider
+              class="decoding-instrument__slider"
+              label="位平面"
+              max={7}
+              min={0}
+              onChange={(bitPlane) => set({ bitPlane })}
+              quickLabel="位平面快捷值"
+              quickValues={[
+                { label: "LSB", value: 0 },
+                { label: "Bit 1", value: 1 },
+                { label: "Bit 7", value: 7 },
+              ]}
+              step={1}
+              value={controls().bitPlane}
+              valueText={`Bit ${controls().bitPlane}${controls().bitPlane === 0 ? " · LSB" : ""}`}
+            />
             <fieldset class="decoding-instrument__channels">
               <legend>通道滤镜</legend>
               <For each={["r", "g", "b"] as const}>
@@ -688,308 +735,317 @@ export function ForensicInstrument(props: Props) {
         </Show>
       </div>
 
-      <section aria-label="实时解码输出" class="decoding-instrument__screen">
-        <div class="decoding-instrument__screen-top">
-          <span>OUTPUT / E-01</span>
-          <Show when={stage()?.index === 3 && targetDiff() !== null}>
-            <span class={targetDiff() === 0 ? "is-aligned" : ""}>
-              {targetDiff() === 0 ? "SIGNAL LOCKED" : `${targetDiff()} px misaligned`}
-            </span>
-          </Show>
-          <Show when={stage()?.index === 5}>
-            <span>
-              {controls().channel.toUpperCase()} · BIT {controls().bitPlane}
-            </span>
-          </Show>
-        </div>
-
-        <Show when={stage()?.index === 1 || stage()?.index === 2}>
-          <div class="decoding-instrument__text-result" aria-live="polite">
-            <code>
-              {output()?.lastRun && "text" in output()!.lastRun!
-                ? (output()!.lastRun as { text: string }).text
-                : "等待读取…"}
-            </code>
-          </div>
-          <div class="decoding-instrument__screen-foot">
-            <span>ASCII</span>
-            <span>
-              {stage()?.index === 2
-                ? `${controls().groupSize}-BIT · ${controls().bitOrder.toUpperCase()}`
-                : `SHIFT ${controls().shift}`}
-            </span>
-          </div>
-        </Show>
-
-        <Show when={stage()?.index === 3 && manualPixels()}>
-          {(pixels) => (
-            <div class="decoding-instrument__pixel-output">
-              <PixelCanvas
-                ariaLabel="BMP 实时解码图像（点击像素联动字节）"
-                diffAgainst={output()?.targetPixels ?? undefined}
-                grid={false}
-                onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "BMP 像素"))}
-                pixelSize={Math.max(
-                  3,
-                  Math.floor(256 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
-                )}
-                pixels={pixels()}
-                selectedPixel={selectedPixelIndex()}
-              />
-              <p>{bmpFeedback()}</p>
-              <Show when={selectedPixelReadout()}>
-                {(pixel) => (
-                  <p class="decoding-instrument__pixel-readout" aria-live="polite">
-                    PIXEL #{pixel().index} · ({pixel().x}, {pixel().y}) · RGB{" "}
-                    {pixel().rgb.join(" / ")}
-                  </p>
-                )}
-              </Show>
-            </div>
-          )}
-        </Show>
-
-        <Show when={stage()?.index === 4 && currentFile()}>
-          <div class="decoding-instrument__file-output">
-            <p class="decoding-instrument__file-label">
-              {currentFile()?.id}{" "}
-              <span>
-                ·{" "}
-                {currentVerified()
-                  ? `${labelOf(currentVerified()!)} 槽`
-                  : currentPrediction()
-                    ? `${labelOf(currentPrediction()!)} · 待通电`
-                    : "尚未贴标签"}
+      <MobileStickyPreview
+        class="decoding-mobile-output"
+        defaultExpanded={manualPixels() !== null}
+        label="OUTPUT / E-01"
+        summary={outputSummary()}
+      >
+        <section aria-label="实时解码输出" class="decoding-instrument__screen">
+          <div class="decoding-instrument__screen-top">
+            <span>OUTPUT / E-01</span>
+            <Show when={stage()?.index === 3 && targetDiff() !== null}>
+              <span class={targetDiff() === 0 ? "is-aligned" : ""}>
+                {targetDiff() === 0 ? "SIGNAL LOCKED" : `${targetDiff()} px misaligned`}
               </span>
-            </p>
-            <Show
-              when={decodedProduct()}
-              fallback={
-                <div class="decoding-instrument__file-empty">
-                  <strong>阶段一：先凭字节指纹判断</strong>
-                  <p>
-                    上方字节流只展示元信息、前 64
-                    字节和三种探针。贴好标签后按「通电验证」，才会真正接上解码器。
-                  </p>
-                </div>
-              }
-            >
-              {(readout) => (
-                <>
-                  <p
-                    class={`decoding-instrument__verdict ${
-                      currentVerifiedCorrect() ? "is-correct" : "is-wrong"
-                    }`}
-                    role="status"
-                  >
-                    <strong>{currentVerifiedCorrect() ? "判断正确" : "判断错误"}</strong>
-                    <span>
-                      {currentVerifiedCorrect()
-                        ? `这就是 ${labelOf(readout().decoder)} 读出来的产物。`
-                        : `这不是失败提示：下面真的是 ${labelOf(readout().decoder)} 解码器跑出的结果。`}
-                    </span>
-                  </p>
-                  <Show when={readout().decoder === "text"}>
-                    <pre class="decoding-instrument__decoded-text">{readout().text}</pre>
-                  </Show>
-                  <Show when={readout().decoder === "image" && readout().pixels}>
-                    <PixelCanvas
-                      ariaLabel="图像槽解码结果"
-                      grid={false}
-                      pixelSize={16}
-                      pixels={readout().pixels!}
-                    />
-                  </Show>
-                  <Show when={readout().decoder === "audio" && currentFile()}>
-                    <AudioScope bytes={currentFile()!.bytes} />
-                    <div class="decoding-instrument__audio-controls">
-                      <button
-                        class="decoding-instrument__action"
-                        disabled={isPlaying()}
-                        onClick={playCurrentFile}
-                        type="button"
-                      >
-                        {isPlaying() ? "播放中…" : "▶ 播放声音"}
-                      </button>
-                      <button
-                        class="decoding-instrument__quiet"
-                        disabled={!isPlaying()}
-                        onClick={stopPlayback}
-                        type="button"
-                      >
-                        停止
-                      </button>
-                      <button
-                        aria-pressed={muted() ? "true" : "false"}
-                        class="decoding-instrument__quiet"
-                        onClick={() => {
-                          const nextMuted = !muted();
-                          setMuted(nextMuted);
-                          if (audioGain) audioGain.gain.value = nextMuted ? 0 : 0.55;
-                        }}
-                        type="button"
-                      >
-                        {muted() ? "已静音" : "静音"}
-                      </button>
-                    </div>
-                    <Show when={!currentVerifiedCorrect()}>
-                      <p class="decoding-instrument__wrong-hint">
-                        把这段字节硬当声音，听到的就是噪声；波形和长度却在提醒你真正的格式。
-                      </p>
-                    </Show>
-                    <Show when={audioError()}>
-                      {(error) => (
-                        <p class="decoding-instrument__audio-error" role="alert">
-                          {error()}
-                        </p>
-                      )}
-                    </Show>
-                  </Show>
-                  <Show when={!currentVerifiedCorrect()}>
-                    <p class="decoding-instrument__wrong-hint" aria-live="polite">
-                      {currentFile()
-                        ? wrongDecoderHint(currentFile()!.bytes, readout().decoder)
-                        : ""}
-                    </p>
-                    <p class="decoding-instrument__retry-copy">
-                      改一个标签再按「通电验证」，不用重看整张表。
-                    </p>
-                  </Show>
-                  <Show when={currentVerifiedCorrect()}>
-                    <div class="decoding-instrument__adopt-row">
-                      <button
-                        class="decoding-instrument__action"
-                        onClick={() => {
-                          const file = currentFile();
-                          const artifact = file ? decodeFile(file.bytes, readout().decoder) : null;
-                          if (artifact) props.actions.setVerdict(fileIndex(), artifact);
-                        }}
-                        type="button"
-                      >
-                        {fileAdopted() ? "已采用此读法 ✓" : "采用这个读法"}
-                      </button>
-                      <Show when={fileAdopted()}>
-                        <span>证据已钉入，换下一份文件</span>
-                      </Show>
-                    </div>
-                  </Show>
-                </>
-              )}
+            </Show>
+            <Show when={stage()?.index === 5}>
+              <span>
+                {controls().channel.toUpperCase()} · BIT {controls().bitPlane}
+              </span>
             </Show>
           </div>
-        </Show>
 
-        <Show when={stage()?.index === 5 && manualPixels()}>
-          {(pixels) => (
-            <div class="decoding-instrument__pixel-output decoding-instrument__pixel-output--xray">
-              <PixelCanvas
-                ariaLabel="猫图位平面 X 光（点击像素查看 8 像素二进制）"
-                grid={false}
-                onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "X 光像素"))}
-                pixelSize={Math.max(
-                  3,
-                  Math.floor(288 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
-                )}
-                pixels={pixels()}
-                selectedPixel={selectedPixelIndex()}
-              />
-              <p>{xrayFeedback()}</p>
-              <Show when={selectedPixelReadout()}>
-                {(pixel) => (
-                  <p class="decoding-instrument__pixel-readout" aria-live="polite">
-                    已透视像素 #{pixel().index} · ({pixel().x}, {pixel().y}) · 当前{" "}
-                    {controls().channel.toUpperCase()} 通道的 LSB 正在顶部拼字节
-                  </p>
-                )}
-              </Show>
+          <Show when={stage()?.index === 1 || stage()?.index === 2}>
+            <div class="decoding-instrument__text-result" aria-live="polite">
+              <code>
+                {output()?.lastRun && "text" in output()!.lastRun!
+                  ? (output()!.lastRun as { text: string }).text
+                  : "等待读取…"}
+              </code>
+            </div>
+            <div class="decoding-instrument__screen-foot">
+              <span>ASCII</span>
+              <span>
+                {stage()?.index === 2
+                  ? `${controls().groupSize}-BIT · ${controls().bitOrder.toUpperCase()}`
+                  : `SHIFT ${controls().shift}`}
+              </span>
+            </div>
+          </Show>
+
+          <Show when={stage()?.index === 3 && manualPixels()}>
+            {(pixels) => (
+              <div class="decoding-instrument__pixel-output">
+                <PixelCanvas
+                  ariaLabel="BMP 实时解码图像（点击像素联动字节）"
+                  diffAgainst={output()?.targetPixels ?? undefined}
+                  grid={false}
+                  onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "BMP 像素"))}
+                  pixelSize={Math.max(
+                    3,
+                    Math.floor(256 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
+                  )}
+                  pixels={pixels()}
+                  selectedPixel={selectedPixelIndex()}
+                />
+                <p>{bmpFeedback()}</p>
+                <Show when={selectedPixelReadout()}>
+                  {(pixel) => (
+                    <p class="decoding-instrument__pixel-readout" aria-live="polite">
+                      PIXEL #{pixel().index} · ({pixel().x}, {pixel().y}) · RGB{" "}
+                      {pixel().rgb.join(" / ")}
+                    </p>
+                  )}
+                </Show>
+              </div>
+            )}
+          </Show>
+
+          <Show when={stage()?.index === 4 && currentFile()}>
+            <div class="decoding-instrument__file-output">
+              <p class="decoding-instrument__file-label">
+                {currentFile()?.id}{" "}
+                <span>
+                  ·{" "}
+                  {currentVerified()
+                    ? `${labelOf(currentVerified()!)} 槽`
+                    : currentPrediction()
+                      ? `${labelOf(currentPrediction()!)} · 待通电`
+                      : "尚未贴标签"}
+                </span>
+              </p>
               <Show
-                when={(() => {
-                  const result = output()?.lastRun;
-                  return result && "text" in result ? result.text : null;
-                })()}
+                when={decodedProduct()}
+                fallback={
+                  <div class="decoding-instrument__file-empty">
+                    <strong>阶段一：先凭字节指纹判断</strong>
+                    <p>
+                      上方字节流只展示元信息、前 64
+                      字节和三种探针。贴好标签后按「通电验证」，才会真正接上解码器。
+                    </p>
+                  </div>
+                }
               >
-                {(text) => (
-                  <p class="decoding-instrument__secret" aria-live="polite">
-                    <span>提取出的密文</span>
-                    <code>{text()}</code>
-                  </p>
+                {(readout) => (
+                  <>
+                    <p
+                      class={`decoding-instrument__verdict ${
+                        currentVerifiedCorrect() ? "is-correct" : "is-wrong"
+                      }`}
+                      role="status"
+                    >
+                      <strong>{currentVerifiedCorrect() ? "判断正确" : "判断错误"}</strong>
+                      <span>
+                        {currentVerifiedCorrect()
+                          ? `这就是 ${labelOf(readout().decoder)} 读出来的产物。`
+                          : `这不是失败提示：下面真的是 ${labelOf(readout().decoder)} 解码器跑出的结果。`}
+                      </span>
+                    </p>
+                    <Show when={readout().decoder === "text"}>
+                      <pre class="decoding-instrument__decoded-text">{readout().text}</pre>
+                    </Show>
+                    <Show when={readout().decoder === "image" && readout().pixels}>
+                      <PixelCanvas
+                        ariaLabel="图像槽解码结果"
+                        grid={false}
+                        pixelSize={16}
+                        pixels={readout().pixels!}
+                      />
+                    </Show>
+                    <Show when={readout().decoder === "audio" && currentFile()}>
+                      <AudioScope bytes={currentFile()!.bytes} />
+                      <div class="decoding-instrument__audio-controls">
+                        <button
+                          class="decoding-instrument__action"
+                          disabled={isPlaying()}
+                          onClick={playCurrentFile}
+                          type="button"
+                        >
+                          {isPlaying() ? "播放中…" : "▶ 播放声音"}
+                        </button>
+                        <button
+                          class="decoding-instrument__quiet"
+                          disabled={!isPlaying()}
+                          onClick={stopPlayback}
+                          type="button"
+                        >
+                          停止
+                        </button>
+                        <button
+                          aria-pressed={muted() ? "true" : "false"}
+                          class="decoding-instrument__quiet"
+                          onClick={() => {
+                            const nextMuted = !muted();
+                            setMuted(nextMuted);
+                            if (audioGain) audioGain.gain.value = nextMuted ? 0 : 0.55;
+                          }}
+                          type="button"
+                        >
+                          {muted() ? "已静音" : "静音"}
+                        </button>
+                      </div>
+                      <Show when={!currentVerifiedCorrect()}>
+                        <p class="decoding-instrument__wrong-hint">
+                          把这段字节硬当声音，听到的就是噪声；波形和长度却在提醒你真正的格式。
+                        </p>
+                      </Show>
+                      <Show when={audioError()}>
+                        {(error) => (
+                          <p class="decoding-instrument__audio-error" role="alert">
+                            {error()}
+                          </p>
+                        )}
+                      </Show>
+                    </Show>
+                    <Show when={!currentVerifiedCorrect()}>
+                      <p class="decoding-instrument__wrong-hint" aria-live="polite">
+                        {currentFile()
+                          ? wrongDecoderHint(currentFile()!.bytes, readout().decoder)
+                          : ""}
+                      </p>
+                      <p class="decoding-instrument__retry-copy">
+                        改一个标签再按「通电验证」，不用重看整张表。
+                      </p>
+                    </Show>
+                    <Show when={currentVerifiedCorrect()}>
+                      <div class="decoding-instrument__adopt-row">
+                        <button
+                          class="decoding-instrument__action"
+                          onClick={() => {
+                            const file = currentFile();
+                            const artifact = file
+                              ? decodeFile(file.bytes, readout().decoder)
+                              : null;
+                            if (artifact) props.actions.setVerdict(fileIndex(), artifact);
+                          }}
+                          type="button"
+                        >
+                          {fileAdopted() ? "已采用此读法 ✓" : "采用这个读法"}
+                        </button>
+                        <Show when={fileAdopted()}>
+                          <span>证据已钉入，换下一份文件</span>
+                        </Show>
+                      </div>
+                    </Show>
+                  </>
                 )}
               </Show>
             </div>
-          )}
-        </Show>
+          </Show>
 
-        <Show
-          when={(() => {
-            const current = payload();
-            return stage()?.index === 6 && current?.kind === "repair" ? current : null;
-          })()}
-        >
-          {(currentPayload) => (
-            <div class="decoding-instrument__repair-grid">
-              <For each={repairFrames()}>
-                {(pixels, index) => {
-                  const sample = () => currentPayload().samples[index()];
-                  const focused = () => props.focus?.sampleIndex === index();
-                  const repaired = () => {
+          <Show when={stage()?.index === 5 && manualPixels()}>
+            {(pixels) => (
+              <div class="decoding-instrument__pixel-output decoding-instrument__pixel-output--xray">
+                <PixelCanvas
+                  ariaLabel="猫图位平面 X 光（点击像素查看 8 像素二进制）"
+                  grid={false}
+                  onPixelClick={(index) => props.onFocus?.(pixelFocus(index, "X 光像素"))}
+                  pixelSize={Math.max(
+                    3,
+                    Math.floor(288 / Math.max(pixels().length, pixels()[0]?.length ?? 1)),
+                  )}
+                  pixels={pixels()}
+                  selectedPixel={selectedPixelIndex()}
+                />
+                <p>{xrayFeedback()}</p>
+                <Show when={selectedPixelReadout()}>
+                  {(pixel) => (
+                    <p class="decoding-instrument__pixel-readout" aria-live="polite">
+                      已透视像素 #{pixel().index} · ({pixel().x}, {pixel().y}) · 当前{" "}
+                      {controls().channel.toUpperCase()} 通道的 LSB 正在顶部拼字节
+                    </p>
+                  )}
+                </Show>
+                <Show
+                  when={(() => {
                     const result = output()?.lastRun;
-                    return result && "images" in result && result.images[index()] && sample()
-                      ? pixelDiffCount(result.images[index()], decodeBmp(sample().bytes)) === 0
-                      : false;
-                  };
-                  const faultId = () => sample()?.id ?? "offset";
-                  const height = () => sample()?.height ?? 0;
-                  const offset = () => (sample() ? readBmpPixelOffset(sample()!.bytes) : 0);
-                  const header = () =>
-                    sample()
-                      ? `width = ${sample()!.width}, height = ${
-                          height() > 0 ? `+${height()}` : height()
-                        }, offset = ${offset()}`
-                      : "";
-                  let figureEl: HTMLElement | undefined;
-                  createEffect(focused, (isFocused) => {
-                    if (isFocused) {
-                      figureEl?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-                    }
-                  });
-                  return (
-                    <figure
-                      aria-current={focused() ? "true" : undefined}
-                      aria-label={`${faultCopy[faultId()]}预览`}
-                      class={`${repaired() ? "is-repaired" : ""}${focused() ? " is-focused" : ""}`}
-                      ref={(element) => {
-                        figureEl = element;
-                      }}
-                    >
-                      <PixelCanvas
-                        ariaLabel={`${faultCopy[faultId()]}预览`}
-                        grid={false}
-                        pixelSize={12}
-                        pixels={pixels}
-                      />
-                      <figcaption>
-                        <strong>
-                          {String(index() + 1).padStart(2, "0")} ·{" "}
-                          {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
-                        </strong>
-                        <span>{header()}</span>
-                      </figcaption>
-                    </figure>
-                  );
-                }}
-              </For>
-            </div>
-          )}
-        </Show>
+                    return result && "text" in result ? result.text : null;
+                  })()}
+                >
+                  {(text) => (
+                    <p class="decoding-instrument__secret" aria-live="polite">
+                      <span>提取出的密文</span>
+                      <code>{text()}</code>
+                    </p>
+                  )}
+                </Show>
+              </div>
+            )}
+          </Show>
 
-        <Show when={stage()?.index !== 6 && output()?.runError}>
-          {(error) => (
-            <p class="decoding-instrument__error" role="alert">
-              代码没有跑通：{error()}
-            </p>
-          )}
-        </Show>
-      </section>
+          <Show
+            when={(() => {
+              const current = payload();
+              return stage()?.index === 6 && current?.kind === "repair" ? current : null;
+            })()}
+          >
+            {(currentPayload) => (
+              <div class="decoding-instrument__repair-grid">
+                <For each={repairFrames()}>
+                  {(pixels, index) => {
+                    const sample = () => currentPayload().samples[index()];
+                    const focused = () => props.focus?.sampleIndex === index();
+                    const repaired = () => {
+                      const result = output()?.lastRun;
+                      return result && "images" in result && result.images[index()] && sample()
+                        ? pixelDiffCount(result.images[index()], decodeBmp(sample().bytes)) === 0
+                        : false;
+                    };
+                    const faultId = () => sample()?.id ?? "offset";
+                    const height = () => sample()?.height ?? 0;
+                    const offset = () => (sample() ? readBmpPixelOffset(sample()!.bytes) : 0);
+                    const header = () =>
+                      sample()
+                        ? `width = ${sample()!.width}, height = ${
+                            height() > 0 ? `+${height()}` : height()
+                          }, offset = ${offset()}`
+                        : "";
+                    let figureEl: HTMLElement | undefined;
+                    createEffect(focused, (isFocused) => {
+                      if (isFocused) {
+                        figureEl?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+                      }
+                    });
+                    return (
+                      <figure
+                        aria-current={focused() ? "true" : undefined}
+                        aria-label={`${faultCopy[faultId()]}预览`}
+                        class={`${repaired() ? "is-repaired" : ""}${focused() ? " is-focused" : ""}`}
+                        ref={(element) => {
+                          figureEl = element;
+                        }}
+                      >
+                        <PixelCanvas
+                          ariaLabel={`${faultCopy[faultId()]}预览`}
+                          grid={false}
+                          pixelSize={12}
+                          pixels={pixels}
+                        />
+                        <figcaption>
+                          <strong>
+                            {String(index() + 1).padStart(2, "0")} ·{" "}
+                            {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
+                          </strong>
+                          <span>{header()}</span>
+                        </figcaption>
+                      </figure>
+                    );
+                  }}
+                </For>
+              </div>
+            )}
+          </Show>
+
+          <Show when={stage()?.index !== 6 && output()?.runError}>
+            {(error) => (
+              <p class="decoding-instrument__error" role="alert">
+                代码没有跑通：{error()}
+              </p>
+            )}
+          </Show>
+        </section>
+      </MobileStickyPreview>
     </section>
   );
 }

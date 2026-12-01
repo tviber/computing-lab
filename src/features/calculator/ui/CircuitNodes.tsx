@@ -8,12 +8,14 @@ import { HEADER_HEIGHT, isPinNode, nodeSize, PORT_SPACING, portAnchor } from "./
 export function CircuitNodes(props: {
   nodes: readonly CircuitNode[];
   components: ComponentCatalog;
+  portSpacing?: number;
   portValues: Record<string, Bit | null>;
   selectedNodeId: string | null;
   selectedNodeIds: readonly string[];
   collapsedOf: (node: CircuitNode) => boolean;
   readOnly: boolean;
   onNodePointerDown: (event: PointerEvent, node: CircuitNode) => void;
+  onPortPointerDown: (event: PointerEvent) => boolean;
   onToggleCollapse: (node: CircuitNode) => void;
   onStartWire: (nodeId: string, port: string) => void;
   onCompleteWire: (nodeId: string, port: string) => void;
@@ -24,7 +26,8 @@ export function CircuitNodes(props: {
     <g class="nodes">
       <For each={props.nodes} keyed={(node) => node.id}>
         {(node) => {
-          const size = createMemo(() => nodeSize(node(), props.components));
+          const portSpacing = () => props.portSpacing ?? PORT_SPACING;
+          const size = createMemo(() => nodeSize(node(), props.components, portSpacing()));
           const inputs = createMemo(() => portsForNode(node(), props.components, "in"));
           const outputs = createMemo(() => portsForNode(node(), props.components, "out"));
           const isSelected = createMemo(
@@ -57,52 +60,13 @@ export function CircuitNodes(props: {
                     <text class="node-label" x={size().width / 2} y={15}>
                       {nodeLabel(node())}
                     </text>
-                    <Show when={node().kind === "component"}>
-                      <g
-                        aria-expanded={!isCollapsed() ? "true" : "false"}
-                        aria-label={
-                          isCollapsed()
-                            ? `展开组件 ${nodeLabel(node())}`
-                            : `折叠组件 ${nodeLabel(node())}`
-                        }
-                        class="node-collapse-toggle"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleCollapse();
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" && event.key !== " ") return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          toggleCollapse();
-                        }}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        role="button"
-                        tabindex={0}
-                      >
-                        <rect
-                          class="node-collapse-toggle-bg"
-                          height={16}
-                          rx={4}
-                          width={16}
-                          x={size().width - 21}
-                          y={3}
-                        />
-                        <g
-                          class="node-collapse-toggle-icon"
-                          transform={`translate(${size().width - 21} 3)`}
-                        >
-                          <Icon name={isCollapsed() ? "chevron-right" : "chevron-down"} size={16} />
-                        </g>
-                      </g>
-                    </Show>
                     <Show when={!isCollapsed()}>
                       <For each={inputs()}>
                         {(port, index) => (
                           <text
                             class="port-label is-in"
                             x={5}
-                            y={HEADER_HEIGHT + index() * PORT_SPACING + PORT_SPACING / 2 + 3}
+                            y={HEADER_HEIGHT + index() * portSpacing() + portSpacing() / 2 + 3}
                           >
                             {port}
                           </text>
@@ -114,7 +78,7 @@ export function CircuitNodes(props: {
                             class="port-label is-out"
                             text-anchor="start"
                             x={size().width + 9}
-                            y={HEADER_HEIGHT + index() * PORT_SPACING + PORT_SPACING / 2 + 3}
+                            y={HEADER_HEIGHT + index() * portSpacing() + portSpacing() / 2 + 3}
                           >
                             {port}
                           </text>
@@ -136,9 +100,82 @@ export function CircuitNodes(props: {
                 </text>
               </Show>
 
-              {/* Output ports start a wire. The visible dot stays r=5;
-                  a transparent r=8 hit disc carries the interaction so
-                  the usable target matches the ±9px spacing budget. */}
+              {/* This body-wide target toggles pins. It is intentionally
+                  rendered before the collapse badge and ports so those
+                  smaller controls stay on top and receive their own taps. */}
+              <Show when={!props.readOnly && (node().kind === "input" || node().kind === "const")}>
+                <rect
+                  aria-label={`切换 ${nodeLabel(node())}，当前 ${node().value ?? 0}`}
+                  class="pin-hit"
+                  height={size().height}
+                  onClick={(event) => {
+                    if (props.consumeSuppressClick()) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      return;
+                    }
+                    event.stopPropagation();
+                    props.onToggleInput(node().id);
+                  }}
+                  role="button"
+                  width={size().width}
+                />
+              </Show>
+
+              <Show when={node().kind === "component"}>
+                <g
+                  aria-expanded={!isCollapsed() ? "true" : "false"}
+                  aria-label={
+                    isCollapsed()
+                      ? `展开组件 ${nodeLabel(node())}`
+                      : `折叠组件 ${nodeLabel(node())}`
+                  }
+                  class="node-collapse-toggle"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleCollapse();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleCollapse();
+                  }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  role="button"
+                  tabindex={0}
+                >
+                  {/* The visible badge remains 16px. This transparent
+                      rect extends the coarse-pointer target to 44px,
+                      ending above the first port row. */}
+                  <rect
+                    class="node-collapse-hit"
+                    height={44}
+                    width={44}
+                    x={size().width - 34}
+                    y={-16}
+                  />
+                  <rect
+                    class="node-collapse-toggle-bg"
+                    height={16}
+                    rx={4}
+                    width={16}
+                    x={size().width - 21}
+                    y={3}
+                  />
+                  <g
+                    class="node-collapse-toggle-icon"
+                    transform={`translate(${size().width - 21} 3)`}
+                  >
+                    <Icon name={isCollapsed() ? "chevron-right" : "chevron-down"} size={16} />
+                  </g>
+                </g>
+              </Show>
+
+              {/* Output ports start a wire. The visible dot stays r=5. Desktop
+                  keeps the original 18px rhythm and r=9 hit disc; compact
+                  layouts use 44px spacing so r=22 discs meet the touch target
+                  without stealing taps from the next port. */}
               <Show when={!isCollapsed()}>
                 <For each={outputs()}>
                   {(port) => {
@@ -160,8 +197,8 @@ export function CircuitNodes(props: {
                                 event.stopPropagation();
                                 props.onStartWire(node().id, port);
                               }}
-                              onPointerDown={(event) => event.stopPropagation()}
-                              r={8}
+                              onPointerDown={props.onPortPointerDown}
+                              r={portSpacing() / 2}
                               role="button"
                             />
                             <circle
@@ -211,8 +248,8 @@ export function CircuitNodes(props: {
                                 event.stopPropagation();
                                 props.onCompleteWire(node().id, port);
                               }}
-                              onPointerDown={(event) => event.stopPropagation()}
-                              r={8}
+                              onPointerDown={props.onPortPointerDown}
+                              r={portSpacing() / 2}
                               role="button"
                             />
                             <circle
@@ -238,26 +275,6 @@ export function CircuitNodes(props: {
                     );
                   }}
                 </For>
-              </Show>
-
-              {/* Toggling a source pin drives the live preview. */}
-              <Show when={!props.readOnly && (node().kind === "input" || node().kind === "const")}>
-                <rect
-                  aria-label={`切换 ${nodeLabel(node())}，当前 ${node().value ?? 0}`}
-                  class="pin-hit"
-                  height={size().height}
-                  onClick={(event) => {
-                    if (props.consumeSuppressClick()) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      return;
-                    }
-                    event.stopPropagation();
-                    props.onToggleInput(node().id);
-                  }}
-                  role="button"
-                  width={size().width}
-                />
               </Show>
             </g>
           );

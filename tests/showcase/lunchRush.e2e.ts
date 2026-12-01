@@ -304,14 +304,24 @@ test("desktop keeps the stage in the viewport while the dock scrolls; narrow pag
   expect(Math.abs(stageAfter!.width - stageBefore!.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(stageAfter!.height - stageBefore!.height)).toBeLessThanOrEqual(1);
 
+  // The stage intro is a full-screen mobile modal. Close it before exercising
+  // the global rail so this test measures the narrow shell rather than a modal.
+  await page.getByRole("button", { name: "开始这一关", exact: true }).click();
+  await expect(page.locator(".rush-intro-overlay")).toHaveCount(0);
+
   await page.setViewportSize({ width: 390, height: 844 });
-  const railToggle = page.getByRole("button", { name: "收起关卡栏" });
+  const openRail = page.getByRole("button", { name: "展开关卡栏" });
+  await expect(openRail).toBeVisible();
   const railPanel = page.locator(".lab-rail-scroll");
+  await expect(railPanel).toBeHidden();
+  await openRail.click();
+  await expect(railPanel).toBeVisible();
   const railBarBox = await page.locator(".lab-rail-bar").boundingBox();
   const railPanelBox = await railPanel.boundingBox();
   expect(railPanelBox!.y).toBeGreaterThanOrEqual(railBarBox!.y + railBarBox!.height - 1);
-  await railToggle.click();
+  await page.getByRole("button", { name: "收起关卡栏" }).click();
   await expect(page.getByRole("button", { name: "展开关卡栏" })).toBeVisible();
+  await expect(railPanel).toBeHidden();
   await expect(diorama).toBeVisible();
   const narrow = await page.evaluate(() => ({
     viewport: window.innerWidth,

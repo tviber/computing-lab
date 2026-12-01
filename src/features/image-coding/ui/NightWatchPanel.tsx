@@ -88,8 +88,17 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
     <section class="coding-panel night-watch">
       <h3>调分辨率</h3>
       <div class="coding-controls">
-        <label class="coding-field">
+        <div class="coding-field">
           <span>正方形边长</span>
+          <button
+            aria-label="减小正方形边长 n"
+            class="coding-step"
+            disabled={side() <= 2}
+            onClick={() => props.onSide(Math.max(2, side() - 1))}
+            type="button"
+          >
+            −
+          </button>
           <input
             aria-label="正方形边长 n"
             class="coding-number"
@@ -103,7 +112,16 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
             type="number"
             value={side()}
           />
-        </label>
+          <button
+            aria-label="增大正方形边长 n"
+            class="coding-step"
+            disabled={side() >= 16}
+            onClick={() => props.onSide(Math.min(16, side() + 1))}
+            type="button"
+          >
+            +
+          </button>
+        </div>
         <div aria-label="候选边长" class="coding-chips" role="group">
           <For each={props.stage.probes}>
             {(probe) => (
@@ -120,35 +138,37 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
         </div>
       </div>
 
-      <table class="coding-table">
-        <caption>边长扫描：接收端还能认出几张</caption>
-        <thead>
-          <tr>
-            <th scope="col">n</th>
-            <th scope="col">格子数</th>
-            <th scope="col">认得出</th>
-            <th scope="col">撞脸对</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={scan()}>
-            {(row) => (
-              <tr class={row.n === side() ? "is-current" : undefined}>
-                <th scope="row">
-                  <button class="coding-link" onClick={() => props.onSide(row.n)} type="button">
-                    {row.n}
-                  </button>
-                </th>
-                <td>{row.cells}</td>
-                <td>
-                  {row.identified} / {gallery.length}
-                </td>
-                <td>{row.collisions}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <div class="coding-table-scroll" tabindex="0">
+        <table class="coding-table">
+          <caption>边长扫描：接收端还能认出几张</caption>
+          <thead>
+            <tr>
+              <th scope="col">n</th>
+              <th scope="col">格子数</th>
+              <th scope="col">认得出</th>
+              <th scope="col">撞脸对</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={scan()}>
+              {(row) => (
+                <tr class={row.n === side() ? "is-current" : undefined}>
+                  <th scope="row">
+                    <button class="coding-link" onClick={() => props.onSide(row.n)} type="button">
+                      {row.n}
+                    </button>
+                  </th>
+                  <td>{row.cells}</td>
+                  <td>
+                    {row.identified} / {gallery.length}
+                  </td>
+                  <td>{row.collisions}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
 
       <p class="coding-summary">
         {side()}×{side()}：认出 <strong>{report().identified}</strong> / {report().total} 张，撞脸{" "}

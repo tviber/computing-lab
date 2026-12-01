@@ -16,6 +16,7 @@ import {
   createRushState,
   createRushStateFromOrders,
   RUSH_TICK_MS,
+  rushDeadline,
   rushPhase,
   rushReport,
   type RushAction,
@@ -190,6 +191,27 @@ export function RushGame(props: {
       ? { ...props.automation, kitchen: "priority", assignment: baselineStoveTable() }
       : props.automation;
   const firstTicket = () => state().tickets[0];
+  const freeStation = () =>
+    ([0, 1] as const).find(
+      (station) =>
+        !state().tickets.some(
+          (ticket) => ticket.station === station && ticket.status === "cooking",
+        ),
+    );
+  const selectedTicket = () => state().tickets.find((ticket) => ticket.id === selected());
+  const nextQueuedTicket = () =>
+    state()
+      .tickets.filter((ticket) => ticket.status === "queued")
+      .sort((a, b) => rushDeadline(a) - rushDeadline(b))[0];
+  const readyTicket = () =>
+    state()
+      .tickets.filter((ticket) => ticket.status === "ready")
+      .sort((a, b) => rushDeadline(a) - rushDeadline(b))[0];
+  const quickQueuedTicket = () =>
+    automation().kitchen === "manual" && !readyTicket() && selectedTicket()?.status !== "queued"
+      ? nextQueuedTicket()
+      : undefined;
+  const runnerBusy = () => state().tickets.some((ticket) => ticket.status === "delivering");
   const guideStep = (): "ticket" | "serve" | null => {
     if (props.stage !== 1 || !guideArmed() || !started() || introOpen()) return null;
     const ticket = firstTicket();
@@ -532,6 +554,66 @@ export function RushGame(props: {
           />
         </Show>
       </div>
+      <div
+        aria-label="触屏快捷操作"
+        class={`rush-touch-actions${started() && !ended() ? " is-live" : ""}`}
+      >
+        <Show when={automation().delivery === "manual" ? readyTicket() : undefined}>
+          {(ticket) => (
+            <Button
+              class="button button-primary"
+              disabled={!playing() || runnerBusy() || automation().delivery !== "manual"}
+              onClick={() => act({ type: "serve", id: ticket().id })}
+              type="button"
+            >
+              🥡 一键出餐 · {ticket().id} 号
+            </Button>
+          )}
+        </Show>
+        <Show
+          when={
+            automation().kitchen === "manual" &&
+            !readyTicket() &&
+            selectedTicket()?.status === "queued" &&
+            freeStation() !== undefined
+          }
+        >
+          <Button
+            class="button button-primary"
+            disabled={
+              !playing() || automation().kitchen !== "manual" || freeStation() === undefined
+            }
+            onClick={() => {
+              const ticket = selectedTicket();
+              const station = freeStation();
+              if (ticket && station !== undefined) act({ type: "cook", id: ticket.id, station });
+            }}
+            type="button"
+          >
+            🔥 放进 {freeStation() === 0 ? "A" : "B"} 灶 · {selectedTicket()?.id} 号
+          </Button>
+        </Show>
+        <Show when={quickQueuedTicket()}>
+          {(ticket) => (
+            <Button
+              class="button button-primary"
+              disabled={!playing()}
+              onClick={() => onSelect(ticket().id)}
+              type="button"
+            >
+              选最急的小票 · {ticket().id} 号
+            </Button>
+          )}
+        </Show>
+        <Button
+          class="button button-secondary"
+          disabled={!started() || ended()}
+          onClick={() => setPlaying((value) => !value)}
+          type="button"
+        >
+          {playing() ? "暂停" : "继续"}
+        </Button>
+      </div>
       <div class="rush-controls">
         <Show when={!started() && !introOpen()}>
           <Button
@@ -545,7 +627,7 @@ export function RushGame(props: {
         </Show>
         <Show when={started() && !ended()}>
           <Button
-            class="button button-secondary"
+            class="button button-secondary rush-pause-control"
             onClick={() => setPlaying((value) => !value)}
             type="button"
           >

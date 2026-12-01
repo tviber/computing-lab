@@ -67,14 +67,10 @@ function BusCard(props: { reading: BusReading }) {
           <strong>{props.reading.signed ?? "—"}</strong>
         </p>
       </Show>
-      <Show when={props.reading.placeValue}>
-        {(placeValue) => (
-          <p class="bus-place-value">
-            {/* Generated solely from numeric bus weights/bits, never names. */}
-            <MathFormula>{placeValue().replaceAll("×", "\\times ")}</MathFormula>
-          </p>
-        )}
-      </Show>
+      <p class="bus-place-value">
+        {/* Generated solely from numeric bus weights/bits, never names. */}
+        <MathFormula>{props.reading.placeValue.replaceAll("×", "\\times ")}</MathFormula>
+      </p>
     </article>
   );
 }
@@ -96,6 +92,8 @@ export function BusReadout(props: { stage: StageDef; pins: Record<string, Bit | 
   const readings = createMemo(() => readBuses(props.stage.buses, props.pins));
   const inputReadings = createMemo(() => readings().filter((r) => r.bus.role === "input"));
   const outputReadings = createMemo(() => readings().filter((r) => r.bus.role === "output"));
+
+  if (props.stage.buses.length === 0) return null;
 
   return (
     <section aria-label="数值读数" class="bus-readout">

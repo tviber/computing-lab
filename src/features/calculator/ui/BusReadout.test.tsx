@@ -59,5 +59,8 @@ describe("BusReadout", () => {
       .getByText("结果（2 位）", { selector: ".bus-card-head strong" })
       .closest("article")!;
     expect(card).toHaveTextContent("—");
+    expect(card.querySelector("annotation")).toHaveTextContent(
+      String.raw`2\times ? + 1\times ? = ?`,
+    );
   });
 });

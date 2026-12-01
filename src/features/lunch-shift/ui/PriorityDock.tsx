@@ -7,6 +7,7 @@ import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErr
 import { QUEUE_PASS } from "../domain/stages.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { runPriorityTable } from "./pyodideRunner.ts";
+import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 
 export const QUEUE_STARTER = `def priority(urgent, wait, cook):
@@ -42,6 +43,15 @@ export function PriorityDock(props: {
   const [probes, setProbes] = createSignal<ProbeRow[] | null>(null);
   const [prepared, setPrepared] = createSignal(false);
   const [note, setNote] = createSignal("跑起来以后，灶一空，舞台就按这版分数挑下一张。");
+  const [insertRequest, setInsertRequest] = createSignal<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  let insertNonce = 0;
+  const insert = (text: string) => {
+    insertNonce += 1;
+    setInsertRequest({ text: `${text}\n`, nonce: insertNonce });
+  };
 
   const source = () => (props.draft.code.trim() ? props.draft.code : QUEUE_STARTER);
   const judged = () => (props.result?.kind === "queue" ? props.result : null);
@@ -135,9 +145,22 @@ export function PriorityDock(props: {
       </p>
 
       <p class="eyebrow">你的 priority 函数</p>
+      <TouchCodeChips
+        items={[
+          "if urgent:",
+          "if wait >= 10:",
+          "if cook <= 3:",
+          "return 10",
+          "return 100",
+          "return 0",
+        ]}
+        label="排单规则快捷插入"
+        onInsert={insert}
+      />
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
+        insertRequest={insertRequest()}
         onChange={(code) => {
           setPrepared(false);
           setProbes(null);

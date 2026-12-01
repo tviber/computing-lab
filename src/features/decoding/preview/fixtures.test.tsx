@@ -24,8 +24,8 @@ describe("decoding fixed forensic scenes", () => {
       <DecodingWorkspace actions={createDecodingPreviewActions(record)} model={scene("initial")} />
     ));
     fireEvent.click(screen.getByRole("button", { name: "开始破译" }));
-    fireEvent.input(screen.getByLabelText("字符偏移"), { target: { value: "0" } });
-    expect(record).toHaveBeenCalledWith('setControls({"shift":0})');
+    fireEvent.input(screen.getByLabelText("字符偏移"), { target: { value: "3" } });
+    expect(record).toHaveBeenCalledWith('setControls({"shift":3})');
   });
 
   it("gates submission by complete artifacts", () => {

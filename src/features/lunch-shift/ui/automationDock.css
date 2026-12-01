@@ -333,6 +333,51 @@
   overflow: hidden;
 }
 
+.lunch-insert-chips {
+  display: none;
+}
+
+.lunch-insert-chip {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--secondary);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.lunch-insert-chip:active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .lunch-insert-chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .lunch-insert-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lunch-insert-chip {
+    flex: 0 0 auto;
+  }
+}
+
 @media (max-width: 640px) {
   .lunch-dock-head h2 {
     font-size: 16px;
@@ -340,5 +385,12 @@
 
   .lunch-dock-actions .button {
     flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 767px) {
+  .lunch-dock-details ul {
+    max-height: none;
+    overflow-y: visible;
   }
 }

@@ -42,11 +42,12 @@ export function marqueeSelection(
   nodes: readonly CircuitNode[],
   components: ComponentCatalog,
   rectangle: { x: number; y: number; width: number; height: number },
+  portSpacing?: number,
 ): string[] {
   if (rectangle.width < MARQUEE_MIN_SIZE || rectangle.height < MARQUEE_MIN_SIZE) return [];
   return nodes
     .filter((node) => {
-      const size = nodeSize(node, components);
+      const size = nodeSize(node, components, portSpacing);
       return (
         node.x >= rectangle.x &&
         node.y >= rectangle.y &&

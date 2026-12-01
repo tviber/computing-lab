@@ -4,13 +4,19 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 0 var(--page-gutter) 3rem;
+  min-width: 0;
+  padding: 0 0 3rem;
+}
+
+.coding-workspace > * {
+  min-width: 0;
 }
 
 .coding-panel {
   background: var(--surface-raised, #fff);
   border: 1px solid var(--border-subtle, #e3e6ea);
   border-radius: 12px;
+  min-width: 0;
   padding: 1rem 1.15rem 1.25rem;
 }
 
@@ -54,6 +60,26 @@
   width: 4.5rem;
 }
 
+.coding-step {
+  align-items: center;
+  background: var(--surface-sunken, #f5f6f8);
+  border: 1px solid var(--border-subtle, #e3e6ea);
+  border-radius: 8px;
+  cursor: pointer;
+  display: none;
+  font-size: 1rem;
+  height: 2.25rem;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 2.25rem;
+}
+
+.coding-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
 .coding-range {
   width: 12rem;
 }
@@ -74,6 +100,7 @@
   font-size: 0.8rem;
   gap: 0.35rem;
   padding: 0.25rem 0.7rem;
+  touch-action: manipulation;
 }
 
 .coding-chip[aria-pressed="true"] {
@@ -104,6 +131,7 @@
   font: inherit;
   padding: 0;
   text-decoration: underline dotted;
+  touch-action: manipulation;
 }
 
 .coding-swatch {
@@ -196,6 +224,7 @@
   cursor: pointer;
   font-size: 0.8rem;
   padding: 0.2rem 0.55rem;
+  touch-action: manipulation;
 }
 
 .coding-pair-button[aria-pressed="true"] {
@@ -240,6 +269,7 @@
 }
 
 .sample-grid {
+  --grid-cell: var(--grid-cell-max, 10px);
   background: #fff;
   border: 1px solid var(--border-subtle, #d3d8de);
   display: grid;
@@ -254,6 +284,11 @@
 
 .sample-grid.is-paintable .sample-cell {
   cursor: pointer;
+}
+
+.sample-grid.is-paintable {
+  touch-action: none;
+  user-select: none;
 }
 
 .sample-cell {
@@ -280,6 +315,7 @@
 }
 
 .badge-canvas {
+  --grid-cell: var(--grid-cell-max, 8px);
   border: 1px solid var(--border-subtle, #d3d8de);
   display: grid;
   grid-template-columns: repeat(var(--grid-columns), var(--grid-cell));
@@ -452,5 +488,109 @@
   .coding-plane-wrap {
     height: 12rem;
     width: 12rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .coding-step {
+    display: inline-flex;
+  }
+
+  .coding-table-scroll {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .coding-table-scroll > .coding-table {
+    min-width: 24rem;
+  }
+
+  .coding-pair-grids,
+  .coding-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  .coding-pair-grids > figure,
+  .coding-compare > figure {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .coding-pair-grids > figure:nth-child(3),
+  .coding-compare > figure:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .coding-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .coding-tiles .coding-tile {
+    min-width: 0;
+  }
+
+  .sample-grid {
+    --grid-cell: min(var(--grid-cell-max, 10px), calc((100vw - 5rem) / var(--grid-columns)));
+  }
+
+  .badge-canvas {
+    --grid-cell: min(var(--grid-cell-max, 8px), calc((100vw - 5rem) / var(--grid-columns)));
+  }
+
+  .coding-pair-grids > figure:not(:nth-child(3)) .sample-grid,
+  .coding-compare > figure:not(:nth-child(3)) .sample-grid,
+  .coding-pair-grids > figure:not(:nth-child(3)) > .badge-canvas,
+  .coding-compare > figure:not(:nth-child(3)) > .badge-canvas {
+    --grid-cell: min(var(--grid-cell-max, 10px), calc((100vw - 6.5rem) / 2 / var(--grid-columns)));
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .coding-chip,
+  .coding-pair-button {
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 0.8rem;
+  }
+
+  .coding-link {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.4rem;
+  }
+
+  .coding-number,
+  .coding-step {
+    min-height: 44px;
+  }
+
+  .coding-step {
+    display: inline-flex;
+    min-width: 44px;
+  }
+
+  .coding-range {
+    height: 44px;
+  }
+
+  .coding-more > summary {
+    align-items: center;
+    display: flex;
+    min-height: 44px;
   }
 }

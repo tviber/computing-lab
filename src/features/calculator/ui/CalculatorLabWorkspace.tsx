@@ -1,10 +1,11 @@
 import type { JSX } from "@solidjs/web";
 import { Button } from "@ui-sdk/solid/button";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { LabPageShell, type LabResetControlsProps } from "../../../shared/lab/LabPageShell";
 import { StageBrief } from "../../../shared/lab/StageBrief";
 import { Disclosure } from "../../../shared/ui/Disclosure";
 import { DisclosureChevron } from "../../../shared/ui/DisclosureChevron";
+import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import { evaluateGraph } from "../domain/evaluate";
 import { GATE_LABEL, type CircuitGraph, type CircuitNode } from "../domain/graph";
 import {
@@ -19,10 +20,12 @@ import { BusReadout } from "./BusReadout";
 import { AnnotatedText, AnnotatedMathText, CalculatorTermGuide } from "./CalculatorTerms";
 import { CircuitCanvas } from "./CircuitCanvas";
 import { CustomComponentDialog, type ComponentizeForm } from "./CustomComponentDialog";
-import { nodeDropPosition } from "./geometry";
+import { nodeDropPosition, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
 import { StageRail } from "./StageRail";
 import { TestPanel } from "./TestPanel";
 import "./calculator.css";
+
+const COMPACT_QUERY = "(max-width: 767px)";
 
 export type CalculatorLabWorkspaceProps = {
   state: CalculatorLessonState;
@@ -40,6 +43,9 @@ export type CalculatorLabWorkspaceProps = {
 
 export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
   const [editingComponentName, setEditingComponentName] = createSignal<string | null>(null);
+  const [compact, setCompact] = createSignal(
+    typeof window !== "undefined" && Boolean(window.matchMedia?.(COMPACT_QUERY).matches),
+  );
 
   const submitting = () => props.submitting ?? false;
   const freeNavigation = () => props.freeNavigation ?? false;
@@ -75,11 +81,24 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
 
   const preview = createMemo(() => evaluateGraph(graph(), {}, components()));
 
+  onSettled(() => {
+    const media = window.matchMedia?.(COMPACT_QUERY);
+    if (!media) return;
+    const onChange = () => setCompact(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  });
+
   const placeNode = (node: Pick<CircuitNode, "kind" | "name" | "value">) =>
     props.dispatch({
       type: "add-node",
       ...node,
-      ...nodeDropPosition(node, graph(), componentDefinitions()),
+      ...nodeDropPosition(
+        node,
+        graph(),
+        componentDefinitions(),
+        window.matchMedia?.("(max-width: 1023px)").matches ? TOUCH_PORT_SPACING : PORT_SPACING,
+      ),
     });
 
   return (
@@ -237,86 +256,90 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
               </Show>
             </section>
 
-            <div class="calculator-actions">
-              <Button
-                class="button button-secondary"
-                onClick={() => props.dispatch({ type: "run-public-tests" })}
-                type="button"
-              >
-                运行公开测试
-              </Button>
-              <Button
-                class="button button-secondary"
-                disabled={
-                  props.state.past[props.state.past.length - 1]?.stageIndex !==
-                  props.state.stageIndex
-                }
-                onClick={() => props.dispatch({ type: "undo" })}
-                type="button"
-              >
-                撤销
-              </Button>
-              <Show when={props.onSubmit}>
-                {(submit) => (
-                  <Button
-                    class="button button-primary"
-                    disabled={submitting()}
-                    onClick={() => submit()()}
-                    type="button"
-                  >
-                    {submitting() ? "判定中…" : "提交"}
-                  </Button>
-                )}
-              </Show>
-              <Button
-                class="button button-ghost"
-                onClick={() => props.dispatch({ type: "reset-stage" })}
-                type="button"
-              >
-                清空本关
-              </Button>
-              <Show when={props.state.selectedNodeId}>
-                {(selectedId) => (
-                  <Button
-                    class="button button-ghost"
-                    onClick={() => props.dispatch({ type: "delete-node", id: selectedId() })}
-                    type="button"
-                  >
-                    删除选中元件
-                  </Button>
-                )}
-              </Show>
-              <Show when={selectedNode()?.kind === "component" ? selectedNode() : undefined}>
-                {(selected) => (
-                  <Button
-                    aria-expanded={!selected().collapsed ? "true" : "false"}
-                    class="button button-ghost disclosure-trigger"
-                    onClick={() =>
-                      props.dispatch({ type: "toggle-collapse-node", id: selected().id })
-                    }
-                    type="button"
-                  >
-                    <DisclosureChevron
-                      expandDirection="up"
-                      open={!selected().collapsed}
-                      size={13}
-                    />
-                    {selected().collapsed ? "展开组件" : "折叠组件"}
-                  </Button>
-                )}
-              </Show>
-              <Show when={selectedCustomComponent() && selectedNode()}>
-                {(selected) => (
-                  <Button
-                    class="button button-ghost"
-                    onClick={() => props.dispatch({ type: "expand-component", id: selected().id })}
-                    type="button"
-                  >
-                    拆分回去
-                  </Button>
-                )}
-              </Show>
-            </div>
+            <Show when={!compact()}>
+              <div class="calculator-actions">
+                <Button
+                  class="button button-secondary"
+                  onClick={() => props.dispatch({ type: "run-public-tests" })}
+                  type="button"
+                >
+                  运行公开测试
+                </Button>
+                <Button
+                  class="button button-secondary"
+                  disabled={
+                    props.state.past[props.state.past.length - 1]?.stageIndex !==
+                    props.state.stageIndex
+                  }
+                  onClick={() => props.dispatch({ type: "undo" })}
+                  type="button"
+                >
+                  撤销
+                </Button>
+                <Show when={props.onSubmit}>
+                  {(submit) => (
+                    <Button
+                      class="button button-primary"
+                      disabled={submitting()}
+                      onClick={() => submit()()}
+                      type="button"
+                    >
+                      {submitting() ? "判定中…" : "提交"}
+                    </Button>
+                  )}
+                </Show>
+                <Button
+                  class="button button-ghost"
+                  onClick={() => props.dispatch({ type: "reset-stage" })}
+                  type="button"
+                >
+                  清空本关
+                </Button>
+                <Show when={props.state.selectedNodeId}>
+                  {(selectedId) => (
+                    <Button
+                      class="button button-ghost"
+                      onClick={() => props.dispatch({ type: "delete-node", id: selectedId() })}
+                      type="button"
+                    >
+                      删除选中元件
+                    </Button>
+                  )}
+                </Show>
+                <Show when={selectedNode()?.kind === "component" ? selectedNode() : undefined}>
+                  {(selected) => (
+                    <Button
+                      aria-expanded={!selected().collapsed ? "true" : "false"}
+                      class="button button-ghost disclosure-trigger"
+                      onClick={() =>
+                        props.dispatch({ type: "toggle-collapse-node", id: selected().id })
+                      }
+                      type="button"
+                    >
+                      <DisclosureChevron
+                        expandDirection="up"
+                        open={!selected().collapsed}
+                        size={13}
+                      />
+                      {selected().collapsed ? "展开组件" : "折叠组件"}
+                    </Button>
+                  )}
+                </Show>
+                <Show when={selectedCustomComponent() && selectedNode()}>
+                  {(selected) => (
+                    <Button
+                      class="button button-ghost"
+                      onClick={() =>
+                        props.dispatch({ type: "expand-component", id: selected().id })
+                      }
+                      type="button"
+                    >
+                      拆分回去
+                    </Button>
+                  )}
+                </Show>
+              </div>
+            </Show>
 
             <TestPanel
               judgeOutcome={props.state.judgeOutcome}
@@ -326,6 +349,46 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
           </Show>
         </main>
       </LabPageShell>
+      <Show when={!inspect() && compact()}>
+        <MobileActionBar class="calculator-mobile-actions">
+          <Button
+            class="button button-secondary"
+            onClick={() => props.dispatch({ type: "run-public-tests" })}
+            type="button"
+          >
+            运行测试
+          </Button>
+          <Button
+            class="button button-secondary"
+            disabled={
+              props.state.past[props.state.past.length - 1]?.stageIndex !== props.state.stageIndex
+            }
+            onClick={() => props.dispatch({ type: "undo" })}
+            type="button"
+          >
+            撤销
+          </Button>
+          <Show when={props.onSubmit}>
+            {(submit) => (
+              <Button
+                class="button button-primary"
+                disabled={submitting()}
+                onClick={() => submit()()}
+                type="button"
+              >
+                {submitting() ? "判定中…" : "提交"}
+              </Button>
+            )}
+          </Show>
+          <Button
+            class="button button-ghost"
+            onClick={() => props.dispatch({ type: "reset-stage" })}
+            type="button"
+          >
+            清空本关
+          </Button>
+        </MobileActionBar>
+      </Show>
       <Show keyed when={editingComponent()}>
         {(component) => (
           <CustomComponentDialog

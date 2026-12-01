@@ -37,6 +37,12 @@ const VIEW_OPTIONS: readonly { value: LikelihoodDraft["viewMode"]; label: string
   { value: "likelihood", label: "似然 $L(p)$" },
   { value: "nll", label: "负对数似然 $-\\ln L(p)$" },
 ];
+const COIN_P_QUICK = [
+  { label: "0.3", value: 30 },
+  { label: "0.5", value: 50 },
+  { label: "0.7", value: 70 },
+  { label: "0.9", value: 90 },
+] as const;
 
 export function LikelihoodPanel(props: Props) {
   const [simResult, setSimResult] = createSignal<string | null>(null);
@@ -80,7 +86,7 @@ export function LikelihoodPanel(props: Props) {
   };
 
   return (
-    <div class="sf-panel">
+    <div class="sf-panel sf-panel-split">
       <div class="sf-coins-banner">
         <div class="sf-coins-label">
           <strong>实测 10 次抛掷记录：</strong>
@@ -99,35 +105,35 @@ export function LikelihoodPanel(props: Props) {
         </div>
       </div>
 
-      <div class="sf-metrics-row">
-        <div class={`sf-metric-card ${isNearPeak() ? "is-good" : ""}`}>
-          <span class="sf-metric-label">
-            你猜的正面概率 <MathFormula>{String.raw`p`}</MathFormula>
-          </span>
-          <strong class="sf-metric-value sf-mono">{roundTo(props.draft.p, 2)}</strong>
-          <span class="sf-metric-sub">
-            {isNearPeak() ? "已到达似然峰顶附近。" : "拖动滑块寻找峰顶 / 谷底。"}
-          </span>
+      <div class="sf-visual">
+        <div class="sf-metrics-row">
+          <div class={`sf-metric-card ${isNearPeak() ? "is-good" : ""}`}>
+            <span class="sf-metric-label">
+              你猜的正面概率 <MathFormula>{String.raw`p`}</MathFormula>
+            </span>
+            <strong class="sf-metric-value sf-mono">{roundTo(props.draft.p, 2)}</strong>
+            <span class="sf-metric-sub">
+              {isNearPeak() ? "已到达似然峰顶附近。" : "拖动滑块寻找峰顶 / 谷底。"}
+            </span>
+          </div>
+          <div class="sf-metric-card">
+            <span class="sf-metric-label">
+              似然 <MathFormula>{String.raw`L(p)=p^7(1-p)^3`}</MathFormula>
+            </span>
+            <strong class="sf-metric-value sf-mono">
+              <MathFormula>{String.raw`${expParts()[0]}\times10^{${Number(expParts()[1])}}`}</MathFormula>
+            </strong>
+            <span class="sf-metric-sub">越大表示该参数下这串记录越可能出现</span>
+          </div>
+          <div class="sf-metric-card">
+            <span class="sf-metric-label">
+              负对数似然 <MathFormula>{String.raw`-\ln L(p)`}</MathFormula>
+            </span>
+            <strong class="sf-metric-value sf-mono">{roundTo(currentNll(), 3)}</strong>
+            <span class="sf-metric-sub">越小越好（逻辑回归的损失函数）</span>
+          </div>
         </div>
-        <div class="sf-metric-card">
-          <span class="sf-metric-label">
-            似然 <MathFormula>{String.raw`L(p)=p^7(1-p)^3`}</MathFormula>
-          </span>
-          <strong class="sf-metric-value sf-mono">
-            <MathFormula>{String.raw`${expParts()[0]}\times10^{${Number(expParts()[1])}}`}</MathFormula>
-          </strong>
-          <span class="sf-metric-sub">越大表示该参数下这串记录越可能出现</span>
-        </div>
-        <div class="sf-metric-card">
-          <span class="sf-metric-label">
-            负对数似然 <MathFormula>{String.raw`-\ln L(p)`}</MathFormula>
-          </span>
-          <strong class="sf-metric-value sf-mono">{roundTo(currentNll(), 3)}</strong>
-          <span class="sf-metric-sub">越小越好（逻辑回归的损失函数）</span>
-        </div>
-      </div>
 
-      <div class="sf-workspace-grid">
         <div class="sf-chart-card">
           <div class="sf-chart-header">
             <h3>
@@ -210,45 +216,47 @@ export function LikelihoodPanel(props: Props) {
             <circle class="sf-marker-dot" cx={curX()} cy={curY()} r={6} />
           </svg>
         </div>
+      </div>
 
-        <div class="sf-controls-card">
-          <h3>猜测硬币的偏向程度</h3>
-          <LabeledSlider
-            label={
-              <>
-                正面朝上的概率 <MathFormula>{String.raw`p`}</MathFormula>
-              </>
-            }
-            max={Math.round(COIN_P_MAX * 100)}
-            min={Math.round(COIN_P_MIN * 100)}
-            onChange={(percent) => props.onChange({ ...props.draft, p: percent / 100 })}
-            step={1}
-            value={Math.round(props.draft.p * 100)}
-            valueText={String(roundTo(props.draft.p, 2))}
-            valueClass="sf-mono"
-          />
+      <div class="sf-controls-card">
+        <h3>猜测硬币的偏向程度</h3>
+        <LabeledSlider
+          label={
+            <>
+              正面朝上的概率 <MathFormula>{String.raw`p`}</MathFormula>
+            </>
+          }
+          max={Math.round(COIN_P_MAX * 100)}
+          min={Math.round(COIN_P_MIN * 100)}
+          onChange={(percent) => props.onChange({ ...props.draft, p: percent / 100 })}
+          step={1}
+          value={Math.round(props.draft.p * 100)}
+          valueText={String(roundTo(props.draft.p, 2))}
+          valueClass="sf-mono"
+          quickLabel="常用概率"
+          quickValues={COIN_P_QUICK}
+        />
 
-          <div class="sf-note-box">
-            <strong>为什么是连乘？</strong>
-            <br />
-            每次抛硬币相互独立，所以按上面的顺序抛出这 10 个结果的联合概率是：
-            <div class="sf-formula-line sf-mono">
-              <MathFormula>{String.raw`L(${roundTo(props.draft.p, 2)})=${roundTo(props.draft.p, 2)}^{${COIN_HEADS}}\times${roundTo(1 - props.draft.p, 2)}^{${COIN_TAILS}}`}</MathFormula>
-            </div>
+        <div class="sf-note-box">
+          <strong>为什么是连乘？</strong>
+          <br />
+          每次抛硬币相互独立，所以按上面的顺序抛出这 10 个结果的联合概率是：
+          <div class="sf-formula-line sf-mono">
+            <MathFormula>{String.raw`L(${roundTo(props.draft.p, 2)})=${roundTo(props.draft.p, 2)}^{${COIN_HEADS}}\times${roundTo(1 - props.draft.p, 2)}^{${COIN_TAILS}}`}</MathFormula>
           </div>
+        </div>
 
-          <div class="sf-sim-box">
-            <Button class="sf-secondary-btn" onClick={runSimulation} type="button">
-              用当前 <MathFormula>{String.raw`p`}</MathFormula> 模拟再抛 10 次
-            </Button>
-            <Show when={simResult()}>
-              {(result) => (
-                <p class="sf-sim-result">
-                  <MathText>{result()}</MathText>
-                </p>
-              )}
-            </Show>
-          </div>
+        <div class="sf-sim-box">
+          <Button class="sf-secondary-btn" onClick={runSimulation} type="button">
+            用当前 <MathFormula>{String.raw`p`}</MathFormula> 模拟再抛 10 次
+          </Button>
+          <Show when={simResult()}>
+            {(result) => (
+              <p class="sf-sim-result">
+                <MathText>{result()}</MathText>
+              </p>
+            )}
+          </Show>
         </div>
       </div>
 

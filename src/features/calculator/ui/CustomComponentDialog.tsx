@@ -79,6 +79,15 @@ function reorderPorts(ports: PortDraft[], draggedKey: string, insertIndex: numbe
   return next;
 }
 
+function movePort(ports: PortDraft[], key: string, offset: -1 | 1): PortDraft[] {
+  const from = ports.findIndex((port) => port.key === key);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= ports.length) return ports;
+  const next = [...ports];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
 function DragGripIcon() {
   return (
     <svg aria-hidden="true" height="14" viewBox="0 0 10 16" width="9">
@@ -229,8 +238,8 @@ export function CustomComponentDialog(props: CustomComponentDialogProps) {
         </div>
         <DialogDescription class="custom-component-dialog-note">
           {isEditing()
-            ? "拖动端口左侧的手柄可调整输入、输出顺序；修改名称会同步更新组件的连线引用。"
-            : "选区内的元件会移入黑盒；跨出选区的连线会自动变成入口或出口。拖动端口左侧的手柄可调整顺序，连线关系会随端口一起移动。"}
+            ? "拖动端口左侧的手柄或使用上下按钮可调整输入、输出顺序；修改名称会同步更新组件的连线引用。"
+            : "选区内的元件会移入黑盒；跨出选区的连线会自动变成入口或出口。拖动端口手柄或使用上下按钮可调整顺序，连线关系会随端口一起移动。"}
         </DialogDescription>
 
         <form
@@ -248,217 +257,267 @@ export function CustomComponentDialog(props: CustomComponentDialogProps) {
             else props.onCreate?.(form);
           }}
         >
-          <label class="custom-component-field">
-            <span>组件名称</span>
-            <input
-              autofocus={!isEditing()}
-              onInput={(event) => setName(event.currentTarget.value)}
-              value={name()}
-            />
-          </label>
+          <div class="custom-component-form-body">
+            <label class="custom-component-field">
+              <span>组件名称</span>
+              <input
+                autofocus={!isEditing()}
+                onInput={(event) => setName(event.currentTarget.value)}
+                value={name()}
+              />
+            </label>
 
-          <div class="custom-component-port-groups">
-            <fieldset
-              onDragLeave={(event) => onListDragLeave(event, "input")}
-              onDragOver={(event) => onListDragOver(event, "input", inputPorts().length)}
-              onDrop={(event) => onPortDrop(event, "input", inputPorts().length)}
-            >
-              <legend>入口（{inputPorts().length}）</legend>
-              <Show
-                fallback={<p class="custom-component-no-ports">无入口</p>}
-                when={inputPorts().length > 0}
+            <div class="custom-component-port-groups">
+              <fieldset
+                onDragLeave={(event) => onListDragLeave(event, "input")}
+                onDragOver={(event) => onListDragOver(event, "input", inputPorts().length)}
+                onDrop={(event) => onPortDrop(event, "input", inputPorts().length)}
               >
-                <For each={inputPorts()} keyed={(port) => port.key}>
-                  {(port, index) => (
-                    <div
-                      class={`custom-component-port-row${
-                        draggedPort()?.kind === "input" && draggedPort()?.key === port().key
-                          ? " is-drag-source"
-                          : ""
-                      }${dropClass("input", index(), inputPorts().length)}`}
-                      data-port-key={port().key}
-                      onDrop={(event) => onPortDrop(event, "input", index())}
-                    >
-                      <span
-                        aria-label={`拖动入口 ${index() + 1}`}
-                        class="custom-component-port-drag-handle"
-                        draggable="true"
-                        onDragEnd={clearDrag}
-                        onDragStart={(event) => onPortDragStart(event, "input", port().key)}
-                        title="拖动调整顺序"
-                      >
-                        <DragGripIcon />
-                      </span>
-                      <input
-                        aria-label={`入口 ${index() + 1} 名称`}
-                        onInput={(event) =>
-                          updateName(setInputPorts, port().key, event.currentTarget.value)
-                        }
-                        value={port().name}
-                      />
-                    </div>
-                  )}
-                </For>
-              </Show>
-            </fieldset>
-            <fieldset
-              onDragLeave={(event) => onListDragLeave(event, "output")}
-              onDragOver={(event) => onListDragOver(event, "output", outputPorts().length)}
-              onDrop={(event) => onPortDrop(event, "output", outputPorts().length)}
-            >
-              <legend>出口（{outputPorts().length}）</legend>
-              <Show
-                fallback={<p class="custom-component-no-ports">无出口</p>}
-                when={outputPorts().length > 0}
-              >
-                <For each={outputPorts()} keyed={(port) => port.key}>
-                  {(port, index) => (
-                    <div
-                      class={`custom-component-port-row${
-                        draggedPort()?.kind === "output" && draggedPort()?.key === port().key
-                          ? " is-drag-source"
-                          : ""
-                      }${dropClass("output", index(), outputPorts().length)}`}
-                      data-port-key={port().key}
-                      onDrop={(event) => onPortDrop(event, "output", index())}
-                    >
-                      <span
-                        aria-label={`拖动出口 ${index() + 1}`}
-                        class="custom-component-port-drag-handle"
-                        draggable="true"
-                        onDragEnd={clearDrag}
-                        onDragStart={(event) => onPortDragStart(event, "output", port().key)}
-                        title="拖动调整顺序"
-                      >
-                        <DragGripIcon />
-                      </span>
-                      <input
-                        aria-label={`出口 ${index() + 1} 名称`}
-                        onInput={(event) =>
-                          updateName(setOutputPorts, port().key, event.currentTarget.value)
-                        }
-                        value={port().name}
-                      />
-                    </div>
-                  )}
-                </For>
-              </Show>
-            </fieldset>
-          </div>
-
-          <section aria-label="端口对应关系" class="custom-component-mappings">
-            <div>
-              <p class="custom-component-mappings-title">
-                {isEditing() ? "当前端口顺序" : "端口对应关系"}
-              </p>
-              <p class="custom-component-mappings-note">
-                {isEditing()
-                  ? "保存后，组件实例会按新顺序显示；已有连线会继续连接到对应端口。"
-                  : "封装后，入口和出口会按顺序连接原电路；名称修改只会改变黑盒外部端口名。"}
-              </p>
-            </div>
-            <Show
-              fallback={
+                <legend>入口（{inputPorts().length}）</legend>
                 <Show
-                  fallback={<p class="custom-component-no-ports">没有跨出选区的端口。</p>}
-                  when={inputNames().length > 0 || outputNames().length > 0}
+                  fallback={<p class="custom-component-no-ports">无入口</p>}
+                  when={inputPorts().length > 0}
                 >
-                  <div aria-label="端口摘要" class="custom-component-mapping-summary">
-                    <For each={inputPorts()} keyed={(port) => port.key}>
-                      {(port, index) => (
-                        <div class="custom-component-mapping-summary-row">
-                          <strong>{port().name || "（未命名）"}</strong>
-                          <span>→ 输入 {index() + 1}</span>
-                        </div>
-                      )}
-                    </For>
-                    <For each={outputPorts()} keyed={(port) => port.key}>
-                      {(port, index) => (
-                        <div class="custom-component-mapping-summary-row">
-                          <strong>{port().name || "（未命名）"}</strong>
-                          <span>→ 输出 {index() + 1}</span>
-                        </div>
-                      )}
-                    </For>
-                  </div>
-                  <Disclosure
-                    class="custom-component-mapping-details"
-                    summary="查看详细端口对应关系"
+                  <For each={inputPorts()} keyed={(port) => port.key}>
+                    {(port, index) => (
+                      <div
+                        class={`custom-component-port-row${
+                          draggedPort()?.kind === "input" && draggedPort()?.key === port().key
+                            ? " is-drag-source"
+                            : ""
+                        }${dropClass("input", index(), inputPorts().length)}`}
+                        data-port-key={port().key}
+                        onDrop={(event) => onPortDrop(event, "input", index())}
+                      >
+                        <span
+                          aria-label={`拖动入口 ${index() + 1}`}
+                          class="custom-component-port-drag-handle"
+                          draggable="true"
+                          onDragEnd={clearDrag}
+                          onDragStart={(event) => onPortDragStart(event, "input", port().key)}
+                          title="拖动调整顺序"
+                        >
+                          <DragGripIcon />
+                        </span>
+                        <input
+                          aria-label={`入口 ${index() + 1} 名称`}
+                          onInput={(event) =>
+                            updateName(setInputPorts, port().key, event.currentTarget.value)
+                          }
+                          value={port().name}
+                        />
+                        <span class="custom-component-port-move-controls">
+                          <button
+                            aria-label={`上移入口 ${index() + 1}`}
+                            class="custom-component-port-move"
+                            disabled={index() === 0}
+                            onClick={() =>
+                              setInputPorts((current) => movePort(current, port().key, -1))
+                            }
+                            type="button"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            aria-label={`下移入口 ${index() + 1}`}
+                            class="custom-component-port-move"
+                            disabled={index() === inputPorts().length - 1}
+                            onClick={() =>
+                              setInputPorts((current) => movePort(current, port().key, 1))
+                            }
+                            type="button"
+                          >
+                            ↓
+                          </button>
+                        </span>
+                      </div>
+                    )}
+                  </For>
+                </Show>
+              </fieldset>
+              <fieldset
+                onDragLeave={(event) => onListDragLeave(event, "output")}
+                onDragOver={(event) => onListDragOver(event, "output", outputPorts().length)}
+                onDrop={(event) => onPortDrop(event, "output", outputPorts().length)}
+              >
+                <legend>出口（{outputPorts().length}）</legend>
+                <Show
+                  fallback={<p class="custom-component-no-ports">无出口</p>}
+                  when={outputPorts().length > 0}
+                >
+                  <For each={outputPorts()} keyed={(port) => port.key}>
+                    {(port, index) => (
+                      <div
+                        class={`custom-component-port-row${
+                          draggedPort()?.kind === "output" && draggedPort()?.key === port().key
+                            ? " is-drag-source"
+                            : ""
+                        }${dropClass("output", index(), outputPorts().length)}`}
+                        data-port-key={port().key}
+                        onDrop={(event) => onPortDrop(event, "output", index())}
+                      >
+                        <span
+                          aria-label={`拖动出口 ${index() + 1}`}
+                          class="custom-component-port-drag-handle"
+                          draggable="true"
+                          onDragEnd={clearDrag}
+                          onDragStart={(event) => onPortDragStart(event, "output", port().key)}
+                          title="拖动调整顺序"
+                        >
+                          <DragGripIcon />
+                        </span>
+                        <input
+                          aria-label={`出口 ${index() + 1} 名称`}
+                          onInput={(event) =>
+                            updateName(setOutputPorts, port().key, event.currentTarget.value)
+                          }
+                          value={port().name}
+                        />
+                        <span class="custom-component-port-move-controls">
+                          <button
+                            aria-label={`上移出口 ${index() + 1}`}
+                            class="custom-component-port-move"
+                            disabled={index() === 0}
+                            onClick={() =>
+                              setOutputPorts((current) => movePort(current, port().key, -1))
+                            }
+                            type="button"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            aria-label={`下移出口 ${index() + 1}`}
+                            class="custom-component-port-move"
+                            disabled={index() === outputPorts().length - 1}
+                            onClick={() =>
+                              setOutputPorts((current) => movePort(current, port().key, 1))
+                            }
+                            type="button"
+                          >
+                            ↓
+                          </button>
+                        </span>
+                      </div>
+                    )}
+                  </For>
+                </Show>
+              </fieldset>
+            </div>
+
+            <section aria-label="端口对应关系" class="custom-component-mappings">
+              <div>
+                <p class="custom-component-mappings-title">
+                  {isEditing() ? "当前端口顺序" : "端口对应关系"}
+                </p>
+                <p class="custom-component-mappings-note">
+                  {isEditing()
+                    ? "保存后，组件实例会按新顺序显示；已有连线会继续连接到对应端口。"
+                    : "封装后，入口和出口会按顺序连接原电路；名称修改只会改变黑盒外部端口名。"}
+                </p>
+              </div>
+              <Show
+                fallback={
+                  <Show
+                    fallback={<p class="custom-component-no-ports">没有跨出选区的端口。</p>}
+                    when={inputNames().length > 0 || outputNames().length > 0}
                   >
-                    <div class="custom-component-mapping-details-content">
+                    <div aria-label="端口摘要" class="custom-component-mapping-summary">
                       <For each={inputPorts()} keyed={(port) => port.key}>
-                        {(port, index) => {
-                          const boundary = createMemo(() =>
-                            props.selection?.inputPorts.find(
-                              (candidate) => candidate.key === port().key,
-                            ),
-                          );
-                          return (
-                            <Show when={boundary()}>
-                              {(b) => (
-                                <div class="custom-component-mapping">
-                                  <code>I{index()}</code>
-                                  <span class="custom-component-mapping-name">
-                                    当前名：{port().name || "（未命名）"}
-                                  </span>
-                                  <span>
-                                    ← {b().externalLabel} → {b().internalLabels.join("、")}
-                                  </span>
-                                </div>
-                              )}
-                            </Show>
-                          );
-                        }}
+                        {(port, index) => (
+                          <div class="custom-component-mapping-summary-row">
+                            <strong>{port().name || "（未命名）"}</strong>
+                            <span>→ 输入 {index() + 1}</span>
+                          </div>
+                        )}
                       </For>
                       <For each={outputPorts()} keyed={(port) => port.key}>
-                        {(port, index) => {
-                          const boundary = createMemo(() =>
-                            props.selection?.outputPorts.find(
-                              (candidate) => candidate.key === port().key,
-                            ),
-                          );
-                          return (
-                            <Show when={boundary()}>
-                              {(b) => (
-                                <div class="custom-component-mapping">
-                                  <code>O{index()}</code>
-                                  <span class="custom-component-mapping-name">
-                                    当前名：{port().name || "（未命名）"}
-                                  </span>
-                                  <span>
-                                    ← {b().internalLabel} → {b().externalLabels.join("、")}
-                                  </span>
-                                </div>
-                              )}
-                            </Show>
-                          );
-                        }}
+                        {(port, index) => (
+                          <div class="custom-component-mapping-summary-row">
+                            <strong>{port().name || "（未命名）"}</strong>
+                            <span>→ 输出 {index() + 1}</span>
+                          </div>
+                        )}
                       </For>
                     </div>
-                  </Disclosure>
-                </Show>
-              }
-              when={isEditing()}
-            >
-              <p class="custom-component-no-ports">拖动上方手柄即可调整端口顺序。</p>
-            </Show>
-          </section>
+                    <Disclosure
+                      class="custom-component-mapping-details"
+                      summary="查看详细端口对应关系"
+                    >
+                      <div class="custom-component-mapping-details-content">
+                        <For each={inputPorts()} keyed={(port) => port.key}>
+                          {(port, index) => {
+                            const boundary = createMemo(() =>
+                              props.selection?.inputPorts.find(
+                                (candidate) => candidate.key === port().key,
+                              ),
+                            );
+                            return (
+                              <Show when={boundary()}>
+                                {(b) => (
+                                  <div class="custom-component-mapping">
+                                    <code>I{index()}</code>
+                                    <span class="custom-component-mapping-name">
+                                      当前名：{port().name || "（未命名）"}
+                                    </span>
+                                    <span>
+                                      ← {b().externalLabel} → {b().internalLabels.join("、")}
+                                    </span>
+                                  </div>
+                                )}
+                              </Show>
+                            );
+                          }}
+                        </For>
+                        <For each={outputPorts()} keyed={(port) => port.key}>
+                          {(port, index) => {
+                            const boundary = createMemo(() =>
+                              props.selection?.outputPorts.find(
+                                (candidate) => candidate.key === port().key,
+                              ),
+                            );
+                            return (
+                              <Show when={boundary()}>
+                                {(b) => (
+                                  <div class="custom-component-mapping">
+                                    <code>O{index()}</code>
+                                    <span class="custom-component-mapping-name">
+                                      当前名：{port().name || "（未命名）"}
+                                    </span>
+                                    <span>
+                                      ← {b().internalLabel} → {b().externalLabels.join("、")}
+                                    </span>
+                                  </div>
+                                )}
+                              </Show>
+                            );
+                          }}
+                        </For>
+                      </div>
+                    </Disclosure>
+                  </Show>
+                }
+                when={isEditing()}
+              >
+                <p class="custom-component-no-ports">拖动上方手柄即可调整端口顺序。</p>
+              </Show>
+            </section>
 
-          <Show when={props.selection}>
-            {(sel) => (
-              <p class="custom-component-selection-summary">
-                已框选 {sel().selectedIds.length} 个元件 · 将生成 {inputPorts().length} 个入口、
-                {outputPorts().length} 个出口
-              </p>
-            )}
-          </Show>
-          <Show when={error()}>
-            {(err) => (
-              <p class="test-error custom-component-error" role="alert">
-                {err()}
-              </p>
-            )}
-          </Show>
+            <Show when={props.selection}>
+              {(sel) => (
+                <p class="custom-component-selection-summary">
+                  已框选 {sel().selectedIds.length} 个元件 · 将生成 {inputPorts().length} 个入口、
+                  {outputPorts().length} 个出口
+                </p>
+              )}
+            </Show>
+            <Show when={error()}>
+              {(err) => (
+                <p class="test-error custom-component-error" role="alert">
+                  {err()}
+                </p>
+              )}
+            </Show>
+          </div>
           <div class="custom-component-actions">
             <DialogClose class="button button-ghost" type="button">
               取消

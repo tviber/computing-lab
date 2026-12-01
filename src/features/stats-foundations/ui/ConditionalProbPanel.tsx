@@ -34,6 +34,12 @@ const FILTER_OPTIONS: readonly { value: FilterMode; label: string }[] = [
   { value: "forecast-rain", label: "只看预报下雨 (40)" },
   { value: "actual-rain", label: "只看实际下雨 (30)" },
 ];
+const RAIN_QUICK = [
+  { label: "10%", value: 10 },
+  { label: "30%", value: 30 },
+  { label: "50%", value: 50 },
+  { label: "70%", value: 70 },
+] as const;
 
 function matchesFilter(outcome: WeatherOutcome, filter: FilterMode): boolean {
   if (filter === "all") return true;
@@ -55,8 +61,8 @@ export function ConditionalProbPanel(props: Props) {
   );
 
   return (
-    <div class="sf-panel">
-      <div class="sf-workspace-grid">
+    <div class="sf-panel sf-panel-split">
+      <div class="sf-visual">
         <div class="sf-chart-card">
           <div class="sf-chart-header">
             <h3>100 天校园天气方阵（1 格 = 1 天）</h3>
@@ -98,97 +104,97 @@ export function ConditionalProbPanel(props: Props) {
             当前亮着的格子共有 <strong>{activeCount()} 天</strong>，这就是条件概率的分母。
           </p>
         </div>
+      </div>
 
-        <div class="sf-controls-card">
-          <table class="sf-contingency-table">
-            <caption>100 天预报与实际天气对照（天）</caption>
-            <thead>
-              <tr>
-                <td />
-                <th scope="col">实际下雨</th>
-                <th scope="col">实际没下雨</th>
-                <th scope="col">合计</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">预报下雨</th>
-                <td class="sf-mono">{WEATHER_COUNTS.tp}</td>
-                <td class="sf-mono">{WEATHER_COUNTS.fp}</td>
-                <td class="sf-mono">{WEATHER_COUNTS.tp + WEATHER_COUNTS.fp}</td>
-              </tr>
-              <tr>
-                <th scope="row">预报不下雨</th>
-                <td class="sf-mono">{WEATHER_COUNTS.fn}</td>
-                <td class="sf-mono">{WEATHER_COUNTS.tn}</td>
-                <td class="sf-mono">{WEATHER_COUNTS.fn + WEATHER_COUNTS.tn}</td>
-              </tr>
-              <tr>
-                <th scope="row">合计</th>
-                <td class="sf-mono">{WEATHER_COUNTS.tp + WEATHER_COUNTS.fn}</td>
-                <td class="sf-mono">{WEATHER_COUNTS.fp + WEATHER_COUNTS.tn}</td>
-                <td class="sf-mono">{WEATHER_TOTAL}</td>
-              </tr>
-            </tbody>
-          </table>
+      <div class="sf-controls-card">
+        <table class="sf-contingency-table">
+          <caption>100 天预报与实际天气对照（天）</caption>
+          <thead>
+            <tr>
+              <td />
+              <th scope="col">实际下雨</th>
+              <th scope="col">实际没下雨</th>
+              <th scope="col">合计</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">预报下雨</th>
+              <td class="sf-mono">{WEATHER_COUNTS.tp}</td>
+              <td class="sf-mono">{WEATHER_COUNTS.fp}</td>
+              <td class="sf-mono">{WEATHER_COUNTS.tp + WEATHER_COUNTS.fp}</td>
+            </tr>
+            <tr>
+              <th scope="row">预报不下雨</th>
+              <td class="sf-mono">{WEATHER_COUNTS.fn}</td>
+              <td class="sf-mono">{WEATHER_COUNTS.tn}</td>
+              <td class="sf-mono">{WEATHER_COUNTS.fn + WEATHER_COUNTS.tn}</td>
+            </tr>
+            <tr>
+              <th scope="row">合计</th>
+              <td class="sf-mono">{WEATHER_COUNTS.tp + WEATHER_COUNTS.fn}</td>
+              <td class="sf-mono">{WEATHER_COUNTS.fp + WEATHER_COUNTS.tn}</td>
+              <td class="sf-mono">{WEATHER_TOTAL}</td>
+            </tr>
+          </tbody>
+        </table>
 
-          <div class="sf-input-stack">
-            <label class="sf-input-row">
-              <span>
-                1. <MathFormula>{String.raw`P(\text{真下雨})=`}</MathFormula>
-              </span>
-              <div class="sf-pct-input">
-                <input
-                  aria-label="P(真下雨) 百分比"
-                  inputmode="decimal"
-                  maxlength={10}
-                  onInput={(e) => props.onChange({ ...props.draft, pRain: e.currentTarget.value })}
-                  placeholder="例如 30"
-                  type="text"
-                  value={props.draft.pRain}
-                />
-                <span>%</span>
-              </div>
-            </label>
-            <label class="sf-input-row">
-              <span>
-                2. <MathFormula>{String.raw`P(\text{真下雨}\mid\text{预报下雨})=`}</MathFormula>
-              </span>
-              <div class="sf-pct-input">
-                <input
-                  aria-label="P(真下雨 | 预报下雨) 百分比"
-                  inputmode="decimal"
-                  maxlength={10}
-                  onInput={(e) =>
-                    props.onChange({ ...props.draft, pRainGivenForecast: e.currentTarget.value })
-                  }
-                  placeholder="24 ÷ 40"
-                  type="text"
-                  value={props.draft.pRainGivenForecast}
-                />
-                <span>%</span>
-              </div>
-            </label>
-            <label class="sf-input-row">
-              <span>
-                3. <MathFormula>{String.raw`P(\text{预报下雨}\mid\text{真下雨})=`}</MathFormula>
-              </span>
-              <div class="sf-pct-input">
-                <input
-                  aria-label="P(预报下雨 | 真下雨) 百分比"
-                  inputmode="decimal"
-                  maxlength={10}
-                  onInput={(e) =>
-                    props.onChange({ ...props.draft, pForecastGivenRain: e.currentTarget.value })
-                  }
-                  placeholder="24 ÷ 30"
-                  type="text"
-                  value={props.draft.pForecastGivenRain}
-                />
-                <span>%</span>
-              </div>
-            </label>
-          </div>
+        <div class="sf-input-stack">
+          <label class="sf-input-row">
+            <span>
+              1. <MathFormula>{String.raw`P(\text{真下雨})=`}</MathFormula>
+            </span>
+            <div class="sf-pct-input">
+              <input
+                aria-label="P(真下雨) 百分比"
+                inputmode="decimal"
+                maxlength={10}
+                onInput={(e) => props.onChange({ ...props.draft, pRain: e.currentTarget.value })}
+                placeholder="例如 30"
+                type="text"
+                value={props.draft.pRain}
+              />
+              <span>%</span>
+            </div>
+          </label>
+          <label class="sf-input-row">
+            <span>
+              2. <MathFormula>{String.raw`P(\text{真下雨}\mid\text{预报下雨})=`}</MathFormula>
+            </span>
+            <div class="sf-pct-input">
+              <input
+                aria-label="P(真下雨 | 预报下雨) 百分比"
+                inputmode="decimal"
+                maxlength={10}
+                onInput={(e) =>
+                  props.onChange({ ...props.draft, pRainGivenForecast: e.currentTarget.value })
+                }
+                placeholder="24 ÷ 40"
+                type="text"
+                value={props.draft.pRainGivenForecast}
+              />
+              <span>%</span>
+            </div>
+          </label>
+          <label class="sf-input-row">
+            <span>
+              3. <MathFormula>{String.raw`P(\text{预报下雨}\mid\text{真下雨})=`}</MathFormula>
+            </span>
+            <div class="sf-pct-input">
+              <input
+                aria-label="P(预报下雨 | 真下雨) 百分比"
+                inputmode="decimal"
+                maxlength={10}
+                onInput={(e) =>
+                  props.onChange({ ...props.draft, pForecastGivenRain: e.currentTarget.value })
+                }
+                placeholder="24 ÷ 30"
+                type="text"
+                value={props.draft.pForecastGivenRain}
+              />
+              <span>%</span>
+            </div>
+          </label>
         </div>
       </div>
 
@@ -219,6 +225,8 @@ export function ConditionalProbPanel(props: Props) {
           step={5}
           suffix="%"
           value={baseRainPct()}
+          quickLabel="常用基础率"
+          quickValues={RAIN_QUICK}
         />
       </div>
 

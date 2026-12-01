@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from "@ui-sdk/solid/alert-dialog";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
-import { createSignal, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import { Icon } from "../ui/Icon";
 import { useScrollEdges } from "../ui/scrollEdges";
@@ -46,7 +46,7 @@ function readCollapsed(labId: string): boolean {
   }
 }
 
-const narrowRailQuery = "(max-width: 960px)";
+const narrowRailQuery = "(max-width: 1023px)";
 
 function isNarrowRail() {
   return window.matchMedia?.(narrowRailQuery).matches ?? false;
@@ -173,12 +173,17 @@ export function LabPageShell(props: LabPageShellProps) {
   const [collapsed, setCollapsed] = createSignal(
     untrack(() => narrow() || readCollapsed(props.labId)),
   );
+  let railToggleButton: HTMLButtonElement | undefined;
+  let railCloseButton: HTMLButtonElement | undefined;
   const scrollRef = useScrollEdges<HTMLDivElement>();
 
   onSettled(() => {
     const media = window.matchMedia?.(narrowRailQuery);
     if (!media) return;
-    const onChange = () => setNarrow(media.matches);
+    const onChange = () => {
+      setNarrow(media.matches);
+      setCollapsed(media.matches ? true : readCollapsed(props.labId));
+    };
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   });
@@ -194,16 +199,65 @@ export function LabPageShell(props: LabPageShellProps) {
     }
   };
 
+  const closeNarrowRail = () => {
+    if (narrow()) setCollapsed(true);
+  };
+
+  let railZoneElement: HTMLDivElement | undefined;
+  const onRailKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !narrow() || collapsed()) return;
+    event.preventDefault();
+    closeNarrowRail();
+  };
+  onCleanup(() => railZoneElement?.removeEventListener("keydown", onRailKeyDown));
+
+  let wasCollapsed: boolean | null = null;
+  createEffect(
+    () => [narrow(), collapsed()] as const,
+    ([isNarrow, isCollapsed]) => {
+      const previous = wasCollapsed;
+      wasCollapsed = isCollapsed;
+      if (!isNarrow) return;
+      if (isCollapsed) {
+        // Restore focus only when the learner closes the drawer, not on the
+        // initial narrow mount where the rail starts collapsed.
+        if (previous === false) railToggleButton?.focus({ preventScroll: true });
+        return;
+      }
+      queueMicrotask(() => railCloseButton?.focus({ preventScroll: true }));
+    },
+  );
+
   return (
     <div
-      class={`page-content lab-page-grid${props.contentClassName ? ` ${props.contentClassName}` : ""}${collapsed() ? " is-collapsed" : ""}`}
+      class={`page-content lab-page-grid${props.contentClassName ? ` ${props.contentClassName}` : ""}${collapsed() ? " is-collapsed" : ""}${narrow() ? " is-overlay-rail" : ""}`}
       style={{ "--rail-w": `${props.railWidth ?? 240}px` } as JSX.CSSProperties}
     >
-      <Collapsible class="lab-rail-zone" onOpenChange={onOpenChange} open={!collapsed()}>
+      <Show when={narrow() && !collapsed()}>
+        <button
+          aria-label="关闭关卡栏"
+          class="lab-rail-backdrop"
+          onClick={closeNarrowRail}
+          type="button"
+        />
+      </Show>
+      <Collapsible
+        aria-label={narrow() ? "关卡进度" : undefined}
+        aria-modal={narrow() && !collapsed() ? "true" : undefined}
+        class="lab-rail-zone"
+        onOpenChange={onOpenChange}
+        open={!collapsed()}
+        ref={(element: HTMLDivElement) => {
+          railZoneElement = element;
+          element.addEventListener("keydown", onRailKeyDown);
+        }}
+        role={narrow() && !collapsed() ? "dialog" : undefined}
+      >
         <div class="lab-rail-bar">
           <CollapsibleTrigger
             aria-label={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             class="lab-rail-toggle"
+            ref={(element) => (railToggleButton = element)}
             title={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             type="button"
           >
@@ -219,11 +273,29 @@ export function LabPageShell(props: LabPageShellProps) {
               <span>{props.collapsedLabel ?? "关卡"}</span>
             </Show>
           </CollapsibleTrigger>
+          <Show when={narrow() && !collapsed()}>
+            <button
+              aria-label="关闭关卡栏"
+              class="lab-rail-close"
+              onClick={closeNarrowRail}
+              ref={(element) => (railCloseButton = element)}
+              type="button"
+            >
+              <Icon name="x" size={18} />
+            </button>
+          </Show>
           <Show when={!narrow() && collapsed() && props.collapsedLabel}>
             <span class="lab-rail-bar-label">{props.collapsedLabel}</span>
           </Show>
         </div>
-        <CollapsiblePanel class="lab-rail-scroll" keepMounted ref={scrollRef}>
+        <CollapsiblePanel
+          class="lab-rail-scroll"
+          keepMounted
+          onClick={(event) => {
+            if ((event.target as Element).closest(".lab-stage-link")) closeNarrowRail();
+          }}
+          ref={scrollRef}
+        >
           {props.rail}
         </CollapsiblePanel>
         <Show when={props.resetControls}>

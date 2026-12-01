@@ -5,7 +5,7 @@ export function ByteInspector(props: { detail: ByteDetail | null }) {
   return (
     <aside aria-label="字节详情" aria-live="polite" class="decoding-byte-inspector is-inline">
       <Show
-        fallback={<span class="decoding-byte-inspector__empty">悬停任意字节查看详情</span>}
+        fallback={<span class="decoding-byte-inspector__empty">点按或悬停任意字节查看详情</span>}
         when={props.detail}
       >
         {(detail) => (

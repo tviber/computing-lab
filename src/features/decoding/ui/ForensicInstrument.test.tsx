@@ -147,6 +147,7 @@ it("keeps the detective clue in view instead of hiding it behind the hint toggle
     />
   ));
   expect(screen.getByLabelText("侦探线索")).toHaveTextContent("以 LAB 开头");
+  expect(screen.getByRole("slider", { name: "字符偏移" })).toBeInTheDocument();
 });
 
 it("offers all four bit widths and the hidden-bit alignment controls", () => {
@@ -156,7 +157,7 @@ it("offers all four bit widths and the hidden-bit alignment controls", () => {
   expect(screen.getByRole("button", { name: "6-bit" })).toBeVisible();
   expect(screen.getByRole("button", { name: "7-bit" })).toBeVisible();
   expect(screen.getByRole("button", { name: "8-bit" })).toBeVisible();
-  expect(screen.getByRole("slider", { name: "起始位偏移" })).toBeVisible();
+  expect(screen.getByRole("slider", { name: "起始位偏移" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "6-bit" }));
   expect(act.setControls).toHaveBeenCalledWith({ groupSize: 6 });
 });
@@ -189,6 +190,14 @@ it("renders the BMP repair feedback only once beneath the live image", () => {
     />
   ));
   expect(screen.getAllByText("猫回来了。你修好的是读法，一个字节没改。")).toHaveLength(1);
+});
+
+it("keeps the original Width and Offset slider names while showing the longer labels", () => {
+  render(() => <ForensicInstrument actions={actions()} model={stageModel(3)} />);
+  expect(screen.getByRole("slider", { name: "Width" })).toBeInTheDocument();
+  expect(screen.getByRole("slider", { name: "Offset" })).toBeInTheDocument();
+  expect(screen.getByText("· 每行像素")).toBeVisible();
+  expect(screen.getByText("· 数据起点")).toBeVisible();
 });
 
 it("requires a click, caps samples, and stops audio when the decoder slot changes", async () => {
@@ -327,6 +336,40 @@ it("uses the byte focus to highlight a stage-three canvas pixel", () => {
   });
   fireEvent.click(canvas, { clientX: 15, clientY: 5 });
   expect(focusSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: "pixel", pixelIndex: 1 }));
+  fireEvent.keyDown(canvas, { key: "ArrowLeft" });
+  expect(focusSpy).toHaveBeenLastCalledWith(
+    expect.objectContaining({ kind: "pixel", pixelIndex: 0 }),
+  );
+  fireEvent.keyDown(canvas, { key: "Enter" });
+  expect(focusSpy).toHaveBeenLastCalledWith(
+    expect.objectContaining({ kind: "pixel", pixelIndex: 0 }),
+  );
+});
+
+it("shows the live output in a single mobile preview without adding a second live region", () => {
+  const model = stageModel(1);
+  const view = render(() => (
+    <ForensicInstrument
+      actions={actions()}
+      model={{
+        ...model,
+        output: {
+          runError: null,
+          lastRun: { text: "HELLO" },
+          stdout: null,
+          repairDiagnostics: [],
+          planePixels: null,
+          targetPixels: null,
+          pixelDiff: null,
+        },
+      }}
+    />
+  ));
+  const preview = view.container.querySelector(".decoding-mobile-output");
+  if (!preview) throw new Error("missing mobile output preview");
+  expect(preview.querySelector(".mobile-sticky-preview-head")).toHaveTextContent("OUTPUT / E-01");
+  expect(preview.querySelector(".mobile-sticky-preview-summary")).toHaveTextContent("HELLO");
+  expect(preview.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
 });
 
 it("offers a one-click eight-pixel X-ray probe on stage five", () => {

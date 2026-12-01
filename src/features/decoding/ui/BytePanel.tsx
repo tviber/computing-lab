@@ -31,7 +31,7 @@ function inferredStage(payload: LabPayload): number {
 function stageNotes(stageIndex: number): string {
   if (stageIndex === 1) return "原始字节 × 字符表 · 前 3 字节高亮";
   if (stageIndex === 2) return "随偏移 / 位宽 / 位序实时切块";
-  if (stageIndex === 3) return "点文件头字段，或悬停字节查看十六进制";
+  if (stageIndex === 3) return "点文件头字段，或点按字节查看十六进制";
   if (stageIndex === 4) return "元信息 + 短切片 + 三种指纹探针";
   if (stageIndex === 5) return "8 个像素 × RGB · 只读最低位";
   return "三张病猫的文件头并排对比";
@@ -60,10 +60,10 @@ export function BytePanel(props: {
           fallback={
             <div class="decoding-byte-panel__notes">
               <span class="decoding-byte-panel__field-label">{stageNotes(stageIndex())}</span>
-              <span>只读数据</span>
+              <span>点按字节看详情</span>
             </div>
           }
-          when={stageIndex() >= 3 ? inspect() : null}
+          when={inspect()}
         >
           {(detail) => <ByteInspector detail={detail()} />}
         </Show>

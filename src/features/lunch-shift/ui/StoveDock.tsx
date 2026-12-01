@@ -6,6 +6,7 @@ import { baselineStoveTable, checkStoveTable, STOVE_STARTER_CODE } from "../doma
 import { practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { runStoveTable } from "./pyodideRunner.ts";
+import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 
 export function StoveDock(props: {
@@ -17,6 +18,15 @@ export function StoveDock(props: {
 }) {
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [insertRequest, setInsertRequest] = createSignal<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  let insertNonce = 0;
+  const insert = (text: string) => {
+    insertNonce += 1;
+    setInsertRequest({ text: `${text}\n`, nonce: insertNonce });
+  };
   const source = () => (props.draft.code.trim() ? props.draft.code : STOVE_STARTER_CODE);
   const comparison = createMemo(() => {
     if (!props.draft.assignment) return null;
@@ -99,9 +109,22 @@ export function StoveDock(props: {
         比如，普通牛肉面来了，A 正忙、B 空着。返回 <code>"wait"</code>，把 B
         留给马上要来的加急炒饭。
       </p>
+      <TouchCodeChips
+        items={[
+          "if urgent:",
+          "if stove_b_free:",
+          "if cook <= 3:",
+          'return "B"',
+          'return "A"',
+          'return "wait"',
+        ]}
+        label="分灶规则快捷插入"
+        onInsert={insert}
+      />
       <CodeEditor
         ariaLabel="assign_stove 函数代码"
         disabled={running()}
+        insertRequest={insertRequest()}
         value={source()}
         onChange={(code) => props.onChange({ code, assignment: null })}
       />
