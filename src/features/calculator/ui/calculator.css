@@ -330,6 +330,17 @@
   touch-action: none;
 }
 
+.circuit-canvas-shell.is-compact .circuit-canvas-wrap:not(.is-touch-editing) {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-y;
+}
+
+.circuit-canvas-shell.is-compact .circuit-canvas-wrap:not(.is-touch-editing) .circuit-canvas {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
 .circuit-canvas-mobile-tools {
   display: flex;
   align-items: center;
@@ -350,11 +361,21 @@
 }
 
 .circuit-canvas-mode-hint {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   flex-basis: 100%;
   margin: 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
+}
+
+.circuit-canvas-mode-hint output {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-weight: 700;
 }
 
 .circuit-canvas-mode,
@@ -378,17 +399,11 @@
   color: var(--accent-ink);
 }
 
-.circuit-canvas-pinch-hint,
-.circuit-canvas-zoom-tools output {
+.circuit-canvas-pinch-hint {
   color: var(--muted);
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 11px;
   white-space: nowrap;
-}
-
-.circuit-canvas-zoom-tools output {
-  color: var(--primary);
-  font-weight: 700;
 }
 
 .canvas-grid {
@@ -1455,6 +1470,19 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
   }
 }
 
+@media (pointer: coarse) {
+  .circuit-canvas-mode-switch,
+  .circuit-canvas-zoom-tools {
+    gap: 8px;
+  }
+
+  .circuit-canvas-mode,
+  .circuit-canvas-fit {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
 @media (min-width: 768px) and (max-width: 1023px) {
   .mobile-action-bar.circuit-canvas-selection-bar {
     position: fixed;
@@ -1490,6 +1518,26 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
 }
 
 @media (max-width: 767px) {
+  .circuit-canvas-pinch-hint {
+    display: none;
+  }
+
+  .circuit-canvas .node-label {
+    font-size: 12px;
+  }
+
+  .circuit-canvas .port-label {
+    font-size: 9px;
+  }
+
+  .circuit-canvas .port-label.is-out {
+    font-size: 9px;
+  }
+
+  .circuit-canvas .pin-label {
+    font-size: 13px;
+  }
+
   .calculator-workspace {
     padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }

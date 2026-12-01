@@ -16,6 +16,7 @@ export type CircuitCanvasMode = "pan" | "wire" | "marquee";
 const COMPACT_QUERY = "(max-width: 1023px)";
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2.5;
+const PAN_AXIS_LOCK = 8;
 
 function isCompactViewport() {
   return window.matchMedia?.(COMPACT_QUERY).matches ?? false;
@@ -50,6 +51,12 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     contentY: number;
     midpointX: number;
     midpointY: number;
+  } | null = null;
+  let panRef: {
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    locked: boolean;
   } | null = null;
 
   const [compact, setCompact] = createSignal(isCompactViewport());
@@ -231,8 +238,23 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     suppressClick = false;
     if ((event.target as Element).closest(".wire-hit, .wire")) return;
 
+    // Pan mode: one finger drags the canvas horizontally while vertical
+    // gestures keep scrolling the page. Pinch remains a separate two-finger
+    // gesture handled by the touch listeners on the wrapper.
+    if (compact() && mode() === "pan" && event.pointerType === "touch") {
+      const wrapper = wrapperRef;
+      if (!wrapper || !claimPointer(event)) return;
+      panRef = {
+        startX: event.clientX,
+        startY: event.clientY,
+        startScrollLeft: wrapper.scrollLeft,
+        locked: false,
+      };
+      svgRef?.setPointerCapture?.(event.pointerId);
+      return;
+    }
+
     if (compact()) {
-      if (mode() === "pan") return;
       if (options.pendingWire) {
         options.dispatch({ type: "cancel-wire" });
         return;
@@ -252,6 +274,22 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
 
   const onPointerMove = (event: PointerEvent) => {
     if (readOnly() || activePointerId === null || event.pointerId !== activePointerId) return;
+    const pan = panRef;
+    if (pan) {
+      const dx = event.clientX - pan.startX;
+      const dy = event.clientY - pan.startY;
+      if (!pan.locked) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < PAN_AXIS_LOCK) return;
+        if (Math.abs(dx) <= Math.abs(dy)) {
+          panRef = null;
+          activePointerId = null;
+          return;
+        }
+        pan.locked = true;
+      }
+      if (wrapperRef) wrapperRef.scrollLeft = pan.startScrollLeft - dx;
+      return;
+    }
     const point = toCanvas(event);
     if (marqueeRef) {
       updateMarquee({ ...marqueeRef, current: point });
@@ -279,6 +317,12 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
 
   const endPointerInteraction = (event?: PointerEvent) => {
     if (event && activePointerId !== null && event.pointerId !== activePointerId) return;
+    if (panRef) {
+      if (panRef.locked) suppressClick = true;
+      panRef = null;
+      activePointerId = null;
+      return;
+    }
     if (readOnly()) {
       finishNodeDrag();
       activePointerId = null;
@@ -311,6 +355,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
 
   const setMode = (next: CircuitCanvasMode) => {
     if (readOnly()) return;
+    panRef = null;
     finishNodeDrag();
     activePointerId = null;
     updateMarquee(null);
@@ -328,12 +373,17 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     const next = clampZoom(Math.min(1, availableWidth / bounds().width));
     setZoom(next);
     wrapper.scrollLeft = 0;
-    wrapper.scrollTop = 0;
+  };
+
+  const resetZoom = () => {
+    setZoom(1);
+    if (wrapperRef) wrapperRef.scrollLeft = 0;
   };
 
   const pinchStart = (event: TouchEvent) => {
     if (readOnly() || !compact() || event.touches.length !== 2) return;
     event.preventDefault();
+    panRef = null;
     finishNodeDrag();
     activePointerId = null;
     updateMarquee(null);
@@ -528,6 +578,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     setWrapperRef,
     setMode,
     fitCanvas,
+    resetZoom,
     onNodePointerDown,
     onPortPointerDown,
     onCanvasPointerDown,

@@ -6,7 +6,11 @@ import { CircuitWires } from "./CircuitWires";
 import { useCircuitCanvas, type CircuitCanvasMode } from "./useCircuitCanvas";
 
 const TOUCH_MODES: { id: CircuitCanvasMode; label: string; hint: string }[] = [
-  { id: "pan", label: "平移", hint: "空白处单指滚动画布；轻点选中元件后可拖动" },
+  {
+    id: "pan",
+    label: "平移",
+    hint: "单指左右拖动；上下滑动页面；双指缩放；点选元件后可拖动",
+  },
   { id: "wire", label: "连线", hint: "点输出端口，再点输入端口" },
   { id: "marquee", label: "框选", hint: "在空白处拖动框选元件" },
 ];
@@ -36,27 +40,31 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
             </div>
             <div class="circuit-canvas-zoom-tools">
               <span class="circuit-canvas-pinch-hint">双指缩放</span>
-              <output aria-label={`画布缩放 ${Math.round(canvas.zoom() * 100)}%`}>
-                {Math.round(canvas.zoom() * 100)}%
-              </output>
               <button
+                aria-label="恢复 100% 缩放"
                 class="circuit-canvas-fit"
-                onClick={canvas.fitCanvas}
-                title="把整张画布缩放到当前屏幕宽度"
+                onClick={canvas.resetZoom}
                 type="button"
               >
-                适应画布
+                原大
+              </button>
+              <button class="circuit-canvas-fit" onClick={canvas.fitCanvas} type="button">
+                全览
               </button>
             </div>
             <p class="circuit-canvas-mode-hint">
-              {TOUCH_MODES.find((item) => item.id === canvas.mode())?.hint}
+              <output>{Math.round(canvas.zoom() * 100)}%</output>
+              <span>{TOUCH_MODES.find((item) => item.id === canvas.mode())?.hint}</span>
             </p>
           </div>
         </Show>
 
         <div
+          aria-label="可滚动电路画布"
           class={`circuit-canvas-wrap${canvas.mode() !== "pan" ? " is-touch-editing" : ""}`}
           ref={(element) => canvas.setWrapperRef(element)}
+          role="region"
+          tabindex={0}
         >
           <svg
             aria-label="电路画布"
