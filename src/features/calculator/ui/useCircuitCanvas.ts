@@ -10,7 +10,7 @@ import {
   rectangleBetween,
 } from "./circuitCanvasModel";
 import type { ComponentizeForm } from "./CustomComponentDialog";
-import { canvasBounds, PORT_SPACING, portAnchor, TOUCH_PORT_SPACING, wirePath } from "./geometry";
+import { canvasBounds, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
 
 export type CircuitCanvasMode = "pan" | "wire" | "marquee";
 
@@ -69,7 +69,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   const [selectedNodeIds, setSelectedNodeIds] = createSignal<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = createSignal<string | null>(null);
   const [componentDialogOpen, setComponentDialogOpen] = createSignal(false);
-  const [cursor, setCursor] = createSignal<{ x: number; y: number } | null>(null);
   const [collapsedOverrides, setCollapsedOverrides] = createSignal<Record<string, boolean>>({});
 
   const readOnly = () => options.readOnly ?? false;
@@ -102,16 +101,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     const current = marquee();
     return current ? rectangleBetween(current.start, current.current) : null;
   });
-  const pendingWirePath = createMemo(() => {
-    const pending = options.pendingWire;
-    const currentCursor = cursor();
-    if (!pending || !currentCursor) return null;
-    const fromNode = nodesById().get(pending.from.node);
-    if (!fromNode) return null;
-    const from = portAnchor(fromNode, pending.from.port, "out", options.components, portSpacing());
-    return wirePath(from, currentCursor);
-  });
-
   const finishNodeDrag = () => {
     if (!dragRef) return;
     dragRef = null;
@@ -295,7 +284,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       updateMarquee({ ...marqueeRef, current: point });
       return;
     }
-    if (options.pendingWire) setCursor(point);
     const drag = dragRef;
     if (!drag) return;
     if (
@@ -562,7 +550,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     selection,
     selectedNode,
     marqueeRectangle,
-    pendingWirePath,
     selectedNodeIds,
     selectedEdgeId,
     componentDialogOpen,

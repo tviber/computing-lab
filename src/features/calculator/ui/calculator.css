@@ -290,7 +290,6 @@
 
 .circuit-canvas-wrap {
   overflow: auto;
-  overscroll-behavior: contain;
   background: var(--surface);
   touch-action: pan-x pan-y;
 }
@@ -302,6 +301,10 @@
 
 .circuit-canvas-shell.is-compact .circuit-canvas-wrap.is-touch-editing .circuit-canvas {
   touch-action: none;
+}
+
+.circuit-canvas-shell.is-compact .circuit-canvas-wrap.is-touch-editing {
+  overscroll-behavior: contain;
 }
 
 .circuit-canvas-shell.is-compact .circuit-canvas-wrap:not(.is-touch-editing) {
@@ -780,14 +783,7 @@
 
 .wire.is-selected {
   stroke: var(--accent);
-  stroke-width: 3;
-  stroke-dasharray: 6 3;
-}
-
-.wire.is-pending {
-  stroke: var(--focus);
-  stroke-dasharray: 5 4;
-  pointer-events: none;
+  stroke-width: 3.5;
 }
 
 .circuit-node {

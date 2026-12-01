@@ -634,6 +634,36 @@ describe("CircuitCanvas", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
   });
 
+  it("places compact port targets on the same 44px rhythm as their labels", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "xor", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const gate = container.querySelector(".circuit-node.kind-xor")!;
+    const body = gate.querySelector(".node-body")!;
+    expect(body).toHaveAttribute("height", "118");
+
+    const ports = [...gate.querySelectorAll(".port-hit")];
+    const outputs = ports.filter((port) => port.getAttribute("aria-label")?.includes("输出"));
+    const inputs = ports.filter((port) => port.getAttribute("aria-label")?.includes("输入"));
+    expect(outputs.map((port) => port.getAttribute("cy"))).toEqual(["44"]);
+    expect(inputs.map((port) => port.getAttribute("cy"))).toEqual(["44", "88"]);
+
+    const labels = [...gate.querySelectorAll(".port-label")];
+    expect(labels.map((label) => label.getAttribute("y"))).toEqual(["47", "91", "47"]);
+  });
+
   it("selects an edge on compact screens and keeps its action bar outside the scroll surface", () => {
     vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
     const dispatch = vi.fn();

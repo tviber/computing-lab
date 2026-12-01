@@ -116,7 +116,6 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
               nodesById={canvas.nodesById()}
               onDeleteEdge={canvas.deleteEdge}
               onSelectEdge={canvas.selectEdge}
-              pendingWirePath={canvas.pendingWirePath()}
               portSpacing={canvas.portSpacing()}
               portValues={props.portValues}
               readOnly={canvas.readOnly()}
