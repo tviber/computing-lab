@@ -25,6 +25,8 @@ export type LabInfo = {
   stageCount: number;
   /** Labs awaiting review stay closed until an administrator opens them. */
   defaultHidden?: boolean;
+  /** Default class scope; [] means no class is open until an admin changes it. */
+  defaultOpenClassIds?: readonly string[] | null;
 };
 
 /**
@@ -52,6 +54,7 @@ export const LAB_REGISTRY: LabInfo[] = LAB_IDS.map((id) => {
     id,
     stageCount: LAB_SPECS[id].stageCount,
     defaultHidden: LAB_SPECS[id].defaultHidden ?? meta.defaultHidden,
+    defaultOpenClassIds: LAB_SPECS[id].defaultOpenClassIds ?? meta.defaultOpenClassIds,
   };
 });
 
@@ -75,9 +78,11 @@ function visibilityRows(db: DatabaseSync): Map<string, LabVisibility> {
 }
 
 function defaultVisibility(labId: string): LabVisibility {
+  const lab = LAB_REGISTRY.find((candidate) => candidate.id === labId);
+  const defaultOpenClassIds = lab?.defaultOpenClassIds;
   return {
-    hidden: LAB_REGISTRY.find((lab) => lab.id === labId)?.defaultHidden ?? false,
-    openClassIds: null,
+    hidden: lab?.defaultHidden ?? false,
+    openClassIds: defaultOpenClassIds == null ? null : [...defaultOpenClassIds],
   };
 }
 

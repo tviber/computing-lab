@@ -9,6 +9,10 @@ function stageCountOf(id: LabId): number {
   return APP_LABS[id].dashboardStages.length;
 }
 
+function defaultOpenClassIdsOf(id: LabId): readonly string[] | null {
+  return (labMetadata[id] as LabMetadataEntry).defaultOpenClassIds ?? null;
+}
+
 /** Keep management surfaces aligned to the frontend registry during deployments. */
 export function mergeAdminLabCatalog(rows: LabVisibility[]): {
   labs: AdminLabCatalogEntry[];
@@ -20,12 +24,13 @@ export function mergeAdminLabCatalog(rows: LabVisibility[]): {
     const row = rowsById.get(id);
     if (row) return { ...row, serverRegistered: true };
 
+    const defaultOpenClassIds = defaultOpenClassIdsOf(id);
     missingIds.push(id);
     return {
       id,
       stageCount: stageCountOf(id),
       hidden: (labMetadata[id] as LabMetadataEntry).defaultHidden ?? false,
-      openClassIds: null,
+      openClassIds: defaultOpenClassIds === null ? null : [...defaultOpenClassIds],
       visible: false,
       visibleClassIds: [],
       serverRegistered: false,
@@ -50,20 +55,21 @@ export function mergeTeacherLabCatalog(
     // Teacher rows intentionally omit labs hidden by an administrator.
     if (visibilityById.get(id)?.hidden || visibilityRows === null) return [];
 
+    const defaultOpenClassIds = defaultOpenClassIdsOf(id);
+    const adminAllowedFor = (classId: string) =>
+      defaultOpenClassIds === null || defaultOpenClassIds.includes(classId);
     missingIds.push(id);
     return [
       {
         id,
         stageCount: stageCountOf(id),
         hidden: (labMetadata[id] as LabMetadataEntry).defaultHidden ?? false,
-        openClassIds: null,
+        openClassIds: defaultOpenClassIds === null ? null : [...defaultOpenClassIds],
         visibleClassIds: [],
-        classes: classes.map(({ id: classId }) => ({
-          classId,
-          adminAllowed: true,
-          teacherOpen: true,
-          open: true,
-        })),
+        classes: classes.map(({ id: classId }) => {
+          const adminAllowed = adminAllowedFor(classId);
+          return { classId, adminAllowed, teacherOpen: adminAllowed, open: adminAllowed };
+        }),
         serverRegistered: false,
       },
     ];

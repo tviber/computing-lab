@@ -27,6 +27,8 @@ export type LabMetadataEntry = {
   category: LabCategory;
   /** Labs awaiting review stay closed until an administrator opens them. */
   defaultHidden?: boolean;
+  /** Class scope before an administrator saves this lab; [] means no class. */
+  defaultOpenClassIds?: readonly string[] | null;
 };
 
 export const labMetadata = {
@@ -62,6 +64,7 @@ export const labMetadata = {
     description:
       "十六张证件要穿过一条只能传格子的窄通道：先调分辨率，再造假通行证，然后用四支粉圈地、改写映射表，最后在 256 比特里决定宽度、高度和色深。",
     category: "data-encoding",
+    defaultOpenClassIds: [],
   },
 } as const satisfies Record<string, LabMetadataEntry>;
 
