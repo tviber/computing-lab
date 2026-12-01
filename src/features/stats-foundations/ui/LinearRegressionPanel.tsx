@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { LabeledSlider } from "../../../shared/ui/LabeledSlider";
 import { MathFormula, MathText } from "../../../shared/ui/MathFormula";
 import type { LinearRegressionDraft } from "../domain/protocol.ts";
@@ -57,9 +57,10 @@ const optimal = computeOptimalLinearFit();
 export function LinearRegressionPanel(props: Props) {
   const fit = createMemo(() => evaluateLinearFit(props.draft.slope, props.draft.intercept));
   const mseGood = createMemo(() => fit().mse <= LINEAR_MSE_THRESHOLD);
+  const [chartOpen, setChartOpen] = createSignal(true);
 
   return (
-    <div class="sf-panel sf-panel-split">
+    <div class={`sf-panel sf-panel-split${chartOpen() ? "" : " is-chart-collapsed"}`}>
       <div class="sf-visual">
         <div class="sf-metrics-row">
           <div class={`sf-metric-card ${mseGood() ? "is-good" : ""}`}>
@@ -70,6 +71,9 @@ export function LinearRegressionPanel(props: Props) {
             <span class="sf-metric-sub">
               目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>（理论最优{" "}
               <MathFormula>{String.raw`\approx ${roundTo(optimal.mse, 2)}`}</MathFormula>）
+            </span>
+            <span class="sf-metric-sub sf-metric-compact">
+              目标 <MathFormula>{String.raw`\le ${LINEAR_MSE_THRESHOLD}`}</MathFormula>
             </span>
           </div>
           <div class="sf-metric-card">
@@ -85,7 +89,19 @@ export function LinearRegressionPanel(props: Props) {
             <span class="sf-metric-label">预测 30°C 销量</span>
             <strong class="sf-metric-value">{Math.round(fit().predictAt30)} 杯</strong>
             <span class="sf-metric-sub">实际 30°C 那天卖了 76 杯</span>
+            <span class="sf-metric-sub sf-metric-compact">实际 76 杯</span>
           </div>
+        </div>
+
+        <div class="sf-chart-collapse-row">
+          <button
+            aria-expanded={chartOpen() ? "true" : "false"}
+            class="sf-chart-collapse"
+            onClick={() => setChartOpen((open) => !open)}
+            type="button"
+          >
+            {chartOpen() ? "收起图表" : "展开图表"}
+          </button>
         </div>
 
         <div class="sf-chart-card">

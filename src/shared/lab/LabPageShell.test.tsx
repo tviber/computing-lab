@@ -69,6 +69,21 @@ describe("LabPageShell", () => {
     expect(chevron).toHaveAttribute("data-open", "true");
   });
 
+  it("does not steal focus when a narrow lab mounts with the rail collapsed", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        media: "(max-width: 1023px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    renderShell();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByRole("button", { name: "展开关卡栏" })).not.toHaveFocus();
+  });
+
   it("opens the narrow rail as an overlay drawer with backdrop and Escape dismissal", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

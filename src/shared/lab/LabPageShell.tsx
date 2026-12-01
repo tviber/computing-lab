@@ -211,12 +211,17 @@ export function LabPageShell(props: LabPageShellProps) {
   };
   onCleanup(() => railZoneElement?.removeEventListener("keydown", onRailKeyDown));
 
+  let wasCollapsed: boolean | null = null;
   createEffect(
     () => [narrow(), collapsed()] as const,
     ([isNarrow, isCollapsed]) => {
+      const previous = wasCollapsed;
+      wasCollapsed = isCollapsed;
       if (!isNarrow) return;
       if (isCollapsed) {
-        railToggleButton?.focus({ preventScroll: true });
+        // Restore focus only when the learner closes the drawer, not on the
+        // initial narrow mount where the rail starts collapsed.
+        if (previous === false) railToggleButton?.focus({ preventScroll: true });
         return;
       }
       queueMicrotask(() => railCloseButton?.focus({ preventScroll: true }));

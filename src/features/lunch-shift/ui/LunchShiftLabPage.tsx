@@ -537,25 +537,35 @@ export function LunchShiftLabPage() {
                 </button>
               </Show>
 
-              <Show when={stageIndex() < 5}>
-                <MobileActionBar class="lunch-mobile-actions">
-                  <button
-                    class="button button-secondary"
-                    onClick={() => selectMobilePanel(mobilePanel() === "stage" ? "rules" : "stage")}
-                    type="button"
-                  >
-                    {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
-                  </button>
-                  <Button
-                    class="button button-primary"
-                    disabled={!canSubmitCurrentStage()}
-                    onClick={submitCurrentStage}
-                    type="button"
-                  >
-                    {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
-                  </Button>
-                </MobileActionBar>
-              </Show>
+              <MobileActionBar class="lunch-mobile-actions">
+                <button
+                  class="button button-secondary"
+                  onClick={() => selectMobilePanel(mobilePanel() === "stage" ? "rules" : "stage")}
+                  type="button"
+                >
+                  {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
+                </button>
+                <Button
+                  class="button button-primary"
+                  disabled={
+                    stageIndex() === 5
+                      ? submitting() ||
+                        !compensationReady() ||
+                        compensateDraft().compensate === null
+                      : !canSubmitCurrentStage()
+                  }
+                  onClick={() => {
+                    if (stageIndex() === 5) {
+                      void submitJudge(5, compensateDraft());
+                      return;
+                    }
+                    submitCurrentStage();
+                  }}
+                  type="button"
+                >
+                  {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
+                </Button>
+              </MobileActionBar>
             </main>
           )}
         </Show>

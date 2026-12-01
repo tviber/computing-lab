@@ -76,6 +76,10 @@
   color: var(--muted);
 }
 
+.sf-metric-sub.sf-metric-compact {
+  display: none;
+}
+
 .sf-workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
@@ -109,6 +113,10 @@
   margin: 0;
   font-size: 0.98rem;
   font-weight: 600;
+}
+
+.sf-chart-collapse-row {
+  display: none;
 }
 
 .sf-toggle {
@@ -675,6 +683,45 @@
   }
 
   .sf-panel-split .sf-metric-sub {
+    display: none;
+  }
+
+  .sf-panel-split .sf-metric-sub.sf-metric-compact {
+    display: block;
+    overflow: hidden;
+    font-size: 0.62rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sf-panel-split .sf-chart-collapse-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: 2px 0 4px;
+  }
+
+  .sf-panel-split .sf-chart-collapse {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill, 999px);
+    background: var(--surface);
+    color: var(--secondary);
+    font: inherit;
+    font-size: 0.72rem;
+  }
+
+  .sf-panel-split.is-chart-collapsed .sf-visual {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    box-shadow: none;
+  }
+
+  .sf-panel-split.is-chart-collapsed .sf-visual .sf-chart-card {
     display: none;
   }
 

@@ -349,6 +349,14 @@
   flex-wrap: wrap;
 }
 
+.circuit-canvas-mode-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .circuit-canvas-mode,
 .circuit-canvas-fit {
   min-height: 44px;
@@ -1492,6 +1500,7 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
 
   .mobile-action-bar.circuit-canvas-selection-bar {
     bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: 6px;
   }
 
   .circuit-canvas-selection-bar .mobile-action-bar-inner {

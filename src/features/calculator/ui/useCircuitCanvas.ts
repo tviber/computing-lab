@@ -194,12 +194,17 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     const point = toCanvas(event);
 
     // In pan mode a finger owns native scrolling. Keep tap-to-select, but do
-    // not begin a node drag or leave a dangling move transaction behind.
+    // not begin a drag for an unselected node; once selected, the same finger
+    // can drag it without leaving pan mode.
     if (compact() && mode() === "pan" && event.pointerType === "touch") {
-      setSelectedNodeIds([node.id]);
-      options.dispatch({ type: "select-node", id: node.id });
-      claimPointer(event);
-      return;
+      const alreadySelected =
+        selectedNodeIds().includes(node.id) || options.selectedNodeId === node.id;
+      if (!alreadySelected) {
+        setSelectedNodeIds([node.id]);
+        options.dispatch({ type: "select-node", id: node.id });
+        claimPointer(event);
+        return;
+      }
     }
 
     dragRef = {
@@ -533,7 +538,11 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     toggleCollapse,
     toggleSelectedCollapse,
     startWire: (nodeId: string, port: string) => {
-      if (compact() && mode() !== "wire") return;
+      if (compact()) {
+        const current = mode();
+        if (current === "pan") setModeSignal("wire");
+        else if (current !== "wire") return;
+      }
       options.dispatch({ type: "start-wire", from: { node: nodeId, port } });
     },
     completeWire: (nodeId: string, port: string) => {

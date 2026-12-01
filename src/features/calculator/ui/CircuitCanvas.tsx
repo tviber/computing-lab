@@ -6,7 +6,7 @@ import { CircuitWires } from "./CircuitWires";
 import { useCircuitCanvas, type CircuitCanvasMode } from "./useCircuitCanvas";
 
 const TOUCH_MODES: { id: CircuitCanvasMode; label: string; hint: string }[] = [
-  { id: "pan", label: "平移", hint: "单指滚动画布，双指缩放" },
+  { id: "pan", label: "平移", hint: "空白处单指滚动画布；轻点选中元件后可拖动" },
   { id: "wire", label: "连线", hint: "点输出端口，再点输入端口" },
   { id: "marquee", label: "框选", hint: "在空白处拖动框选元件" },
 ];
@@ -48,6 +48,9 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
                 适应画布
               </button>
             </div>
+            <p class="circuit-canvas-mode-hint">
+              {TOUCH_MODES.find((item) => item.id === canvas.mode())?.hint}
+            </p>
           </div>
         </Show>
 

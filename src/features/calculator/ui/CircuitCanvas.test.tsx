@@ -377,6 +377,75 @@ describe("CircuitCanvas", () => {
     expect(screen.getByLabelText("画布缩放 50%")).toBeInTheDocument();
   });
 
+  it("selects a node first, then drags it in touch pan mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const node = container.querySelector(".circuit-node")!;
+    fireEvent.pointerDown(node, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: "gate" });
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+    fireEvent.pointerUp(node, { pointerId: 1 });
+    flush();
+    expect(container.querySelector(".circuit-node")).toHaveClass("is-selected");
+
+    dispatch.mockClear();
+    fireEvent.pointerDown(node, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+    expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("switches touch pan to wire mode when an output port is tapped", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const port = [...container.querySelectorAll(".port-hit")].find((element) =>
+      element.getAttribute("aria-label")?.includes("输出"),
+    );
+    expect(port).toBeTruthy();
+    fireEvent.click(port!);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "start-wire",
+      from: { node: "gate", port: "out" },
+    });
+    flush();
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("zooms with a two-finger pinch inside the canvas", () => {
     vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
     const { container } = render(() => (

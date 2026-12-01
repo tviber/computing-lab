@@ -543,10 +543,16 @@ p {
 }
 
 @media (max-width: 767px) {
-  .mobile-sticky-preview-sticky {
+  .mobile-sticky-preview {
     position: sticky;
     z-index: 24;
     top: 0;
+    min-width: 0;
+  }
+
+  .mobile-sticky-preview-sticky {
+    display: flex;
+    flex-direction: column;
     max-height: 42dvh;
     overflow: hidden;
     border: 1px solid var(--border);
@@ -598,8 +604,11 @@ p {
   }
 
   .mobile-sticky-preview-content.is-expanded {
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: none;
-    overflow: visible;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     padding: 0 10px 10px;
   }
 

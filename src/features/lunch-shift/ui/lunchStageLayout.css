@@ -487,9 +487,10 @@
     z-index: 46;
   }
 
-  .lunch-dock-actions .button-primary,
-  .lunch-stage-dock-actions .button-primary,
-  .rush-settlement-actions .button-primary {
+  .lunch-workspace:has(.lunch-mobile-actions) .lunch-dock-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .lunch-stage-dock-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .rush-settlement-actions .button-primary,
+  .lunch-workspace:has(.lunch-mobile-actions) .submit-row .button-primary {
     display: none;
   }
 }
