@@ -538,18 +538,6 @@
 
 /* ----------------------------------------------------------------- dock */
 
-.lr-dock {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
 .lr-dock-head {
   display: flex;
   flex: 0 0 auto;
@@ -607,36 +595,10 @@
 }
 
 /* Collapsed dock: a narrow column beside the stage instead of a floating button,
-   which used to sit on top of the phone's footer. */
-.lr-dock-reopen {
+   which used to sit on top of the phone's footer. Scoped to the workspace so it
+   outranks the shared `.lab-dock-reopen` chrome regardless of load order. */
+.lr-workspace .lr-dock-reopen {
   display: none;
-  flex-direction: column;
-  align-items: center;
-  align-self: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 64px;
-  padding: 10px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--secondary);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  font-size: 12px;
-}
-
-/* Only the label runs vertically; rotating the whole button would also rotate
-   the flex axis and push the chevron beside the text. */
-.lr-dock-reopen span {
-  letter-spacing: 0.1em;
-  writing-mode: vertical-rl;
-}
-
-.lr-dock-reopen:hover {
-  border-color: var(--border-strong);
-  color: var(--primary);
 }
 
 .lr-workspace.is-stage-only .lr-dock-reopen {
@@ -1005,7 +967,7 @@
 }
 
 @media (max-width: 960px) {
-  .lr-lab .lab-page-grid {
+  .lr-lab.lab-shell-fill .lab-page-grid {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
@@ -1020,20 +982,6 @@
   .lr-workspace.is-stage-only {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  /* Stacked layout: the restore control sits under the stage, never on top. */
-  .lr-dock-reopen {
-    flex-direction: row;
-    justify-content: center;
-    align-self: stretch;
-    min-height: 36px;
-    padding: 0 var(--space-3);
-  }
-
-  .lr-dock-reopen span {
-    letter-spacing: normal;
-    writing-mode: horizontal-tb;
   }
 
   .lr-workspace.is-bonus {
@@ -1088,7 +1036,7 @@
     --lab-shell-pad: 6px;
   }
 
-  .lr-lab .page-content {
+  .lr-lab.lab-shell-fill .page-content {
     padding-inline: 6px;
   }
 
@@ -1150,14 +1098,14 @@
 /* Phone-sized layout: drop the decorative device chrome and let the page
    scroll instead of squeezing both panes into a fixed viewport split. */
 @media (max-width: 767px) {
-  .lr-lab .page-layout-content {
+  .lr-lab.lab-shell-fill .page-layout-content {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scroll-padding-bottom: 40vh;
     -webkit-overflow-scrolling: touch;
   }
 
-  .lr-lab .page-content {
+  .lr-lab.lab-shell-fill .page-content {
     flex: 0 0 auto;
     height: auto;
     max-height: none;
@@ -1165,8 +1113,8 @@
     overflow: visible;
   }
 
-  .lr-lab .lab-page-grid,
-  .lr-lab .lab-page-grid.is-collapsed {
+  .lr-lab.lab-shell-fill .lab-page-grid,
+  .lr-lab.lab-shell-fill .lab-page-grid.is-collapsed {
     align-items: start;
     grid-template-rows: auto auto;
     height: auto;
