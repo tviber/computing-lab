@@ -39,14 +39,13 @@
   padding-block: 0;
 }
 
-/* Stage progression rail */
+/* Stage progression rail. The card chrome (border, radius, background) comes
+   from `LabPageShell`'s `.lab-rail-zone`; this only owns the inner rhythm. */
 .stage-rail {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 20px 16px;
-  border-right: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .stage-rail-heading {
@@ -1360,11 +1359,6 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
 }
 
 @media (max-width: 1023px) {
-  .stage-rail {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
   .calculator-workspace {
     padding: 16px;
   }

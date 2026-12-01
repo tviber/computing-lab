@@ -607,7 +607,7 @@ export function LogisticRegressionLabPage() {
                     />
                   </div>
 
-                  <aside class="lr-dock">
+                  <aside class="lr-dock lab-dock">
                     <header class="lr-dock-head">
                       <div class="lr-dock-title">
                         <p class="eyebrow">
@@ -696,7 +696,7 @@ export function LogisticRegressionLabPage() {
 
                   <button
                     aria-label="打开右侧面板"
-                    class="lr-dock-reopen"
+                    class="lr-dock-reopen lab-dock-reopen"
                     onClick={() => setDockCollapsed(false)}
                     title="打开右侧面板"
                     type="button"

@@ -220,19 +220,7 @@ export function StageRail(props: StageRailProps) {
                         title="编辑自定义组件"
                         type="button"
                       >
-                        <svg
-                          aria-hidden="true"
-                          fill="none"
-                          height="13"
-                          stroke="currentColor"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          viewBox="0 0 24 24"
-                          width="13"
-                        >
-                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        </svg>
+                        <Icon name="pencil" size={13} />
                       </Button>
                       <Button
                         aria-label={`删除自定义组件 ${component.name}`}

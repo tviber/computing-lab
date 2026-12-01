@@ -11,8 +11,8 @@
 
 import { useSearchParams } from "@solidjs/router";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
-import { StageRail } from "../../../shared/lab/StageRail";
 import { SaveIndicator } from "../../../shared/lab/SaveIndicator";
+import { StageRail } from "../../../shared/lab/StageRail";
 import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { useLabRuntime } from "../../../shared/lab/runtime";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
@@ -31,8 +31,7 @@ export function DecodingLabPage() {
     staff: runtime.freeNavigation,
   }));
 
-  const railEntries = () => controller.model.rail.core;
-  const railStages = () => railEntries().map((entry) => entry.stage);
+  const railStages = () => controller.model.rail.core.map((entry) => entry.stage);
 
   return (
     <AppPageLayout

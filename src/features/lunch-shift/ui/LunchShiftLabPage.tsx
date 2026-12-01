@@ -327,7 +327,7 @@ export function LunchShiftLabPage() {
 
               <aside
                 aria-label="规则和结果"
-                class={`lunch-stage-dock${dockHighlight() ? " is-highlighted" : ""}`}
+                class={`lunch-stage-dock lab-dock${dockHighlight() ? " is-highlighted" : ""}`}
                 id="lunch-rules-panel"
               >
                 <header class="lunch-stage-dock-head">
@@ -494,7 +494,7 @@ export function LunchShiftLabPage() {
               <Show when={dockCollapsed()}>
                 <button
                   aria-label="打开右栏"
-                  class="lunch-stage-dock-reopen"
+                  class="lunch-stage-dock-reopen lab-dock-reopen"
                   onClick={() => setDockCollapsed(false)}
                   title="打开右栏"
                   type="button"

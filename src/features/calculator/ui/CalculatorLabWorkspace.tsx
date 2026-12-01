@@ -20,12 +20,11 @@ import { BusReadout } from "./BusReadout";
 import { AnnotatedText, AnnotatedMathText, CalculatorTermGuide } from "./CalculatorTerms";
 import { CircuitCanvas } from "./CircuitCanvas";
 import { CustomComponentDialog, type ComponentizeForm } from "./CustomComponentDialog";
+import { COMPACT_QUERY, matchesQuery, NARROW_QUERY } from "./breakpoints";
 import { nodeDropPosition, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
 import { StageRail } from "./StageRail";
 import { TestPanel } from "./TestPanel";
 import "./calculator.css";
-
-const COMPACT_QUERY = "(max-width: 767px)";
 
 export type CalculatorLabWorkspaceProps = {
   state: CalculatorLessonState;
@@ -44,7 +43,7 @@ export type CalculatorLabWorkspaceProps = {
 export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
   const [editingComponentName, setEditingComponentName] = createSignal<string | null>(null);
   const [compact, setCompact] = createSignal(
-    typeof window !== "undefined" && Boolean(window.matchMedia?.(COMPACT_QUERY).matches),
+    typeof window !== "undefined" && matchesQuery(COMPACT_QUERY),
   );
 
   const submitting = () => props.submitting ?? false;
@@ -97,7 +96,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
         node,
         graph(),
         componentDefinitions(),
-        window.matchMedia?.("(max-width: 1023px)").matches ? TOUCH_PORT_SPACING : PORT_SPACING,
+        matchesQuery(NARROW_QUERY) ? TOUCH_PORT_SPACING : PORT_SPACING,
       ),
     });
 

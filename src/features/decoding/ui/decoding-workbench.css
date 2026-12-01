@@ -3,6 +3,9 @@
   flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-2);
+  /* Grid item since the rail moved to LabPageShell: without this the wide code
+     drawer forces the 1fr track past the viewport instead of shrinking. */
+  min-width: 0;
   min-height: 0;
   height: 100%;
 }
@@ -257,13 +260,6 @@
 .decoding-byte-scroll tr > th:first-child {
   left: 0;
   z-index: 2;
-}
-
-.decoding-bit-stream {
-  overflow-wrap: anywhere;
-  color: var(--code-ink);
-  font: 12px/1.7 var(--font-mono);
-  letter-spacing: 0.12em;
 }
 
 .decoding-instrument-host {

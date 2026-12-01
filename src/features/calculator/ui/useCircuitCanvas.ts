@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { inspectComponentSelection } from "../domain/componentize";
 import type { CircuitNode } from "../domain/graph";
+import { matchesQuery, NARROW_QUERY } from "./breakpoints";
 import type { CircuitCanvasProps } from "./circuitCanvasTypes";
 import {
   MARQUEE_MIN_SIZE,
@@ -13,13 +14,12 @@ import { canvasBounds, PORT_SPACING, portAnchor, TOUCH_PORT_SPACING, wirePath } 
 
 export type CircuitCanvasMode = "pan" | "wire" | "marquee";
 
-const COMPACT_QUERY = "(max-width: 1023px)";
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2.5;
 const PAN_AXIS_LOCK = 8;
 
 function isCompactViewport() {
-  return window.matchMedia?.(COMPACT_QUERY).matches ?? false;
+  return matchesQuery(NARROW_QUERY);
 }
 
 function clampZoom(value: number) {
@@ -119,7 +119,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
   };
 
   onSettled(() => {
-    const media = window.matchMedia?.(COMPACT_QUERY);
+    const media = window.matchMedia?.(NARROW_QUERY);
     if (!media) return;
     const onChange = () => {
       setCompact(media.matches);
