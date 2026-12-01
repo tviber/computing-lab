@@ -43,6 +43,10 @@ describe("calculator stage pin order", () => {
     expect(getStage(6)?.details).toContain("$A<B$");
   });
 
+  it("keeps the stage 2 half-adder identity in the lesson prose", () => {
+    expect(getStage(2)?.description).toContain(String.raw`$A+B=2\,\mathrm{Carry}+\mathrm{Sum}$`);
+  });
+
   it("has a non-empty takeaway for every stage", () => {
     for (const stage of CALCULATOR_STAGES) {
       expect(stage.takeaway).toBeTruthy();

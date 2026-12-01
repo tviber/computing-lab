@@ -68,6 +68,24 @@ describe("CustomComponentDialog editing", () => {
     expect(firstRow.className).not.toContain("drop-before");
   });
 
+  it("reorders ports with the touch-friendly move buttons", () => {
+    const onUpdate = vi.fn();
+    render(() => (
+      <CustomComponentDialog component={logicPair} onCancel={vi.fn()} onUpdate={onUpdate} />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "下移入口 1" }));
+    flush();
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
+
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inputNames: ["B", "A"],
+        inputPortKeys: ["b", "a"],
+      }),
+    );
+  });
+
   it("lets the component be renamed while editing", () => {
     const onUpdate = vi.fn();
     render(() => (

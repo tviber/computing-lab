@@ -13,6 +13,9 @@ export function CircuitWires(props: {
   collapsedOf: (node: CircuitNode) => boolean;
   readOnly: boolean;
   onDeleteEdge: (edgeId: string) => void;
+  onSelectEdge: (edgeId: string) => void;
+  selectedEdgeId: string | null;
+  edgeAction: "delete" | "select";
   pendingWirePath: string | null;
 }) {
   return (
@@ -56,16 +59,31 @@ export function CircuitWires(props: {
                     aria-label={
                       props.readOnly
                         ? `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}`
-                        : `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}，删除`
+                        : `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}，${
+                            props.edgeAction === "select" ? "选择" : "删除"
+                          }`
                     }
-                    class={`wire${valueClass(endpoint().value)}`}
+                    class="wire-hit"
                     d={endpoint().d}
                     onClick={(event) => {
                       if (props.readOnly) return;
                       event.stopPropagation();
-                      props.onDeleteEdge(endpoint().edge.id);
+                      if (props.edgeAction === "select") {
+                        props.onSelectEdge(endpoint().edge.id);
+                      } else {
+                        props.onDeleteEdge(endpoint().edge.id);
+                      }
                     }}
                     role="button"
+                    stroke-width={44}
+                  />
+                  <path
+                    aria-hidden="true"
+                    class={`wire${valueClass(endpoint().value)}${
+                      props.selectedEdgeId === endpoint().edge.id ? " is-selected" : ""
+                    }`}
+                    d={endpoint().d}
+                    pointer-events="none"
                   />
                   <path
                     aria-hidden="true"

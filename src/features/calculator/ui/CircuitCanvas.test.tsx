@@ -338,4 +338,261 @@ describe("CircuitCanvas", () => {
     expect(mappings).toHaveTextContent("I0当前名：B← B 的 out → AND（gate） 的 in1");
     expect(mappings).toHaveTextContent("O0当前名：P← AND（gate） 的 out → P 的 in");
   });
+
+  it("exposes touch modes while keeping pan as the default native-scroll mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    expect(screen.getByRole("toolbar", { name: "画布触控工具" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "框选" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "适应画布" })).toBeInTheDocument();
+    expect(screen.getByText("双指缩放")).toBeInTheDocument();
+    expect(container.querySelector(".circuit-canvas-wrap")).not.toHaveClass("is-touch-editing");
+
+    fireEvent.click(screen.getByRole("button", { name: "连线" }));
+    flush();
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(".circuit-canvas-wrap")).toHaveClass("is-touch-editing");
+
+    Object.defineProperty(container.querySelector(".circuit-canvas-wrap"), "clientWidth", {
+      configurable: true,
+      value: 410,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "适应画布" }));
+    flush();
+    expect(screen.getByLabelText("画布缩放 50%")).toBeInTheDocument();
+  });
+
+  it("zooms with a two-finger pinch inside the canvas", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const wrapper = container.querySelector(".circuit-canvas-wrap")!;
+    fireEvent.touchStart(wrapper, {
+      touches: [
+        { clientX: 100, clientY: 100 },
+        { clientX: 200, clientY: 100 },
+      ],
+    });
+    fireEvent.touchMove(wrapper, {
+      touches: [
+        { clientX: 100, clientY: 100 },
+        { clientX: 300, clientY: 100 },
+      ],
+    });
+    flush();
+    expect(screen.getByLabelText("画布缩放 200%")).toBeInTheDocument();
+  });
+
+  it("finishes an active node move when the touch tool changes", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "连线" }));
+    flush();
+    fireEvent.pointerDown(container.querySelector(".circuit-node")!, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+
+    fireEvent.click(screen.getByRole("button", { name: "框选" }));
+    flush();
+    expect(dispatch).toHaveBeenCalledWith({ type: "finish-node-move" });
+  });
+
+  it("uses non-overlapping port hit discs and a 44px wire hit path", () => {
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [
+            { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+            { id: "output", kind: "output", name: "Y", x: 420, y: 40 },
+          ],
+          edges: [
+            {
+              id: "wire",
+              from: { node: "input", port: "out" },
+              to: { node: "output", port: "in" },
+            },
+          ],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const portHits = [...container.querySelectorAll(".port-hit")];
+    expect(portHits).not.toHaveLength(0);
+    for (const hit of portHits) expect(hit).toHaveAttribute("r", "9");
+
+    const inputNode = container.querySelector(".circuit-node.kind-input")!;
+    const pinHit = inputNode.querySelector(".pin-hit")!;
+    const portHit = inputNode.querySelector(".port-hit")!;
+    expect(pinHit.compareDocumentPosition(portHit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const wireHit = container.querySelector(".wire-hit")!;
+    expect(wireHit).toHaveAttribute("stroke-width", "44");
+    fireEvent.click(wireHit);
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+  });
+
+  it("selects an edge on compact screens and keeps its action bar outside the scroll surface", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [
+            { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+            { id: "output", kind: "output", name: "Y", x: 420, y: 40 },
+          ],
+          edges: [
+            {
+              id: "wire",
+              from: { node: "input", port: "out" },
+              to: { node: "output", port: "in" },
+            },
+          ],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    fireEvent.click(container.querySelector(".wire-hit")!);
+    flush();
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: null });
+    const tools = container.querySelector(".circuit-canvas-tools")!;
+    expect(tools).toHaveTextContent("已选中 1 条连线");
+    expect(container.querySelector(".circuit-canvas-wrap")!.contains(tools)).toBe(false);
+    expect(container.querySelector(".wire")).toHaveClass("is-selected");
+
+    fireEvent.click(screen.getByRole("button", { name: "删除连线" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+  });
+
+  it("offers delete, collapse and undo actions for a selected component on touch", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{ HalfAdder: halfAdderGraph() }}
+        dispatch={dispatch}
+        graph={componentGraph}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("width", "44");
+    expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("height", "44");
+    fireEvent.pointerDown(container.querySelector(".circuit-node")!, {
+      clientX: 100,
+      clientY: 100,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    flush();
+
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: "half-adder" });
+    fireEvent.click(screen.getByRole("button", { name: "折叠组件" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggle-collapse-node", id: "half-adder" });
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "undo" });
+    fireEvent.click(screen.getByRole("button", { name: "删除元件" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-nodes", ids: ["half-adder"] });
+  });
+
+  it("ignores a second pointer while the first is editing", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const graph: CircuitGraph = {
+      nodes: [
+        { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+        { id: "gate", kind: "not", x: 220, y: 40 },
+      ],
+      edges: [],
+    };
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={graph}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const nodes = container.querySelectorAll(".circuit-node");
+    fireEvent.pointerDown(nodes[0], {
+      clientX: 60,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    fireEvent.pointerDown(nodes[1], {
+      clientX: 260,
+      clientY: 60,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+
+    const selectedIds = dispatch.mock.calls
+      .map(([action]) => action)
+      .filter((action) => action.type === "select-node")
+      .map((action) => action.id);
+    expect(selectedIds).toEqual(["input"]);
+  });
 });
