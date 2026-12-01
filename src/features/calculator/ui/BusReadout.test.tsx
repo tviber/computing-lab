@@ -5,11 +5,7 @@ import { BusReadout } from "./BusReadout";
 
 function bitText(card: Element) {
   return Array.from(card.querySelectorAll('.bus-bits > [role="listitem"]'))
-    .map((item) => {
-      const clone = item.cloneNode(true) as Element;
-      for (const tooltip of clone.querySelectorAll('[role="tooltip"]')) tooltip.remove();
-      return clone.textContent;
-    })
+    .map((item) => item.textContent)
     .join("");
 }
 

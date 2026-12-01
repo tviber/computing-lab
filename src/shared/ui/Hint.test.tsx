@@ -22,6 +22,35 @@ describe("Hint", () => {
     expect(trigger.tagName).toBe("BUTTON");
   });
 
+  it("chains HintButton handlers and keeps the caller ref on the trigger", () => {
+    const onClick = vi.fn();
+    const onFocus = vi.fn();
+    let element: HTMLButtonElement | undefined;
+
+    render(() => (
+      <HintButton
+        hint="编辑组件"
+        onClick={onClick}
+        onFocus={onFocus}
+        ref={(node) => (element = node)}
+      >
+        Edit
+      </HintButton>
+    ));
+
+    const trigger = screen.getByRole("button", { name: "Edit" });
+    expect(element).toBe(trigger);
+
+    fireEvent.focus(trigger);
+    fireEvent.click(trigger);
+
+    expect(onFocus).toHaveBeenCalledOnce();
+    expect(onClick).toHaveBeenCalledOnce();
+    const descriptionId = trigger.getAttribute("aria-describedby");
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId!)).toHaveTextContent("编辑组件");
+  });
+
   it("makes an inline term focusable", () => {
     render(() => (
       <Hint as="abbr" content="和位">
@@ -54,6 +83,19 @@ describe("Hint", () => {
     const trigger = screen.getByRole("button", { name: "Full Adder" });
     expect(trigger).not.toHaveTextContent("全加器");
     expect(document.body.querySelector(".ui-tooltip-content")).toHaveTextContent("全加器");
+  });
+
+  it("mounts the layer in a caller-provided container", () => {
+    const mount = document.createElement("div");
+    document.body.append(mount);
+    render(() => (
+      <Hint container={mount} content="自定义容器">
+        Target
+      </Hint>
+    ));
+
+    expect(mount.querySelector(".ui-tooltip-content")).toHaveTextContent("自定义容器");
+    mount.remove();
   });
 
   it("shares one layer across triggers", () => {

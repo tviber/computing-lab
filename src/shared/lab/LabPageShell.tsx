@@ -257,12 +257,12 @@ export function LabPageShell(props: LabPageShellProps) {
         <div class="lab-rail-bar">
           <Hint
             content={collapsed() ? "展开关卡栏" : "收起关卡栏"}
+            ref={(element) => (railToggleButton = element)}
             render={(triggerProps) => (
               <CollapsibleTrigger
                 {...(triggerProps as Parameters<typeof CollapsibleTrigger>[0])}
                 aria-label={collapsed() ? "展开关卡栏" : "收起关卡栏"}
                 class="lab-rail-toggle"
-                ref={(element) => (railToggleButton = element)}
                 type="button"
               >
                 <Show

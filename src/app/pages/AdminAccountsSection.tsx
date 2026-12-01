@@ -147,7 +147,7 @@ export function AdminAccountsSection(props: AdminAccountsSectionProps) {
                         as="span"
                         class="ui-hint-anchor"
                         content={isSelf() ? "不能修改自己的角色" : "管理员角色不能在此设置"}
-                        tabindex={-1}
+                        tabindex={isSelf() ? 0 : -1}
                       >
                         <select
                           aria-label={`${user().name} 的角色`}

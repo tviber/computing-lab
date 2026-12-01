@@ -35,8 +35,7 @@ test("switching ALU stages replaces every wire, including wires from legacy draf
   const rail = page.getByRole("complementary", { name: "关卡进度" });
   for (const index of [2, 1, 3, 4, 5, 6, 9, 10, 11, 7, 8, 2]) {
     const stage = CALCULATOR_STAGES.find((stage) => stage.index === index)!;
-    // Match the title node, not the whole button: annotated subtitles carry
-    // tooltip copy that can mention another stage's title. A CSS locator also
+    // Match the title node, not the whole button, so the CSS locator also
     // reaches stages inside a collapsed branch, where getByRole cannot.
     const button = rail.locator(".lab-stage-link").filter({
       has: page.locator(".lab-stage-titles > strong", { hasText: stage.title }),

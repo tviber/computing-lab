@@ -27,6 +27,7 @@ type TriggerElement = "button" | "span" | "div" | "abbr" | "li";
 const DEFAULT_DELAY = 120;
 const DEFAULT_CLOSE_DELAY = 90;
 const DEFAULT_SIDE_OFFSET = 8;
+const defaultContainer = () => (typeof document === "undefined" ? null : document.body);
 
 type TriggerAttributes = Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -50,6 +51,8 @@ export type HintProps = TriggerAttributes & {
   closeDelay?: number;
   /** Lets touch users open the tip with a tap. Use it for explanatory text. */
   toggleable?: boolean;
+  /** Where the floating layer mounts. Defaults to `document.body`. */
+  container?: Element | DocumentFragment | null;
 };
 
 export type HintButtonProps = Omit<Parameters<typeof Button>[0], "render"> & {
@@ -77,6 +80,7 @@ export type HintLayerProps = {
   sideOffset?: number;
   delay?: number;
   closeDelay?: number;
+  container?: Element | DocumentFragment | null;
 };
 
 function triggerContent(tag: TriggerElement, props: TriggerAttrs, tabindex?: number | string) {
@@ -93,13 +97,14 @@ function TooltipSurface(props: {
   side?: HintSide;
   align?: HintAlign;
   sideOffset?: number;
+  container?: Element | DocumentFragment | null;
 }) {
   return (
     <TooltipContent
       align={props.align ?? "center"}
       class={`ui-tooltip-content${props.class ? ` ${props.class}` : ""}`}
       collisionPadding={12}
-      container={document.body}
+      container={props.container ?? defaultContainer()}
       side={props.side ?? "top"}
       sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
     >
@@ -125,9 +130,10 @@ export function Hint(props: HintProps) {
     "delay",
     "closeDelay",
     "toggleable",
+    "container",
     "tabindex",
   );
-  const tag = props.as ?? "button";
+  const tag = () => props.as ?? "button";
 
   return (
     <TooltipRoot
@@ -140,8 +146,8 @@ export function Hint(props: HintProps) {
         render={(triggerProps, state) => {
           const attrs = merge(triggerProps, { class: props.class });
           if (props.render) return props.render(attrs, state);
-          if (tag === "button") return <button {...attrs} />;
-          return triggerContent(tag, attrs, props.tabindex as number | string | undefined);
+          if (tag() === "button") return <button {...attrs} />;
+          return triggerContent(tag(), attrs, props.tabindex as number | string | undefined);
         }}
       >
         {props.children}
@@ -149,6 +155,7 @@ export function Hint(props: HintProps) {
       <TooltipSurface
         align={props.align}
         class={props.contentClass}
+        container={props.container}
         side={props.side}
         sideOffset={props.sideOffset}
       >
@@ -164,13 +171,12 @@ export function HintButton(props: HintButtonProps) {
 
   return (
     <Hint
+      {...(rest as Omit<HintProps, "content">)}
       align={props.hintAlign}
       content={props.hint}
       contentClass={props.hintContentClass}
       delay={props.hintDelay}
-      render={(triggerProps) => (
-        <Button {...(triggerProps as Parameters<typeof Button>[0])} {...rest} />
-      )}
+      render={(triggerProps) => <Button {...(triggerProps as Parameters<typeof Button>[0])} />}
       side={props.hintSide}
     />
   );
@@ -188,18 +194,18 @@ export function HintTrigger(props: HintTriggerProps) {
     "class",
     "tabindex",
   );
-  const tag = props.as ?? "button";
+  const tag = () => props.as ?? "button";
 
   return (
     <TooltipTrigger
       {...(trigger as Parameters<typeof TooltipTrigger>[0])}
       controller={props.controller}
       payload={props.payload}
-      render={(triggerProps) => {
+      render={(triggerProps, state) => {
         const attrs = merge(triggerProps, { class: props.class });
-        if (props.render) return props.render(attrs, { open: false });
-        if (tag === "button") return <button {...attrs} />;
-        return triggerContent(tag, attrs, props.tabindex as number | string | undefined);
+        if (props.render) return props.render(attrs, state);
+        if (tag() === "button") return <button {...attrs} />;
+        return triggerContent(tag(), attrs, props.tabindex as number | string | undefined);
       }}
     >
       {props.children}
@@ -222,7 +228,7 @@ export function HintLayer(props: HintLayerProps) {
         align={props.align ?? "center"}
         class="ui-tooltip-content"
         collisionPadding={12}
-        container={document.body}
+        container={props.container ?? defaultContainer()}
         side={props.side ?? "top"}
         sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
       >
