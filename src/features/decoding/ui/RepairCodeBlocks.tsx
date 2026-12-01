@@ -113,7 +113,7 @@ export function RepairCodeBlocks(props: {
   return (
     <section aria-label="代码积木插槽" class="decoding-block-editor">
       <header class="decoding-block-editor__header">
-        <span>点击高亮的 3 个插槽，切换芯片</span>
+        <span>点击高亮的 3 个插槽，切换参数</span>
         <span aria-live="polite" class={props.running ? "is-running" : ""}>
           <Show when={props.running} fallback="改动后自动运行">
             <span aria-hidden="true" class="decoding-code-slot__spinner" /> 正在运行…
@@ -160,20 +160,20 @@ export function RepairCodeBlocks(props: {
         when={activeDefinition()}
         fallback={
           <p class="decoding-block-editor__cue">
-            每块芯片只改一个约定。换对一块，左边对应的病猫会立刻恢复。
+            每个插槽只改一个规则。改对一个，左侧对应的猫图就会恢复。
           </p>
         }
       >
         {(slot) => (
           <div
-            aria-label={`${slot().label}候选芯片`}
+            aria-label={`${slot().label}候选参数`}
             class="decoding-block-options"
             id={`${groupId}-${slot().id}-options`}
             role="group"
           >
             <div class="decoding-block-options__label">
               <strong>{slot().label}</strong>
-              <span>选择一块芯片填进代码</span>
+              <span>选择一个参数填进代码</span>
             </div>
             <div class="decoding-block-options__chips">
               <For each={slot().options}>

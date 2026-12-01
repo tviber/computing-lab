@@ -2,6 +2,8 @@ export type LunchStageDef = {
   index: number;
   id: string;
   title: string;
+  /** Optional challenge stages sit outside the core path in the stage rail. */
+  optional?: boolean;
   task: string;
   judgeNote: string;
   takeaway: string;
@@ -15,16 +17,16 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     index: 1,
     id: "order-journey",
     title: "午市开火",
-    task: "客人坐下就出票。先点小票，再点 A 或 B 灶；菜好了点小票，跑堂会来端。两碗牛肉面最占灶，别一起下锅。蛋炒饭 3 秒，鸡腿饭 5 秒，牛肉面 8 秒。",
+    task: "客人坐下就出票。先点小票，再点 A 或 B 灶。菜好了点小票，跑堂会来端。两碗牛肉面最占灶，别一起下锅。蛋炒饭 3 秒，鸡腿饭 5 秒，牛肉面 8 秒。",
     judgeNote:
       "40 秒，8 张单。送到 5 张就过关，剩下 3 张慢了也不影响过关。一个客人都不走，拿 2 星。3 星更难：加急一张不能晚，8 张得连着准时，还要至少一次把空灶让给加急单。",
-    takeaway: "灶空着不用慌。留一口给快菜或加急单，别把两口都押在慢菜上。",
+    takeaway: "灶空着时先留住一口，优先给快菜或加急单。不要把两口灶都押在慢菜上。",
   },
   {
     index: 2,
     id: "stove-routing",
     title: "快慢灶分流",
-    task: "写 assign_stove，决定每张单去 A、去 B，还是先等（wait）。B 是快道，先给加急单和蛋炒饭；普通牛肉面只走 A。送餐还是你点。",
+    task: "写 assign_stove，决定每张单去 A、去 B，还是先等（wait）。B 是快道，先给加急单和蛋炒饭。普通牛肉面只走 A。送餐还是你点。",
     judgeNote:
       "同一批单跑两遍。加急单一张都不能晚，普通单最多晚 1 张。跑完看右边：默认规则救回几单，你的规则又多救几单。",
     takeaway: "慢菜先来也能先等。B 留出来，后面的加急单才进得去。",
@@ -54,7 +56,7 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     task: "两条规则一起上晚班：assign_stove 分灶，priority 排先后，跑堂自己送。暂停时检查哪一步卡住。",
     judgeNote:
       "加急单一张不能晚，普通单最多晚 1 张。过了以后，还会用“完全不把 B 留出来”的版本再跑一遍，看你多救了几单。",
-    takeaway: "全自动也得盯着。分灶、排单、送餐哪一步只顾自己，晚高峰都会堵。",
+    takeaway: "全自动也要盯着。分灶、排单或送餐任一步处理不好，晚高峰都会堵。",
     hints: [
       "规则没改也能先开店，看看默认版本会怎么堵。",
       "暂停在“两碗牛肉面占着灶、加急炒饭刚到”的时候，看 wait 有没有把 B 留出来。",
@@ -65,6 +67,7 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     index: 5,
     id: "compensate",
     title: "补偿问题单",
+    optional: true,
     task: "晚市结束，排单改不了。写 compensate(urgent, overtime, delivered, price)，给每张出问题的单选：不补、送小食、退款。最多花 70 元，把差评压到 4 单以内。",
     judgeNote: "拿第 4 关真晚送、真没送到的单一张张算。差评不超过 4 单，补偿不超过 70 元，就过。",
     takeaway: "补偿先算账。便宜单退款可能更省，贵单送份小食反而划算。",

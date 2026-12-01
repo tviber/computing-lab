@@ -184,7 +184,7 @@ describe("stage 2 board: a click changes the pixel and both meters", () => {
 
   it("paints a touch drag across every cell it crosses", () => {
     render(() => <ForgeHarness />);
-    const board = screen.getByRole("grid", { name: "16×16 证件画板" });
+    const board = screen.getByRole("grid", { name: "16×16 卡片图画板" });
     Object.defineProperties(board, {
       clientWidth: { configurable: true, value: 160 },
       clientHeight: { configurable: true, value: 160 },
@@ -336,7 +336,7 @@ describe("stage 3 loadout: swapping a cartridge re-lights the merge lamp", () =>
     expect(document.querySelector(".coding-merged.has-merge")).not.toBeNull();
     // This merge eats real cards, so the lamp turns red — the receiver is lost.
     expect(document.querySelector(".coding-merged.is-collision")).not.toBeNull();
-    expect(screen.getByText(/接收端已经分不清了/)).toBeInTheDocument();
+    expect(screen.getByText(/接收端已经分不清/)).toBeInTheDocument();
   });
 
   it("splits the trap pair again when magenta is unloaded", () => {

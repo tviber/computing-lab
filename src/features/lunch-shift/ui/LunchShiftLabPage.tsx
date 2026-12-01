@@ -1,11 +1,11 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { useLabRuntime } from "../../../shared/lab/runtime";
 import { StageBrief } from "../../../shared/lab/StageBrief";
-import { OptionalChallengeGroup, StageLink } from "../../../shared/lab/StageRail";
+import { StageRail } from "../../../shared/lab/StageRail";
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
@@ -46,7 +46,6 @@ import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
 import "./lunchShift.css";
 import "./lunchStageLayout.css";
 
-const MAIN_STAGES = LUNCH_STAGES.filter((stage) => stage.index !== 5);
 type MobilePanel = "stage" | "rules";
 
 export function LunchShiftLabPage() {
@@ -263,7 +262,7 @@ export function LunchShiftLabPage() {
 
   return (
     <AppPageLayout
-      class={`lunch-lab mobile-panel-${mobilePanel()}`}
+      class={`lunch-lab lab-shell-fill mobile-panel-${mobilePanel()}`}
       topbar={<LabSaveIndicator controls={session.saveIndicator} />}
       topbarProps={{ title: labStageTitle("lunch-shift", stage()?.title) }}
     >
@@ -271,46 +270,14 @@ export function LunchShiftLabPage() {
         collapsedLabel={stage() ? `第 ${stage()!.index} 关` : undefined}
         labId="lunch-shift"
         rail={
-          <aside aria-label="关卡进度" class="lab-rail">
-            <p class="eyebrow">{labMetadata["lunch-shift"].title}</p>
-            <ol>
-              <For each={MAIN_STAGES}>
-                {(item) => (
-                  <>
-                    <li>
-                      <StageLink
-                        active={item.index === state().stageIndex}
-                        onSelect={() => dispatch({ type: "select-stage", stageIndex: item.index })}
-                        passed={passedStages().includes(item.index)}
-                        title={item.title}
-                        unlocked={isStageUnlocked(state(), item.index)}
-                      />
-                    </li>
-                    <Show when={item.index === 4}>
-                      <li class="stage-branch-item">
-                        <OptionalChallengeGroup
-                          open={state().stageIndex === 5}
-                          passedCount={passedStages().includes(5) ? 1 : 0}
-                          totalCount={1}
-                        >
-                          <li>
-                            <StageLink
-                              active={state().stageIndex === 5}
-                              onSelect={() => dispatch({ type: "select-stage", stageIndex: 5 })}
-                              optional
-                              passed={passedStages().includes(5)}
-                              title="补偿问题单"
-                              unlocked={isStageUnlocked(state(), 5)}
-                            />
-                          </li>
-                        </OptionalChallengeGroup>
-                      </li>
-                    </Show>
-                  </>
-                )}
-              </For>
-            </ol>
-          </aside>
+          <StageRail
+            label={labMetadata["lunch-shift"].title}
+            onSelect={(index) => dispatch({ type: "select-stage", stageIndex: index })}
+            passedStages={passedStages()}
+            stageIndex={state().stageIndex}
+            stages={LUNCH_STAGES}
+            unlocked={(item) => isStageUnlocked(state(), item.index)}
+          />
         }
         resetControls={project.resetControls}
       >

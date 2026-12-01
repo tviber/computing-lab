@@ -170,7 +170,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
         project.draftRevisions = {};
         project.runSummaries = {};
         project.projectGeneration++;
-        return ["解码工作台已升级：六关线索与判题标准全部更新，请从第一张密码纸重新取证。"];
+        return ["解码工作台已升级：六关线索与判题标准全部更新，请从还原字符编码重新开始。"];
       }
       const hadStageSix =
         project.passedStages.includes(6) ||

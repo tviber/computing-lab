@@ -102,7 +102,7 @@ describe("LogisticRegressionLabPage", () => {
     stubFetch(makeProject(), () => json({}));
     await renderAppAt("/classes/c1/labs/logistic-regression", { auth: studentAuthState });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 先当黑客，骗过老规则" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 绕过关键词过滤" });
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("这关要做的")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "开始本关" })).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("LogisticRegressionLabPage", () => {
     // The dock only mounts once the project payload lands, so wait for it.
     expect(await screen.findByRole("list", { name: "老拦截器的黑名单词" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "短信列表" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /接管拦截器/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /手动调整词权重/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "提交第 1 关判定" })).toBeEnabled();
     const textarea = screen.getByRole("textbox", { name: /改写第 1 条广告/ });
     expect((textarea as HTMLTextAreaElement).value).toBe(HACK_TARGETS[0].original);
@@ -130,7 +130,7 @@ describe("LogisticRegressionLabPage", () => {
     const fetchSpy = stubFetch(makeProject(), () => json(passResult(1, [1])));
     await renderAppAt("/classes/c1/labs/logistic-regression", { auth: teacherAuthState });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 先当黑客，骗过老规则" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 绕过关键词过滤" });
     closeIntro();
 
     const first = await screen.findByRole("textbox", { name: /改写第 1 条广告/ });
@@ -148,11 +148,11 @@ describe("LogisticRegressionLabPage", () => {
     const body = judgeBodies(fetchSpy)[0];
     expect(body.stageIndex).toBe(1);
     expect(body.draft.variants[HACK_TARGETS[0].id]).toBe("限时名额开抢了，老客户专享优惠");
-    expect(screen.getByRole("button", { name: /接管拦截器/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /手动调整词权重/ })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /进入下一关/ }));
     flush();
-    await screen.findByRole("heading", { name: "逻辑回归 - 接管拦截器，手调词权" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 手动调整词权重" });
   });
 
   it("shows the six defender messages and lets the phone pick which one to inspect", async () => {
@@ -161,7 +161,7 @@ describe("LogisticRegressionLabPage", () => {
       auth: teacherAuthState,
     });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 接管拦截器，手调词权" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 手动调整词权重" });
     closeIntro();
 
     const list = await screen.findByRole("list", { name: "短信列表" });
@@ -185,7 +185,7 @@ describe("LogisticRegressionLabPage", () => {
       auth: teacherAuthState,
     });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 让机器自己学" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 训练分类模型" });
     closeIntro();
 
     fireEvent.click(await screen.findByRole("radio", { name: /适中/ }));
@@ -193,7 +193,7 @@ describe("LogisticRegressionLabPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "正在重新计算…" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByText(/机器自己学到的红黑榜/)).toBeInTheDocument();
+    expect(screen.getByText(/模型学到的词权重/)).toBeInTheDocument();
     expect(screen.getByLabelText("训练前后验证短信表现对比")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "提交第 3 关判定" }));
@@ -217,7 +217,7 @@ describe("LogisticRegressionLabPage", () => {
       auth: teacherAuthState,
     });
 
-    await screen.findByRole("heading", { name: "逻辑回归 - 回头攻破自己的模型" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 测试模型盲区" });
     closeIntro();
 
     const presetButtons = await screen.findAllByRole("button", { name: /给我一个起点/ });
@@ -304,7 +304,7 @@ describe("LogisticRegressionLabPage", () => {
     closeIntro();
 
     await screen.findByRole("heading", { name: "逻辑回归 - Bonus 3 · 链式法则" });
-    const chainRailHeading = screen.getByText("三节车厢");
+    const chainRailHeading = screen.getByText("三个步骤");
     const reference = screen.getByRole("button", { name: /速查.*求导规则.*链式法则/ });
     expect(
       reference.compareDocumentPosition(chainRailHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -354,7 +354,7 @@ describe("LogisticRegressionLabPage", () => {
     await renderAppAt("/classes/c1/labs/logistic-regression?stage=4", {
       auth: teacherAuthState,
     });
-    await screen.findByRole("heading", { name: "逻辑回归 - 先当黑客，骗过老规则" });
+    await screen.findByRole("heading", { name: "逻辑回归 - 绕过关键词过滤" });
     expect(LOGISTIC_REGRESSION_STAGES[0].index).toBe(1);
   });
 });

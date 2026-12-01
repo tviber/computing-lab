@@ -126,7 +126,7 @@ const rules: readonly StageRule[] = [
       kc(
         "rule-reuse",
         "规则复用",
-        "让同一份 decode 规则批量救回三只猫，而不是逐张硬改。",
+        "让同一份 decode 规则批量修复三张猫图，而不是逐张修改。",
         allParts,
       ),
     ],

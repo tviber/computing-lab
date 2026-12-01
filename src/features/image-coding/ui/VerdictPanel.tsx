@@ -86,7 +86,7 @@ export function VerdictPanel(props: VerdictPanelProps) {
 
       <Show when={outcome().collisions.length > 0}>
         <div class="coding-collisions">
-          <h4>仍然撞脸的证件</h4>
+          <h4>仍然冲突的卡片图</h4>
           <ul class="coding-pair-list">
             <For each={outcome().collisions}>
               {(pair) => (

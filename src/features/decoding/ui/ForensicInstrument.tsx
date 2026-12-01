@@ -257,7 +257,7 @@ export function ForensicInstrument(props: Props) {
     const decoder = currentPrediction();
     if (!file) return;
     if (!decoder) {
-      setVerifyNotice("先给这个文件贴一个标签，再通电接入解码器。");
+      setVerifyNotice("先给这个文件贴一个标签，再验证读取。");
       return;
     }
     const index = fileIndex();
@@ -318,7 +318,7 @@ export function ForensicInstrument(props: Props) {
     if (stage()?.index !== 3 || currentPayload?.kind !== "bmp") return "";
     if (targetDiff() === 0) return "猫回来了。你修好的是读法，一个字节没改。";
     if (controls().offset === 0) return "最上面那层杂色不属于图像；像素起点要从文件头里找。";
-    if (controls().width === 16) return "雪花还是连成片；每行到底该装多少个像素？";
+    if (controls().width === 16) return "像素还是连成片。每行到底该装多少个像素？";
     if (!controls().bottomUp) return "轮廓出现了，但这只猫在倒立。";
     if (controls().channels === "rgb") return "形状和方向对了，颜色却像换了一只猫。";
     return "还差一点；让起点、宽度、方向与颜色同时服从文件头。";
@@ -389,7 +389,7 @@ export function ForensicInstrument(props: Props) {
         currentVerified()
           ? `${labelOf(currentVerified()!)} 已接入`
           : currentPrediction()
-            ? `${labelOf(currentPrediction()!)} · 待通电`
+            ? `${labelOf(currentPrediction()!)} · 待验证`
             : "尚未贴标签"
       }`;
     }
@@ -492,7 +492,7 @@ export function ForensicInstrument(props: Props) {
         <Show when={stage()?.index === 3}>
           <div class="decoding-instrument__group">
             <p class="decoding-instrument__eyebrow">BMP 显影 / LIVE DECODE</p>
-            <h2>让雪花对齐成猫</h2>
+            <h2>调整到猫图成形</h2>
             <LabeledSlider
               class="decoding-instrument__slider"
               label={
@@ -569,7 +569,7 @@ export function ForensicInstrument(props: Props) {
         <Show when={stage()?.index === 4}>
           <div class="decoding-instrument__group decoding-instrument__group--files">
             <p class="decoding-instrument__eyebrow">文件法医 / FILE FORENSICS</p>
-            <h2>先看字节，再通电</h2>
+            <h2>先看字节，再验证读取</h2>
             <div aria-label="选择证据文件" class="decoding-instrument__file-tabs">
               <For each={files()}>
                 {(file, index) => (
@@ -628,7 +628,7 @@ export function ForensicInstrument(props: Props) {
                 onClick={verifyCurrentFile}
                 type="button"
               >
-                通电验证 / 接入解码器
+                验证读取 / 接入解码器
               </button>
               <span class="decoding-instrument__phase-badge">阶段二 · 验证</span>
             </div>
@@ -718,10 +718,10 @@ export function ForensicInstrument(props: Props) {
         <Show when={stage()?.index === 6}>
           <div class="decoding-instrument__group decoding-instrument__group--repair">
             <p class="decoding-instrument__eyebrow">BATCH REPAIR / E-01</p>
-            <h2>三只病猫，交给 decoder</h2>
+            <h2>三张损坏的猫图，交给 decoder</h2>
             <p class="decoding-instrument__clue">
               右侧代码有 3
-              块高亮插槽。每换对一块芯片，对应病猫就会立刻恢复；先看卡片上的文件头线索。
+              块高亮插槽。每改对一个参数，对应的猫图就会立刻恢复。先看卡片上的文件头线索。
             </p>
           </div>
         </Show>
@@ -811,7 +811,7 @@ export function ForensicInstrument(props: Props) {
                   {currentVerified()
                     ? `${labelOf(currentVerified()!)} 槽`
                     : currentPrediction()
-                      ? `${labelOf(currentPrediction()!)} · 待通电`
+                      ? `${labelOf(currentPrediction()!)} · 待验证`
                       : "尚未贴标签"}
                 </span>
               </p>
@@ -822,7 +822,7 @@ export function ForensicInstrument(props: Props) {
                     <strong>阶段一：先凭字节指纹判断</strong>
                     <p>
                       上方字节流只展示元信息、前 64
-                      字节和三种探针。贴好标签后按「通电验证」，才会真正接上解码器。
+                      字节和三种探针。贴好标签后按「验证读取」，才会接上解码器。
                     </p>
                   </div>
                 }
@@ -839,7 +839,7 @@ export function ForensicInstrument(props: Props) {
                       <span>
                         {currentVerifiedCorrect()
                           ? `这就是 ${labelOf(readout().decoder)} 读出来的产物。`
-                          : `这不是失败提示：下面真的是 ${labelOf(readout().decoder)} 解码器跑出的结果。`}
+                          : `下面显示的是 ${labelOf(readout().decoder)} 解码器的实际输出，不是错误提示。`}
                       </span>
                     </p>
                     <Show when={readout().decoder === "text"}>
@@ -887,7 +887,7 @@ export function ForensicInstrument(props: Props) {
                       </div>
                       <Show when={!currentVerifiedCorrect()}>
                         <p class="decoding-instrument__wrong-hint">
-                          把这段字节硬当声音，听到的就是噪声；波形和长度却在提醒你真正的格式。
+                          按声音读取这段字节只会得到噪声，但波形和长度仍然提示了真实格式。
                         </p>
                       </Show>
                       <Show when={audioError()}>
@@ -905,7 +905,7 @@ export function ForensicInstrument(props: Props) {
                           : ""}
                       </p>
                       <p class="decoding-instrument__retry-copy">
-                        改一个标签再按「通电验证」，不用重看整张表。
+                        改一个标签再按「验证读取」，不用重看整张表。
                       </p>
                     </Show>
                     <Show when={currentVerifiedCorrect()}>
@@ -1025,7 +1025,7 @@ export function ForensicInstrument(props: Props) {
                         <figcaption>
                           <strong>
                             {String(index() + 1).padStart(2, "0")} ·{" "}
-                            {repaired() ? "猫已修复 ✓" : faultCopy[faultId()]}
+                            {repaired() ? "猫图已修复 ✓" : faultCopy[faultId()]}
                           </strong>
                           <span>{header()}</span>
                         </figcaption>
