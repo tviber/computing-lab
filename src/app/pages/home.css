@@ -48,9 +48,9 @@
 .home-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-  align-items: center;
+  align-items: start;
   gap: clamp(24px, 5vw, 64px);
-  padding-block: clamp(24px, 5vw, 56px);
+  padding-block: clamp(20px, 3vw, 32px) clamp(36px, 5vw, 56px);
 }
 
 .home-hero-copy .eyebrow {
@@ -832,6 +832,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     padding-block: var(--space-4);
+  }
+}
+
+@media (width > 760px) {
+  .home-hero-copy {
+    padding-block-start: clamp(8px, 2vw, 24px);
   }
 }
 
