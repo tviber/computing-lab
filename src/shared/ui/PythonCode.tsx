@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
+import { Hint } from "./Hint";
 import "./pythonCode.css";
 
 export type PythonCodePart =
@@ -108,17 +109,22 @@ export function PythonCodeWithBlanks(props: {
                           entry().end,
                         )}
                       </span>
-                      <input
-                        aria-label={blank().ariaLabel}
-                        autocapitalize="none"
-                        autocomplete="off"
-                        maxlength={blank().maxLength}
-                        onChange={(event) => blank().onChange(event.currentTarget.value)}
-                        onInput={(event) => blank().onChange(event.currentTarget.value)}
-                        spellcheck={false}
-                        title={blank().title ?? blank().ariaLabel}
-                        type="text"
-                        value={blank().value}
+                      <Hint
+                        content={blank().title ?? blank().ariaLabel}
+                        render={(triggerProps) => (
+                          <input
+                            {...(triggerProps as JSX.InputHTMLAttributes<HTMLInputElement>)}
+                            aria-label={blank().ariaLabel}
+                            autocapitalize="none"
+                            autocomplete="off"
+                            maxlength={blank().maxLength}
+                            onChange={(event) => blank().onChange(event.currentTarget.value)}
+                            onInput={(event) => blank().onChange(event.currentTarget.value)}
+                            spellcheck={false}
+                            type="text"
+                            value={blank().value}
+                          />
+                        )}
                       />
                     </span>
                   );

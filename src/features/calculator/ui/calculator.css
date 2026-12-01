@@ -208,9 +208,16 @@
   margin: 0;
 }
 
-.calculator-lab abbr {
+.calculator-term {
+  cursor: help;
   text-decoration: underline dotted var(--accent);
   text-underline-offset: 3px;
+}
+
+.calculator-term:hover,
+.calculator-term:focus-visible {
+  text-decoration-style: solid;
+  text-decoration-thickness: 1.5px;
 }
 
 .calculator-workspace .stage-brief > .stage-details {

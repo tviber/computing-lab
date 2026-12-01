@@ -20,6 +20,7 @@ import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { formatDateTime, formatFullDateTime } from "../../shared/ui/formatDateTime";
+import { Hint } from "../../shared/ui/Hint";
 import { Icon } from "../../shared/ui/Icon";
 import type { CircuitGraph, ComponentDef } from "../../features/calculator/domain/graph";
 import { getStage } from "../../features/calculator/domain/stages";
@@ -89,9 +90,17 @@ function InspectMeta(props: { submission: InspectTarget["submission"] }) {
           提交快照 · {props.submission.score}/{props.submission.total} ·{" "}
           {props.submission.passed ? "通过" : "未通过"}
         </strong>
-        <span class="inspect-meta-time" title={formatFullDateTime(props.submission.submittedAt)}>
+        <Hint
+          as="span"
+          class="inspect-meta-time"
+          content={
+            formatFullDateTime(props.submission.submittedAt) ??
+            formatDateTime(props.submission.submittedAt)
+          }
+          toggleable
+        >
           提交于 {formatDateTime(props.submission.submittedAt)}
-        </span>
+        </Hint>
       </p>
       <Show when={props.submission.testSummary?.error}>
         {(err) => <p class="test-error">{err()}</p>}

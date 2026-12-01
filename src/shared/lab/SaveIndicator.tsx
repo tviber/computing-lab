@@ -1,5 +1,6 @@
 import { Button } from "@ui-sdk/solid/button";
 import { Show } from "solid-js";
+import { HintButton } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import type { SaveStatus } from "./contracts";
 
@@ -57,15 +58,15 @@ export function SaveIndicator(props: {
       </Show>
       <Show when={props.onDiscardLocal}>
         {(onDiscard) => (
-          <Button
+          <HintButton
             aria-label="丢弃找回的本地修改"
             class="save-indicator-discard"
+            hint="丢弃找回的本地修改"
             onClick={() => onDiscard()()}
-            title="丢弃找回的本地修改"
             type="button"
           >
             <Icon name="x" size={10} />
-          </Button>
+          </HintButton>
         )}
       </Show>
     </span>

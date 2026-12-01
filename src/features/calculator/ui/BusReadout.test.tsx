@@ -3,6 +3,16 @@ import { describe, expect, it } from "vitest";
 import { getStage } from "../domain/stages";
 import { BusReadout } from "./BusReadout";
 
+function bitText(card: Element) {
+  return Array.from(card.querySelectorAll('.bus-bits > [role="listitem"]'))
+    .map((item) => {
+      const clone = item.cloneNode(true) as Element;
+      for (const tooltip of clone.querySelectorAll('[role="tooltip"]')) tooltip.remove();
+      return clone.textContent;
+    })
+    .join("");
+}
+
 describe("BusReadout", () => {
   it("renders each bus as an MSB-first number with a decimal reading", () => {
     // Stage 4 (求补码): A input bus, R signed output bus.
@@ -19,9 +29,7 @@ describe("BusReadout", () => {
     // preceded by the implied sign bit (0 for a positive operand).
     const cardA = screen.getByText("A", { selector: ".bus-card-head strong" }).closest("article")!;
     expect(cardA).toHaveTextContent("高位 → 低位");
-    expect(cardA.querySelector(".bus-bits")!.textContent).toBe(
-      "符号位" + "0" + "A3" + "0" + "A2" + "1" + "A1" + "0" + "A0" + "1",
-    );
+    expect(bitText(cardA)).toBe("符号位" + "0" + "A3" + "0" + "A2" + "1" + "A1" + "0" + "A0" + "1");
     expect(cardA).toHaveTextContent("无符号");
     expect(cardA).toHaveTextContent("5");
     expect(cardA.querySelector("annotation")).toHaveTextContent(
@@ -44,7 +52,7 @@ describe("BusReadout", () => {
     expect(cardR.querySelector("annotation")).toHaveTextContent(
       String.raw`-16\times 1 + 8\times 1 + 4\times 0 + 2\times 1 + 1\times 1 = -5`,
     );
-    expect(cardR.querySelector(".bus-bits")!.textContent).toContain("符号位1");
+    expect(bitText(cardR)).toContain("符号位1");
   });
 
   it("marks undriven pins with ? and the is-floating style", () => {

@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import { CircuitCanvasTools } from "./CircuitCanvasTools";
 import { CircuitNodes } from "./CircuitNodes";
 import type { CircuitCanvasProps } from "./circuitCanvasTypes";
@@ -26,15 +27,15 @@ export function CircuitCanvas(props: CircuitCanvasProps) {
             <div aria-label="画布模式" class="circuit-canvas-mode-switch" role="group">
               <For each={TOUCH_MODES}>
                 {(item) => (
-                  <button
+                  <Hint
                     aria-pressed={canvas.mode() === item.id ? "true" : "false"}
                     class="circuit-canvas-mode"
+                    content={item.hint}
                     onClick={() => canvas.setMode(item.id)}
-                    title={item.hint}
                     type="button"
                   >
                     {item.label}
-                  </button>
+                  </Hint>
                 )}
               </For>
             </div>

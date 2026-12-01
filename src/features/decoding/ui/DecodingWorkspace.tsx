@@ -10,6 +10,7 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
 import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
@@ -559,7 +560,8 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               tabindex="-1"
               type="button"
             />
-            <div
+            <Hint
+              as="div"
               aria-label="调整代码面板宽度"
               aria-orientation="vertical"
               aria-valuemax={drawerMax()}
@@ -567,6 +569,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               aria-valuenow={resolvedDrawerWidth()}
               aria-valuetext={`右侧工具面板宽 ${resolvedDrawerWidth()} 像素`}
               class="decoding-resizer"
+              content="拖动调整宽度，双击恢复默认"
               onDblClick={() => {
                 setDrawerWidth(null);
                 rememberDrawerWidth(null);
@@ -575,10 +578,9 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
               onPointerDown={beginResize}
               role="separator"
               tabindex="0"
-              title="拖动调整宽度，双击恢复默认"
             >
               <span aria-hidden="true" />
-            </div>
+            </Hint>
             <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
               {renderToolContents()}
             </aside>

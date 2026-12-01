@@ -9,6 +9,7 @@ import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { api, describeApiError } from "../../../shared/api/client";
 import { formatDateTime, formatFullDateTime } from "../../../shared/ui/formatDateTime";
+import { Hint } from "../../../shared/ui/Hint";
 import type { SheetSchema } from "../domain/schema";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { TaskReviewDrawer } from "./TaskReviewDrawer";
@@ -319,8 +320,17 @@ export function TaskDashboard(props: {
                         <td>
                           {row.finalScore !== null ? `${row.finalScore}/${row.finalTotal}` : "—"}
                         </td>
-                        <td title={formatFullDateTime(row.submittedAt)}>
-                          {formatDateTime(row.submittedAt)}
+                        <td>
+                          <Show
+                            fallback={formatDateTime(row.submittedAt)}
+                            when={formatFullDateTime(row.submittedAt)}
+                          >
+                            {(full) => (
+                              <Hint as="span" content={full()} toggleable>
+                                {formatDateTime(row.submittedAt)}
+                              </Hint>
+                            )}
+                          </Show>
                         </td>
                         <td>
                           <Show fallback={<span class="cell-empty">—</span>} when={row.responseId}>

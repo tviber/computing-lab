@@ -9,6 +9,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { createMemo, createSignal, For, Show, untrack, type Setter } from "solid-js";
 import { Disclosure } from "../../../shared/ui/Disclosure";
+import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { isValidComponentIdentifier, type ComponentSelection } from "../domain/componentize";
 import type { ComponentDef } from "../domain/graph";
@@ -289,16 +290,17 @@ export function CustomComponentDialog(props: CustomComponentDialogProps) {
                         data-port-key={port().key}
                         onDrop={(event) => onPortDrop(event, "input", index())}
                       >
-                        <span
+                        <Hint
+                          as="span"
                           aria-label={`拖动入口 ${index() + 1}`}
                           class="custom-component-port-drag-handle"
+                          content="拖动调整顺序"
                           draggable="true"
                           onDragEnd={clearDrag}
                           onDragStart={(event) => onPortDragStart(event, "input", port().key)}
-                          title="拖动调整顺序"
                         >
                           <DragGripIcon />
-                        </span>
+                        </Hint>
                         <input
                           aria-label={`入口 ${index() + 1} 名称`}
                           onInput={(event) =>
@@ -356,16 +358,17 @@ export function CustomComponentDialog(props: CustomComponentDialogProps) {
                         data-port-key={port().key}
                         onDrop={(event) => onPortDrop(event, "output", index())}
                       >
-                        <span
+                        <Hint
+                          as="span"
                           aria-label={`拖动出口 ${index() + 1}`}
                           class="custom-component-port-drag-handle"
+                          content="拖动调整顺序"
                           draggable="true"
                           onDragEnd={clearDrag}
                           onDragStart={(event) => onPortDragStart(event, "output", port().key)}
-                          title="拖动调整顺序"
                         >
                           <DragGripIcon />
-                        </span>
+                        </Hint>
                         <input
                           aria-label={`出口 ${index() + 1} 名称`}
                           onInput={(event) =>

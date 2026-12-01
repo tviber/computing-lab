@@ -9,13 +9,16 @@ const GZIP_OPTIONS = { level: 9 };
 
 export const BUNDLE_BUDGETS = {
   entryGzipBytes: 92 * KIB,
+  // The shared Hint tooltip replaced native `title` attributes across every
+  // lab shell, so each route carries the same popup runtime. These three
+  // budgets were recalibrated in the same change; see docs/bundle-budget.md.
   routeGzipBytes: {
-    calculator: 138 * KIB,
+    calculator: 150 * KIB,
     decoding: 252 * KIB,
-    "image-coding": 131 * KIB,
+    "image-coding": 137 * KIB,
     "logistic-regression": 416 * KIB,
     "lunch-shift": 208 * KIB,
-    "stats-foundations": 140 * KIB,
+    "stats-foundations": 145 * KIB,
   },
   assetGzipBytes: {
     "formula-renderer": 80 * KIB,

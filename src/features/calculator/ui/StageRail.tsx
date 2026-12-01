@@ -1,6 +1,7 @@
 import { Button } from "@ui-sdk/solid/button";
 import { createMemo, For, Show } from "solid-js";
 import { OptionalChallengeGroup, StageLink } from "../../../shared/lab/StageRail";
+import { HintButton } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import type { ComponentDef } from "../domain/graph";
 import {
@@ -210,31 +211,31 @@ export function StageRail(props: StageRailProps) {
                   </Button>
                   <Show when={component.custom}>
                     <span class="component-entry-actions">
-                      <Button
+                      <HintButton
                         aria-label={`编辑自定义组件 ${component.name}`}
                         class="component-edit"
+                        hint="编辑自定义组件"
                         onClick={(event) => {
                           event.stopPropagation();
                           props.onEditCustomComponent(component.name);
                         }}
-                        title="编辑自定义组件"
                         type="button"
                       >
                         <Icon name="pencil" size={13} />
-                      </Button>
-                      <Button
+                      </HintButton>
+                      <HintButton
                         aria-label={`删除自定义组件 ${component.name}`}
                         class="component-delete"
+                        hint="删除自定义组件"
                         onClick={() => {
                           if (window.confirm(`确定删除自定义组件“${component.name}”吗？`)) {
                             props.onDeleteCustomComponent(component.name);
                           }
                         }}
-                        title="删除自定义组件"
                         type="button"
                       >
                         <Icon name="x" size={12} />
-                      </Button>
+                      </HintButton>
                     </span>
                   </Show>
                 </li>

@@ -1,5 +1,7 @@
 import { MathFormula } from "../../../shared/ui/MathFormula";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { createTooltipController } from "@ui-sdk/solid/tooltip";
+import { HintLayer, HintTrigger, type HintPayload } from "../../../shared/ui/Hint";
 import { LabeledSlider } from "../../../shared/ui/LabeledSlider";
 import { SegmentedPicker } from "../../../shared/ui/SegmentedPicker";
 import type { ConditionalProbDraft } from "../domain/protocol.ts";
@@ -48,6 +50,7 @@ function matchesFilter(outcome: WeatherOutcome, filter: FilterMode): boolean {
 }
 
 export function ConditionalProbPanel(props: Props) {
+  const hints = createTooltipController<HintPayload>();
   const [filter, setFilter] = createSignal<FilterMode>("all");
   const [baseRainPct, setBaseRainPct] = createSignal(30);
   const bayes = createMemo(() => computeBayesRain(baseRainPct()));
@@ -77,9 +80,15 @@ export function ConditionalProbPanel(props: Props) {
           <div aria-hidden="true" class="sf-weather-grid">
             <For each={WEATHER_GRID_CELLS}>
               {(cell) => (
-                <div
+                <HintTrigger
+                  as="div"
                   class={`sf-weather-cell is-${cell.outcome} ${matchesFilter(cell.outcome, filter()) ? "" : "is-dimmed"}`}
-                  title={`第 ${cell.index + 1} 天：${OUTCOME_LABEL[cell.outcome]}`}
+                  controller={hints}
+                  payload={{
+                    title: `第 ${cell.index + 1} 天`,
+                    body: OUTCOME_LABEL[cell.outcome],
+                  }}
+                  tabindex={-1}
                 />
               )}
             </For>
@@ -239,6 +248,7 @@ export function ConditionalProbPanel(props: Props) {
           />
         )}
       </Show>
+      <HintLayer controller={hints} />
     </div>
   );
 }
