@@ -104,6 +104,16 @@ jobs:
             bunx playwright install --with-deps chromium
           fi
       - run: bunx playwright test --config playwright.showcase.config.ts
+      - name: Upload failed Playwright evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-showcase-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
 
   e2e-classroom:
     name: e2e-classroom
@@ -144,6 +154,16 @@ jobs:
             bunx playwright install --with-deps chromium
           fi
       - run: bunx playwright test
+      - name: Upload failed Playwright evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-classroom-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
 
   e2e-base-path:
     name: e2e-base-path
@@ -185,3 +205,13 @@ jobs:
             bunx playwright install --with-deps chromium
           fi
       - run: bunx playwright test tests/e2e/routes.e2e.ts
+      - name: Upload failed Playwright evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-base-path-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
