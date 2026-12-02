@@ -118,6 +118,47 @@ test("repeated gates and constants occupy free slots and reset cancellation pres
   await expect(page.locator(".kind-and.is-selected")).toHaveCount(1);
 });
 
+test("desktop marquee selection exposes a button that deletes all selected gates", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { classId, studentNo, password } = await createStudent(page);
+  expect((await page.request.post("/api/auth/login", { data: { studentNo, password } })).ok()).toBe(
+    true,
+  );
+  const lab = `classes/${classId}/labs/calculator`;
+  await passCalculatorCoreStages(page, lab);
+  await page.goto(`${lab}?stage=2`);
+  const add = page.getByRole("button", { name: "AND", exact: true });
+  await add.click();
+  await add.click();
+  const gates = page.locator(".kind-and");
+  await expect(gates).toHaveCount(2);
+  await gates.first().scrollIntoViewIfNeeded();
+  const boxes = await gates
+    .locator(".node-body")
+    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+  const left = Math.min(...boxes.map((box) => box.left)) - 12;
+  const top = Math.min(...boxes.map((box) => box.top)) - 12;
+  const right = Math.max(...boxes.map((box) => box.right)) + 12;
+  const bottom = Math.max(...boxes.map((box) => box.bottom)) + 12;
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  await page.mouse.move(right, bottom, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator(".kind-and.is-selected")).toHaveCount(2);
+  const remove = page.getByRole("button", { name: "删除选中元件", exact: true });
+  await expect(remove).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("desktop-delete-selection.png") });
+  await remove.click();
+  await expect(gates).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  await expect(page.locator("vite-error-overlay")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("admin delete and roster removal dialogs contain focus and return it to the trigger", async ({
   page,
 }) => {
