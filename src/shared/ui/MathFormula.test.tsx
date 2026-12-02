@@ -102,7 +102,7 @@ describe("explicit classroom math", () => {
 
   it("renders semantic bit values as math across formula-heavy labs", () => {
     const copies = [
-      CALCULATOR_STAGES[0].steps![1].description,
+      CALCULATOR_STAGES[9].description,
       CALCULATOR_STAGES[8].description,
       IMAGE_CODING_STAGES[0].takeaway,
       LOGISTIC_REGRESSION_STAGES[4].hints[0],

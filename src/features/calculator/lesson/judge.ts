@@ -1,13 +1,11 @@
 import { isValidComponentIdentifier } from "../domain/componentize.ts";
 import { runCases, type CaseResult } from "../domain/evaluate.ts";
 import {
-  emptyGraph,
   findContractIssues,
   sanitizeGraph,
   type CircuitGraph,
   type ComponentDef,
 } from "../domain/graph.ts";
-import type { EvalError } from "../domain/evaluate.ts";
 import type { CalculatorTestSummary } from "../domain/protocol.ts";
 import { getStage, stagePrerequisites } from "../domain/stages.ts";
 
@@ -72,7 +70,6 @@ export function evaluateCalculatorSubmission(
   cases: import("../domain/evaluate.ts").JudgeCase[],
   options?: {
     bypassLock?: boolean;
-    lessonCases?: (stepId: string) => import("../domain/evaluate.ts").JudgeCase[];
   },
 ) {
   const gated = gateStage(
@@ -92,45 +89,14 @@ export function evaluateCalculatorSubmission(
   const structureIssues: string[] = [];
   let results: CaseResult[] = [];
   let score = 0;
-  let total = 0;
 
-  if (stage.steps?.length && options?.lessonCases) {
-    stage.steps.forEach((step, index) => {
-      const stepGraph = graph.lesson?.steps[index] ?? emptyGraph();
-      const stepCases = options.lessonCases?.(step.id) ?? [];
-      total += stepCases.length;
-      const issues = findContractIssues(stepGraph, step.inputs, step.outputs);
-      if (issues.length > 0) {
-        structureIssues.push(`第 ${index + 1} 页（${step.title}）：${issues.join("；")}`);
-        const error: EvalError = { kind: "unresolved", detail: issues.join("；") };
-        results.push(
-          ...stepCases.map((testCase): CaseResult => ({
-            name: `${step.title} · ${testCase.name}`,
-            category: testCase.category,
-            passed: false,
-            inputs: testCase.inputs,
-            expected: testCase.outputs,
-            actual: {},
-            error,
-          })),
-        );
-        return;
-      }
-      const run = runCases(stepGraph, stepCases, componentMap(evalSubmodules));
-      score += run.score;
-      results.push(
-        ...run.results.map((result) => ({ ...result, name: `${step.title} · ${result.name}` })),
-      );
-    });
-  } else {
-    const issues = findContractIssues(graph, stage.inputs, stage.outputs);
-    structureIssues.push(...issues);
-    total = cases.length;
-    if (issues.length === 0) {
-      const run = runCases(graph, cases, componentMap(evalSubmodules));
-      results = run.results;
-      score = run.score;
-    }
+  const issues = findContractIssues(graph, stage.inputs, stage.outputs);
+  structureIssues.push(...issues);
+  const total = cases.length;
+  if (issues.length === 0) {
+    const run = runCases(graph, cases, componentMap(evalSubmodules));
+    results = run.results;
+    score = run.score;
   }
 
   const categories: CalculatorTestSummary["categories"] = {};

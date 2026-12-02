@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAppAt } from "../../../test/router-test-helpers";
-import { halfAdderGraph, wireGraph } from "../domain/fixtures";
+import { halfAdderGraph } from "../domain/fixtures";
 import type { CircuitGraph } from "../domain/graph";
 
 afterEach(() => {
@@ -32,7 +32,7 @@ describe("CalculatorLabPage autosave", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await renderAppAt("/classes/c1/labs/calculator");
-    await screen.findByRole("button", { name: /半加器/ });
+    await screen.findByRole("button", { name: /半加器/ }, { timeout: 5000 });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "重置进度" })).not.toBeDisabled(),
     );
@@ -53,53 +53,6 @@ describe("CalculatorLabPage autosave", () => {
     const stageTwoSave = saves.find((save) => save.stageIndex === 2);
     expect(stageTwoSave).toBeDefined();
     expect(stageTwoSave?.graph.nodes.some((node) => node.kind === "and")).toBe(true);
-  });
-});
-
-describe("CalculatorLabPage basic-gates lesson", () => {
-  it("unlocks each page only after its public test passes", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
-        Response.json(
-          init?.method === "PUT"
-            ? null
-            : {
-                currentStage: 1,
-                passedStages: [],
-                unlockedSubmodules: [],
-                drafts: { 1: wireGraph() },
-              },
-        ),
-      ),
-    );
-
-    await renderAppAt("/classes/c1/labs/calculator");
-
-    expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "重置进度" })).not.toBeDisabled(),
-    );
-    expect(screen.getByRole("region", { name: "基本操作分页" })).toBeVisible();
-    expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "AND" })).toBeNull();
-    expect(screen.getByRole("button", { name: /下一页/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /第 2 页：NOT 门/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "提交" })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "运行公开测试" }));
-    flush();
-    await waitFor(() => expect(screen.getByRole("button", { name: /下一页/ })).not.toBeDisabled());
-    fireEvent.click(screen.getByRole("button", { name: /下一页/ }));
-    flush();
-
-    expect(await screen.findByRole("heading", { name: "NOT 门" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "NOT" })).toBeVisible();
-    expect(screen.getByText("第 2 页 / 共 4 页")).toBeVisible();
-    expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /下一页/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /第 3 页：AND 门/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "提交" })).toBeDisabled();
   });
 });
 

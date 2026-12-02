@@ -28,23 +28,24 @@ describe("calculator stage pin order", () => {
     expect(getStage(10)?.railAfter).toBe(1);
     expect(getStage(11)?.railAfter).toBe(2);
     expect(getStage(12)?.railAfter).toBe(2);
-    expect(getStage(9)?.unlockAfter).toEqual([]);
-    expect(getStage(10)?.unlockAfter).toEqual([]);
+    expect(getStage(9)?.unlockAfter).toEqual([1]);
+    expect(getStage(10)?.unlockAfter).toEqual([1]);
     expect(getStage(11)?.unlockAfter).toEqual([2]);
     expect(getStage(12)?.unlockAfter).toEqual([2]);
   });
 
-  it("makes basic gates independent while retaining the arithmetic progression", () => {
+  it("gates the half adder and optional challenges on the first stage", () => {
     expect(stagePrerequisites(getStage(1)!)).toEqual([]);
-    expect(stagePrerequisites(getStage(2)!)).toEqual([]);
-    for (const stage of CALCULATOR_STAGES) {
-      expect(stagePrerequisites(stage)).not.toContain(1);
-    }
+    expect(stagePrerequisites(getStage(2)!)).toEqual([1]);
+    expect(stagePrerequisites(getStage(9)!)).toEqual([1]);
+    expect(stagePrerequisites(getStage(10)!)).toEqual([1]);
+    expect(stagePrerequisites(getStage(11)!)).toEqual([2]);
+    expect(stagePrerequisites(getStage(12)!)).toEqual([2]);
     for (const index of [3, 4, 5, 6]) {
       expect(stagePrerequisites(getStage(index)!)).toEqual([index - 1]);
     }
-    expect(stagePrerequisites(getStage(7)!)).toEqual([2, 3, 4, 5, 6]);
-    expect(stagePrerequisites(getStage(8)!)).toEqual([2, 3, 4, 5, 6]);
+    expect(stagePrerequisites(getStage(7)!)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stagePrerequisites(getStage(8)!)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("states the 5-bit signed contract for negation and subtraction", () => {
@@ -78,24 +79,18 @@ describe("calculator stage pin order", () => {
     }
   });
 
-  it("teaches wiring with NOT, AND, and OR, then offers XOR as a challenge", () => {
+  it("starts with a single wire and offers XOR as a challenge", () => {
     const stage = getStage(1)!;
-    expect(stage.title).toBe("认识逻辑门");
-    expect(stage.englishTitle).toBe("Basic Gates");
-    expect(stage.steps?.map((step) => step.id)).toEqual(["wire", "not", "and", "or"]);
-    expect(stage.steps?.map((step) => step.title)).toEqual([
-      "直连导线",
-      "NOT 门",
-      "AND 门",
-      "OR 门",
-    ]);
-    expect(stage.steps?.every((step) => step.primitives.length <= 1)).toBe(true);
+    expect(stage.title).toBe("连接导线");
+    expect(stage.englishTitle).toBe("First Wire");
+    expect(Object.hasOwn(stage, "steps")).toBe(false);
+    expect(stage.primitives).toEqual([]);
 
     const xor = getStage(10)!;
     expect(xor.id).toBe("xor-from-gates");
     expect(xor.track).toBe("challenge");
     expect(xor.railAfter).toBe(1);
-    expect(xor.unlockAfter).toEqual([]);
+    expect(xor.unlockAfter).toEqual([1]);
     expect(xor.primitives).toEqual(["not", "and", "or"]);
     expect(xor.primitives).not.toContain("xor");
   });

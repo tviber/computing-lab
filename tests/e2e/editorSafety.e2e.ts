@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  basicGatesGraph,
   fullAdderPrimitiveGraph,
   halfAdderGraph,
+  wireGraph,
 } from "../../src/features/calculator/domain/fixtures";
 
 async function createStudent(page: Page) {
@@ -27,7 +27,7 @@ async function createStudent(page: Page) {
 
 async function passCalculatorCoreStages(page: Page, lab: string) {
   for (const [stageIndex, graph] of [
-    [1, basicGatesGraph()],
+    [1, wireGraph()],
     [2, halfAdderGraph()],
     [3, fullAdderPrimitiveGraph()],
   ] as const) {
