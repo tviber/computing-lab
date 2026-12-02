@@ -1,6 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 1280, height: 620 } });
+
+async function visibleCanvasPoint(page: Page, canvas: Locator, xRatio: number, yOffset: number) {
+  const box = (await canvas.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  return {
+    x: box.x + box.width * xRatio,
+    y: Math.min(box.y + yOffset, viewport.height - 24),
+  };
+}
 
 test("wheel scrolling over the circuit canvas still scrolls the page", async ({ page }) => {
   await page.goto("/labs/calculator", { waitUntil: "networkidle" });
@@ -16,8 +25,8 @@ test("wheel scrolling over the circuit canvas still scrolls the page", async ({ 
     element.scrollTop = 0;
   });
 
-  const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const point = await visibleCanvasPoint(page, canvas, 0.5, 80);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.wheel(0, 400);
 
   await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -28,12 +37,13 @@ test("connecting a wire follows the mouse with a dashed preview", async ({ page 
 
   await page.getByRole("button", { name: "A 输出 out", exact: true }).click();
   const canvas = page.getByRole("region", { name: "可滚动电路画布" });
-  const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.6, { steps: 6 });
+  const first = await visibleCanvasPoint(page, canvas, 0.55, 80);
+  await page.mouse.move(first.x, first.y, { steps: 6 });
   const preview = page.locator(".wire.is-pending");
   await expect(preview).toHaveCount(1);
   const firstPath = await preview.getAttribute("d");
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.45, { steps: 6 });
+  const second = await visibleCanvasPoint(page, canvas, 0.4, 160);
+  await page.mouse.move(second.x, second.y, { steps: 6 });
   await expect.poll(() => preview.getAttribute("d")).not.toBe(firstPath);
 
   await page.getByRole("button", { name: "Y 输入 in", exact: true }).click();
