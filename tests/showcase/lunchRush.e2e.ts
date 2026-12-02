@@ -86,6 +86,11 @@ test("stage 1 teaches the first order and rewards leaving B free for the urgent 
   await expect(page.locator(".stage-brief-hints")).toHaveCount(0);
   await pauseClock(page);
   await page.getByRole("button", { name: "开门营业" }).click();
+  await expect(page.getByRole("button", { name: "0.5x", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "1x", exact: true }).click();
   await expect(page.locator(".rush-intro-overlay")).toHaveCount(0);
   await expect(page.getByText("点这里下锅！")).toBeVisible();
   await expect(page.locator(".rush-stage-frame.is-guide-ticket")).toBeVisible();
@@ -175,6 +180,7 @@ test("stage 1 failed submission never shows the green success banner", async ({ 
   await openLunchStage(page, 1);
   await pauseClock(page);
   await page.getByRole("button", { name: "开门营业" }).click();
+  await page.getByRole("button", { name: "1x", exact: true }).click();
   for (let tick = 0; tick < 400; tick++) await page.clock.runFor(100);
   await expect(page.locator(".rush-settlement")).toBeVisible();
   await page.locator(".rush-settlement").getByRole("button", { name: "提交本关" }).click();
@@ -197,7 +203,6 @@ test("stage 2 previews the starter then runs Python assignment, reserves B and s
   await expect(page.locator(".lunch-stage-dock.is-highlighted")).toBeVisible();
   await expect(page.getByRole("button", { name: "用这版规则开门" })).toBeEnabled();
   await editCode(page, "assign_stove 函数代码", STOVE_CODE);
-  await expect(page.getByRole("button", { name: "先运行规则" })).toBeDisabled();
   await page.getByRole("button", { name: "运行这版规则" }).click();
   await expect(page.getByText("这版规则能用了", { exact: true })).toBeVisible({
     timeout: 60_000,
@@ -227,6 +232,48 @@ test("stage 3 can preview unchanged starter rules immediately", async ({ page })
   await openLunchStage(page, 3);
   await expect(page.locator(".rush-intro-pipeline")).toContainText("你来写");
   await expect(page.getByRole("button", { name: "开始这一关" })).toBeEnabled();
+});
+
+test("pressure challenge opens outside the mainline and replays a deterministic distribution", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLunchStage(page, 4);
+  await page.getByRole("button", { name: "压力测试 · 无尽波次" }).click();
+  await expect(page.getByRole("heading", { name: "压力测试 · 极端订单分布" })).toBeVisible();
+  await page.getByRole("button", { name: "运行 / 同种子复盘" }).first().click();
+  await expect(page.locator(".rush-diorama.is-challenge")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "暂停营业" }).click();
+  await pauseClock(page);
+  const paused = await stageTick(page);
+  await page.clock.runFor(1000);
+  expect(await stageTick(page)).toBe(paused);
+  await page.getByRole("button", { name: "单步 0.1 秒" }).click();
+  expect(await stageTick(page)).toBe(paused + 1);
+  await page.getByRole("button", { name: "4x", exact: true }).click();
+  await page.getByRole("button", { name: "继续营业" }).click();
+  for (let index = 0; index < 14; index++) await page.clock.runFor(1500);
+  await expect(page.getByRole("region", { name: "挑战结算" })).toContainText("同 seed：lunch-2026");
+  await page.getByRole("region", { name: "失单复盘" }).getByRole("button").first().click();
+  await expect(page.getByRole("slider", { name: "关键现场回放进度" })).toBeVisible();
+  await page.screenshot({ path: "/tmp/lunch-pressure-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "/tmp/lunch-pressure-mobile.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "返回主线" }).click();
+  await expect(page.locator(".rush-game--stage-4")).toBeVisible();
+});
+
+test("fresh showcase players can enter pressure challenges without completing the mainline", async ({
+  page,
+}) => {
+  await page.goto("/labs/lunch-shift");
+  await expect(page.locator(".rush-game--stage-1")).toBeVisible();
+  await page.getByRole("button", { name: "压力测试 · 无尽波次" }).click();
+  await expect(page.getByRole("heading", { name: "压力测试 · 极端订单分布" })).toBeVisible();
+  await page.getByRole("button", { name: "返回主线" }).click();
+  await expect(page.locator(".rush-game--stage-1")).toBeVisible();
 });
 
 test("stage 4 mounts both Python rules and finishes automatically with pause and 2x", async ({

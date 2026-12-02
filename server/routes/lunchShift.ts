@@ -22,7 +22,6 @@ const SUMMARY_STAGES: Record<number, keyof LunchProjectExtras["runSummaries"]> =
   2: "intake",
   3: "queue",
   4: "final",
-  5: "compensate",
 };
 
 function latestRunSummaries(
@@ -33,7 +32,7 @@ function latestRunSummaries(
     .prepare(
       `SELECT stage_index AS stageIndex, test_summary AS testSummary
        FROM submissions
-       WHERE project_id = ? AND lab_id = 'lunch-shift' AND stage_index IN (1, 2, 3, 4, 5)
+       WHERE project_id = ? AND lab_id = 'lunch-shift' AND stage_index IN (1, 2, 3, 4)
        ORDER BY submitted_at DESC`,
     )
     .all(projectId) as { stageIndex: number; testSummary: string }[];
@@ -42,7 +41,6 @@ function latestRunSummaries(
     intake: null,
     queue: null,
     final: null,
-    compensate: null,
   };
   for (const row of rows) {
     const key = SUMMARY_STAGES[row.stageIndex];

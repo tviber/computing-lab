@@ -1,0 +1,329 @@
+.lunch-lab.is-challenge-open .page-layout-content {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lunch-lab.is-challenge-open .page-content {
+  flex: 0 0 auto;
+  height: auto;
+  max-height: none;
+  min-height: 100%;
+  overflow: visible;
+}
+
+.lunch-lab.is-challenge-open .lab-page-grid {
+  height: auto;
+  min-height: 100%;
+  max-height: none;
+  align-items: start;
+}
+
+.lunch-lab.is-challenge-open .lab-rail-zone {
+  display: none;
+}
+
+.lunch-challenge {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  overflow: visible;
+}
+
+.lunch-challenge-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-2);
+}
+
+.lunch-challenge-header,
+.lunch-challenge-hud,
+.lunch-challenge-controls,
+.lunch-challenge-rescue,
+.lunch-challenge-offers,
+.lunch-challenge-phase,
+.lunch-challenge-replay {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.lunch-challenge-header {
+  justify-content: space-between;
+}
+
+.lunch-challenge-header h1 {
+  margin: var(--space-1) 0;
+  font-size: clamp(20px, 2vw, 28px);
+}
+
+.lunch-challenge-header p,
+.lunch-challenge-tools p {
+  margin: var(--space-2) 0;
+  color: var(--secondary);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.lunch-challenge-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.lunch-challenge-stage,
+.lunch-challenge-tools {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  padding: var(--space-4);
+}
+
+.lunch-challenge-stage {
+  align-self: start;
+}
+
+.lunch-challenge-tools {
+  align-self: start;
+}
+
+.lunch-challenge-tools h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.lunch-challenge-ready {
+  min-height: 420px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  background: radial-gradient(ellipse at center, var(--warning-soft), var(--surface) 70%);
+  padding: var(--space-6);
+  border-radius: var(--radius-panel);
+}
+
+.lunch-challenge-sign {
+  padding: var(--space-3) var(--space-6);
+  background: var(--topic-systems);
+  color: var(--surface);
+  font-size: 24px;
+  font-weight: 760;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-sm);
+}
+
+.lunch-challenge-ready h2,
+.lunch-challenge-ready p {
+  margin: 0;
+}
+
+.lunch-challenge-ready p {
+  max-width: 36em;
+  color: var(--secondary);
+  line-height: 1.7;
+}
+
+.lunch-challenge-hud {
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--surface);
+  font-size: 13px;
+}
+
+.lunch-challenge-hud strong {
+  font-family: var(--font-mono);
+  font-size: 22px;
+}
+
+.lunch-challenge-reputation {
+  color: var(--marker);
+  font-weight: 700;
+}
+
+.lunch-challenge-phase {
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  background: var(--subtle);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.lunch-challenge-phase.is-burst {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
+.lunch-challenge-phase.is-breather {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.lunch-challenge-scene {
+  min-height: 0;
+}
+
+.lunch-challenge-stage .rush-diorama {
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 16 / 10;
+}
+
+.lunch-challenge-controls .button,
+.lunch-challenge-rescue .button,
+.lunch-challenge-offers .button {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  font-size: 12px;
+}
+
+.lunch-challenge-speed {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.lunch-challenge-speed .button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.lunch-challenge-rescue,
+.lunch-challenge-offers,
+.lunch-challenge-replay {
+  padding: var(--space-3);
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+}
+
+.lunch-challenge-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.lunch-challenge-field {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.lunch-challenge-field input {
+  min-height: 38px;
+  max-width: 240px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.lunch-challenge-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.lunch-challenge-metrics span {
+  display: grid;
+  gap: var(--space-1);
+  background: var(--subtle);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.lunch-challenge-metrics b {
+  color: var(--primary);
+  font-size: 20px;
+  font-family: var(--font-mono);
+}
+
+.lunch-challenge-diagnostics {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lunch-challenge-diagnostics h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.lunch-challenge-diagnostics .button {
+  display: grid;
+  text-align: left;
+  justify-items: start;
+  white-space: normal;
+  line-height: 1.6;
+  gap: var(--space-1);
+  font-size: 12px;
+}
+
+.lunch-challenge-diagnostics .button span {
+  color: var(--accent-ink);
+}
+
+.lunch-challenge-replay input {
+  flex: 1 1 180px;
+  accent-color: var(--accent);
+}
+
+.lunch-challenge-tools {
+  max-height: none;
+  overflow: visible;
+}
+
+@media (max-width: 960px) {
+  .lunch-challenge-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lunch-challenge-tools {
+    position: static;
+  }
+
+  .lunch-challenge-stage {
+    position: static;
+  }
+}
+
+@media (min-width: 961px) {
+  .lunch-challenge-stage {
+    min-height: min(72vh, 820px);
+    align-content: start;
+  }
+}
+
+@media (max-width: 680px) {
+  .lunch-challenge-stage,
+  .lunch-challenge-tools {
+    padding: var(--space-2);
+  }
+
+  .lunch-challenge-hud {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .lunch-challenge-ready {
+    min-height: 300px;
+    padding: var(--space-3);
+  }
+}

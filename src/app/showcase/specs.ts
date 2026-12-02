@@ -222,7 +222,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
       project.projectGeneration++;
       return ["餐馆已升级为快慢灶分流：旧午市记录已重置，排单代码已保留。"];
     },
-    summaryKeys: { 1: "manual", 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
+    summaryKeys: { 1: "manual", 2: "intake", 3: "queue", 4: "final" },
     sanitize: (stage, body) => sanitizeLunchDraft(stage, body.draft),
     evaluate: (project, stage, body) =>
       verdict(evaluateLunchShiftSubmission(project, stage, body.draft, DINNER_SCENARIO)),

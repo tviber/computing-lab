@@ -4,9 +4,7 @@ import { DismissibleAlert } from "../../../shared/ui/DismissibleAlert";
 import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { StageBrief } from "../../../shared/lab/StageBrief";
-import type { CompensateLateOrder } from "../domain/compensate.ts";
 import type {
-  CompensateDraft,
   FullAutoDraft,
   LunchDraft,
   LunchJudgeResult,
@@ -16,10 +14,9 @@ import type {
   QueueDraft,
   StoveDraft,
 } from "../domain/protocol.ts";
-import type { RushReport, RushState } from "../domain/rushGame.ts";
+import type { RushReport } from "../domain/rushGame.ts";
 import { MANUAL_PASS_ON_TIME, type LunchStageDef } from "../domain/stages.ts";
 import type { LunchLessonAction, LunchLessonState } from "../lesson/state.ts";
-import { CompensatePanel } from "./CompensatePanel.tsx";
 import { FullAutoDock } from "./FullAutoDock.tsx";
 import { PriorityDock } from "./PriorityDock.tsx";
 import { StoveDock } from "./StoveDock.tsx";
@@ -36,19 +33,14 @@ export type LunchStageDockProps = {
   passedStages: number[];
   manualReport: RushReport | null;
   submitError: string | null;
-  stageFiveReport: RushReport | null;
-  finalReplay: { report: RushReport; state: RushState };
   manualDraft: ManualShiftDraft;
   intakeDraft: StoveDraft;
   queueDraft: QueueDraft;
   finalDraft: FullAutoDraft;
-  compensateDraft: CompensateDraft;
   attemptsOf: (stageIndex: number) => number;
   recordHint: (stageIndex: number, level: number) => void;
   summaryFor: (stageIndex: number, key: StageSummaryKey) => LunchTestSummary | null | undefined;
   outcomeForStage: (stageIndex: number) => LunchJudgeResult | null;
-  compensationReady: () => boolean;
-  compensationOrders: () => CompensateLateOrder[];
   highlighted: boolean;
   dispatch: (action: LunchLessonAction) => void;
   onCollapse: () => void;
@@ -199,26 +191,6 @@ export function LunchStageDock(props: LunchStageDockProps) {
               result={props.summaryFor(4, "final") ?? null}
               submitting={props.submitting}
             />
-          </Show>
-
-          <Show when={props.projectLoaded && props.stageIndex === 5}>
-            <Show when={!props.compensationReady()}>
-              <p class="lunch-dock-note">
-                先回第 4 关把规则跑通、存好。第 5 关只认那一轮晚市的结果。
-              </p>
-            </Show>
-            <Show when={props.compensationReady()}>
-              <CompensatePanel
-                draft={props.compensateDraft}
-                onChange={(draft) => props.dispatch({ type: "update-compensate", draft })}
-                orders={props.compensationOrders()}
-                runReport={props.stageFiveReport ?? props.finalReplay.report}
-                onSubmit={() => props.submitJudge(5, props.compensateDraft)}
-                result={props.summaryFor(5, "compensate") ?? null}
-                submitted={props.passedStages.includes(5)}
-                submitting={props.submitting}
-              />
-            </Show>
           </Show>
         </div>
       </div>

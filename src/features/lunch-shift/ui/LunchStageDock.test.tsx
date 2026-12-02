@@ -18,7 +18,6 @@ const STATE: LunchLessonState = {
     intake: null,
     queue: null,
     final: null,
-    compensate: null,
   },
   aiOrders: null,
   saveStatusByStage: {},
@@ -31,12 +30,8 @@ it("renders the current stage brief and exposes the dock collapse action", () =>
   render(() => (
     <LunchStageDock
       attemptsOf={() => 0}
-      compensationOrders={() => []}
-      compensationReady={() => false}
-      compensateDraft={{ code: "", compensate: null }}
       dispatch={() => {}}
       finalDraft={{ assignCode: "", assignment: null, queueCode: "", priority: null }}
-      finalReplay={{ report: {} as never, state: {} as never }}
       highlighted={false}
       intakeDraft={{ code: "", assignment: null }}
       loadError={null}
@@ -49,7 +44,6 @@ it("renders the current stage brief and exposes the dock collapse action", () =>
       queueDraft={{ code: "", priority: null }}
       recordHint={() => {}}
       stage={LUNCH_STAGES[0]}
-      stageFiveReport={null}
       stageIndex={1}
       state={STATE}
       submitError={null}

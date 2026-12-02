@@ -16,19 +16,7 @@ export type FullAutoDraft = {
   queueCode: string;
   priority: number[] | null;
 };
-export type CompensateDraft = { code: string; compensate: number[] | null };
-export type CompensateOrderRow = {
-  id: string;
-  urgent: boolean;
-  delivered: boolean;
-  overtime: number;
-  price: number;
-  choice: number;
-  risk: number;
-  cost: number;
-};
-export type LunchDraft =
-  ManualShiftDraft | StoveDraft | QueueDraft | FullAutoDraft | CompensateDraft;
+export type LunchDraft = ManualShiftDraft | StoveDraft | QueueDraft | FullAutoDraft;
 export type LunchTestSummary =
   | ({ kind: "manual" } & RushReport)
   | {
@@ -53,16 +41,8 @@ export type LunchTestSummary =
       served: number;
       total: number;
       orders: { id: string; delivered: boolean; wait?: number; onTime: boolean }[];
-    }
-  | {
-      kind: "compensate";
-      badReviewPoints: number;
-      spend: number;
-      bestReviewPoints: number;
-      bestSpend: number;
-      orders?: CompensateOrderRow[];
-      errors?: string[];
     };
+
 export type LunchJudgeResult = {
   score: number;
   total: number;
@@ -81,7 +61,6 @@ export type LunchProjectExtras = {
     intake: LunchTestSummary | null;
     queue: LunchTestSummary | null;
     final: LunchTestSummary | null;
-    compensate: LunchTestSummary | null;
   };
   aiOrders: { id: string; request: string }[] | null;
 };

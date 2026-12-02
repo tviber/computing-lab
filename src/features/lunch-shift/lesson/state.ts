@@ -10,7 +10,6 @@ import { MAX_CODE_CHARS } from "../domain/priority.ts";
 import type {
   FullAutoDraft,
   StoveDraft,
-  CompensateDraft,
   LunchDraft,
   LunchJudgeResult,
   LunchProjectExtras,
@@ -27,7 +26,6 @@ import {
   nextLunchStage,
   type LunchStageDef,
 } from "../domain/stages.ts";
-import { checkCompensateTable } from "../domain/compensate.ts";
 import { sanitizePriorityTable } from "../domain/priority.ts";
 import { MANUAL_RUSH_DURATION } from "../domain/rushGame.ts";
 
@@ -66,7 +64,6 @@ export type LunchLessonAction =
   | { type: "update-intake"; draft: StoveDraft }
   | { type: "update-queue"; draft: QueueDraft }
   | { type: "update-final"; draft: FullAutoDraft }
-  | { type: "update-compensate"; draft: CompensateDraft }
   | { type: "judge-result"; outcome: LunchJudgeResult }
   | { type: "mark-saving"; stageIndex: number }
   | { type: "mark-saved"; stageIndex: number; revision?: number }
@@ -115,7 +112,6 @@ export function draftOf(state: LunchLessonState, stageIndex = state.stageIndex):
   if (stageIndex === 1) return emptyManualDraft();
   if (stageIndex === 2) return emptyStoveDraft();
   if (stageIndex === 3) return emptyQueueDraft();
-  if (stageIndex === 5) return emptyCompensateDraft();
   const intake = sanitizeLunchDraft(2, state.drafts[2] ?? {}) as StoveDraft;
   const queue = sanitizeLunchDraft(3, state.drafts[3] ?? {}) as QueueDraft;
   return {
@@ -194,24 +190,10 @@ export function sanitizeFullAutoDraft(raw: unknown): FullAutoDraft {
   return draft;
 }
 
-function emptyCompensateDraft(): CompensateDraft {
-  return { code: "", compensate: null };
-}
-
-export function sanitizeCompensateDraft(raw: unknown): CompensateDraft {
-  const draft = emptyCompensateDraft();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
-  const record = raw as Record<string, unknown>;
-  draft.code = codeOf(record.code);
-  draft.compensate = checkCompensateTable(record.compensate).table;
-  return draft;
-}
-
 export function sanitizeLunchDraft(stageIndex: number, raw: unknown): LunchDraft {
   if (stageIndex === 1) return sanitizeManualDraft(raw);
   if (stageIndex === 2) return sanitizeStoveDraft(raw);
   if (stageIndex === 3) return sanitizeQueueDraft(raw);
-  if (stageIndex === 5) return sanitizeCompensateDraft(raw);
   return sanitizeFullAutoDraft(raw);
 }
 
@@ -250,7 +232,7 @@ function withUpstreamRule(
     ...next,
     drafts: { ...next.drafts, 4: combined },
     saveStatusByStage: markSaveStatus(next.saveStatusByStage, 4, "dirty"),
-    runSummaries: { ...next.runSummaries, final: null, compensate: null },
+    runSummaries: { ...next.runSummaries, final: null },
   };
 }
 
@@ -264,7 +246,7 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
     conflictedLocalDrafts: {},
     draftRevisions: {},
     judgeOutcome: null,
-    runSummaries: { manual: null, intake: null, queue: null, final: null, compensate: null },
+    runSummaries: { manual: null, intake: null, queue: null, final: null },
     aiOrders: null,
     saveStatusByStage: {},
     unresolvedSyncConflicts: {},
@@ -279,7 +261,6 @@ const SUMMARY_KEY_BY_KIND: Partial<
   stove: "intake",
   queue: "queue",
   final: "final",
-  compensate: "compensate",
 };
 
 export function transitionLunchLesson(
@@ -326,7 +307,6 @@ export function transitionLunchLesson(
           intake: null,
           queue: null,
           final: null,
-          compensate: null,
           ...(action.runSummaries ?? {}),
         },
         aiOrders: action.aiOrders ?? null,
@@ -346,14 +326,6 @@ export function transitionLunchLesson(
       return state.stageIndex === 3 ? withUpstreamRule(state, action.draft) : state;
     case "update-final":
       return state.stageIndex === 4 ? withDraft(state, action.draft) : state;
-    case "update-compensate":
-      return {
-        ...state,
-        drafts: { ...state.drafts, 5: sanitizeCompensateDraft(action.draft) },
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, 5, "dirty"),
-        judgeOutcome: null,
-      };
-
     case "judge-result": {
       const summaryKey = SUMMARY_KEY_BY_KIND[action.outcome.testSummary.kind];
       return {

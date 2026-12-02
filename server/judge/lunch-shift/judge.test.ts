@@ -1,28 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { openMemoryDb, newId } from "../../db/client.ts";
-import { getOrCreateProject, saveStageDraft } from "../pipeline.ts";
+import { getOrCreateProject } from "../pipeline.ts";
 import { judgeLunchShiftSubmission } from "./judge.ts";
 import {
   priorityIndex,
   PRIORITY_TABLE_SIZE,
 } from "../../../src/features/lunch-shift/domain/priority.ts";
 import {
-  COMPENSATE_TABLE_SIZE,
-  compensateLateOrdersFromRush,
-} from "../../../src/features/lunch-shift/domain/compensate.ts";
-import {
   advanceRush,
   createRushState,
   type RushAction,
 } from "../../../src/features/lunch-shift/domain/rushGame.ts";
 import {
-  finalRushSeeds,
-  simulateRush,
-} from "../../../src/features/lunch-shift/domain/rushScenario.ts";
-import {
   baselineStoveTable,
   referenceStoveTable,
 } from "../../../src/features/lunch-shift/domain/stove.ts";
+import {
+  finalRushSeeds,
+  simulateRush,
+} from "../../../src/features/lunch-shift/domain/rushScenario.ts";
 import { FINAL_PUBLIC_ORDERS } from "./hiddenSet.ts";
 
 function setupProject(passedStages: number[] = []) {
@@ -181,50 +177,10 @@ describe("lunch-shift authoritative replay", () => {
       ),
     ).toMatchObject({ passed: false });
   });
-  it("requires stage 4 for compensation and replays its actual problem orders", () => {
-    const { db, project } = setupProject([1, 2, 3]);
-    const compensation = { code: "rule", compensate: Array(COMPENSATE_TABLE_SIZE).fill(0) };
-    expect(judgeLunchShiftSubmission(db, project, 5, compensation)).toMatchObject({
-      error: "stage-locked",
-    });
-    const draft = finalDraft(
-      baselineStoveTable(),
-      tableFor(() => 0),
-    );
-    saveStageDraft(db, project, 4, draft);
-    const saved = {
-      ...getOrCreateProject(db, project.userId, project.classId, "lunch-shift"),
-      passedStages: [1, 2, 3, 4],
-    };
-    const expected = compensateLateOrdersFromRush(
-      simulateRush(finalRushSeeds(FINAL_PUBLIC_ORDERS), draft.assignment, draft.priority).state,
-    );
-    expect(expected.length).toBeGreaterThan(0);
-    const result = judgeLunchShiftSubmission(db, saved, 5, compensation);
-    if ("error" in result || result.testSummary.kind !== "compensate")
-      throw Error("compensation summary");
-    expect(result.testSummary.orders?.map(({ id, overtime }) => ({ id, overtime }))).toEqual(
-      expected.map(({ id, overtime }) => ({ id, overtime })),
-    );
-  });
-  it("leaves nothing to compensate after a perfect reference dinner", () => {
+  it("rejects the retired fifth stage even after completing the core path", () => {
     const { db, project } = setupProject([1, 2, 3, 4]);
-    const draft = finalDraft();
-    saveStageDraft(db, project, 4, draft);
-    const saved = {
-      ...getOrCreateProject(db, project.userId, project.classId, "lunch-shift"),
-      passedStages: [1, 2, 3, 4],
-    };
-    const expected = compensateLateOrdersFromRush(
-      simulateRush(finalRushSeeds(FINAL_PUBLIC_ORDERS), draft.assignment, draft.priority).state,
-    );
-    expect(expected).toHaveLength(0);
-    const result = judgeLunchShiftSubmission(db, saved, 5, {
-      code: "rule",
-      compensate: Array(COMPENSATE_TABLE_SIZE).fill(0),
+    expect(judgeLunchShiftSubmission(db, project, 5, {})).toMatchObject({
+      error: "unknown-stage",
     });
-    if ("error" in result || result.testSummary.kind !== "compensate")
-      throw Error("compensation summary");
-    expect(result.testSummary.orders).toEqual([]);
   });
 });
