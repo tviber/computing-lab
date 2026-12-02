@@ -43,12 +43,12 @@ export function StageBrief(props: StageBriefProps) {
    */
   const visibleHints = () => {
     const hints = props.hints ?? [];
-    if (props.attempts === undefined) return hints;
+    if (props.passed || props.attempts === undefined) return hints;
     const unlocked = Math.min(hints.length, 1 + Math.max(0, props.attempts));
     return hints.slice(0, unlocked);
   };
   const lockedHints = () => {
-    if (props.attempts === undefined) return 0;
+    if (props.passed || props.attempts === undefined) return 0;
     return Math.max(0, hintCount() - visibleHints().length);
   };
 
@@ -65,7 +65,7 @@ export function StageBrief(props: StageBriefProps) {
           </p>
         )}
       </Show>
-      <Show when={!props.passed && hintCount() > 0}>
+      <Show when={hintCount() > 0}>
         <div class="stage-brief-hints">
           <For each={visibleHints()}>
             {(hint, index) => (
