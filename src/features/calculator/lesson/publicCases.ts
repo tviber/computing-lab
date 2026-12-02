@@ -54,13 +54,12 @@ export const LESSON_CASES: Record<string, JudgeCase[]> = {
     { name: "导线 A = 0", category: "basic", inputs: { A: 0 }, outputs: { Y: 0 } },
     { name: "导线 A = 1", category: "basic", inputs: { A: 1 }, outputs: { Y: 1 } },
   ],
-  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
-  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
-  xor: twoInputGateCases((a, b) => (a !== b ? 1 : 0), "xor-gate", "XOR"),
   not: [
     { name: "NOT 0", category: "not-gate", inputs: { A: 0 }, outputs: { Y: 1 } },
     { name: "NOT 1", category: "not-gate", inputs: { A: 1 }, outputs: { Y: 0 } },
   ],
+  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
+  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
 };
 
 const CASES: Record<number, JudgeCase[]> = {
@@ -222,8 +221,9 @@ const CASES: Record<number, JudgeCase[]> = {
     { name: "10", category: "truth-table", inputs: { A: 1, B: 0 }, outputs: { Y: 0 } },
     { name: "11", category: "truth-table", inputs: { A: 1, B: 1 }, outputs: { Y: 0 } },
   ],
-  10: threeInputCases((a, b, c) => ((a + b + c) % 2) as Bit),
-  11: threeInputCases((a, b, c) => (a + b + c >= 2 ? 1 : 0)),
+  10: [...twoInputGateCases((a, b) => (a !== b ? 1 : 0), "xor-gate", "XOR")],
+  11: threeInputCases((a, b, c) => ((a + b + c) % 2) as Bit),
+  12: threeInputCases((a, b, c) => (a + b + c >= 2 ? 1 : 0)),
 };
 
 export function publicCasesFor(stageIndex: number, lessonStepId?: string): JudgeCase[] {

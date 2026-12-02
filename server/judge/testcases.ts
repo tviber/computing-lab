@@ -59,13 +59,12 @@ const twoInputGateCases = (
 
 export const HIDDEN_LESSON_TESTS: Record<string, JudgeCase[]> = {
   wire: wireCases(),
-  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
-  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
-  xor: twoInputGateCases((a, b) => (a !== b ? 1 : 0), "xor-gate", "XOR"),
   not: [
     bitCase("NOT 0", "not-gate", { A: 0 }, { Y: 1 }),
     bitCase("NOT 1", "not-gate", { A: 1 }, { Y: 0 }),
   ],
+  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
+  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
 };
 
 function secondTickCases(): JudgeCase[] {
@@ -228,8 +227,9 @@ export const HIDDEN_TESTS: Record<number, JudgeCase[]> = {
   7: mul4Cases(),
   8: calculatorCases(),
   9: secondTickCases(),
-  10: threeInputCases((a, b, c) => ((a + b + c) % 2) as Bit),
-  11: threeInputCases((a, b, c) => (a + b + c >= 2 ? 1 : 0)),
+  10: twoInputGateCases((a, b) => (a !== b ? 1 : 0), "xor-gate", "XOR"),
+  11: threeInputCases((a, b, c) => ((a + b + c) % 2) as Bit),
+  12: threeInputCases((a, b, c) => (a + b + c >= 2 ? 1 : 0)),
 };
 
 export function hiddenTestsFor(stageIndex: number): JudgeCase[] {

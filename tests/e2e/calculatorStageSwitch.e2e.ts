@@ -33,7 +33,7 @@ test("switching ALU stages replaces every wire, including wires from legacy draf
   const wires = canvas.locator(".wire");
   await expect(wires).toHaveCount(drafts[8].edges.length);
   const rail = page.getByRole("complementary", { name: "关卡进度" });
-  for (const index of [2, 1, 3, 4, 5, 6, 9, 10, 11, 7, 8, 2]) {
+  for (const index of [2, 1, 3, 4, 5, 6, 9, 10, 11, 12, 7, 8, 2]) {
     const stage = CALCULATOR_STAGES.find((stage) => stage.index === index)!;
     // Match the title node, not the whole button, so the CSS locator also
     // reaches stages inside a collapsed branch, where getByRole cannot.

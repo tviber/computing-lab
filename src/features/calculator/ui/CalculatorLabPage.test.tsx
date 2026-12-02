@@ -57,7 +57,7 @@ describe("CalculatorLabPage autosave", () => {
 });
 
 describe("CalculatorLabPage basic-gates lesson", () => {
-  it("pages through the five basic operations inside one rail stage", async () => {
+  it("pages through wiring, NOT, AND, and OR inside one rail stage", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -84,15 +84,15 @@ describe("CalculatorLabPage basic-gates lesson", () => {
     fireEvent.click(screen.getByRole("button", { name: /下一页/ }));
     flush();
 
-    expect(await screen.findByRole("heading", { name: "AND 门" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "AND" })).toBeVisible();
-    expect(screen.getByText("第 2 页 / 共 5 页")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "NOT 门" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "NOT" })).toBeVisible();
+    expect(screen.getByText("第 2 页 / 共 4 页")).toBeVisible();
     expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: /上一页/ }));
     flush();
     expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
-    expect(screen.getByText("第 1 页 / 共 5 页")).toBeVisible();
+    expect(screen.getByText("第 1 页 / 共 4 页")).toBeVisible();
   });
 });
 

@@ -76,7 +76,7 @@ export function LessonStepPager(props: LessonStepPagerProps) {
         </Button>
       </div>
 
-      <p class="calculator-pager-note">逐页完成练习；五页都通过后再提交本关。</p>
+      <p class="calculator-pager-note">逐页完成练习；{props.steps.length} 页都通过后再提交本关。</p>
     </section>
   );
 }

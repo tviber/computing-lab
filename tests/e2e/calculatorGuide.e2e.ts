@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { halfAdderGraph, wireGraph } from "../../src/features/calculator/domain/fixtures";
+import { basicGatesGraph, halfAdderGraph } from "../../src/features/calculator/domain/fixtures";
 
 test("the full-adder guide stays in the lower left until acknowledged and stays dismissed on reload", async ({
   page,
@@ -23,7 +23,7 @@ test("the full-adder guide stays in the lower left until acknowledged and stays 
   );
   const lab = `classes/${membership.classId}/labs/calculator`;
   const stageOne = await page.request.post(`/api/${lab}/judge`, {
-    data: { stageIndex: 1, expectedGeneration: 0, graph: wireGraph() },
+    data: { stageIndex: 1, expectedGeneration: 0, graph: basicGatesGraph() },
   });
   expect(await stageOne.json()).toMatchObject({ passed: true });
   await page.goto(`${lab}?stage=2`);
