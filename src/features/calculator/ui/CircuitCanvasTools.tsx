@@ -45,14 +45,14 @@ export function CircuitCanvasTools(props: {
                   : "，可封装为可重复使用的组件")}
             </span>
             <div class="circuit-canvas-tool-actions">
+              <Button
+                class="button button-secondary"
+                onClick={props.onDeleteSelection}
+                type="button"
+              >
+                {props.selectedEdgeId ? "删除连线" : props.compact ? "删除元件" : "删除选中元件"}
+              </Button>
               <Show when={props.compact}>
-                <Button
-                  class="button button-secondary"
-                  onClick={props.onDeleteSelection}
-                  type="button"
-                >
-                  {props.selectedEdgeId ? "删除连线" : "删除元件"}
-                </Button>
                 <Show when={selectedComponent()}>
                   {(node) => (
                     <Button
