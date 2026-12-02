@@ -349,6 +349,10 @@
 }
 
 .lab-page-grid {
+  --lab-rail-collapse-duration: 200ms;
+  --lab-rail-expand-duration: 240ms;
+  --lab-rail-collapsed-height: 46px;
+  --lab-rail-motion-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
   grid-template-columns: var(--rail-w, 240px) minmax(0, 1fr);
   gap: 20px;
@@ -362,6 +366,7 @@
   flex-direction: column;
   max-height: calc(100dvh - 112px);
   min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--surface);
@@ -371,6 +376,51 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab-page-grid {
+    transition: grid-template-columns var(--lab-rail-expand-duration) var(--lab-rail-motion-ease);
+  }
+
+  .lab-page-grid.is-collapsed {
+    transition-duration: var(--lab-rail-collapse-duration);
+  }
+
+  .lab-page-grid.is-collapsed .lab-rail-scroll {
+    opacity: 0;
+  }
+}
+
+/* The collapsible panel hides itself as soon as it closes unless an exit
+   animation keeps it mounted. Hold the list for the width transition, fading
+   quickly so it does not read as clipped text sliding under the edge. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .lab-rail-scroll {
+    height: var(--collapsible-panel-height);
+    transition: height var(--lab-rail-expand-duration) var(--lab-rail-motion-ease);
+  }
+
+  .lab-page-grid.is-collapsed .lab-rail-scroll {
+    transition-duration: var(--lab-rail-collapse-duration);
+  }
+
+  .lab-rail-scroll[data-starting-style],
+  .lab-rail-scroll[data-ending-style] {
+    height: 0;
+    animation: lab-rail-scroll-collapse var(--lab-rail-collapse-duration) linear both;
+  }
+
+  @keyframes lab-rail-scroll-collapse {
+    0% {
+      opacity: 1;
+    }
+
+    60%,
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 /*
@@ -731,8 +781,21 @@
   .lab-rail-scroll {
     grid-column: 1 / -1;
     grid-row: 2;
+    height: auto;
     max-height: min(60dvh, 520px);
+    opacity: 1;
     border-top: 1px solid var(--border);
+    translate: 0 0;
+    transition: none;
+  }
+
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-rail-scroll {
+    display: none;
+  }
+
+  .lab-page-grid.is-collapsed .lab-rail-scroll {
+    opacity: 1;
+    translate: 0 0;
   }
 
   .lab-rail-bar,
@@ -770,28 +833,28 @@
     display: inline;
   }
 
-  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-zone {
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-rail-zone {
     min-height: 44px;
     border-color: transparent;
     background: transparent;
   }
 
-  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-bar {
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-rail-bar {
     min-height: 44px;
     padding: 0;
   }
 
-  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-toggle {
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-rail-toggle {
     width: auto;
     min-height: 44px;
     padding: 0 8px;
   }
 
-  .lab-page-grid.is-overlay-rail.is-collapsed .lab-progress-tools {
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-progress-tools {
     display: none;
   }
 
-  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-zone {
+  .lab-page-grid.is-overlay-rail:is(:not(.is-collapsed), .is-rail-closing) .lab-rail-zone {
     position: fixed;
     z-index: 81;
     top: max(12px, env(safe-area-inset-top));
@@ -807,14 +870,14 @@
     box-shadow: 0 24px 64px rgb(15 23 42 / 24%);
   }
 
-  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-bar {
+  .lab-page-grid.is-overlay-rail:is(:not(.is-collapsed), .is-rail-closing) .lab-rail-bar {
     flex: 0 0 auto;
     min-height: 48px;
     padding: 2px 4px 2px 8px;
     border-bottom: 1px solid var(--border);
   }
 
-  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-scroll {
+  .lab-page-grid.is-overlay-rail:is(:not(.is-collapsed), .is-rail-closing) .lab-rail-scroll {
     position: static;
     inset: auto;
     flex: 1 1 auto;
@@ -824,7 +887,7 @@
     border-top: 0;
   }
 
-  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-progress-tools {
+  .lab-page-grid.is-overlay-rail:is(:not(.is-collapsed), .is-rail-closing) .lab-progress-tools {
     flex: 0 0 auto;
     margin: 0;
     padding: 4px 8px max(4px, env(safe-area-inset-bottom));
@@ -857,6 +920,84 @@
   .lab-rail-close:hover {
     background: var(--subtle);
     color: var(--primary);
+  }
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-zone {
+    animation: lab-rail-drawer-in 240ms var(--lab-rail-motion-ease) both;
+  }
+
+  .lab-page-grid.is-overlay-rail.is-rail-closing .lab-rail-zone {
+    pointer-events: none;
+    animation: lab-rail-drawer-out 190ms var(--lab-rail-motion-ease) both;
+  }
+
+  .lab-rail-backdrop {
+    animation: lab-rail-backdrop-in 180ms ease-out both;
+  }
+
+  .lab-rail-backdrop.is-closing {
+    animation: lab-rail-backdrop-out 190ms linear both;
+  }
+
+  /* Keep the rail contents visible while the panel slides away instead of
+     letting the collapsible exit collapse them first. */
+  .lab-page-grid.is-overlay-rail .lab-rail-scroll[data-ending-style] {
+    animation: lab-rail-scroll-hold 190ms linear both;
+  }
+
+  @keyframes lab-rail-drawer-in {
+    from {
+      transform: translate3d(calc(-100% - 12px), 0, 0);
+    }
+
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes lab-rail-drawer-out {
+    from {
+      transform: translate3d(0, 0, 0);
+      max-height: min(76dvh, 640px);
+    }
+
+    to {
+      transform: translate3d(calc(-100% - 12px), var(--lab-rail-drawer-shift-y, 0px), 0);
+      max-height: var(--lab-rail-collapsed-height);
+    }
+  }
+
+  @keyframes lab-rail-backdrop-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes lab-rail-backdrop-out {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes lab-rail-scroll-hold {
+    0%,
+    94% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
   }
 }
 

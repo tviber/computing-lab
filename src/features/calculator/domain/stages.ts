@@ -139,6 +139,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     englishTitle: "Half Adder",
     description: "用逻辑门实现 1 位加法：输入 $A$ 和 $B$，输出和位 Sum 与进位 Carry。",
     track: "core",
+    unlockAfter: [],
     buses: [{ name: "结果（2 位）", pins: ["Carry", "Sum"], role: "output", signed: false }],
     inputs: ["A", "B"],
     outputs: ["Sum", "Carry"],
@@ -320,7 +321,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
       "四种输入里，只有 $A=0$、$B=1$ 时 $Y=1$；其他三种组合都为 $0$。把这个条件拆成可以逐段检查的小块。",
     track: "challenge",
     railAfter: 1,
-    unlockAfter: [1],
+    unlockAfter: [],
     buses: [],
     inputs: ["A", "B"],
     outputs: ["Y"],
@@ -337,7 +338,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     description: "只用 NOT、AND、OR 实现 XOR：当 $A$、$B$ 不同时输出 $Y=1$，相同时输出 $Y=0$。",
     track: "challenge",
     railAfter: 1,
-    unlockAfter: [1],
+    unlockAfter: [],
     buses: [],
     inputs: ["A", "B"],
     outputs: ["Y"],
@@ -399,17 +400,21 @@ export function challengeStages(): StageDef[] {
 }
 
 export function stagePrerequisites(stage: StageDef): number[] {
+  if (stage.unlockAfter !== undefined) return stage.unlockAfter;
   if (stage.track === "core") return stage.index <= 1 ? [] : [stage.index - 1];
-  return stage.unlockAfter ?? coreStages().map((core) => core.index);
+  return coreStages()
+    .filter((core) => core.index !== 1)
+    .map((core) => core.index);
 }
 
 export function calculatorStageAffectedByReset(fromStage: number, stageIndex: number): boolean {
   if (fromStage === stageIndex) return true;
   if (getStage(fromStage)?.track !== "core") return false;
   const stage = getStage(stageIndex);
-  return stage?.track === "core"
-    ? stageIndex >= fromStage
-    : stage !== undefined && stagePrerequisites(stage).some((index) => index >= fromStage);
+  return (
+    stage !== undefined &&
+    stagePrerequisites(stage).some((index) => calculatorStageAffectedByReset(fromStage, index))
+  );
 }
 
 export function nextMainlineStage(passedStages: readonly number[]): number {

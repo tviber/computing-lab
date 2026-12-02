@@ -70,6 +70,7 @@ export function LunchStageDock(props: LunchStageDockProps) {
             class="lunch-stage-dock-toggle"
             content="收起右栏，先看舞台"
             onClick={props.onCollapse}
+            side="left"
             type="button"
           >
             收起

@@ -464,23 +464,14 @@ describe("judge persistence and unlocking", () => {
     expect(outcome).toMatchObject({ error: "stage-locked", status: 409 });
   });
 
-  it("opens an anchored side challenge without advancing the mainline", () => {
+  it("accepts the first challenges and half adder without completing basic gates", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const locked = judgeSubmission(db, project, 9, secondTickGraph());
-    expect(locked).toMatchObject({ error: "stage-locked", status: 409 });
-
-    const wire = judgeSubmission(db, project, 1, basicGatesGraph());
-    if ("error" in wire) throw new Error(wire.error);
-    expect(wire.passed).toBe(true);
-    expect(wire.currentStage).toBe(2);
-
-    const afterWire = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const side = judgeSubmission(db, afterWire, 9, secondTickGraph());
+    const side = judgeSubmission(db, project, 9, secondTickGraph());
     if ("error" in side) throw new Error(side.error);
     expect(side.passed).toBe(true);
-    expect(side.passedStages).toEqual([1, 9]);
-    expect(side.currentStage).toBe(2);
+    expect(side.passedStages).toEqual([9]);
+    expect(side.currentStage).toBe(1);
 
     const xor = judgeSubmission(
       db,
@@ -490,8 +481,20 @@ describe("judge persistence and unlocking", () => {
     );
     if ("error" in xor) throw new Error(xor.error);
     expect(xor.passed).toBe(true);
-    expect(xor.passedStages).toEqual([1, 9, 10]);
-    expect(xor.currentStage).toBe(2);
+    expect(xor.passedStages).toEqual([9, 10]);
+    expect(xor.currentStage).toBe(1);
+
+    const half = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      2,
+      halfAdderGraph(),
+    );
+    if ("error" in half) throw new Error(half.error);
+    expect(half.passed).toBe(true);
+    expect(half.passedStages).toEqual([2, 9, 10]);
+    expect(half.currentStage).toBe(3);
+    expect(half.unlockedComponent).toBe("HalfAdder");
   });
 
   it("refuses a later core stage until its predecessors are passed", () => {

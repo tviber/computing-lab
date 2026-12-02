@@ -53,6 +53,10 @@ function isNarrowRail() {
   return window.matchMedia?.(narrowRailQuery).matches ?? false;
 }
 
+function prefersReducedMotion() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
+
 function LabProgressTools(props: LabResetControlsProps) {
   const [open, setOpen] = createSignal(false);
   const [scope, setScope] = createSignal<LabResetScope["scope"]>("stage");
@@ -174,14 +178,38 @@ export function LabPageShell(props: LabPageShellProps) {
   const [collapsed, setCollapsed] = createSignal(
     untrack(() => narrow() || readCollapsed(props.labId)),
   );
+  const [railClosing, setRailClosing] = createSignal(false);
+  let pageGridElement: HTMLDivElement | undefined;
   let railToggleButton: HTMLButtonElement | undefined;
   let railCloseButton: HTMLButtonElement | undefined;
+  let railCloseTimer: ReturnType<typeof setTimeout> | undefined;
   const scrollRef = useScrollEdges<HTMLDivElement>();
+
+  const clearRailCloseTimer = () => {
+    if (railCloseTimer === undefined) return;
+    clearTimeout(railCloseTimer);
+    railCloseTimer = undefined;
+  };
+  onCleanup(clearRailCloseTimer);
+
+  const setRailCollapsed = (next: boolean, animateClose = false) => {
+    clearRailCloseTimer();
+    const animate = next && animateClose && narrow() && !collapsed() && !prefersReducedMotion();
+    setRailClosing(animate);
+    setCollapsed(next);
+    if (!animate) return;
+    railCloseTimer = setTimeout(() => {
+      railCloseTimer = undefined;
+      setRailClosing(false);
+    }, 200);
+  };
 
   onSettled(() => {
     const media = window.matchMedia?.(narrowRailQuery);
     if (!media) return;
     const onChange = () => {
+      clearRailCloseTimer();
+      setRailClosing(false);
       setNarrow(media.matches);
       setCollapsed(media.matches ? true : readCollapsed(props.labId));
     };
@@ -190,18 +218,30 @@ export function LabPageShell(props: LabPageShellProps) {
   });
 
   const onOpenChange = (open: boolean) => {
-    const next = !open;
-    setCollapsed(next);
+    if (!open && narrow()) {
+      closeNarrowRail();
+      return;
+    }
+    setRailCollapsed(!open);
     if (narrow()) return; // Only desktop interactions change the saved desktop preference.
     try {
-      localStorage.setItem(storageKey(props.labId), next ? "1" : "0");
+      localStorage.setItem(storageKey(props.labId), open ? "0" : "1");
     } catch {
       // storage unavailable — collapse still works for this mount
     }
   };
 
   const closeNarrowRail = () => {
-    if (narrow()) setCollapsed(true);
+    if (!narrow() || collapsed()) return;
+    const zoneRect = railZoneElement?.getBoundingClientRect();
+    const gridRect = pageGridElement?.getBoundingClientRect();
+    if (zoneRect && gridRect && railZoneElement) {
+      railZoneElement.style.setProperty(
+        "--lab-rail-drawer-shift-y",
+        `${Math.max(0, Math.round(gridRect.top - zoneRect.top))}px`,
+      );
+    }
+    setRailCollapsed(true, true);
   };
 
   let railZoneElement: HTMLDivElement | undefined;
@@ -231,14 +271,16 @@ export function LabPageShell(props: LabPageShellProps) {
 
   return (
     <div
-      class={`page-content lab-page-grid${props.contentClassName ? ` ${props.contentClassName}` : ""}${collapsed() ? " is-collapsed" : ""}${narrow() ? " is-overlay-rail" : ""}`}
+      class={`page-content lab-page-grid${props.contentClassName ? ` ${props.contentClassName}` : ""}${collapsed() ? " is-collapsed" : ""}${narrow() ? " is-overlay-rail" : ""}${railClosing() ? " is-rail-closing" : ""}`}
+      ref={(element) => (pageGridElement = element)}
       style={{ "--rail-w": `${props.railWidth ?? 240}px` } as JSX.CSSProperties}
     >
-      <Show when={narrow() && !collapsed()}>
+      <Show when={narrow() && (!collapsed() || railClosing())}>
         <button
           aria-label="关闭关卡栏"
-          class="lab-rail-backdrop"
+          class={`lab-rail-backdrop${railClosing() ? " is-closing" : ""}`}
           onClick={closeNarrowRail}
+          tabindex={railClosing() ? -1 : undefined}
           type="button"
         />
       </Show>
@@ -256,8 +298,10 @@ export function LabPageShell(props: LabPageShellProps) {
       >
         <div class="lab-rail-bar">
           <Hint
+            align="start"
             content={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             ref={(element) => (railToggleButton = element)}
+            side="bottom"
             render={(triggerProps) => (
               <CollapsibleTrigger
                 {...(triggerProps as Parameters<typeof CollapsibleTrigger>[0])}

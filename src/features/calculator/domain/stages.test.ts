@@ -28,19 +28,23 @@ describe("calculator stage pin order", () => {
     expect(getStage(10)?.railAfter).toBe(1);
     expect(getStage(11)?.railAfter).toBe(2);
     expect(getStage(12)?.railAfter).toBe(2);
-    expect(getStage(9)?.unlockAfter).toEqual([1]);
-    expect(getStage(10)?.unlockAfter).toEqual([1]);
+    expect(getStage(9)?.unlockAfter).toEqual([]);
+    expect(getStage(10)?.unlockAfter).toEqual([]);
     expect(getStage(11)?.unlockAfter).toEqual([2]);
     expect(getStage(12)?.unlockAfter).toEqual([2]);
   });
 
-  it("unlocks each core stage only after its immediate predecessor", () => {
+  it("makes basic gates independent while retaining the arithmetic progression", () => {
     expect(stagePrerequisites(getStage(1)!)).toEqual([]);
-    for (const index of [2, 3, 4, 5, 6]) {
+    expect(stagePrerequisites(getStage(2)!)).toEqual([]);
+    for (const stage of CALCULATOR_STAGES) {
+      expect(stagePrerequisites(stage)).not.toContain(1);
+    }
+    for (const index of [3, 4, 5, 6]) {
       expect(stagePrerequisites(getStage(index)!)).toEqual([index - 1]);
     }
-    expect(stagePrerequisites(getStage(7)!)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(stagePrerequisites(getStage(8)!)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stagePrerequisites(getStage(7)!)).toEqual([2, 3, 4, 5, 6]);
+    expect(stagePrerequisites(getStage(8)!)).toEqual([2, 3, 4, 5, 6]);
   });
 
   it("states the 5-bit signed contract for negation and subtraction", () => {
@@ -91,7 +95,7 @@ describe("calculator stage pin order", () => {
     expect(xor.id).toBe("xor-from-gates");
     expect(xor.track).toBe("challenge");
     expect(xor.railAfter).toBe(1);
-    expect(xor.unlockAfter).toEqual([1]);
+    expect(xor.unlockAfter).toEqual([]);
     expect(xor.primitives).toEqual(["not", "and", "or"]);
     expect(xor.primitives).not.toContain("xor");
   });
