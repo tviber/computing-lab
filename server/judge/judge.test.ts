@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { openMemoryDb, newId } from "../db/client.ts";
 import { getOrCreateProject } from "./pipeline.ts";
 import { judgeSubmission, saveDraft } from "./run.ts";
-import { hiddenLessonTestsFor, hiddenTestsFor } from "./testcases.ts";
+import { hiddenTestsFor } from "./testcases.ts";
 import { runCases } from "../../src/features/calculator/domain/evaluate.ts";
 import type { ComponentDef } from "../../src/features/calculator/domain/graph.ts";
 import {
   add4Graph,
-  basicGatesGraph,
   calculatorGraph,
   fullAdderGraph,
   fullAdderPrimitiveGraph,
@@ -27,7 +26,6 @@ import {
   coreStages,
 } from "../../src/features/calculator/domain/stages.ts";
 import type { CircuitGraph } from "../../src/features/calculator/domain/graph.ts";
-import { evaluateCalculatorSubmission } from "../../src/features/calculator/lesson/judge.ts";
 
 /**
  * The reference solutions are correct by construction; every hidden vector
@@ -146,45 +144,6 @@ describe("hidden tests accept the reference solutions", () => {
   });
 });
 
-describe("basic-gates lesson judging", () => {
-  it("requires every page to pass before the stage is complete", () => {
-    const project = {
-      userId: "lesson",
-      labId: "calculator",
-      currentStage: 1,
-      passedStages: [],
-      unlockedSubmodules: [],
-      drafts: {},
-    };
-    const solved = evaluateCalculatorSubmission(
-      project,
-      1,
-      basicGatesGraph(),
-      undefined,
-      hiddenTestsFor(1),
-      { lessonCases: hiddenLessonTestsFor },
-    );
-    if ("error" in solved) throw new Error(solved.error);
-    expect(solved.passed).toBe(true);
-    expect(solved.score).toBe(12);
-    expect(solved.total).toBe(12);
-
-    const wiresOnly = basicGatesGraph();
-    wiresOnly.lesson = { step: 0, steps: wiresOnly.lesson!.steps.slice(0, 1) };
-    const incomplete = evaluateCalculatorSubmission(
-      project,
-      1,
-      wiresOnly,
-      undefined,
-      hiddenTestsFor(1),
-      { lessonCases: hiddenLessonTestsFor },
-    );
-    if ("error" in incomplete) throw new Error(incomplete.error);
-    expect(incomplete.passed).toBe(false);
-    expect(incomplete.score).toBeLessThan(incomplete.total);
-  });
-});
-
 describe("stage contracts", () => {
   it("declares unique ids and consecutive indices", () => {
     expect(CALCULATOR_STAGES.map((s) => s.index)).toEqual(
@@ -258,7 +217,7 @@ describe("judge persistence and unlocking", () => {
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(project.currentStage).toBe(1);
 
-    const first = judgeSubmission(db, project, 1, basicGatesGraph());
+    const first = judgeSubmission(db, project, 1, wireGraph());
     if ("error" in first) throw new Error(first.error);
     expect(first.passed).toBe(true);
 
@@ -289,7 +248,7 @@ describe("judge persistence and unlocking", () => {
   it("judges with a learner-made component but never persists the submitted list", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const first = judgeSubmission(db, project, 1, basicGatesGraph());
+    const first = judgeSubmission(db, project, 1, wireGraph());
     if ("error" in first) throw new Error(first.error);
     const afterWire = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     const custom = { name: "PackedHalfAdder", graph: halfAdderGraph(), custom: true };
@@ -344,7 +303,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      basicGatesGraph(),
+      wireGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     // Tab A's project view — read before tab B created anything.
@@ -415,7 +374,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      basicGatesGraph(),
+      wireGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
@@ -464,14 +423,36 @@ describe("judge persistence and unlocking", () => {
     expect(outcome).toMatchObject({ error: "stage-locked", status: 409 });
   });
 
-  it("accepts the first challenges and half adder without completing basic gates", () => {
+  it("requires the first stage before the half adder and first challenges", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const side = judgeSubmission(db, project, 9, secondTickGraph());
+    expect(judgeSubmission(db, project, 9, secondTickGraph())).toMatchObject({
+      error: "stage-locked",
+      status: 409,
+    });
+    expect(judgeSubmission(db, project, 10, xorFromGatesGraph())).toMatchObject({
+      error: "stage-locked",
+      status: 409,
+    });
+    expect(judgeSubmission(db, project, 2, halfAdderGraph())).toMatchObject({
+      error: "stage-locked",
+      status: 409,
+    });
+
+    const wire = judgeSubmission(db, project, 1, wireGraph());
+    if ("error" in wire) throw new Error(wire.error);
+    expect(wire.passed).toBe(true);
+
+    const side = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      9,
+      secondTickGraph(),
+    );
     if ("error" in side) throw new Error(side.error);
     expect(side.passed).toBe(true);
-    expect(side.passedStages).toEqual([9]);
-    expect(side.currentStage).toBe(1);
+    expect(side.passedStages).toEqual([1, 9]);
+    expect(side.currentStage).toBe(2);
 
     const xor = judgeSubmission(
       db,
@@ -481,8 +462,8 @@ describe("judge persistence and unlocking", () => {
     );
     if ("error" in xor) throw new Error(xor.error);
     expect(xor.passed).toBe(true);
-    expect(xor.passedStages).toEqual([9, 10]);
-    expect(xor.currentStage).toBe(1);
+    expect(xor.passedStages).toEqual([1, 9, 10]);
+    expect(xor.currentStage).toBe(2);
 
     const half = judgeSubmission(
       db,
@@ -492,7 +473,7 @@ describe("judge persistence and unlocking", () => {
     );
     if ("error" in half) throw new Error(half.error);
     expect(half.passed).toBe(true);
-    expect(half.passedStages).toEqual([2, 9, 10]);
+    expect(half.passedStages).toEqual([1, 2, 9, 10]);
     expect(half.currentStage).toBe(3);
     expect(half.unlockedComponent).toBe("HalfAdder");
   });
@@ -521,7 +502,7 @@ describe("judge persistence and unlocking", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
 
-    const stage1 = judgeSubmission(db, project, 1, basicGatesGraph());
+    const stage1 = judgeSubmission(db, project, 1, wireGraph());
     if ("error" in stage1) throw new Error(stage1.error);
     expect(stage1.passed).toBe(true);
     expect(stage1.passedStages).toEqual([1]);
@@ -557,7 +538,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      basicGatesGraph(),
+      wireGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");

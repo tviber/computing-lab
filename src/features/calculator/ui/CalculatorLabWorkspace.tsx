@@ -9,11 +9,9 @@ import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import { evaluateGraph } from "../domain/evaluate";
 import { GATE_LABEL, type CircuitGraph, type CircuitNode } from "../domain/graph";
 import {
-  canSubmitLesson,
   componentCatalog,
   componentMap,
   graphOf,
-  lessonStepUnlockLimit,
   stageOf,
   type CalculatorLessonAction,
   type CalculatorLessonState,
@@ -24,7 +22,6 @@ import { CircuitCanvas } from "./CircuitCanvas";
 import { CustomComponentDialog, type ComponentizeForm } from "./CustomComponentDialog";
 import { COMPACT_QUERY, matchesQuery, NARROW_QUERY } from "./breakpoints";
 import { nodeDropPosition, PORT_SPACING, TOUCH_PORT_SPACING } from "./geometry";
-import { LessonStepPager } from "./LessonStepPager";
 import { StageRail } from "./StageRail";
 import { TestPanel } from "./TestPanel";
 import "./calculator.css";
@@ -57,30 +54,10 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
   const components = createMemo(() => componentMap(props.state));
   const componentDefinitions = createMemo(() => componentCatalog(props.state));
   const stage = createMemo(() => stageOf(props.state));
-  const currentStepIndex = createMemo(() => {
-    const steps = stage()?.steps;
-    if (!steps?.length) return 0;
-    return Math.min(Math.max(graph().lesson?.step ?? 0, 0), steps.length - 1);
-  });
-  const lessonStep = createMemo(() => stage()?.steps?.[currentStepIndex()]);
-  const canvasKey = createMemo(() => `${props.state.stageIndex}:${currentStepIndex()}`);
   const stagePassed = createMemo(() => {
     const current = stage();
     return current ? props.state.passedStages.includes(current.index) : false;
   });
-  const unlockedStepLimit = createMemo(() =>
-    stagePassed()
-      ? Math.max((stage()?.steps?.length ?? 1) - 1, 0)
-      : lessonStepUnlockLimit(props.state),
-  );
-  const stepComplete = (stepIndex: number) => {
-    const step = stage()?.steps?.[stepIndex];
-    if (!step) return false;
-    if (stagePassed()) return true;
-    return Boolean(props.state.lessonStepPasses[props.state.stageIndex]?.[step.id]);
-  };
-  const currentStepPassed = createMemo(() => stepComplete(currentStepIndex()));
-  const canSubmit = createMemo(() => canSubmitLesson(props.state));
   const selectedNode = createMemo(() =>
     graph().nodes.find((node) => node.id === props.state.selectedNodeId),
   );
@@ -155,66 +132,25 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
         <main aria-label="计算器实验区" class="calculator-workspace">
           <Show when={stage()}>
             {(currentStage) => (
-              <>
-                <Show when={!inspect()}>
-                  <Show when={currentStage().steps}>
-                    {(steps) => (
-                      <Show when={lessonStep()}>
-                        {(_step) => (
-                          <LessonStepPager
-                            isComplete={(_candidate) =>
-                              stepComplete(steps().findIndex((item) => item.id === _candidate.id))
-                            }
-                            onSelect={(stepIndex) =>
-                              props.dispatch({
-                                type: "select-lesson-step",
-                                stepIndex,
-                                force: freeNavigation(),
-                              })
-                            }
-                            stepIndex={currentStepIndex()}
-                            steps={steps()}
-                            unlockedStepLimit={unlockedStepLimit()}
-                          />
-                        )}
-                      </Show>
-                    )}
-                  </Show>
+              <StageBrief
+                footer={<CalculatorTermGuide />}
+                hints={[<AnnotatedMathText text={currentStage().hint} />]}
+                attempts={props.attempts}
+                onHintOpen={props.onHintOpen}
+                passed={stagePassed()}
+                takeaway={<AnnotatedMathText text={currentStage().takeaway} />}
+                task={<AnnotatedMathText text={currentStage().description} />}
+              >
+                <Show when={currentStage().details}>
+                  {(details) => (
+                    <Disclosure class="stage-details" summary="为什么？">
+                      <p>
+                        <AnnotatedMathText text={details()} />
+                      </p>
+                    </Disclosure>
+                  )}
                 </Show>
-                <StageBrief
-                  footer={<CalculatorTermGuide />}
-                  hints={[<AnnotatedMathText text={lessonStep()?.hint ?? currentStage().hint} />]}
-                  attempts={props.attempts}
-                  onHintOpen={props.onHintOpen}
-                  passed={stagePassed() || currentStepPassed()}
-                  takeaway={
-                    <AnnotatedMathText
-                      text={
-                        stagePassed()
-                          ? currentStage().takeaway
-                          : (lessonStep()?.takeaway ?? currentStage().takeaway)
-                      }
-                    />
-                  }
-                  takeawayTitle={lessonStep() && !stagePassed() ? "本页收获" : undefined}
-                  task={
-                    <AnnotatedMathText
-                      text={lessonStep()?.description ?? currentStage().description}
-                    />
-                  }
-                  taskTitle={lessonStep()?.title}
-                >
-                  <Show when={currentStage().details}>
-                    {(details) => (
-                      <Disclosure class="stage-details" summary="为什么？">
-                        <p>
-                          <AnnotatedMathText text={details()} />
-                        </p>
-                      </Disclosure>
-                    )}
-                  </Show>
-                </StageBrief>
-              </>
+              </StageBrief>
             )}
           </Show>
 
@@ -245,17 +181,17 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
             <section aria-label="元件" class="palette">
               <p class="eyebrow">元件</p>
               <div class="palette-items">
-                <For each={lessonStep()?.primitives ?? stage()?.primitives ?? []}>
+                <For each={stage()?.primitives ?? []}>
                   {(kind) => (
                     <Button class="palette-chip" onClick={() => placeNode({ kind })} type="button">
                       <AnnotatedText text={GATE_LABEL[kind]} />
                     </Button>
                   )}
                 </For>
-                <Show when={(lessonStep()?.extraPrimitives?.length ?? 0) > 0}>
+                <Show when={(stage()?.extraPrimitives?.length ?? 0) > 0}>
                   <Disclosure class="palette-more" summary="更多元件">
                     <div class="palette-items">
-                      <For each={lessonStep()?.extraPrimitives ?? []}>
+                      <For each={stage()?.extraPrimitives ?? []}>
                         {(kind) => (
                           <Button
                             class="palette-chip"
@@ -293,7 +229,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
             {(currentStage) => <BusReadout pins={preview().pins} stage={currentStage()} />}
           </Show>
 
-          <Show keyed when={canvasKey()}>
+          <Show keyed when={props.state.stageIndex}>
             {(_) => (
               <CircuitCanvas
                 components={componentDefinitions()}
@@ -347,7 +283,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
                   {(submit) => (
                     <Button
                       class="button button-primary"
-                      disabled={submitting() || !canSubmit()}
+                      disabled={submitting()}
                       onClick={() => submit()()}
                       type="button"
                     >
@@ -360,7 +296,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
                   onClick={() => props.dispatch({ type: "reset-stage" })}
                   type="button"
                 >
-                  {lessonStep() ? "清空本页" : "清空本关"}
+                  清空本关
                 </Button>
                 <Show when={props.state.selectedNodeId}>
                   {(selectedId) => (
@@ -410,7 +346,6 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
 
             <TestPanel
               judgeOutcome={props.state.judgeOutcome}
-              note={stage()?.steps?.length ? "本页公开用例全部通过后解锁下一页" : undefined}
               runOutcome={props.state.runOutcome}
               stage={stage()}
             />
@@ -440,7 +375,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
             {(submit) => (
               <Button
                 class="button button-primary"
-                disabled={submitting() || !canSubmit()}
+                disabled={submitting()}
                 onClick={() => submit()()}
                 type="button"
               >
@@ -453,7 +388,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
             onClick={() => props.dispatch({ type: "reset-stage" })}
             type="button"
           >
-            {lessonStep() ? "清空本页" : "清空本关"}
+            清空本关
           </Button>
         </MobileActionBar>
       </Show>

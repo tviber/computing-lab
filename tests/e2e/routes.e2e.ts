@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { basicGatesGraph } from "../../src/features/calculator/domain/fixtures.ts";
+import { wireGraph } from "../../src/features/calculator/domain/fixtures.ts";
 import { LAB_IDS } from "../../src/shared/lab/labMetadata.ts";
 
 function collectFailures(page: Page): string[] {
@@ -352,7 +352,7 @@ test("completes the first calculator stage through the real API", async ({ page,
     passedStages: [],
   });
 
-  const graph = basicGatesGraph();
+  const graph = wireGraph();
   const draft = await browserRequest.put(`/api/classes/${classId}/labs/calculator/draft`, {
     data: {
       stageIndex: 1,

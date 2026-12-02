@@ -11,7 +11,6 @@ import {
   moveNode,
   resetStage,
   runPublicTests,
-  selectLessonStep,
   selectStage,
   startNodeMove,
   toggleCollapseNode,
@@ -42,16 +41,11 @@ import {
 } from "./syncTransitions.ts";
 
 export {
-  activeLessonStep,
-  canSubmitLesson,
   componentCatalog,
   componentMap,
   createCalculatorLessonState,
   graphOf,
-  isLessonStepPassed,
   isStageUnlocked,
-  lessonStepIndex,
-  lessonStepUnlockLimit,
   portsForNode,
   scaffoldGraph,
   stageOf,
@@ -74,8 +68,6 @@ export function transitionCalculatorLesson(
       return loadProject(state, action);
     case "select-stage":
       return selectStage(state, action);
-    case "select-lesson-step":
-      return selectLessonStep(state, action);
     case "add-node":
       return addNode(state, action);
     case "start-node-move":

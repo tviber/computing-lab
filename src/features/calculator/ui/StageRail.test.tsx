@@ -80,9 +80,9 @@ describe("StageRail custom components", () => {
     expect(anchoredChallenges[0]).toHaveTextContent("只有一行亮");
     expect(anchoredChallenges[1]).toHaveTextContent("用基础门搭 XOR");
     const exactCase = anchoredChallenges[0];
-    expect(exactCase).not.toBeDisabled();
-    expect(anchoredChallenges[1]).not.toBeDisabled();
-    expect(screen.getByRole("button", { name: /半加器/ })).not.toBeDisabled();
+    expect(exactCase).toBeDisabled();
+    expect(anchoredChallenges[1]).toBeDisabled();
+    expect(screen.getByRole("button", { name: /半加器/ })).toBeDisabled();
     expect(exactCase.className).toContain("is-optional");
     expect(branches[2].querySelector(".lab-stage-link")).toBeDisabled();
     expect(screen.getByText("0 / 6 主线")).toBeInTheDocument();
