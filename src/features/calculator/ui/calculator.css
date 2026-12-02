@@ -925,12 +925,6 @@
   stroke-width: 1;
 }
 
-.circuit-node.is-selected .node-body,
-.circuit-node.is-selected .pin-body {
-  stroke: var(--focus-ring);
-  stroke-width: 2;
-}
-
 .circuit-node.is-collapsed .node-body {
   stroke: var(--focus);
   stroke-dasharray: 4 3;
