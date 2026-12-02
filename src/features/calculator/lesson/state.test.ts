@@ -24,35 +24,34 @@ function apply(
 describe("calculator lesson state", () => {
   it("keeps a draft for every page of a multi-page lesson", () => {
     const start = createCalculatorLessonState();
-    expect(start.drafts[1].lesson?.steps).toHaveLength(5);
+    expect(start.drafts[1].lesson?.steps).toHaveLength(4);
     expect(activeLessonStep(start)?.id).toBe("wire");
 
-    const andPage = apply(start, { type: "select-lesson-step", stepIndex: 1 });
-    expect(activeLessonStep(andPage)?.id).toBe("and");
-    expect(graphOf(andPage).nodes.map((node) => node.name)).toEqual(["A", "B", "Y"]);
+    const notPage = apply(start, { type: "select-lesson-step", stepIndex: 1 });
+    expect(activeLessonStep(notPage)?.id).toBe("not");
+    expect(graphOf(notPage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
 
-    const edited = apply(andPage, { type: "add-node", kind: "and", x: 300, y: 60 });
-    expect(graphOf(edited).lesson?.steps[1].nodes.some((node) => node.kind === "and")).toBe(true);
+    const edited = apply(notPage, { type: "add-node", kind: "not", x: 300, y: 60 });
+    expect(graphOf(edited).lesson?.steps[1].nodes.some((node) => node.kind === "not")).toBe(true);
 
     const wirePage = apply(edited, { type: "select-lesson-step", stepIndex: 0 });
     expect(graphOf(wirePage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
-    expect(graphOf(wirePage).lesson?.steps[1].nodes.some((node) => node.kind === "and")).toBe(true);
+    expect(graphOf(wirePage).lesson?.steps[1].nodes.some((node) => node.kind === "not")).toBe(true);
 
-    const backToAnd = apply(wirePage, { type: "select-lesson-step", stepIndex: 1 });
-    expect(graphOf(backToAnd).nodes.some((node) => node.kind === "and")).toBe(true);
-    expect(statusForStage(backToAnd.saveStatusByStage, 1)).toBe("dirty");
+    const backToNot = apply(wirePage, { type: "select-lesson-step", stepIndex: 1 });
+    expect(graphOf(backToNot).nodes.some((node) => node.kind === "not")).toBe(true);
+    expect(statusForStage(backToNot.saveStatusByStage, 1)).toBe("dirty");
   });
 
   it("keeps a judged lesson verdict while paging through the lesson", () => {
     const outcome = {
-      score: 16,
-      total: 16,
+      score: 12,
+      total: 12,
       passed: true,
       categories: {
         basic: { passed: 2, total: 2 },
         "and-gate": { passed: 4, total: 4 },
         "or-gate": { passed: 4, total: 4 },
-        "xor-gate": { passed: 4, total: 4 },
         "not-gate": { passed: 2, total: 2 },
       },
       counterexample: null,
@@ -92,7 +91,7 @@ describe("calculator lesson state", () => {
     for (const index of [2, 3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(false);
     expect(isStageUnlocked(state, 7)).toBe(false);
     expect(isStageUnlocked(state, 8)).toBe(false);
-    for (const index of [9, 10, 11]) expect(isStageUnlocked(state, index)).toBe(false);
+    for (const index of [9, 10, 11, 12]) expect(isStageUnlocked(state, index)).toBe(false);
     // Selecting a core stage before its predecessor is passed is a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(1);
     // Selecting a locked optional stage is also a no-op.
@@ -108,8 +107,9 @@ describe("calculator lesson state", () => {
       drafts: {},
     });
     expect(isStageUnlocked(afterWire, 9)).toBe(true);
-    expect(isStageUnlocked(afterWire, 10)).toBe(false);
+    expect(isStageUnlocked(afterWire, 10)).toBe(true);
     expect(isStageUnlocked(afterWire, 11)).toBe(false);
+    expect(isStageUnlocked(afterWire, 12)).toBe(false);
     expect(isStageUnlocked(afterWire, 7)).toBe(false);
 
     const loaded = apply(createCalculatorLessonState(2), {
@@ -121,7 +121,7 @@ describe("calculator lesson state", () => {
     });
     expect(isStageUnlocked(loaded, 7)).toBe(true);
     expect(isStageUnlocked(loaded, 8)).toBe(true);
-    for (const index of [9, 10, 11]) expect(isStageUnlocked(loaded, index)).toBe(true);
+    for (const index of [9, 10, 11, 12]) expect(isStageUnlocked(loaded, index)).toBe(true);
     expect(apply(loaded, { type: "select-stage", stageIndex: 7 }).stageIndex).toBe(7);
 
     const partial = apply(createCalculatorLessonState(), {

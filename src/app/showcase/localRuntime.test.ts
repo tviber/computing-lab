@@ -3,6 +3,7 @@ import { createLocalTransport, LOCAL_LEARNER_ID } from "./localRuntime";
 import { LAB_IDS } from "../../shared/lab/labMetadata";
 import {
   build,
+  basicGatesGraph,
   wireGraph,
   halfAdderGraph,
   referenceSolutions,
@@ -85,7 +86,7 @@ describe("browser lab host", () => {
 
   it("keeps the same study record as the server: attempt ordinals, KC evidence, hint opens", async () => {
     const transport = createLocalTransport(localStorage);
-    const body = { stageIndex: 1, graph: wireGraph(), expectedGeneration: 0 };
+    const body = { stageIndex: 1, graph: basicGatesGraph(), expectedGeneration: 0 };
     const first = await transport.judge<{
       attemptNo: number;
       kcEvidence: { kc: string; status: string }[];
@@ -137,7 +138,12 @@ describe("browser lab host", () => {
 
   it("persists drafts and passes across host recreation; rejects stale revisions and reset generations", async () => {
     const transport = createLocalTransport(localStorage);
-    const body = { stageIndex: 1, graph: wireGraph(), expectedGeneration: 0, expectedRevision: 0 };
+    const body = {
+      stageIndex: 1,
+      graph: basicGatesGraph(),
+      expectedGeneration: 0,
+      expectedRevision: 0,
+    };
     expect(await transport.save("browser", "calculator", body)).toMatchObject({
       applied: true,
       revision: 1,
@@ -186,7 +192,7 @@ describe("browser lab host", () => {
   it("preserves independent calculator stages on reset and removes invalid component dependencies", async () => {
     const transport = createLocalTransport(localStorage);
     for (const [stageIndex, graph] of [
-      [1, wireGraph()],
+      [1, basicGatesGraph()],
       [2, halfAdderGraph()],
     ] as const)
       await transport.judge("browser", "calculator", { stageIndex, graph, expectedGeneration: 0 });

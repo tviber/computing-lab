@@ -19,6 +19,7 @@ import {
   sub4Graph,
   secondTickGraph,
   wireGraph,
+  xorFromGatesGraph,
 } from "../../src/features/calculator/domain/fixtures.ts";
 import {
   CALCULATOR_STAGES,
@@ -59,8 +60,9 @@ describe("hidden tests accept the reference solutions", () => {
     [7, mul4, afterStage6],
     [8, calculatorGraph(), afterStage7],
     [9, secondTickGraph(), {}],
-    [10, odd3Graph(), {}],
-    [11, majority3Graph(), {}],
+    [10, xorFromGatesGraph(), {}],
+    [11, odd3Graph(), {}],
+    [12, majority3Graph(), {}],
   ])(
     "stage %i reference solution passes every hidden case",
     (stageIndex, graph, components: Record<string, CircuitGraph>) => {
@@ -164,8 +166,8 @@ describe("basic-gates lesson judging", () => {
     );
     if ("error" in solved) throw new Error(solved.error);
     expect(solved.passed).toBe(true);
-    expect(solved.score).toBe(16);
-    expect(solved.total).toBe(16);
+    expect(solved.score).toBe(12);
+    expect(solved.total).toBe(12);
 
     const wiresOnly = basicGatesGraph();
     wiresOnly.lesson = { step: 0, steps: wiresOnly.lesson!.steps.slice(0, 1) };
@@ -186,9 +188,9 @@ describe("basic-gates lesson judging", () => {
 describe("stage contracts", () => {
   it("declares unique ids and consecutive indices", () => {
     expect(CALCULATOR_STAGES.map((s) => s.index)).toEqual(
-      Array.from({ length: 11 }, (_, index) => index + 1),
+      Array.from({ length: 12 }, (_, index) => index + 1),
     );
-    expect(new Set(CALCULATOR_STAGES.map((s) => s.id)).size).toBe(11);
+    expect(new Set(CALCULATOR_STAGES.map((s) => s.id)).size).toBe(12);
     for (const stage of CALCULATOR_STAGES) {
       expect(stage.inputs.length).toBeGreaterThan(0);
       expect(stage.outputs.length).toBeGreaterThan(0);
@@ -220,12 +222,12 @@ describe("stage contracts", () => {
 
   it("splits stages into core, anchored side challenges, and late challenges", () => {
     expect(coreStages().map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(challengeStages().map((s) => s.index)).toEqual([7, 8, 9, 10, 11]);
+    expect(challengeStages().map((s) => s.index)).toEqual([7, 8, 9, 10, 11, 12]);
     expect(
       challengeStages()
         .filter((s) => s.railAfter !== undefined)
         .map((s) => s.index),
-    ).toEqual([9, 10, 11]);
+    ).toEqual([9, 10, 11, 12]);
   });
 });
 
@@ -256,7 +258,7 @@ describe("judge persistence and unlocking", () => {
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(project.currentStage).toBe(1);
 
-    const first = judgeSubmission(db, project, 1, wireGraph());
+    const first = judgeSubmission(db, project, 1, basicGatesGraph());
     if ("error" in first) throw new Error(first.error);
     expect(first.passed).toBe(true);
 
@@ -287,7 +289,7 @@ describe("judge persistence and unlocking", () => {
   it("judges with a learner-made component but never persists the submitted list", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    const first = judgeSubmission(db, project, 1, wireGraph());
+    const first = judgeSubmission(db, project, 1, basicGatesGraph());
     if ("error" in first) throw new Error(first.error);
     const afterWire = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     const custom = { name: "PackedHalfAdder", graph: halfAdderGraph(), custom: true };
@@ -342,7 +344,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      wireGraph(),
+      basicGatesGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     // Tab A's project view — read before tab B created anything.
@@ -413,7 +415,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      wireGraph(),
+      basicGatesGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
@@ -468,7 +470,7 @@ describe("judge persistence and unlocking", () => {
     const locked = judgeSubmission(db, project, 9, secondTickGraph());
     expect(locked).toMatchObject({ error: "stage-locked", status: 409 });
 
-    const wire = judgeSubmission(db, project, 1, wireGraph());
+    const wire = judgeSubmission(db, project, 1, basicGatesGraph());
     if ("error" in wire) throw new Error(wire.error);
     expect(wire.passed).toBe(true);
     expect(wire.currentStage).toBe(2);
@@ -479,6 +481,17 @@ describe("judge persistence and unlocking", () => {
     expect(side.passed).toBe(true);
     expect(side.passedStages).toEqual([1, 9]);
     expect(side.currentStage).toBe(2);
+
+    const xor = judgeSubmission(
+      db,
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
+      10,
+      xorFromGatesGraph(),
+    );
+    if ("error" in xor) throw new Error(xor.error);
+    expect(xor.passed).toBe(true);
+    expect(xor.passedStages).toEqual([1, 9, 10]);
+    expect(xor.currentStage).toBe(2);
   });
 
   it("refuses a later core stage until its predecessors are passed", () => {
@@ -505,7 +518,7 @@ describe("judge persistence and unlocking", () => {
     const { db, userId, classId } = setup();
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
 
-    const stage1 = judgeSubmission(db, project, 1, wireGraph());
+    const stage1 = judgeSubmission(db, project, 1, basicGatesGraph());
     if ("error" in stage1) throw new Error(stage1.error);
     expect(stage1.passed).toBe(true);
     expect(stage1.passedStages).toEqual([1]);
@@ -541,7 +554,7 @@ describe("judge persistence and unlocking", () => {
       db,
       getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator"),
       1,
-      wireGraph(),
+      basicGatesGraph(),
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");

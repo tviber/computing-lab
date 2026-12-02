@@ -83,6 +83,10 @@ export function wireGraph(): CircuitGraph {
 /** Stage 1 reference: every page of the basic-gates lesson solved. */
 export function basicGatesGraph(): CircuitGraph {
   const wire = wireGraph();
+  const not = build((b) => {
+    const a = b.input("A");
+    b.output("Y", b.gate("not", [a]));
+  });
   const and = build((b) => {
     const a = b.input("A");
     const bb = b.input("B");
@@ -93,16 +97,18 @@ export function basicGatesGraph(): CircuitGraph {
     const bb = b.input("B");
     b.output("Y", b.gate("or", [a, bb]));
   });
-  const xor = build((b) => {
+  return { ...wire, lesson: { step: 0, steps: [wire, not, and, or] } };
+}
+
+/** Stage 10 challenge: XOR built from NOT, AND, and OR. */
+export function xorFromGatesGraph(): CircuitGraph {
+  return build((b) => {
     const a = b.input("A");
     const bb = b.input("B");
-    b.output("Y", b.gate("xor", [a, bb]));
+    const either = b.gate("or", [a, bb]);
+    const notBoth = b.gate("not", [b.gate("and", [a, bb])]);
+    b.output("Y", b.gate("and", [either, notBoth]));
   });
-  const not = build((b) => {
-    const a = b.input("A");
-    b.output("Y", b.gate("not", [a]));
-  });
-  return { ...wire, lesson: { step: 0, steps: [wire, and, or, xor, not] } };
 }
 
 /** Optional side challenge: Y is 1 only when A=0 and B=1. */
@@ -250,7 +256,7 @@ export function mul4Graph(): CircuitGraph {
   });
 }
 
-/** Stage 7: op-selected calculator over 4-bit operands. */
+/** Stage 8: op-selected calculator over 4-bit operands. */
 export function calculatorGraph(): CircuitGraph {
   return build((b) => {
     const a = [0, 1, 2, 3].map((i) => b.input(`A${i}`));
@@ -311,7 +317,7 @@ export function calculatorGraph(): CircuitGraph {
 /** Reference solutions keyed by stage index. */
 export function referenceSolutions(): Record<number, CircuitGraph> {
   return {
-    1: wireGraph(),
+    1: basicGatesGraph(),
     2: halfAdderGraph(),
     3: fullAdderGraph(),
     4: add4Graph(),
@@ -320,7 +326,8 @@ export function referenceSolutions(): Record<number, CircuitGraph> {
     7: mul4Graph(),
     8: calculatorGraph(),
     9: secondTickGraph(),
-    10: odd3Graph(),
-    11: majority3Graph(),
+    10: xorFromGatesGraph(),
+    11: odd3Graph(),
+    12: majority3Graph(),
   };
 }

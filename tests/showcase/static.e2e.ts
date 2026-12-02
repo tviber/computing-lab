@@ -100,7 +100,7 @@ test("local statistics draft survives reload, passes and unlocks, then resets", 
   expect(requests).toEqual([]);
 });
 
-test("calculator runs and judges the five-page lesson locally", async ({ page }) => {
+test("calculator runs and judges the four-page lesson locally", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(
     (graph) =>

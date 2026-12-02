@@ -161,7 +161,7 @@ export function StageRail(props: StageRailProps) {
           class="stage-branch-late"
           note={
             <Show when={!lateChallengesUnlocked()}>
-              <p class="stage-group-note">通过全部主线关卡（1–6）后解锁。</p>
+              <p class="stage-group-note">通过全部主线关卡（1–{coreStages().length}）后解锁。</p>
             </Show>
           }
           open={lateChallengeActive()}
