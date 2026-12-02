@@ -50,7 +50,7 @@ p_i, & y_i=1,\\
 1-p_i, & y_i=0.
 \end{cases}`;
 
-export const BCE_SAMPLE_TEX = String.raw`L(p,y)=-\left[y\ln p+(1-y)\ln(1-p)\right]`;
+const BCE_SAMPLE_TEX = String.raw`L(p,y)=-\left[y\ln p+(1-y)\ln(1-p)\right]`;
 
 export const LIKELIHOOD_STEPS: DerivationStep[] = [
   {
@@ -64,17 +64,17 @@ export const LIKELIHOOD_STEPS: DerivationStep[] = [
       {
         id: "pow",
         tex: String.raw`p^{y}(1-p)^{1-y}`,
-        note: "y=1 时剩 p，y=0 时剩 1-p。",
+        note: "$y=1$ 时剩 $p$，$y=0$ 时剩 $1-p$。",
       },
       {
         id: "swap",
         tex: String.raw`p^{1-y}(1-p)^{y}`,
-        note: "两个指数写反了：y=1 时会变成 1-p。",
+        note: "两个指数写反了：$y=1$ 时会变成 $1-p$。",
       },
       {
         id: "flat",
         tex: String.raw`p(1-p)`,
-        note: "式子里没有 y，垃圾和正常会得到同一个值。",
+        note: "式子里没有 $y$，垃圾和正常会得到同一个值。",
       },
     ],
   },
@@ -116,12 +116,12 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
       {
         id: "ln-both",
         tex: String.raw`\ln L(\theta)=\ln\!\left(\prod_{i=1}^{n}P_i\right)`,
-        note: "两边同时取 ln；下一步就能把右边的连乘拆成连加。",
+        note: "两边同时取 $\\ln$；下一步就能把右边的连乘拆成连加。",
       },
       {
         id: "differentiate",
         tex: String.raw`\frac{d}{d\theta}L=\frac{d}{d\theta}\!\left(\prod_{i=1}^{n}P_i\right)`,
-        note: "直接求导要先套乘法法则，再处理 n 项乘积的嵌套，路会陡增；先取 ln 能把乘法降成加法。",
+        note: "直接求导要先套乘法法则，再处理 $n$ 项乘积的嵌套，路会陡增；先取 $\\ln$ 能把乘法降成加法。",
       },
       {
         id: "square",
@@ -140,7 +140,7 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
       {
         id: "sum",
         tex: String.raw`\ln L=\sum_{i=1}^{n}\left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right]`,
-        note: "连乘变成连加；y 仍然负责在 p 和 1-p 之间做选择。",
+        note: "连乘变成连加；$y$ 仍然负责在 $p$ 和 $1-p$ 之间做选择。",
       },
       {
         id: "product",
@@ -150,7 +150,7 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
       {
         id: "raw-prob",
         tex: String.raw`\ln L=\sum_{i=1}^{n}P_i`,
-        note: "这里只剩下原始概率之和，标签 y 和“猜对”的结构都不见了。",
+        note: "这里只剩下原始概率之和，标签 $y$ 和“猜对”的结构都不见了。",
       },
     ],
   },
@@ -183,14 +183,14 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
 export const CHAIN_RULE_STEPS: DerivationStep[] = [
   {
     id: "eye",
-    eyebrow: "车厢 ① · 损失对概率",
+    eyebrow: "步骤 ① · 损失对概率",
     question: String.raw`先求 $\dfrac{\partial L}{\partial p}$。哪一张卡才是对的？`,
     correct: "quotient",
     cheat: String.raw`$(\ln u)'=u'/u$，而且 $(1-p)$ 对 $p$ 求导会翻出一个负号。`,
     given: {
       label: "损失原式",
       tex: BCE_SAMPLE_TEX,
-      note: "先只看一条样本：y 是真实标签，p 是模型给出的垃圾概率。",
+      note: "先只看一条样本：$y$ 是真实标签，$p$ 是模型给出的垃圾概率。",
     },
     options: [
       {
@@ -201,7 +201,7 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
       {
         id: "same-sign",
         tex: String.raw`-\frac{y}{p}-\frac{1-y}{1-p}`,
-        note: "第二项符号错了：−ln(1−p) 对 p 求导是 +1/(1−p)。",
+        note: "第二项符号错了：$-\\ln(1-p)$ 对 $p$ 求导是 $+1/(1-p)$。",
       },
       {
         id: "no-minus",
@@ -212,7 +212,7 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
   },
   {
     id: "sigmoid",
-    eyebrow: "车厢 ② · 概率对分数",
+    eyebrow: "步骤 ② · 概率对分数",
     question: String.raw`把 $p=\sigma(z)$ 看成复合函数。按条件中的链式法则展开，哪张卡正确写出了两层导数？`,
     correct: "chain-expanded",
     cheat: String.raw`先把 $p$ 写成 $g(f(z))$：外层 $g(u)=u^{-1}$，内层 $f(z)=1+e^{-z}$。分别求两层导数再相乘，注意两个负号。`,
@@ -223,43 +223,43 @@ p&=g(f(z)), & g(u)&=\frac{1}{u},\\
 f(z)&=1+e^{-z},\\[2pt]
 \frac{dp}{dz}&=g'(f(z))\,f'(z).
 \end{aligned}`,
-      note: "这里对 z 求导：先求外层 g 在内层取值处的导数，再乘内层 f 的导数。",
+      note: "这里对 $z$ 求导：先求外层 $g$ 在内层取值处的导数，再乘内层 $f$ 的导数。",
     },
     options: [
       {
         id: "chain-expanded",
         tex: String.raw`\left(-u^{-2}\right)\left(-e^{-z}\right)`,
-        note: "外层导数与内层导数的负号相乘得正；再代回 u 并化简，就是下一步要接的局部导数。",
+        note: "外层导数与内层导数的负号相乘得正；再代回 $u$ 并化简，就是下一步要接的局部导数。",
       },
       {
         id: "inner-sign",
         tex: String.raw`\left(-u^{-2}\right)\left(e^{-z}\right)`,
-        note: "外层导数带负号，但内层 1+e^{-z} 的导数也有负号；这里漏掉了一个。",
+        note: "外层导数带负号，但内层 $1+e^{-z}$ 的导数也有负号；这里漏掉了一个。",
       },
       {
         id: "outer-sign",
         tex: String.raw`\left(u^{-2}\right)\left(-e^{-z}\right)`,
-        note: "内层导数对，但外层 1/u 的导数还会带回一个负号。",
+        note: "内层导数对，但外层 $1/u$ 的导数还会带回一个负号。",
       },
     ],
   },
   {
     id: "zj",
-    eyebrow: "车厢 ③ · 分数对权重",
+    eyebrow: "步骤 ③ · 分数对权重",
     question: String.raw`$z=\sum_k w_kx_k+b$。对 $w_j$ 求偏导，只剩什么？`,
     correct: "xj",
-    cheat: "求和里只有 w_j 那一项带着 w_j；其他项、偏置 b 和别的权重都当常数，导数为 0。",
+    cheat: "求和里只有 $w_j$ 那一项带着 $w_j$；其他项、偏置 $b$ 和别的权重都当常数，导数为 0。",
     options: [
       { id: "xj", tex: String.raw`x_j` },
       {
         id: "sumw",
         tex: String.raw`\sum_k w_k`,
-        note: "这是 z 里和权重有关的部分，不是对 w_j 的导数。",
+        note: "这是 $z$ 里和权重有关的部分，不是对 $w_j$ 的导数。",
       },
       {
         id: "one",
         tex: String.raw`1`,
-        note: "只有偏置 b 的导数是 1，w_j 的导数要看它乘的特征 x_j。",
+        note: "只有偏置 $b$ 的导数是 1，$w_j$ 的导数要看它乘的特征 $x_j$。",
       },
     ],
   },
@@ -318,7 +318,7 @@ export const DERIVATIVE_RULES = [
     id: "exp-log",
     label: "指数 / 对数",
     tex: String.raw`(e^x)'=e^x,\qquad(\ln x)'=\frac{1}{x}`,
-    note: "这两个是最常用的以 e 为底的公式。",
+    note: "这两个是最常用的以 $e$ 为底的公式。",
   },
 ] as const;
 
@@ -335,7 +335,7 @@ function evaluateSteps(
       id: `step-${step.id}`,
       label: step.eyebrow,
       ok,
-      detail: ok ? "选对了" : "这张卡片不对，再看看小抄",
+      detail: ok ? "选对了" : "这张卡片不对，再看看提示",
     };
   });
   return { parts, solvedSteps: parts.filter((part) => part.ok).length };
@@ -370,7 +370,7 @@ export function evaluateChainRuleDraft(draft: ChainRuleDraft): DerivationEvaluat
     id: "cancel",
     label: "约分抵消",
     ok: cancelled,
-    detail: cancelled ? "两个 p(1-p) 一起划掉" : "三节拼好后，点一下 ⚡ 约分抵消",
+    detail: cancelled ? "两个 $p(1-p)$ 一起约掉" : "三个步骤连接好后，点击 ⚡ 约分抵消",
   });
   const passed = cancelled && solvedSteps === CHAIN_RULE_STEPS.length;
   return {
@@ -403,12 +403,12 @@ export function likelihoodBranch(draft: LikelihoodDraft): {
   if (draft.yCase === 1) {
     return {
       tex: String.raw`P_i=p_i`,
-      caption: "y = 1：真实为垃圾，猜对就是模型给出的垃圾概率。",
+      caption: "$y=1$：真实为垃圾，猜对就是模型给出的垃圾概率。",
     };
   }
   return {
     tex: String.raw`P_i=1-p_i`,
-    caption: "y = 0：真实为正常，猜对是模型没有把它判成垃圾的概率。",
+    caption: "$y=0$：真实为正常，猜对是模型没有把它判成垃圾的概率。",
   };
 }
 

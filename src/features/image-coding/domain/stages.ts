@@ -17,7 +17,7 @@ export type CodingStageDef = {
   id: "night-watch" | "forged-pass" | "color-territory" | "map-hacker" | "bit-budget";
   title: string;
   englishTitle: string;
-  /** Narrative role for this stage: 值班员 / 伪造者 / 安检工程师 / 印刷黑客 / 总控. */
+  /** UI role for this stage: 调整采样 / 构造通行码 / 选择墨粉 / 修正映射 / 分配预算. */
   role: string;
   mode: CodingMode;
   requiredAccuracy: 1;
@@ -25,7 +25,7 @@ export type CodingStageDef = {
   cellBudget: number | null;
   /** pick: how many cartridges may be loaded. */
   tonerSlots: number | null;
-  /** free: the welded (unchangeable) loadout. */
+  /** free: the fixed (unchangeable) toner loadout. */
   fixedLoadout: number[] | null;
   /** free: how many table entries may differ from the printer's default. */
   overrideBudget: number | null;
@@ -47,9 +47,9 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
   {
     index: 1,
     id: "night-watch",
-    title: "值班室撞脸",
-    englishTitle: "Night Watch",
-    role: "值班员",
+    title: "采样分辨率",
+    englishTitle: "Sampling Resolution",
+    role: "调整采样",
     mode: "sampling",
     requiredAccuracy: 1,
     cellBudget: 256,
@@ -59,21 +59,21 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
     bitBudget: null,
     editRequired: null,
     mission:
-      "十六张边境证件要经低带宽通道逐张发到接收端。你只能发一个 $n\\times n$ 的格子图，对方拿着同一份图谱，凭格子认出是哪一张。",
+      "十六张 16×16 卡片图要逐张通过低带宽通道。你能发送的是一张 $n\\times n$ 抽样图，接收端用同一套抽样规则辨认原图。",
     description:
-      "证件只在边框、衬角、条带和微记上差几格。$n$ 太小，两张会压成同一张格子图；$n$ 太大，格子数白白超预算。先把 $n$ 调到 4，看哪两张最先撞脸。更麻烦的是混叠：格子边界和证件条带的周期对齐时，同一块里的墨被推到阈值同侧——$n=8$ 反而比 $n=7$ 更糊。",
-    hint: "先点 4，再点 8，再点 7：8 不一定比 7 好。找一对撞脸的证件，看看它们原来差在哪一块，那块有多宽。",
+      "卡片图只在边框和几处细节上不同。$n$ 太小时，不同图片可能得到同一张抽样图。$n$ 太大又会超过 $n^2\\le 256$ 的格子预算。先把 $n$ 设为 4，找出最先冲突的一对。还要注意混叠：抽样网格与图案周期对齐时，$n=8$ 可能比 $n=7$ 更难分辨。",
+    hint: "依次试 4、8、7，比较识别结果。找到冲突的一对，再看它们相差的区域有多宽。",
     takeaway:
-      "每个格子代表原图的一块区域：块里过半数有墨就发 1，否则发 0。两块本来不同的图案，可能因此发出完全相同的信号。分辨率不是越大越好：整数倍的错位会制造假信号。",
-    judgeNote: "十六张证件的 $n\\times n$ 信号必须两两不同，且 $n^2\\le 256$。",
+      "每个抽样格检查原图对应区域：过半有墨记 1，否则记 0。不同图案可能得到相同结果。分辨率更高不一定更好，抽样位置与图案周期对齐时会产生混叠。",
+    judgeNote: "十六张卡片的 $n\\times n$ 抽样结果必须两两不同，且 $n^2\\le 256$。",
     probes: [4, 6, 7, 8, 10, 12, 16],
   },
   {
     index: 2,
     id: "forged-pass",
-    title: "伪造通行证",
-    englishTitle: "Forged Pass",
-    role: "伪造者",
+    title: "降采样与通行码",
+    englishTitle: "Downsampling & Passcode",
+    role: "构造通行码",
     mode: "forge",
     requiredAccuracy: 1,
     cellBudget: 256,
@@ -83,21 +83,21 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
     bitBudget: null,
     editRequired: 8,
     mission:
-      "接收端只校验 16×16 证件压成的 8×8 通行码。你要交一张自己画出来的 16×16 证件：通行码必须和官方一致，但至少改动 8 格——原样上交会被当场识破。",
+      "接收端只校验 16×16 卡片图降采样后的 8×8 通行码。提交一张 16×16 图：通行码与官方一致，但原图至少改动 8 格。",
     description:
-      "通行码是 16×16 每 2×2 一块的多数表决结果。想在块里改掉一格却不改结果，就得先看清这一块原来的多数站在哪一边。",
-    hint: "找一块四格里三格同色的地方，把那一格翻过来：三比一仍然过半数，通行码不变，但你已经改了图。",
+      "通行码由 16×16 图按 2×2 分块、逐块多数表决得到。想改原图却保持通行码不变，先确认这一块原来的多数色。",
+    hint: "找一块四格中三格同色的区域，翻转剩下那一格。三比一仍保持原多数，通行码不变，但原图已经改动。",
     takeaway:
-      "降采样是单向的：很多不同的原图压出同一个通行码。这正是伪造能成立的原因，也是校验必须比对原图而不是只比通行码的原因。",
-    judgeNote: "你的 16×16 图降采样后必须逐格等于官方 8×8 通行码，且与官方原图的差异不少于 8 格。",
+      "降采样会丢掉细节，不同原图可能压出同一个通行码。所以只看通行码不能验证原图来源，还要校验原图差异。",
+    judgeNote: "16×16 图降采样后必须逐格等于官方 8×8 通行码，且与官方原图至少相差 8 格。",
     probes: [],
   },
   {
     index: 3,
     id: "color-territory",
-    title: "色盘圈地",
-    englishTitle: "Colour Territory",
-    role: "安检工程师",
+    title: "选择调色板",
+    englishTitle: "Palette Quantization",
+    role: "选择墨粉",
     mode: "pick",
     requiredAccuracy: 1,
     cellBudget: null,
@@ -107,22 +107,21 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
     bitBudget: null,
     editRequired: null,
     mission:
-      "四支粉槽，八种源色。每种源色印到平面距离最近的那支已装粉上，距离是 $d^2=(\\Delta L)^2+(\\Delta S)^2$，纸白永远免费。装哪四支，决定接收端还能不能分清十六张证件。",
+      "四个墨粉槽、八种源色。每种源色分配给明度和饱和度平面上最近的已装墨粉，距离公式是 $d^2=(\\Delta L)^2+(\\Delta S)^2$，纸白始终可用。选哪四种墨粉，决定接收端能否区分十六张卡片图。",
     description:
-      "色盘只按明度和饱和度分地：色相不参与距离。于是一支粉可以同时“最近”于两种色相完全不同的源色——它们就并进了同一块领地，那部分差异在印出来时消失了。",
-    hint: "先装满四支试一次，看哪一对证件印成一样。再把洋红拿掉：靛青和紫檀会不会各自回到蓝和红？装得更多不一定更好。",
+      "调色板只按明度和饱和度计算距离，色相不参与。因此同一支墨粉可能同时是两种不同色相源色的最近色，这两种源色会被印成同一种颜色。",
+    hint: "先装满四支试一次，找出印成同一种结果的卡片对。去掉洋红后，观察靛青和紫檀是否分别回到蓝色和红色。墨粉更多不一定更好。",
     takeaway:
-      "量化只看最终能不能区分：粉装得越多、颜色看起来越接近，都不等于差异被保住。新装的一支可能把原本分开的两种源色重新合并。",
-    judgeNote:
-      "四支粉以内，且十六张证件印出来的信号必须两两不同（判题图谱含未公开证件，共 16 张）。",
+      "量化只考核最终能否区分。颜色看起来更接近，或用了更多墨粉，都不代表差异被保留。新增一种墨粉也可能把原本分开的源色重新合并。",
+    judgeNote: "最多使用四支墨粉，十六张卡片的印刷结果必须两两不同。",
     probes: [],
   },
   {
     index: 4,
     id: "map-hacker",
-    title: "改写映射表",
-    englishTitle: "Map Hacker",
-    role: "印刷黑客",
+    title: "修正颜色映射",
+    englishTitle: "Remap Colours",
+    role: "修正映射",
     mode: "free",
     requiredAccuracy: 1,
     cellBudget: null,
@@ -132,21 +131,21 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
     bitBudget: null,
     editRequired: null,
     mission:
-      "这台打印机的粉盒被焊死了：黑、靛蓝、青、绿。默认的“最近色”映射保不住全部证件。你可以亲手改写源色到粉的映射表，但最多改四条。",
+      "这台打印机的墨粉已固定为黑、靛蓝、青、绿。默认的最近色映射无法区分全部卡片图。你可以修改源色到墨粉的映射，最多改四条。",
     description:
-      "先按默认表跑一遍，看实验台列出哪几对证件印成一样。每一对背后都有一个被吃掉的色彩差异——把其中一方的源色发配到一支空闲的粉，哪怕它并不最近。",
+      "先按默认映射运行，找出印成同一种结果的卡片对。每对冲突都来自一个被合并的颜色差异。把其中一种源色改派到空闲墨粉，即使它不是最近色。",
     hint: "一条改动常常能同时拆开好几对。先找到所有冲突都指向的那一种源色，再决定把它改派到哪里。",
     takeaway:
-      "最近色只是默认规则，不是唯一正确答案。任务要求每张都能被认出时，可以把某些源色改投到更远的粉——少量、精确的改动胜过更多的粉。",
-    judgeNote: "与默认映射最多相差 4 条，且十六张证件的印刷信号必须两两不同。",
+      "最近色只是默认规则。需要区分所有卡片时，可以把少数源色改派到更远的墨粉。关键是用尽量少的改动解决冲突。",
+    judgeNote: "与默认映射最多相差 4 条，且十六张卡片的印刷结果必须两两不同。",
     probes: [],
   },
   {
     index: 5,
     id: "bit-budget",
-    title: "比特预算大战",
+    title: "分配比特预算",
     englishTitle: "Bit Budget",
-    role: "总控",
+    role: "分配预算",
     mode: "budget",
     requiredAccuracy: 1,
     cellBudget: null,
@@ -156,14 +155,14 @@ export const IMAGE_CODING_STAGES: readonly CodingStageDef[] = [
     bitBudget: 256,
     editRequired: null,
     mission:
-      "最后一关只剩 256 比特：宽 × 高 × 色深 ≤ 256。每个格子记一份平均亮度，再压成 2、4 或 8 档。分给宽度、高度还是色深，你自己决定。",
+      "最后一关只有 256 比特：$\\text{宽}\\times\\text{高}\\times\\text{色深}\\le256$。每个像素记录平均亮度，再量化为 2、4 或 8 档。宽度、高度和色深由你分配。",
     description:
-      "十六张证件的差异有的是横向一条，有的是一个角上的一小块。把比特花在差异所在的方向上，比平均撒开更值；色深和分辨率也在抢同一份预算。",
-    hint: "先试 16×16×1：分辨率拉满，色深只剩黑白。再试 8×8×3：格子少一半，却多了八个灰度档。比较两者的识别数。",
+      "十六张卡片图的差异有些是横向条纹，有些只在一个角上。把比特优先分给差异所在的方向。色深和分辨率共用同一份预算。",
+    hint: "先试 $16\\times16\\times1$：分辨率最高，但只有黑白。再试 $8\\times8\\times3$：像素少一半，亮度多八个档位。比较两种设置的识别结果。",
     takeaway:
-      "预算是乘法：宽、高、色深三者互相挤占。同一份比特，花在差异所在的方向和维度上才保得住信息。",
+      "总比特数是 $\\text{宽}\\times\\text{高}\\times\\text{色深}$，三者共用 256 比特。把预算花在差异所在的方向和维度上，才能保住区分信息。",
     judgeNote:
-      "宽、高各 2..16，色深 1/2/3，且 宽×高×色深 ≤ 256；十六张证件的亮度信号必须两两不同。",
+      "宽、高各 2..16，色深 1/2/3，且 $\\text{宽}\\times\\text{高}\\times\\text{色深}\\le256$；十六张卡片图的亮度结果必须两两不同。",
     probes: [],
   },
 ];

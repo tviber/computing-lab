@@ -28,6 +28,34 @@ export function PixelCanvas(props: {
   const height = () => props.pixels.length;
   const width = () => props.pixels[0]?.length ?? 0;
   const px = () => props.pixelSize ?? Math.max(4, Math.round(200 / Math.max(width(), height())));
+  const activatePixel = (index: number) => {
+    const count = width() * height();
+    if (!props.onPixelClick || count === 0) return;
+    props.onPixelClick(Math.min(count - 1, Math.max(0, index)));
+  };
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!props.onPixelClick) return;
+    const current = props.selectedPixel ?? 0;
+    const row = Math.floor(current / Math.max(1, width()));
+    const column = current % Math.max(1, width());
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      activatePixel(current);
+      return;
+    }
+    const next = (() => {
+      if (event.key === "ArrowLeft") return row * width() + Math.max(0, column - 1);
+      if (event.key === "ArrowRight") return row * width() + Math.min(width() - 1, column + 1);
+      if (event.key === "ArrowUp") return Math.max(0, current - width());
+      if (event.key === "ArrowDown") return Math.min(width() * height() - 1, current + width());
+      if (event.key === "Home") return row * width();
+      if (event.key === "End") return row * width() + Math.max(0, width() - 1);
+      return null;
+    })();
+    if (next === null) return;
+    event.preventDefault();
+    activatePixel(next);
+  };
 
   createEffect(
     () => ({
@@ -111,6 +139,7 @@ export function PixelCanvas(props: {
         const rgb = props.pixels[y]?.[x];
         props.onPixelHover(rgb ? { x, y, rgb } : null);
       }}
+      onKeyDown={handleKeyDown}
       ref={(el) => {
         canvasEl = el;
       }}

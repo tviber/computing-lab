@@ -496,9 +496,9 @@ describe("teacher lab routes", () => {
       passed: false,
       testSummary: {
         parts: [
-          { id: "variant-promo", label: "还没混过去", ok: false },
-          { id: "variant-prize", label: "还没混过去", ok: false },
-          { id: "distinct", label: "两条广告不重样", ok: true },
+          { id: "variant-promo", label: "还没通过", ok: false },
+          { id: "variant-prize", label: "还没通过", ok: false },
+          { id: "distinct", label: "两条广告内容不同", ok: true },
         ],
       },
     });

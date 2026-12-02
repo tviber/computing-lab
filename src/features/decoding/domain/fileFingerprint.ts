@@ -4,7 +4,7 @@
  * as evidence, never as a hash or a checksum they must compute.
  */
 
-import type { DecoderChoice, LabFile } from "./protocol.ts";
+import type { DecoderChoice } from "./protocol.ts";
 
 export type FingerprintProbe = "ascii" | "rgb" | "wave";
 
@@ -112,10 +112,6 @@ function hintFromMetrics(
 
 export function labelOf(decoder: DecoderChoice): string {
   return decoder === "text" ? "文字 TXT" : decoder === "image" ? "图像 IMG" : "声音 PCM";
-}
-
-export function fileLabel(file: LabFile, index: number): string {
-  return `${file.id} · 文件 ${index + 1}`;
 }
 
 export function wrongDecoderHint(bytes: readonly number[], chosen: DecoderChoice): string {

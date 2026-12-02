@@ -27,7 +27,7 @@ export type DraftSaveResult = {
   componentsRevision?: number;
 };
 
-export const COMPONENTS_REVISION_KEY = "components";
+const COMPONENTS_REVISION_KEY = "components";
 
 type RawProject = {
   id: string;

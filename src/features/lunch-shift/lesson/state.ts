@@ -89,19 +89,19 @@ export function isStageUnlocked(state: LunchLessonState, stageIndex: number): bo
   );
 }
 
-export function emptyManualDraft(): ManualShiftDraft {
+function emptyManualDraft(): ManualShiftDraft {
   return { actions: [] };
 }
 
-export function emptyStoveDraft(): StoveDraft {
+function emptyStoveDraft(): StoveDraft {
   return { code: "", assignment: null };
 }
 
-export function emptyQueueDraft(): QueueDraft {
+function emptyQueueDraft(): QueueDraft {
   return { code: "", priority: null };
 }
 
-export function emptyFullAutoDraft(): FullAutoDraft {
+function emptyFullAutoDraft(): FullAutoDraft {
   return { assignCode: "", assignment: null, queueCode: "", priority: null };
 }
 
@@ -194,7 +194,7 @@ export function sanitizeFullAutoDraft(raw: unknown): FullAutoDraft {
   return draft;
 }
 
-export function emptyCompensateDraft(): CompensateDraft {
+function emptyCompensateDraft(): CompensateDraft {
   return { code: "", compensate: null };
 }
 

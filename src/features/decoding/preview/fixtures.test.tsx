@@ -24,8 +24,8 @@ describe("decoding fixed forensic scenes", () => {
       <DecodingWorkspace actions={createDecodingPreviewActions(record)} model={scene("initial")} />
     ));
     fireEvent.click(screen.getByRole("button", { name: "开始破译" }));
-    fireEvent.input(screen.getByLabelText("字符偏移"), { target: { value: "0" } });
-    expect(record).toHaveBeenCalledWith('setControls({"shift":0})');
+    fireEvent.input(screen.getByLabelText("字符偏移"), { target: { value: "3" } });
+    expect(record).toHaveBeenCalledWith('setControls({"shift":3})');
   });
 
   it("gates submission by complete artifacts", () => {
@@ -49,7 +49,7 @@ describe("decoding fixed forensic scenes", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     setModel(scene("bits-stage"));
     flush();
-    expect(screen.getByRole("dialog")).toHaveTextContent("把分组拧对");
+    expect(screen.getByRole("dialog")).toHaveTextContent("找出正确的分组边界");
     fireEvent.click(screen.getByRole("button", { name: "开始破译" }));
     setModel(scene("initial"));
     flush();

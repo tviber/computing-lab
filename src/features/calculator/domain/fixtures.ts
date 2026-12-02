@@ -12,10 +12,6 @@ function id(prefix: string): string {
   return `${prefix}-${seq}`;
 }
 
-export function resetFixtureIds(): void {
-  seq = 0;
-}
-
 type Builder = {
   input: (name: string, x?: number, y?: number) => string;
   output: (name: string, from: string, x?: number, y?: number) => void;

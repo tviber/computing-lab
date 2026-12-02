@@ -45,21 +45,6 @@ export type SimConfig = {
   confirmStalls?: ReadonlySet<string>;
 };
 
-/** Drops the hidden expected tickets before a scenario leaves the server. */
-export function publicScenario(scenario: Scenario): Scenario {
-  return {
-    id: scenario.id,
-    totalTicks: scenario.totalTicks,
-    deliveryTicks: scenario.deliveryTicks,
-    orders: scenario.orders.map(({ id, request, arrivalTick, cookTicks }) => ({
-      id,
-      request,
-      arrivalTick,
-      cookTicks,
-    })),
-  };
-}
-
 type RuntimeOrder = {
   source: ScenarioOrder;
   ticket: Ticket | null;

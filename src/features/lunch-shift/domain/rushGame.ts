@@ -5,10 +5,9 @@ import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 /** One tick is 100 ms. Every shift runs 40 seconds. */
 export const RUSH_DURATION = 400;
 export const MANUAL_RUSH_DURATION = 400;
-export const COOKING_STATIONS = 2;
 export const RUSH_TICK_MS = 100;
 export const DELIVERY_TICKS = 8;
-export const LATE_DELIVERY_POINTS = 60;
+const LATE_DELIVERY_POINTS = 60;
 export const NORMAL_PATIENCE_TICKS = 340;
 export const URGENT_PATIENCE_TICKS = 180;
 export type RushTicketStatus =
@@ -90,7 +89,7 @@ export type RushReport = {
 function safeNumber(value: number, fallback: number, min: number, max: number): number {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.trunc(value))) : fallback;
 }
-export function rushCookTicks(dish: string): number {
+function rushCookTicks(dish: string): number {
   return dish === "牛肉面" ? 80 : dish === "鸡腿饭" ? 50 : 30;
 }
 function makeTicket(seed: RushOrderSeed, index: number, duration: number): RushTicket {
@@ -138,7 +137,7 @@ export function createRushStateFromOrders(
   };
 }
 /** A calm opening, one telegraphed double-noodle decision, then a small final wave. */
-export function manualRushSeeds(): RushOrderSeed[] {
+function manualRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
     [80, "鸡腿饭", false],
@@ -424,10 +423,4 @@ export function rushReport(state: RushState): RushReport {
     urgentTotal: urgent.length,
     strategyNotes,
   };
-}
-export function autoRushStep(state: RushState): RushState {
-  return advanceRush(
-    automateRush(state, { intake: "auto", kitchen: "priority", delivery: "auto" }),
-    { type: "step" },
-  );
 }

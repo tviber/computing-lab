@@ -1,24 +1,16 @@
-import { Button } from "@ui-sdk/solid/button";
 import { createSignal, For, Show } from "solid-js";
-import { checkPriorityTable } from "../domain/priority.ts";
+import { createEditorInsertion } from "../../../shared/ui/editorInsert";
+import { checkPriorityTable, PRIORITY_STARTER_CODE } from "../domain/priority.ts";
 import { pickProbe, QUEUE_PROBES } from "../domain/queueProbes.ts";
 import type { LunchTestSummary, QueueDraft } from "../domain/protocol.ts";
 import { describeFullWidthPunctuation, friendlyRunError } from "../domain/runErrors.ts";
 import { QUEUE_PASS } from "../domain/stages.ts";
+import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
-import { runPriorityTable } from "./pyodideRunner.ts";
+import { PRIORITY_SHORTCUTS } from "./dockShortcuts.ts";
+import { runPriorityTable } from "../runtime/pyodideRunner.ts";
+import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
-
-export const QUEUE_STARTER = `def priority(urgent, wait, cook):
-    # 返回分数。分高的先做；同分就谁先来谁先做
-    # urgent：True 是加急，False 是普通
-    # wait：0 是刚到，30 是快超时
-    # cook：1 是短菜，3 是长菜，不是秒数
-    score = 0
-    if urgent:
-        score = 0      # 加急给几分？
-    return score
-`;
 
 export type PriorityPrepared = {
   draft: QueueDraft;
@@ -42,8 +34,9 @@ export function PriorityDock(props: {
   const [probes, setProbes] = createSignal<ProbeRow[] | null>(null);
   const [prepared, setPrepared] = createSignal(false);
   const [note, setNote] = createSignal("跑起来以后，灶一空，舞台就按这版分数挑下一张。");
+  const insertion = createEditorInsertion();
 
-  const source = () => (props.draft.code.trim() ? props.draft.code : QUEUE_STARTER);
+  const source = () => (props.draft.code.trim() ? props.draft.code : PRIORITY_STARTER_CODE);
   const judged = () => (props.result?.kind === "queue" ? props.result : null);
   const shownProbes = () => probes() ?? judged()?.probes ?? null;
   const correctCount = () => shownProbes()?.filter((probe) => probe.passed).length ?? null;
@@ -87,15 +80,13 @@ export function PriorityDock(props: {
 
   return (
     <section class="lunch-dock" aria-label="排单规则">
-      <header class="lunch-dock-head">
-        <div>
-          <p class="eyebrow">第 3 关 · 先做谁</p>
-          <h2>让最等不起的先下锅</h2>
-        </div>
-        <span class={`lunch-dock-state${prepared() ? " is-ready" : ""}`}>
-          {prepared() ? "这版规则能用了" : "还没跑"}
-        </span>
-      </header>
+      <DockHeader
+        eyebrow="第 3 关 · 先做谁"
+        idleLabel="还没跑"
+        ready={prepared()}
+        readyLabel="这版规则能用了"
+        title="让最等不起的先下锅"
+      />
 
       <p class="lunch-dock-copy lunch-dock-goal">灶一空，就看哪张小票分最高。分高的先下锅。</p>
       <table class="lunch-dock-quickref">
@@ -135,9 +126,15 @@ export function PriorityDock(props: {
       </p>
 
       <p class="eyebrow">你的 priority 函数</p>
+      <TouchCodeChips
+        items={PRIORITY_SHORTCUTS}
+        label="排单规则快捷插入"
+        onInsert={insertion.insertLine}
+      />
       <CodeEditor
         ariaLabel="priority 函数代码"
         disabled={running()}
+        insertRequest={insertion.request()}
         onChange={(code) => {
           setPrepared(false);
           setProbes(null);
@@ -147,33 +144,17 @@ export function PriorityDock(props: {
         value={source()}
       />
 
-      <div class="lunch-dock-actions">
-        <Button
-          class="button button-secondary"
-          disabled={running()}
-          onClick={() => void run()}
-          type="button"
-        >
-          {running() ? "正在运行…" : "运行这版规则"}
-        </Button>
-        <Button
-          class="button button-primary"
-          disabled={props.submitting || props.draft.priority === null}
-          onClick={() => props.onSubmit()}
-          type="button"
-        >
-          {props.submitting ? "正在提交…" : "提交判题"}
-        </Button>
-        <span class="lunch-dock-note">12 个场景，选对 {QUEUE_PASS} 个就过关。</span>
-      </div>
+      <DockActions
+        canSubmit={props.draft.priority !== null}
+        note={<>12 个场景，选对 {QUEUE_PASS} 个就过关。</>}
+        onRun={() => void run()}
+        onSubmit={props.onSubmit}
+        runLabel="运行这版规则"
+        running={running()}
+        submitting={props.submitting}
+      />
 
-      <Show when={error()}>
-        {(message) => (
-          <p class="test-error" role="alert">
-            {message()}
-          </p>
-        )}
-      </Show>
+      <DockError message={error()} />
       <Show when={tableErrors().length > 0}>
         <ul class="test-error" role="alert">
           <For each={tableErrors()}>{(message) => <li>{message}</li>}</For>

@@ -18,6 +18,7 @@ import {
 import { CHAIN_RULE_STEPS, LIKELIHOOD_STEPS, LOGARITHM_STEPS } from "../domain/derivation.ts";
 import type {
   ChainRuleDraft,
+  DerivationDraft,
   HackDraft,
   LikelihoodDraft,
   LogisticRegressionDraft,
@@ -40,17 +41,30 @@ import {
 
 export type { SaveStatus };
 
-export const MAX_MESSAGE_CHARS = 120;
+const MAX_MESSAGE_CHARS = 120;
 const STAGE_INDEXES = [1, 2, 3, 4, 5, 6, 7] as const;
 const MAX_STAGE_INDEX = STAGE_INDEXES[STAGE_INDEXES.length - 1];
 
-export function defaultHackDraft(): HackDraft {
+type DraftByStage = {
+  1: HackDraft;
+  2: WeightsDraft;
+  3: TrainDraft;
+  4: RedTeamDraft;
+  5: LikelihoodDraft;
+  6: LogLossDraft;
+  7: ChainRuleDraft;
+};
+
+export type LogisticRegressionStageIndex = keyof DraftByStage;
+export type LogisticRegressionDerivationStageIndex = 5 | 6 | 7;
+
+function defaultHackDraft(): HackDraft {
   return {
     variants: Object.fromEntries(HACK_TARGETS.map((target) => [target.id, target.original])),
   };
 }
 
-export function defaultWeightsDraft(): WeightsDraft {
+function defaultWeightsDraft(): WeightsDraft {
   return {
     weights: {
       限时: 2,
@@ -67,7 +81,7 @@ export function defaultWeightsDraft(): WeightsDraft {
   };
 }
 
-export function defaultTrainDraft(): TrainDraft {
+function defaultTrainDraft(): TrainDraft {
   return {
     eta: 0.01,
     epochs: 10,
@@ -76,11 +90,11 @@ export function defaultTrainDraft(): TrainDraft {
   };
 }
 
-export function defaultRedTeamDraft(): RedTeamDraft {
+function defaultRedTeamDraft(): RedTeamDraft {
   return { spam: "", ham: "" };
 }
 
-export function defaultLikelihoodDraft(): LikelihoodDraft {
+function defaultLikelihoodDraft(): LikelihoodDraft {
   return {
     yCase: 1,
     single: null,
@@ -88,7 +102,7 @@ export function defaultLikelihoodDraft(): LikelihoodDraft {
   };
 }
 
-export function defaultLogLossDraft(): LogLossDraft {
+function defaultLogLossDraft(): LogLossDraft {
   return {
     logBoth: null,
     expand: null,
@@ -96,7 +110,7 @@ export function defaultLogLossDraft(): LogLossDraft {
   };
 }
 
-export function defaultChainRuleDraft(): ChainRuleDraft {
+function defaultChainRuleDraft(): ChainRuleDraft {
   return {
     eye: null,
     sigmoid: null,
@@ -228,7 +242,7 @@ export function sanitizeChainRuleDraft(raw: unknown): ChainRuleDraft {
   };
 }
 
-export function defaultDraftForStage(stageIndex: number): LogisticRegressionDraft {
+function defaultDraftForStage(stageIndex: number): LogisticRegressionDraft {
   switch (stageIndex) {
     case 1:
       return defaultHackDraft();
@@ -382,11 +396,35 @@ export function isStageUnlocked(state: LogisticRegressionLessonState, stageIndex
   return logisticRegressionStageUnlocked(state.passedStages, stageIndex);
 }
 
+export function draftOf<Index extends LogisticRegressionStageIndex>(
+  state: LogisticRegressionLessonState,
+  stageIndex: Index,
+): DraftByStage[Index];
+export function draftOf(
+  state: LogisticRegressionLessonState,
+  stageIndex: number,
+): LogisticRegressionDraft;
 export function draftOf(
   state: LogisticRegressionLessonState,
   stageIndex: number,
 ): LogisticRegressionDraft {
   return state.drafts[stageIndex] ?? defaultDraftForStage(stageIndex);
+}
+
+export function derivationDraftOf(
+  state: LogisticRegressionLessonState,
+  stageIndex: LogisticRegressionDerivationStageIndex,
+): DerivationDraft {
+  switch (stageIndex) {
+    case 5:
+      return draftOf(state, 5);
+    case 6:
+      return draftOf(state, 6);
+    case 7:
+      return draftOf(state, 7);
+    default:
+      throw new Error(`Stage ${stageIndex} is not a derivation stage`);
+  }
 }
 
 function withDraft(

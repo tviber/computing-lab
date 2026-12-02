@@ -109,7 +109,7 @@ describe("ForgeBoardPanel", () => {
         stage={stage2}
       />
     ));
-    const board = screen.getByRole("grid", { name: "16×16 证件画板" });
+    const board = screen.getByRole("grid", { name: "16×16 卡片图画板" });
     expect(board.querySelectorAll('[role="gridcell"]')).toHaveLength(256);
     fireEvent.click(screen.getByRole("gridcell", { name: "格子 3,4" }));
     expect(onToggleCell).toHaveBeenCalledWith(3, 4);
@@ -147,7 +147,9 @@ describe("ColorTerritoryPanel", () => {
     // Magenta also swallows the only difference some cards had: the lamp goes
     // red because the receiver can no longer tell those cards apart.
     expect(withMagenta.container.querySelector(".coding-merged.is-collision")).not.toBeNull();
-    expect(withMagenta.container.textContent).toContain("接收端已经分不清了");
+    expect(withMagenta.container.textContent).toContain(
+      "接收端已经分不清。有卡片图印出来完全一样。",
+    );
     withMagenta.unmount();
 
     const withoutMagenta = render(() => (

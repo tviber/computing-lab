@@ -42,7 +42,7 @@ export function dialDecode(bytes: readonly number[], raw: DecoderDials): PixelMa
 }
 
 const MAGIC = [67, 65, 84, 1];
-export const SECRET_MAX_BYTES = 100;
+const SECRET_MAX_BYTES = 100;
 
 export function secretCarrier(message: string): PixelMatrix {
   const text = new TextEncoder().encode(message);

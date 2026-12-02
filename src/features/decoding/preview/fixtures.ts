@@ -73,10 +73,10 @@ function fixture(
 }
 
 export const decodingPreviewFixtures = [
-  { id: "initial", label: "密码纸 · 待拨动", model: fixture() },
-  { id: "decoded", label: "密码纸 · 已还原", model: fixture({ controls: { shift: 0 } }) },
+  { id: "initial", label: "字符编码 · 待调整", model: fixture() },
+  { id: "decoded", label: "字符编码 · 已还原", model: fixture({ controls: { shift: 0 } }) },
   { id: "bits-stage", label: "二进制密文", model: fixture({ stage: 2 }) },
-  { id: "bmp-stage", label: "BMP 雪花猫", model: fixture({ stage: 3, controls: { width: 7 } }) },
+  { id: "bmp-stage", label: "BMP 乱码猫", model: fixture({ stage: 3, controls: { width: 7 } }) },
   { id: "files-stage", label: "档案室 · 三个文件", model: fixture({ stage: 4 }) },
   {
     id: "plane-stage",

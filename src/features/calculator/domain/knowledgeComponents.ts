@@ -135,7 +135,7 @@ const subBasic: Kc = {
   summary: "把减法转成加上减数的补码，一般减法对都算对。",
 };
 
-export const stages: readonly StageKnowledgeClaim[] = [
+const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [directWire, liveSignal] },
   { stageIndex: 2, kcs: [sumXor, carryAnd, halfAdderModel] },
   { stageIndex: 3, kcs: [noCarryAdd, carryIn, twoHalfAdders] },

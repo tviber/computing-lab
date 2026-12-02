@@ -14,7 +14,7 @@
  */
 
 import type { BadgeImage } from "./badge.ts";
-import { badgeLuminance, badgeToMask } from "./badge.ts";
+import { badgeLuminance } from "./badge.ts";
 import { downsampleMask, downsampleValues } from "./downsample.ts";
 import type { BitMask } from "./bits.ts";
 import { quantizeBadge, type MappingTable } from "./quantize.ts";
@@ -36,17 +36,6 @@ export type CodingSignature = MaskSignature | TonerSignature | BudgetSignature |
 export function maskSignatureAt(mask: BitMask, n: number): MaskSignature {
   const small = downsampleMask(mask, n, n);
   return { kind: "mask", n, bits: small.cells.join("") };
-}
-
-/** Same, straight from a badge. */
-export function badgeMaskSignatureAt(badge: BadgeImage, n: number): MaskSignature {
-  return maskSignatureAt(badgeToMask(badge), n);
-}
-
-/** Stage 2: the official 8×8 pass code of a submitted 16×16 board. */
-export function forgeSignature(board: BitMask): ForgeSignature {
-  const small = downsampleMask(board, 8, 8);
-  return { kind: "forge", bits: small.cells.join("") };
 }
 
 /** Stages 3 and 4: the printed badge, one toner index per cell. */

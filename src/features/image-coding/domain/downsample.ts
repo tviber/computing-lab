@@ -21,7 +21,7 @@ export const MAX_SIDE = 16;
 export type CellBounds = { x0: number; y0: number; x1: number; y1: number };
 
 /** Cell [cx,cy] of a w×h grid covers rows [y0,y1) × columns [x0,x1). */
-export function cellBounds(
+function cellBounds(
   sourceWidth: number,
   sourceHeight: number,
   w: number,
@@ -38,7 +38,7 @@ export function cellBounds(
 }
 
 /** Ink pixels vs total pixels inside one target cell's source region. */
-export function cellStats(
+function cellStats(
   mask: BitMask,
   w: number,
   h: number,
@@ -93,24 +93,6 @@ export function downsampleValues(
     }
   }
   return out;
-}
-
-/** The source pixels of one target cell as row-major 0/1 rows (UI inspector). */
-export function cellRegion(
-  mask: BitMask,
-  w: number,
-  h: number,
-  cx: number,
-  cy: number,
-): number[][] {
-  const { x0, y0, x1, y1 } = cellBounds(mask.width, mask.height, w, h, cx, cy);
-  const rows: number[][] = [];
-  for (let y = y0; y < y1; y += 1) {
-    const row: number[] = [];
-    for (let x = x0; x < x1; x += 1) row.push(mask.cells[y * mask.width + x] ? 1 : 0);
-    rows.push(row);
-  }
-  return rows;
 }
 
 /** Clamps a side length (or transfer dimension) into 2..16. */

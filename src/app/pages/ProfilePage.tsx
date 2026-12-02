@@ -63,7 +63,6 @@ export function ProfilePage() {
                 <section class="profile-intro">
                   <p class="eyebrow">账户 / PROFILE</p>
                   <h1 id="profile-title">个人资料</h1>
-                  <p>查看你的账户信息，或更新用于登录计算实验室的密码。</p>
                 </section>
 
                 <div class="profile-grid">

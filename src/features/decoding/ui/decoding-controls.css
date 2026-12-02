@@ -66,37 +66,39 @@
   line-height: 1.25;
 }
 
-.decoding-instrument__dial {
-  display: grid;
-  max-width: 360px;
-  gap: 8px;
-  color: var(--secondary);
-  font-size: 12px;
+.decoding-instrument__slider {
+  width: min(100%, 360px);
 }
 
-.decoding-instrument__dial > span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.decoding-instrument__dial strong {
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.decoding-instrument__dial input[type="range"] {
-  width: 100%;
-  margin: 4px 0;
-  accent-color: var(--topic-encoding);
-}
-
-.decoding-instrument__dial small {
+.decoding-instrument__slider-note {
   color: var(--muted);
   font-size: 11px;
+}
+
+.decoding-mobile-output {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.decoding-mobile-output .mobile-sticky-preview-sticky,
+.decoding-mobile-output .mobile-sticky-preview-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.decoding-mobile-output .mobile-sticky-preview-content {
+  flex-grow: 0;
+}
+
+@media (min-width: 768px) {
+  .decoding-mobile-output .mobile-sticky-preview-content,
+  .decoding-mobile-output .decoding-instrument__screen {
+    flex: 1 1 0;
+  }
 }
 
 .decoding-instrument__select {
@@ -184,6 +186,12 @@
   line-height: 1.5;
 }
 
+@media (min-width: 1024px) {
+  .decoding-instrument__group:has(.decoding-instrument__rule) {
+    gap: 8px;
+  }
+}
+
 .decoding-instrument__microcopy,
 .decoding-instrument__clue {
   margin: auto 0 0;
@@ -199,15 +207,13 @@
   font-family: var(--font-mono);
 }
 
-.decoding-instrument__file-tabs,
-.decoding-instrument__slot-tabs {
+.decoding-instrument__file-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.decoding-instrument__file-tabs button,
-.decoding-instrument__slot-tabs button {
+.decoding-instrument__file-tabs button {
   display: inline-flex;
   min-height: 38px;
   align-items: center;
@@ -222,23 +228,20 @@
   cursor: pointer;
 }
 
-.decoding-instrument__file-tabs button[aria-pressed="true"],
-.decoding-instrument__slot-tabs button[aria-pressed="true"] {
+.decoding-instrument__file-tabs button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--primary);
   color: white;
 }
 
-.decoding-instrument__file-tabs button span,
-.decoding-instrument__slot-tabs button small {
+.decoding-instrument__file-tabs button span {
   color: var(--topic-encoding);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
 }
 
-.decoding-instrument__file-tabs button[aria-pressed="true"] span,
-.decoding-instrument__slot-tabs button[aria-pressed="true"] small {
+.decoding-instrument__file-tabs button[aria-pressed="true"] span {
   color: #9ed5c8;
 }
 
@@ -840,12 +843,93 @@
   .decoding-instrument__segmented button,
   .decoding-instrument__channels button,
   .decoding-instrument__file-tabs button,
-  .decoding-instrument__slot-tabs button,
   .decoding-instrument__prediction-tabs button,
   .decoding-instrument__probe-button,
   .decoding-instrument__link,
   .decoding-instrument__action,
   .decoding-instrument__quiet {
+    min-height: 44px;
+  }
+
+  .decoding-instrument__channels button {
+    min-width: 44px;
+  }
+
+  .decoding-instrument__toggle,
+  .decoding-instrument .field-select select,
+  .decoding-instrument__verify-button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .decoding-instrument {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .decoding-instrument__controls {
+    border-right: 0;
+  }
+
+  .decoding-mobile-output {
+    position: sticky;
+    z-index: 26;
+    top: 0;
+    order: -1;
+    flex: 0 0 auto;
+    width: 100%;
+    margin-bottom: var(--space-2);
+  }
+
+  .decoding-mobile-output .mobile-sticky-preview-sticky {
+    max-height: none;
+  }
+
+  .decoding-mobile-output .mobile-sticky-preview-content.is-expanded {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .decoding-mobile-output .decoding-instrument__screen {
+    min-height: 0;
+  }
+
+  .decoding-mobile-output .mobile-sticky-preview-summary {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 7px;
+    overflow: hidden;
+  }
+
+  .decoding-output-summary-label {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .decoding-output-summary-value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--primary);
+    font: 700 12px/1.4 var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .decoding-mobile-output .mobile-sticky-preview-toggle {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .decoding-instrument .labeled-slider-control-area {
     min-height: 44px;
   }
 }

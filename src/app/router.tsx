@@ -302,4 +302,3 @@ export function createAppRouter({
 export const router = createAppRouter();
 
 export { normalizeBasePath };
-export { basePathPrefix } from "../shared/basePath";

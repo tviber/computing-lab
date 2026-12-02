@@ -182,6 +182,67 @@ describe("stage 2 board: a click changes the pixel and both meters", () => {
     expect(meter("画板墨格")).toBe(inkBefore);
   });
 
+  it("paints a touch drag across every cell it crosses", () => {
+    render(() => <ForgeHarness />);
+    const board = screen.getByRole("grid", { name: "16×16 卡片图画板" });
+    Object.defineProperties(board, {
+      clientWidth: { configurable: true, value: 160 },
+      clientHeight: { configurable: true, value: 160 },
+      clientLeft: { configurable: true, value: 1 },
+      clientTop: { configurable: true, value: 1 },
+    });
+    board.getBoundingClientRect = () =>
+      ({
+        x: 0,
+        y: 0,
+        top: 0,
+        right: 162,
+        bottom: 162,
+        left: 0,
+        width: 162,
+        height: 162,
+        toJSON: () => undefined,
+      }) as DOMRect;
+
+    const cells = screen.getAllByRole("gridcell");
+    const start = cells[0];
+    const target = cells.find(
+      (cell, index) =>
+        index > 0 && cell.getAttribute("aria-pressed") === start.getAttribute("aria-pressed"),
+    )!;
+    const startBefore = start.getAttribute("aria-pressed");
+    const targetBefore = target.getAttribute("aria-pressed");
+    const startName = start.getAttribute("aria-label")!;
+    const targetName = target.getAttribute("aria-label")!;
+    const targetIndex = cells.indexOf(target);
+    const targetX = targetIndex % 16;
+    const targetY = Math.floor(targetIndex / 16);
+
+    fireEvent.pointerDown(start, { button: 0, clientX: 6, clientY: 6, pointerType: "touch" });
+    flush();
+    expect(screen.getByRole("gridcell", { name: startName })).toHaveAttribute(
+      "aria-pressed",
+      startBefore === "true" ? "false" : "true",
+    );
+    expect(screen.getByRole("gridcell", { name: targetName })).toHaveAttribute(
+      "aria-pressed",
+      targetBefore,
+    );
+
+    fireEvent.pointerMove(board, {
+      clientX: 1 + targetX * 10 + 5,
+      clientY: 1 + targetY * 10 + 5,
+      pointerType: "touch",
+    });
+    flush();
+
+    expect(screen.getByRole("gridcell", { name: targetName })).toHaveAttribute(
+      "aria-pressed",
+      targetBefore === "true" ? "false" : "true",
+    );
+    expect(meter("与原图差异")).toBe(2);
+  });
+
   it("reaches eight edits while the pass code stays identical", () => {
     render(() => <ForgeHarness />);
     const plan = forgePlan(badgeToMask(officialBadge()), 8);
@@ -275,7 +336,7 @@ describe("stage 3 loadout: swapping a cartridge re-lights the merge lamp", () =>
     expect(document.querySelector(".coding-merged.has-merge")).not.toBeNull();
     // This merge eats real cards, so the lamp turns red — the receiver is lost.
     expect(document.querySelector(".coding-merged.is-collision")).not.toBeNull();
-    expect(screen.getByText(/接收端已经分不清了/)).toBeInTheDocument();
+    expect(screen.getByText(/接收端已经分不清/)).toBeInTheDocument();
   });
 
   it("splits the trap pair again when magenta is unloaded", () => {

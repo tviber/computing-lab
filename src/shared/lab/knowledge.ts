@@ -134,20 +134,6 @@ export function evidenceFromParts(claim: StageKnowledgeClaim, judgment: JudgeVie
   });
 }
 
-/** Stage-level evidence for labs that cannot yet split a stage into parts. */
-export function evidenceFromVerdict(
-  claim: StageKnowledgeClaim,
-  passed: boolean,
-  detail?: string,
-): KcEvidence[] {
-  return claim.kcs.map((kc) => ({
-    kc: kc.id,
-    label: kc.label,
-    status: passed ? "demonstrated" : "missing",
-    ...(detail ? { detail } : {}),
-  }));
-}
-
 export type AttemptSignals = {
   /** Submissions on this stage, including the one being judged. */
   attempts: number;
@@ -173,30 +159,9 @@ export function masteryOf(
   return signals.attempts >= 3 || signals.hintsOpened >= 2 ? "shaky" : "secure";
 }
 
-export const MASTERY_LABELS: Record<MasteryVerdict, string> = {
-  secure: "掌握",
-  shaky: "勉强通过",
-  gap: "未掌握",
-  unknown: "无记录",
-};
-
-export const KC_STATUS_LABELS: Record<KcStatus, string> = {
-  demonstrated: "已达成",
-  partial: "部分达成",
-  missing: "未达成",
-};
-
 /**
  * Highest hint level a stage may declare. Shared so the server route, the
  * local-first runtime and the unlock rule all reject the same out-of-range
  * value instead of one of them quietly accepting level 13.
  */
 export const MAX_HINT_LEVEL = 12;
-
-/** KCs a stage claims; empty when the stage is not annotated yet. */
-export function stageClaim(
-  catalog: KcCatalog,
-  stageIndex: number,
-): StageKnowledgeClaim | undefined {
-  return catalog.stages.find((claim) => claim.stageIndex === stageIndex);
-}

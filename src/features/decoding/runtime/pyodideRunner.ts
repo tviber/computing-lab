@@ -6,14 +6,9 @@
  */
 import { createWorkerClient } from "../../../shared/worker/createWorkerClient.ts";
 
-export { PythonRunError } from "../../../shared/worker/workerErrors.ts";
-
 const client = createWorkerClient(
   () => new Worker(new URL("./pyodide.worker.ts", import.meta.url), { type: "module" }),
 );
-
-/** Spawn the worker now so the runtime download finishes before the first run. */
-export const warmPyodide = client.warm;
 
 export type DecodeRunOptions = {
   /** Provided-decoder preamble injected before the student code. */
@@ -131,27 +126,4 @@ export const REPAIR_HELPER = `def read_int(data, start, signed=False):
     if signed and value >= 2147483648:
         value -= 4294967296
     return value
-`;
-
-/**
- * Stage 4: the two ready-made decoders the issue hands the student. Note the
- * image decoder is NOT the BMP rule — raw R,G,B triples, top-down. Different
- * data, different agreement.
- */
-export const FILE_HELPERS = `def decode_as_text(data):
-    chars = []
-    for code in data:
-        chars.append(chr(code))
-    return "".join(chars)
-
-def decode_as_image(data, width, height):
-    pixels = []
-    for y in range(height):
-        row = []
-        for x in range(width):
-            i = (y * width + x) * 3
-            r, g, b = data[i], data[i + 1], data[i + 2]
-            row.append([r, g, b])
-        pixels.append(row)
-    return pixels
 `;

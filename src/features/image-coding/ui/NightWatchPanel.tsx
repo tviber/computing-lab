@@ -88,8 +88,17 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
     <section class="coding-panel night-watch">
       <h3>调分辨率</h3>
       <div class="coding-controls">
-        <label class="coding-field">
+        <div class="coding-field">
           <span>正方形边长</span>
+          <button
+            aria-label="减小正方形边长 n"
+            class="coding-step"
+            disabled={side() <= 2}
+            onClick={() => props.onSide(Math.max(2, side() - 1))}
+            type="button"
+          >
+            −
+          </button>
           <input
             aria-label="正方形边长 n"
             class="coding-number"
@@ -103,7 +112,16 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
             type="number"
             value={side()}
           />
-        </label>
+          <button
+            aria-label="增大正方形边长 n"
+            class="coding-step"
+            disabled={side() >= 16}
+            onClick={() => props.onSide(Math.min(16, side() + 1))}
+            type="button"
+          >
+            +
+          </button>
+        </div>
         <div aria-label="候选边长" class="coding-chips" role="group">
           <For each={props.stage.probes}>
             {(probe) => (
@@ -120,43 +138,42 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
         </div>
       </div>
 
-      <table class="coding-table">
-        <caption>边长扫描：接收端还能认出几张</caption>
-        <thead>
-          <tr>
-            <th scope="col">n</th>
-            <th scope="col">格子数</th>
-            <th scope="col">认得出</th>
-            <th scope="col">撞脸对</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={scan()}>
-            {(row) => (
-              <tr class={row.n === side() ? "is-current" : undefined}>
-                <th scope="row">
-                  <button class="coding-link" onClick={() => props.onSide(row.n)} type="button">
-                    {row.n}
-                  </button>
-                </th>
-                <td>{row.cells}</td>
-                <td>
-                  {row.identified} / {gallery.length}
-                </td>
-                <td>{row.collisions}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <div class="coding-table-scroll" tabindex="0">
+        <table class="coding-table">
+          <caption>边长扫描：接收端还能认出几张</caption>
+          <thead>
+            <tr>
+              <th scope="col">n</th>
+              <th scope="col">格子数</th>
+              <th scope="col">认得出</th>
+              <th scope="col">冲突对</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={scan()}>
+              {(row) => (
+                <tr class={row.n === side() ? "is-current" : undefined}>
+                  <th scope="row">
+                    <button class="coding-link" onClick={() => props.onSide(row.n)} type="button">
+                      {row.n}
+                    </button>
+                  </th>
+                  <td>{row.cells}</td>
+                  <td>
+                    {row.identified} / {gallery.length}
+                  </td>
+                  <td>{row.collisions}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
 
       <p class="coding-summary">
-        {side()}×{side()}：认出 <strong>{report().identified}</strong> / {report().total} 张，撞脸{" "}
+        {side()}×{side()}：认出 <strong>{report().identified}</strong> / {report().total} 张，冲突{" "}
         <strong>{pairs().length}</strong> 对。
-        <span class="coding-note">
-          {" "}
-          这张表只统计公开的 8 张；判题图谱另有 8 张未公开证件，只会更严。
-        </span>
+        <span class="coding-note"> 这张表只统计公开的 8 张。判题题库另有 8 张未公开卡片图。</span>
       </p>
 
       <div class="coding-columns">
@@ -172,10 +189,10 @@ export function NightWatchPanel(props: NightWatchPanelProps) {
         </figure>
 
         <div class="coding-pairs">
-          <h4>撞脸的证件</h4>
+          <h4>冲突的卡片图</h4>
           <Show
             when={pairs().length > 0}
-            fallback={<p class="coding-ok">这一档没有撞脸：八张都能分开。</p>}
+            fallback={<p class="coding-ok">这一档没有冲突。八张都能分开。</p>}
           >
             <ol class="coding-pair-list">
               <For each={pairs()}>

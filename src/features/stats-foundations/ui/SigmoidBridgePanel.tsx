@@ -16,6 +16,7 @@ import {
   SIGMOID_W_MAX,
   SIGMOID_W_MIN,
 } from "../domain/statsMath.ts";
+import { StatMetric } from "./StatMetric.tsx";
 
 type Props = {
   draft: SigmoidBridgeDraft;
@@ -36,6 +37,20 @@ const CURVE_OPTIONS: readonly { value: SigmoidBridgeDraft["curveMode"]; label: s
   { value: "linear", label: "用直线硬拟合" },
   { value: "sigmoid", label: "Sigmoid 曲线" },
 ];
+const W_QUICK = [
+  { label: "0.5", value: 0.5 },
+  { label: "1", value: 1 },
+  { label: "1.8", value: 1.8 },
+  { label: "2.4", value: 2.4 },
+  { label: "3", value: 3 },
+] as const;
+const B_QUICK = [
+  { label: "-16", value: -16 },
+  { label: "-8", value: -8 },
+  { label: "-4", value: -4 },
+  { label: "0", value: 0 },
+  { label: "2", value: 2 },
+] as const;
 
 function mapX(hours: number): number {
   return PAD.left + ((hours - X_MIN) / (X_MAX - X_MIN)) * (SVG_W - PAD.left - PAD.right);
@@ -43,6 +58,17 @@ function mapX(hours: number): number {
 
 function mapY(prob: number): number {
   return SVG_H - PAD.bottom - ((prob - Y_MIN) / (Y_MAX - Y_MIN)) * (SVG_H - PAD.top - PAD.bottom);
+}
+
+function LinearProbabilityWarning(props: { class: string }) {
+  return (
+    <div class={`sf-warn-box ${props.class}`}>
+      <strong>直线会越过概率边界：</strong>
+      复习 0.5 小时时，直线给出负概率；复习 9 小时时，直线超过 100%。概率必须在 0% 到 100%
+      之间，所以我们需要用 <strong>Sigmoid</strong> 把直线「压扁」进{" "}
+      <MathFormula>{String.raw`(0,1)`}</MathFormula>。
+    </div>
+  );
 }
 
 export function SigmoidBridgePanel(props: Props) {
@@ -69,37 +95,48 @@ export function SigmoidBridgePanel(props: Props) {
   );
 
   return (
-    <div class="sf-panel">
-      <Show when={!isLinear()}>
-        <div class="sf-metrics-row">
-          <div class={`sf-metric-card ${accGood() ? "is-good" : ""}`}>
-            <span class="sf-metric-label">分类准确率</span>
-            <strong class="sf-metric-value">
-              {Math.round(fit().accuracy * 100)}% ({fit().correctCount}/10)
-            </strong>
-            <span class="sf-metric-sub">
-              目标{" "}
-              <MathFormula>{String.raw`\ge ${Math.round(SIGMOID_ACCURACY_THRESHOLD * 100)}\%`}</MathFormula>
-            </span>
+    <div class="sf-panel sf-panel-split">
+      <div class="sf-visual">
+        <Show when={!isLinear()}>
+          <div class="sf-metrics-row">
+            <StatMetric
+              good={accGood()}
+              label="分类准确率"
+              sub={
+                <>
+                  目标{" "}
+                  <MathFormula>
+                    {String.raw`\ge ${Math.round(SIGMOID_ACCURACY_THRESHOLD * 100)}\%`}
+                  </MathFormula>
+                </>
+              }
+              value={`${Math.round(fit().accuracy * 100)}% (${fit().correctCount}/10)`}
+            />
+            <StatMetric
+              good={lossGood()}
+              label="平均对数损失 (负对数似然)"
+              mono
+              sub={
+                <>
+                  目标 <MathFormula>{String.raw`\le ${SIGMOID_LOGLOSS_THRESHOLD}`}</MathFormula>
+                  （越小越好）
+                </>
+              }
+              value={roundTo(fit().logLoss, 3)}
+            />
+            <StatMetric
+              label={
+                <>
+                  50% 分界点 <MathFormula>{String.raw`x_0=-b/w`}</MathFormula>
+                </>
+              }
+              mono
+              sub="超过此时长预测为「通过」"
+              value={`${roundTo(fit().boundaryX, 2)} 小时`}
+            />
           </div>
-          <div class={`sf-metric-card ${lossGood() ? "is-good" : ""}`}>
-            <span class="sf-metric-label">平均对数损失 (负对数似然)</span>
-            <strong class="sf-metric-value sf-mono">{roundTo(fit().logLoss, 3)}</strong>
-            <span class="sf-metric-sub">
-              目标 <MathFormula>{String.raw`\le ${SIGMOID_LOGLOSS_THRESHOLD}`}</MathFormula>
-              （越小越好）
-            </span>
-          </div>
-          <div class="sf-metric-card">
-            <span class="sf-metric-label">
-              50% 分界点 <MathFormula>{String.raw`x_0=-b/w`}</MathFormula>
-            </span>
-            <strong class="sf-metric-value sf-mono">{roundTo(fit().boundaryX, 2)} 小时</strong>
-            <span class="sf-metric-sub">超过此时长预测为「通过」</span>
-          </div>
-        </div>
-      </Show>
-      <div class="sf-workspace-grid">
+        </Show>
+
         <div class="sf-chart-card">
           <div class="sf-chart-header">
             <h3>
@@ -237,94 +274,96 @@ export function SigmoidBridgePanel(props: Props) {
           </svg>
 
           <Show when={isLinear()}>
-            <div class="sf-warn-box">
-              <strong>直线会越过概率边界：</strong>
-              复习 0.5 小时时，直线给出负概率；复习 9 小时时，直线超过 100%。概率必须在 0% 到 100%
-              之间，所以我们需要用 <strong>Sigmoid</strong> 把直线「压扁」进{" "}
-              <MathFormula>{String.raw`(0,1)`}</MathFormula>。
-            </div>
+            <LinearProbabilityWarning class="sf-warn-box-inline" />
           </Show>
         </div>
+      </div>
 
-        <div class="sf-controls-card">
-          <h3>调整 Sigmoid 曲线</h3>
-          <LabeledSlider
-            label={<MathText>{String.raw`斜率 $w$（曲线陡峭程度）`}</MathText>}
-            max={SIGMOID_W_MAX}
-            min={SIGMOID_W_MIN}
-            onChange={(w) => props.onChange({ ...props.draft, curveMode: "sigmoid", w })}
-            step={0.1}
-            value={props.draft.w}
-          />
+      <Show when={isLinear()}>
+        <LinearProbabilityWarning class="sf-warn-box-mobile" />
+      </Show>
 
-          <LabeledSlider
-            label={<MathText>{String.raw`偏移 $b$（控制左右移动）`}</MathText>}
-            max={SIGMOID_B_MAX}
-            min={SIGMOID_B_MIN}
-            onChange={(b) => props.onChange({ ...props.draft, curveMode: "sigmoid", b })}
-            step={0.2}
-            value={props.draft.b}
-          />
+      <div class="sf-controls-card">
+        <h3>调整 Sigmoid 曲线</h3>
+        <LabeledSlider
+          label={<MathText>{String.raw`斜率 $w$（曲线陡峭程度）`}</MathText>}
+          max={SIGMOID_W_MAX}
+          min={SIGMOID_W_MIN}
+          onChange={(w) => props.onChange({ ...props.draft, curveMode: "sigmoid", w })}
+          step={0.1}
+          value={props.draft.w}
+          quickLabel="常用斜率"
+          quickValues={W_QUICK}
+        />
 
-          <div class="sf-inspector-box">
-            <div class="sf-inspector-title">
-              <label>
-                查看样本{" "}
-                <select
-                  onChange={(event) => setSelectedId(Number(event.currentTarget.value))}
-                  value={selectedPoint().id}
-                >
-                  <For each={fit().points}>
-                    {(point) => <option value={point.id}>{point.name}</option>}
-                  </For>
-                </select>
-              </label>
-            </div>
-            <ul class="sf-inspector-list">
-              <li>
-                复习时长{" "}
-                <span class="sf-mono">
-                  <MathFormula>{String.raw`x=${selectedPoint().hours}\,\mathrm{h}`}</MathFormula>
-                </span>
-                ，实际结果：
-                <strong>{selectedPoint().passed === 1 ? "通过 (1)" : "未通过 (0)"}</strong>
-              </li>
-              <Show
-                fallback={
-                  <>
-                    <li>
-                      先算直线得分{" "}
-                      <span class="sf-mono">
-                        <MathFormula>{String.raw`z=wx+b=${roundTo(selectedPoint().z, 2)}`}</MathFormula>
-                      </span>
-                    </li>
-                    <li>
-                      用 <MathFormula>{String.raw`\sigma(z)=1/(1+e^{-z})`}</MathFormula>{" "}
-                      得到条件概率{" "}
-                      <span class="sf-mono">
-                        <MathFormula>{String.raw`P(\text{通过}\mid x)=${Math.round(selectedPoint().prob * 100)}\%`}</MathFormula>
-                      </span>
-                    </li>
-                    <li>
-                      分类判断：
-                      <strong class={selectedPoint().correct ? "sf-text-ok" : "sf-text-bad"}>
-                        {selectedPoint().correct ? "预测正确" : "预测错了"}{" "}
-                        <Icon name={selectedPoint().correct ? "check" : "x"} size={12} />
-                      </strong>
-                    </li>
-                  </>
-                }
-                when={isLinear()}
+        <LabeledSlider
+          label={<MathText>{String.raw`偏移 $b$（控制左右移动）`}</MathText>}
+          max={SIGMOID_B_MAX}
+          min={SIGMOID_B_MIN}
+          onChange={(b) => props.onChange({ ...props.draft, curveMode: "sigmoid", b })}
+          step={0.2}
+          value={props.draft.b}
+          quickLabel="常用偏移"
+          quickValues={B_QUICK}
+        />
+
+        <div class="sf-inspector-box">
+          <div class="sf-inspector-title">
+            <label>
+              查看样本{" "}
+              <select
+                onChange={(event) => setSelectedId(Number(event.currentTarget.value))}
+                value={selectedPoint().id}
               >
-                <li>
-                  直线预测值{" "}
-                  <span class="sf-mono">
-                    {roundTo(LINEAR_FIT.slope * selectedPoint().hours + LINEAR_FIT.intercept, 3)}
-                  </span>
-                </li>
-              </Show>
-            </ul>
+                <For each={fit().points}>
+                  {(point) => <option value={point.id}>{point.name}</option>}
+                </For>
+              </select>
+            </label>
           </div>
+          <ul class="sf-inspector-list">
+            <li>
+              复习时长{" "}
+              <span class="sf-mono">
+                <MathFormula>{String.raw`x=${selectedPoint().hours}\,\mathrm{h}`}</MathFormula>
+              </span>
+              ，实际结果：
+              <strong>{selectedPoint().passed === 1 ? "通过 (1)" : "未通过 (0)"}</strong>
+            </li>
+            <Show
+              fallback={
+                <>
+                  <li>
+                    先算直线得分{" "}
+                    <span class="sf-mono">
+                      <MathFormula>{String.raw`z=wx+b=${roundTo(selectedPoint().z, 2)}`}</MathFormula>
+                    </span>
+                  </li>
+                  <li>
+                    用 <MathFormula>{String.raw`\sigma(z)=1/(1+e^{-z})`}</MathFormula> 得到条件概率{" "}
+                    <span class="sf-mono">
+                      <MathFormula>{String.raw`P(\text{通过}\mid x)=${Math.round(selectedPoint().prob * 100)}\%`}</MathFormula>
+                    </span>
+                  </li>
+                  <li>
+                    分类判断：
+                    <strong class={selectedPoint().correct ? "sf-text-ok" : "sf-text-bad"}>
+                      {selectedPoint().correct ? "预测正确" : "预测错了"}{" "}
+                      <Icon name={selectedPoint().correct ? "check" : "x"} size={12} />
+                    </strong>
+                  </li>
+                </>
+              }
+              when={isLinear()}
+            >
+              <li>
+                直线预测值{" "}
+                <span class="sf-mono">
+                  {roundTo(LINEAR_FIT.slope * selectedPoint().hours + LINEAR_FIT.intercept, 3)}
+                </span>
+              </li>
+            </Show>
+          </ul>
         </div>
       </div>
     </div>

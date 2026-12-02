@@ -26,8 +26,12 @@ export type BusReading = {
   signed: number | null;
   /** MSB-first place values: unsigned [8,4,2,1]; signed [-8,4,2,1]; an implied sign prepends -16. */
   weights: number[];
-  /** e.g. "8×0 + 4×1 + 2×0 + 1×1 = 5"; null when any pin is undriven. */
-  placeValue: string | null;
+  /**
+   * e.g. "8×0 + 4×1 + 2×0 + 1×1 = 5". Undriven inputs keep their slot
+   * as "?" and make the result "?", so the formula remains visible while
+   * the learner is still wiring the circuit.
+   */
+  placeValue: string;
 };
 
 function pinsUnsigned(pins: string[], values: Record<string, Bit | null>): number | null {
@@ -82,10 +86,15 @@ export function readBus(bus: BusDef, values: Record<string, Bit | null>): BusRea
         : null;
 
   const expanded = bus.implicitSign ? [signBit, ...bits] : bits;
-  const placeValue =
+  const completeValue =
     unsigned !== null && expanded.every((bit) => bit !== null)
-      ? `${weights.map((weight, i) => `${weight}×${expanded[i]}`).join(" + ")} = ${bus.signed ? signed : unsigned}`
+      ? bus.signed
+        ? signed
+        : unsigned
       : null;
+  const placeValue = `${weights
+    .map((weight, i) => `${weight}×${expanded[i] ?? "?"}`)
+    .join(" + ")} = ${completeValue ?? "?"}`;
 
   return { bus, bits, signBit, text, unsigned, signed, weights, placeValue };
 }

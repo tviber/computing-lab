@@ -26,7 +26,7 @@ function sortActions(actions: readonly TimedRushAction[]): TimedRushAction[] {
  * Replays a manual run from its action log. Tick timestamps are data, so
  * the server can re-check a round without trusting the browser summary.
  */
-export function replayRush(actions: readonly TimedRushAction[]): RushState {
+function replayRush(actions: readonly TimedRushAction[]): RushState {
   let state = createRushState();
   const ordered = sortActions(actions);
   let index = 0;

@@ -1,4 +1,5 @@
 import { Button } from "@ui-sdk/solid/button";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/solid/dialog";
 import {
   createEffect,
   createMemo,
@@ -9,6 +10,7 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import type { DecodingWorkspaceProps } from "../controller/viewModel.ts";
 import { buildExtractionCode, extractionChannelFromCode } from "../domain/extractionCode.ts";
@@ -22,7 +24,6 @@ import {
 import { BytePanel } from "./BytePanel.tsx";
 import { DecodingConsole } from "./DecodingConsole.tsx";
 import type { DecodingFocus } from "./decodingFocus.ts";
-import { DecodingStageSidebar } from "./DecodingStageSidebar.tsx";
 import { ExtractionCodeFill } from "./ExtractionCodeFill.tsx";
 import { ForensicInstrument } from "./ForensicInstrument.tsx";
 import { ForensicIntro } from "./ForensicIntro.tsx";
@@ -34,7 +35,6 @@ const PythonEditor = lazy(() =>
 );
 
 const DRAWER_WIDTH_KEY = "computing-lab:decoding:drawer-width";
-const SIDEBAR_KEY = "computing-lab:decoding:sidebar-collapsed";
 const DRAWER_MIN_WIDTH = 360;
 const DRAWER_MAX_WIDTH = 760;
 const RESIZER_KEYBOARD_STEP = 24;
@@ -60,24 +60,6 @@ function rememberDrawerWidth(width: number | null): void {
   }
 }
 
-function storedSidebarCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberSidebarCollapsed(collapsed: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Storage can be unavailable in private/embedded contexts.
-  }
-}
-
 export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [drawerTab, setDrawerTab] = createSignal<"code" | "notes">("notes");
@@ -85,7 +67,6 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const [pulse, setPulse] = createSignal(false);
   const [hintOpen, setHintOpen] = createSignal(false);
   const [drawerWidth, setDrawerWidth] = createSignal<number | null>(storedDrawerWidth());
-  const [sidebarCollapsed, setSidebarCollapsed] = createSignal(storedSidebarCollapsed());
   const [focus, setFocus] = createSignal<DecodingFocus>(null);
   const [extractionChannel, setExtractionChannel] = createSignal<0 | 1 | 2>(0);
   const [repairMode, setRepairMode] = createSignal<"blocks" | "free">("blocks");
@@ -97,6 +78,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   );
   let pulseUsed = false;
   let instrument: HTMLDivElement | undefined;
+  let benchGrid: HTMLDivElement | undefined;
   let extractionInitialized = false;
   let repairInitialized = false;
   let repairRunTimer: ReturnType<typeof setTimeout> | null = null;
@@ -120,17 +102,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     Math.round(Math.min(drawerMax(), Math.max(DRAWER_MIN_WIDTH, width)));
   const resolvedDrawerWidth = () =>
     clampDrawerWidth(drawerWidth() ?? viewportWidth() * (codeTabActive() ? 0.48 : 0.44));
-  const narrowLayout = createMemo(() => viewportWidth() <= 960);
-  const drawerPressure = createMemo(
-    () => drawerOpen() && viewportWidth() - resolvedDrawerWidth() < 820,
-  );
-  const autoCollapseSidebar = createMemo(() => narrowLayout() || drawerPressure());
-
-  const toggleSidebar = () => {
-    const next = !sidebarCollapsed();
-    setSidebarCollapsed(next);
-    if (!autoCollapseSidebar()) rememberSidebarCollapsed(next);
-  };
+  const narrowLayout = createMemo(() => viewportWidth() <= 1023);
 
   const setDrawerSize = (width: number, remember = true) => {
     const nextWidth = clampDrawerWidth(width);
@@ -212,17 +184,17 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
 
   createEffect(stageIndex, (index) => {
     setIntroStage(index ?? null);
-    setDrawerOpen(index === 6);
+    setDrawerOpen(false);
     setDrawerTab(index === 6 ? "code" : "notes");
     setHintOpen(false);
     setPulse(false);
     setFocus(null);
   });
-  createEffect(autoCollapseSidebar, (forced) => {
-    setSidebarCollapsed(forced ? true : storedSidebarCollapsed());
+  createEffect(narrowLayout, (narrow) => {
+    if (narrow) setDrawerOpen(false);
   });
   createEffect(extracting, (enabled) => {
-    if (enabled) {
+    if (enabled && !narrowLayout()) {
       setDrawerOpen(true);
       setDrawerTab("code");
     }
@@ -247,7 +219,8 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
   const beginResize = (event: PointerEvent) => {
     event.preventDefault();
     const onMove = (moveEvent: PointerEvent) => {
-      setDrawerSize(window.innerWidth - moveEvent.clientX - 8);
+      const right = benchGrid?.getBoundingClientRect().right ?? window.innerWidth;
+      setDrawerSize(right - moveEvent.clientX);
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -285,21 +258,159 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
     queueMicrotask(() => instrument?.querySelector<HTMLElement>("button, input, select")?.focus());
   };
 
+  const renderToolContents = () => (
+    <>
+      <header>
+        <div aria-label="工具内容" class="decoding-tool-tabs">
+          <Show when={props.model.editor}>
+            <button
+              aria-pressed={drawerTab() === "code" ? "true" : "false"}
+              onClick={() => setDrawerTab("code")}
+              type="button"
+            >
+              代码
+            </button>
+          </Show>
+          <button
+            aria-pressed={drawerTab() === "notes" ? "true" : "false"}
+            onClick={() => setDrawerTab("notes")}
+            type="button"
+          >
+            破案笔记
+          </button>
+        </div>
+        <button
+          aria-label="收起工具"
+          class="decoding-quiet-button"
+          onClick={() => setDrawerOpen(false)}
+          type="button"
+        >
+          <Icon name="x" />
+        </button>
+      </header>
+      <Show
+        fallback={
+          <div class="decoding-notes">
+            <p class="decoding-tool-label">E–01 / 已确认的线索</p>
+            <Show
+              when={passed().length > 0}
+              fallback={<p>先拨动读法。每还原一份证据，这里就会多一条线索。</p>}
+            >
+              <For each={props.model.evidence.filter((item) => item.passed)}>
+                {(item) => (
+                  <article>
+                    <strong>
+                      {String(item.stageIndex).padStart(2, "0")} · {item.title}
+                    </strong>
+                    <p>{item.takeaway}</p>
+                  </article>
+                )}
+              </For>
+            </Show>
+          </div>
+        }
+        when={drawerTab() === "code" && props.model.editor}
+      >
+        <div
+          class={`decoding-code-tool${
+            stageIndex() === 6
+              ? " decoding-code-tool--blocks"
+              : stageIndex() === 5
+                ? " decoding-code-tool--extraction"
+                : ""
+          }`}
+        >
+          <div class="decoding-code-tool__heading">
+            <p class="decoding-tool-label">
+              {stageIndex() === 6
+                ? repairMode() === "blocks"
+                  ? "三张图，共用一个 decode(data)"
+                  : "自由编辑 · 三张图共用一个 decode(data)"
+                : stageIndex() === 5
+                  ? "把 X 光里发现的通道填进真实 Python"
+                  : "把手动找到的规律交给 Python"}
+            </p>
+            <Show when={stageIndex() === 6}>
+              <label class="decoding-code-mode">
+                <input
+                  aria-label="自由编辑模式（可选）"
+                  checked={repairMode() === "free"}
+                  onChange={(event) => setFreeRepairMode(event.currentTarget.checked)}
+                  role="switch"
+                  type="checkbox"
+                />
+                <span>自由编辑模式（可选）</span>
+              </label>
+            </Show>
+          </div>
+          <Show when={stageIndex() === 5}>
+            <ExtractionCodeFill
+              channel={extractionChannel()}
+              onChange={updateExtractionChannel}
+              onAutoRun={props.actions.run}
+              running={props.model.editor?.running ?? false}
+            />
+          </Show>
+          <Show when={stageIndex() !== 5}>
+            <Show
+              when={stageIndex() === 6 && repairMode() === "blocks"}
+              fallback={
+                <>
+                  <div class="decoding-editor-frame">
+                    <Loading fallback={<p>正在打开编辑器…</p>}>
+                      <PythonEditor
+                        ariaLabel="Python 解码器"
+                        height="100%"
+                        onChange={props.actions.setCode}
+                        value={props.model.editor?.source ?? ""}
+                      />
+                    </Loading>
+                  </div>
+                  <div class="decoding-run-row">
+                    <Button
+                      class="button button-ghost"
+                      disabled={props.model.editor?.running}
+                      onClick={props.actions.run}
+                      type="button"
+                    >
+                      {props.model.editor?.running ? "解码中…" : "运行解码"}
+                    </Button>
+                    <span>
+                      {stage()?.index === 6
+                        ? "自由编辑后手动运行；结果会出现在下方"
+                        : "运行结果会出现在下方"}
+                    </span>
+                  </div>
+                </>
+              }
+            >
+              <RepairCodeBlocks
+                onChange={updateRepairSlot}
+                onAutoRun={props.actions.run}
+                running={props.model.editor?.running ?? false}
+                values={repairSlots()}
+              />
+            </Show>
+          </Show>
+          <Show when={stageIndex() === 6}>
+            <DecodingConsole model={props.model} />
+          </Show>
+        </div>
+      </Show>
+    </>
+  );
+
   return (
-    <main aria-label="解码实验区" class="page-content decoding-workbench">
+    <main aria-label="解码实验区" class="decoding-workbench">
       <div
         class={`decoding-bench-grid${drawerOpen() ? " decoding-drawer-open" : ""}${
           codeTabActive() ? " decoding-drawer-code" : ""
-        }${sidebarCollapsed() ? " decoding-sidebar-collapsed" : ""}`}
+        }`}
         style={drawerWidth() === null ? undefined : `--decoding-drawer-width: ${drawerWidth()}px`}
+        ref={(el) => {
+          benchGrid = el;
+        }}
       >
-        <DecodingStageSidebar
-          collapsed={sidebarCollapsed()}
-          model={props.model}
-          onSelect={props.actions.selectStage}
-          onToggle={toggleSidebar}
-          resetControls={props.resetControls}
-        />
         <section aria-label="破译工作台" class="decoding-stage">
           <header class="decoding-stage-heading">
             <div>
@@ -375,7 +486,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
                 )}
               </Show>
             </div>
-            <Show when={caseComplete() && sidebarCollapsed()}>
+            <Show when={caseComplete()}>
               <p aria-label="取证完成" class="decoding-case-closed-strip" role="status">
                 <Icon name="check" size={13} />
                 E–01 取证完成 · 最终情报：{props.model.finalMessage ?? "密文已还原"}
@@ -440,166 +551,52 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
             {(currentStage) => <ForensicIntro stage={currentStage} onStart={start} />}
           </Show>
         </section>
-        <Show when={drawerOpen()}>
-          <div
-            aria-label="调整代码面板宽度"
-            aria-orientation="vertical"
-            aria-valuemax={drawerMax()}
-            aria-valuemin={DRAWER_MIN_WIDTH}
-            aria-valuenow={resolvedDrawerWidth()}
-            aria-valuetext={`右侧工具面板宽 ${resolvedDrawerWidth()} 像素`}
-            class="decoding-resizer"
-            onDblClick={() => {
-              setDrawerWidth(null);
-              rememberDrawerWidth(null);
-            }}
-            onKeyDown={resizeWithKeyboard}
-            onPointerDown={beginResize}
-            role="separator"
-            tabindex="0"
-            title="拖动调整宽度，双击恢复默认"
-          >
-            <span aria-hidden="true" />
-          </div>
-          <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
-            <header>
-              <div aria-label="工具内容" class="decoding-tool-tabs">
-                <Show when={props.model.editor}>
-                  <button
-                    aria-pressed={drawerTab() === "code" ? "true" : "false"}
-                    onClick={() => setDrawerTab("code")}
-                    type="button"
-                  >
-                    代码
-                  </button>
-                </Show>
-                <button
-                  aria-pressed={drawerTab() === "notes" ? "true" : "false"}
-                  onClick={() => setDrawerTab("notes")}
-                  type="button"
-                >
-                  破案笔记
-                </button>
-              </div>
-              <button
-                aria-label="收起工具"
-                class="decoding-quiet-button"
-                onClick={() => setDrawerOpen(false)}
-                type="button"
-              >
-                <Icon name="x" />
-              </button>
-            </header>
-            <Show
-              fallback={
-                <div class="decoding-notes">
-                  <p class="decoding-tool-label">E–01 / 已确认的线索</p>
-                  <Show
-                    when={passed().length > 0}
-                    fallback={<p>先拨动读法。每还原一份证据，这里就会多一条线索。</p>}
-                  >
-                    <For each={props.model.evidence.filter((item) => item.passed)}>
-                      {(item) => (
-                        <article>
-                          <strong>
-                            {String(item.stageIndex).padStart(2, "0")} · {item.title}
-                          </strong>
-                          <p>{item.takeaway}</p>
-                        </article>
-                      )}
-                    </For>
-                  </Show>
-                </div>
-              }
-              when={drawerTab() === "code" && props.model.editor}
+        <Show when={!narrowLayout()}>
+          <Show when={drawerOpen()}>
+            <button
+              aria-label="关闭工具面板"
+              class="decoding-drawer-scrim"
+              onClick={() => setDrawerOpen(false)}
+              tabindex="-1"
+              type="button"
+            />
+            <Hint
+              as="div"
+              aria-label="调整代码面板宽度"
+              aria-orientation="vertical"
+              aria-valuemax={drawerMax()}
+              aria-valuemin={DRAWER_MIN_WIDTH}
+              aria-valuenow={resolvedDrawerWidth()}
+              aria-valuetext={`右侧工具面板宽 ${resolvedDrawerWidth()} 像素`}
+              class="decoding-resizer"
+              content="拖动调整宽度，双击恢复默认"
+              onDblClick={() => {
+                setDrawerWidth(null);
+                rememberDrawerWidth(null);
+              }}
+              onKeyDown={resizeWithKeyboard}
+              onPointerDown={beginResize}
+              role="separator"
+              tabindex="0"
             >
-              <div
-                class={`decoding-code-tool${
-                  stageIndex() === 6
-                    ? " decoding-code-tool--blocks"
-                    : stageIndex() === 5
-                      ? " decoding-code-tool--extraction"
-                      : ""
-                }`}
-              >
-                <div class="decoding-code-tool__heading">
-                  <p class="decoding-tool-label">
-                    {stageIndex() === 6
-                      ? repairMode() === "blocks"
-                        ? "三张图，共用一个 decode(data)"
-                        : "自由编辑 · 三张图共用一个 decode(data)"
-                      : stageIndex() === 5
-                        ? "把 X 光里发现的通道填进真实 Python"
-                        : "把手动找到的规律交给 Python"}
-                  </p>
-                  <Show when={stageIndex() === 6}>
-                    <label class="decoding-code-mode">
-                      <input
-                        aria-label="自由编辑模式（可选）"
-                        checked={repairMode() === "free"}
-                        onChange={(event) => setFreeRepairMode(event.currentTarget.checked)}
-                        role="switch"
-                        type="checkbox"
-                      />
-                      <span>自由编辑模式（可选）</span>
-                    </label>
-                  </Show>
-                </div>
-                <Show when={stageIndex() === 5}>
-                  <ExtractionCodeFill
-                    channel={extractionChannel()}
-                    onChange={updateExtractionChannel}
-                    onAutoRun={props.actions.run}
-                    running={props.model.editor?.running ?? false}
-                  />
-                </Show>
-                <Show when={stageIndex() !== 5}>
-                  <Show
-                    when={stageIndex() === 6 && repairMode() === "blocks"}
-                    fallback={
-                      <>
-                        <div class="decoding-editor-frame">
-                          <Loading fallback={<p>正在打开编辑器…</p>}>
-                            <PythonEditor
-                              ariaLabel="Python 解码器"
-                              height="100%"
-                              onChange={props.actions.setCode}
-                              value={props.model.editor?.source ?? ""}
-                            />
-                          </Loading>
-                        </div>
-                        <div class="decoding-run-row">
-                          <Button
-                            class="button button-ghost"
-                            disabled={props.model.editor?.running}
-                            onClick={props.actions.run}
-                            type="button"
-                          >
-                            {props.model.editor?.running ? "解码中…" : "运行解码"}
-                          </Button>
-                          <span>
-                            {stage()?.index === 6
-                              ? "自由编辑后手动运行；结果会出现在下方"
-                              : "运行结果会出现在下方"}
-                          </span>
-                        </div>
-                      </>
-                    }
-                  >
-                    <RepairCodeBlocks
-                      onChange={updateRepairSlot}
-                      onAutoRun={props.actions.run}
-                      running={props.model.editor?.running ?? false}
-                      values={repairSlots()}
-                    />
-                  </Show>
-                </Show>
-                <Show when={stageIndex() === 6}>
-                  <DecodingConsole model={props.model} />
-                </Show>
-              </div>
-            </Show>
-          </aside>
+              <span aria-hidden="true" />
+            </Hint>
+            <aside aria-label="取证工具抽屉" class="decoding-tools" id="decoding-tools">
+              {renderToolContents()}
+            </aside>
+          </Show>
+        </Show>
+        <Show when={narrowLayout()}>
+          <Dialog
+            onOpenChange={(open) => setDrawerOpen(open)}
+            open={drawerOpen()}
+            presentation="sheet"
+          >
+            <DialogBackdrop class="decoding-sheet-backdrop" />
+            <DialogContent aria-label="取证工具抽屉" class="decoding-sheet" id="decoding-tools">
+              <aside class="decoding-tools decoding-tools--sheet">{renderToolContents()}</aside>
+            </DialogContent>
+          </Dialog>
         </Show>
       </div>
     </main>

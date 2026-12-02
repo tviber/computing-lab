@@ -11,14 +11,7 @@
  * scan behind them and `domain/solvability.ts` asserts the stages stay solvable.
  */
 
-import {
-  hslToRgb,
-  luminanceOf,
-  planeCss,
-  type PlaneColor,
-  type PlanePoint,
-  type RGB,
-} from "./plane.ts";
+import { hslToRgb, luminanceOf, planeCss, type PlaneColor, type PlanePoint } from "./plane.ts";
 
 /** Cell value meaning "leave it as paper" in a mapping table. */
 export const TO_PAPER = -1;
@@ -73,10 +66,6 @@ export function sourceColor(index: number): PlaneColor {
 /** Toner index (0..7) → its plane description. */
 export function tonerColor(index: number): PlaneColor {
   return TONER_RACK[index] ?? PAPER;
-}
-
-export function sourceRgb(index: number): RGB {
-  return index === PAPER_CELL ? hslToRgb(PAPER) : hslToRgb(sourceColor(index));
 }
 
 /** Display colour for a badge cell: 0 = paper, i = SOURCE_COLORS[i-1]. */

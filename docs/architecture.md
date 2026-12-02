@@ -72,7 +72,7 @@ POST judge 跑隐藏用例并推进 `passedStages`。每个实验只提供 spec�
 `decoding/controller/useDecodingLabController.ts` 负责项目加载、Pyodide 执行、
 自动保存、判题和状态转换；`createViewModel.ts` 派生只读展示契约 `viewModel.ts`。
 
-其余六个实验不复制这套分层，入口页继续组合 `useLabSession` 与实验自己的 reducer。
+其余五个实验不复制这套分层，入口页继续组合 `useLabSession` 与实验自己的 reducer。
 所有实验的项目加载、自动保存、409 冲突恢复、重置和保存指示器只能走
 `shared/lab/useLabSession.tsx`，不得再次手接 `useLabProject` + `useAutosaveDraft`。
 

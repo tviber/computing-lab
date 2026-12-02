@@ -17,7 +17,7 @@ import {
 } from "../domain/bits.ts";
 import { downsampleMask } from "../domain/downsample.ts";
 import { officialBadge, officialSignature } from "../domain/fixtures.ts";
-import { TO_PAPER, TONER_COUNT } from "../domain/palette.ts";
+import { TONER_COUNT } from "../domain/palette.ts";
 import {
   countOverrides,
   nnTable,
@@ -223,7 +223,7 @@ function stageThree(
     passed,
     identified: report.identified,
     total: report.total,
-    budget: { used: used.length, limit: slots, withinBudget, label: "已用粉槽" },
+    budget: { used: used.length, limit: slots, withinBudget, label: "已用墨粉槽" },
     collisions,
     evidence,
     palette,
@@ -393,27 +393,4 @@ export function evaluateImageCodingSubmission(
     case "budget":
       return stageFive(stage, project, rawSubmission, entries);
   }
-}
-
-/** Table entries a stage-4 draft may use (loaded cartridges plus paper). */
-export function overrideTargets(stage: CodingStageDef): number[] {
-  return [...(stage.fixedLoadout ?? []), TO_PAPER].sort((left, right) => left - right);
-}
-
-/** Exposed for the verdict panel: the printed grid of one card. */
-export function printedGrid(entry: BadgeEntry, table: readonly number[]): BitMask {
-  return badgeToMask(quantizeBadge(entry.badge, table));
-}
-
-/** Exposed for the verdict panel: the level grid of one card at a transfer. */
-export function levelGrid(
-  entry: BadgeEntry,
-  width: number,
-  height: number,
-  bits: 1 | 2 | 3,
-): Uint8Array {
-  const signature = budgetSignature(entry.badge, width, height, bits);
-  const cells = new Uint8Array(width * height);
-  for (let i = 0; i < cells.length; i += 1) cells[i] = parseInt(signature.levels[i] ?? "0", 36);
-  return cells;
 }

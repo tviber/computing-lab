@@ -15,7 +15,7 @@ export type AppTopbarProps = {
   title?: string;
 };
 
-export function AppTopbar(props: AppTopbarProps) {
+function AppTopbar(props: AppTopbarProps) {
   return (
     <header class="app-topbar">
       <div class="app-topbar-left">

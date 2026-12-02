@@ -69,6 +69,51 @@ describe("LabPageShell", () => {
     expect(chevron).toHaveAttribute("data-open", "true");
   });
 
+  it("does not steal focus when a narrow lab mounts with the rail collapsed", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        media: "(max-width: 1023px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    renderShell();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByRole("button", { name: "展开关卡栏" })).not.toHaveFocus();
+  });
+
+  it("opens the narrow rail as an overlay drawer with backdrop and Escape dismissal", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        media: "(max-width: 1023px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const { container } = renderShell();
+
+    const grid = container.querySelector(".lab-page-grid")!;
+    expect(grid).toHaveClass("is-overlay-rail");
+    expect(grid).toHaveClass("is-collapsed");
+
+    await user.click(screen.getByRole("button", { name: "展开关卡栏" }));
+    const rail = screen.getByRole("dialog", { name: "关卡进度" });
+    expect(rail).toHaveAttribute("aria-modal", "true");
+    expect(container.querySelector(".lab-rail-close")).toBeInTheDocument();
+
+    await user.click(container.querySelector(".lab-rail-backdrop") as HTMLElement);
+    expect(grid).toHaveClass("is-collapsed");
+
+    await user.click(screen.getByRole("button", { name: "展开关卡栏" }));
+    await user.keyboard("{Escape}");
+    expect(grid).toHaveClass("is-collapsed");
+  });
+
   it("persists the collapsed state under the lab-scoped key and restores it", async () => {
     const user = userEvent.setup();
     const first = renderShell({ labId: "decoding" });

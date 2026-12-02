@@ -10,9 +10,11 @@
  */
 
 import { useSearchParams } from "@solidjs/router";
-import { useLabRuntime } from "../../../shared/lab/runtime";
+import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { SaveIndicator } from "../../../shared/lab/SaveIndicator";
-import { labStageTitle } from "../../../shared/lab/labMetadata";
+import { StageRail } from "../../../shared/lab/StageRail";
+import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
+import { useLabRuntime } from "../../../shared/lab/runtime";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { useDecodingLabController } from "../controller/useDecodingLabController.ts";
 import { DecodingWorkspace } from "./DecodingWorkspace.tsx";
@@ -29,9 +31,11 @@ export function DecodingLabPage() {
     staff: runtime.freeNavigation,
   }));
 
+  const railStages = () => controller.model.rail.core.map((entry) => entry.stage);
+
   return (
     <AppPageLayout
-      class="decoding-lab decoding-workbench-page"
+      class="decoding-lab decoding-workbench-page lab-shell-fill"
       topbar={
         <SaveIndicator
           onDiscardLocal={
@@ -54,13 +58,36 @@ export function DecodingLabPage() {
         title: labStageTitle("decoding", controller.model.stage?.title),
       }}
     >
-      <DecodingWorkspace
-        actions={controller.actions}
-        attempts={controller.attempts}
-        model={controller.model}
-        onHintOpen={controller.onHintOpen}
+      <LabPageShell
+        collapsedLabel={
+          controller.model.stage
+            ? `证据 ${String(controller.model.stage.index).padStart(2, "0")}`
+            : undefined
+        }
+        labId="decoding"
+        rail={
+          <StageRail
+            label={labMetadata.decoding.title}
+            onSelect={controller.actions.selectStage}
+            passedStages={railStages()
+              .filter((stage) => stage.passed)
+              .map((stage) => stage.index)}
+            stageIndex={controller.model.stage?.index ?? 1}
+            stages={railStages()}
+            unlocked={(item) =>
+              railStages().some((stage) => stage.index === item.index && stage.unlocked)
+            }
+          />
+        }
         resetControls={controller.resetControls}
-      />
+      >
+        <DecodingWorkspace
+          actions={controller.actions}
+          attempts={controller.attempts}
+          model={controller.model}
+          onHintOpen={controller.onHintOpen}
+        />
+      </LabPageShell>
     </AppPageLayout>
   );
 }

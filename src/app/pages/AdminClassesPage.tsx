@@ -1,9 +1,9 @@
-import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { Redirect } from "../../shared/ui/AppLink";
+import { HintButton } from "../../shared/ui/Hint";
 import { CreateClassForm } from "./AdminForms";
 import type { AdminClass } from "./AdminTypes";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
@@ -100,9 +100,13 @@ export function AdminClassesPage() {
                             </td>
                             <td>{klass().memberCount}</td>
                             <td>
-                              <Button
+                              <HintButton
                                 class="button button-ghost admin-inline-button"
                                 disabled={klass().memberCount > 0}
+                                focusableWhenDisabled
+                                hint={
+                                  klass().memberCount > 0 ? "先移除全部成员才能删除" : "删除班级"
+                                }
                                 onClick={() =>
                                   setDeleteTarget({
                                     label: `班级「${klass().name}」`,
@@ -110,13 +114,10 @@ export function AdminClassesPage() {
                                     endpoint: `/api/admin/classes/${klass().id}`,
                                   })
                                 }
-                                title={
-                                  klass().memberCount > 0 ? "先移除全部成员才能删除" : "删除班级"
-                                }
                                 type="button"
                               >
                                 删除
-                              </Button>
+                              </HintButton>
                             </td>
                           </tr>
                         )}

@@ -1,46 +1,3 @@
-.profile-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: 72px;
-  max-width: 1172px;
-  margin: 0 auto;
-  border-bottom: 1px solid var(--border);
-}
-
-.profile-brand,
-.profile-topbar-actions {
-  display: flex;
-  align-items: center;
-}
-
-.profile-brand {
-  gap: 10px;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.profile-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 20px;
-  line-height: 1;
-}
-
-.profile-topbar-actions {
-  gap: 14px;
-}
-
 .profile-main {
   max-width: 1180px;
   padding-top: 68px;
@@ -153,10 +110,6 @@
 }
 
 @media (max-width: 700px) {
-  .profile-topbar {
-    min-height: 64px;
-  }
-
   .profile-main {
     padding-top: 46px;
   }

@@ -535,6 +535,42 @@
   }
 }
 
+@media (max-width: 767px) {
+  .rush-intro-overlay {
+    position: fixed;
+    z-index: 90;
+    inset: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .rush-intro-card {
+    width: min(520px, 100%);
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    padding: 14px 14px calc(76px + env(safe-area-inset-bottom));
+    border-radius: 16px;
+  }
+
+  .rush-intro-head h3 {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .rush-intro-actions {
+    position: sticky;
+    z-index: 2;
+    bottom: calc(-64px - env(safe-area-inset-bottom));
+    margin-inline: -14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #f8ebd5e8, #f4e4c3 35%);
+  }
+
+  .rush-intro-actions .button,
+  .rush-intro-skip {
+    min-height: 48px;
+  }
+}
+
 @media (max-height: 760px) and (min-width: 961px) {
   .rush-game .rush-stage-frame > .rush-diorama {
     min-height: 220px;

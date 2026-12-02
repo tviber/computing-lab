@@ -5,6 +5,7 @@ import { useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { Redirect } from "../../shared/ui/AppLink";
+import { HintButton } from "../../shared/ui/Hint";
 import { mergeAdminLabCatalog, type AdminLabCatalogEntry } from "../labCatalog";
 import type { AdminClass } from "./AdminTypes";
 import "./admin.css";
@@ -145,7 +146,6 @@ export function AdminLabsPage() {
             <section class="profile-intro">
               <p class="eyebrow">管理 / ADMIN</p>
               <h1 id="labs-page-title">实验管理</h1>
-              <p>管理实验对学生和教师的开放状态。</p>
             </section>
             <Show when={pageError()}>
               {(msg) => (
@@ -332,7 +332,7 @@ export function AdminLabsPage() {
                                 </Show>
                               </td>
                               <td>
-                                <Button
+                                <HintButton
                                   class="button button-ghost admin-inline-button"
                                   disabled={
                                     !lab().serverRegistered ||
@@ -340,12 +340,12 @@ export function AdminLabsPage() {
                                     classes() === null ||
                                     busyLab() === labId
                                   }
+                                  hint="保存这个实验的开放设置"
                                   onClick={() => void save(lab())}
-                                  title="保存这个实验的开放设置"
                                   type="button"
                                 >
                                   {busyLab() === labId ? "保存中…" : "保存"}
-                                </Button>
+                                </HintButton>
                               </td>
                             </tr>
                           );

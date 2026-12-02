@@ -26,7 +26,7 @@ export function resolveDbPath(start: string, configuredPath?: string): string {
   return configuredPath ? resolve(configuredPath) : resolve(findPackageRoot(start), "data/lab.db");
 }
 
-export const dbPath = resolveDbPath(here, process.env.LAB_DB_PATH);
+const dbPath = resolveDbPath(here, process.env.LAB_DB_PATH);
 
 let singleton: DatabaseSync | undefined;
 

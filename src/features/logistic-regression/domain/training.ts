@@ -22,7 +22,7 @@ import {
   type WordWeightEntry,
 } from "./vectorize.ts";
 
-export const DEFAULT_TRAIN_SEED = 2026;
+const DEFAULT_TRAIN_SEED = 2026;
 
 export type EpochSnapshot = {
   epoch: number;

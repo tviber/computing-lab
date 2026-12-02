@@ -308,14 +308,14 @@ export function TrainPanel(props: {
           valueText={`第 ${inspectIdx()} 轮`}
         >
           <p class="lr-panel-note">
-            第 0 轮是训练前的权重。拖动滑块，看损失和下面红黑榜怎么一起变。
+            第 0 轮是训练前的权重。拖动滑块，观察损失和下方词权重怎样变化。
           </p>
         </LabeledSlider>
       </section>
 
       <section class="lr-panel-section">
         <WeightSpectrum
-          heading="机器自己学到的红黑榜"
+          heading="模型学到的词权重"
           topHam={finalEpoch().topHam}
           topSpam={finalEpoch().topSpam}
           trainCount={MAX_SAMPLE_SIZE}

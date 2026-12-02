@@ -146,7 +146,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await page.goto("labs/logistic-regression", { waitUntil: "networkidle" });
   await expect(page.getByRole("main", { name: "逻辑回归实验区" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 先当黑客，骗过老规则", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 绕过关键词过滤", exact: true }),
   ).toBeVisible();
   const intro = page.getByRole("dialog");
   await expect(intro).toContainText("这关要做的");
@@ -157,7 +157,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(bannedWords.getByRole("listitem")).toHaveCount(KEYWORD_BLACKLIST.length);
   await expect(bannedWords).toContainText("免费");
   await expect(page.getByRole("list", { name: "短信列表" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /接管拦截器/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeDisabled();
 
   // The untouched adverts are still caught, and the phone says so.
   await expect(page.getByText(/老规则抓到/).first()).toBeVisible();
@@ -167,11 +167,11 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(firstAd).toHaveValue(HACK_TARGETS[0].original);
   await firstAd.fill(DISGUISED[HACK_TARGETS[0].id]);
   await secondAd.fill(DISGUISED[HACK_TARGETS[1].id]);
-  await expect(page.getByText(/混进去了/).first()).toBeVisible();
+  await expect(page.getByText(/已通过过滤/).first()).toBeVisible();
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
 
   await submitStage(page, 1);
-  await expect(page.getByRole("button", { name: /接管拦截器/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeEnabled();
 
   // The draft survives a reload, intro card and all. Passing stage 1 moved the
   // lab on to stage 2, so the reload pins the stage back to 1 explicitly.
@@ -183,7 +183,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 2
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 接管拦截器，手调词权", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 手动调整词权重", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   const phone = page.getByRole("list", { name: "短信列表" });
@@ -204,13 +204,13 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 3
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 让机器自己学", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 训练分类模型", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   await expect(page.getByLabel("训练前后验证短信表现对比")).toBeVisible();
   await page.getByRole("radio", { name: /适中/ }).click();
   await expect(page.getByRole("button", { name: "提交第 3 关判定" })).toBeEnabled();
-  await expect(page.getByText(/机器自己学到的红黑榜/)).toBeVisible();
+  await expect(page.getByText(/模型学到的词权重/)).toBeVisible();
   await expect(page.locator(".lr-baseline-grid .lr-stat-box.is-ok")).toHaveCount(1);
 
   await submitStage(page, 3);
@@ -218,7 +218,7 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   // ---------------------------------------------------------------- stage 4
   await expect(
-    page.getByRole("heading", { name: "逻辑回归 - 回头攻破自己的模型", exact: true }),
+    page.getByRole("heading", { name: "逻辑回归 - 测试模型盲区", exact: true }),
   ).toBeVisible();
   await dismissIntro(page);
   const presets = page.getByRole("button", { name: /给我一个起点/ });
@@ -308,29 +308,37 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
       width + 1,
     );
 
-    // The island is absolutely centred inside a clipped phone, so it can slide
-    // under the status icons without ever producing scroll overflow — only a
-    // rectangle comparison sees it. Regressions this guards: -7px at 320px and
-    // -14px at 1024px (a wide dock squeezing the stage column).
-    const bar = await page.evaluate(() => {
-      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const island = rect(".lr-phone-island");
-      const strip = rect(".lr-phone-status");
-      const clock = rect(".lr-phone-clock");
-      const icons = rect(".lr-phone-status-icons");
-      return {
-        leftGap: island.left - clock.right,
-        rightGap: icons.left - island.right,
-        inside: island.left >= strip.left - 0.5 && island.right <= strip.right + 0.5,
-        centreErr: Math.abs((island.left + island.right) / 2 - (strip.left + strip.right) / 2),
-      };
-    });
-    expect(bar.rightGap, `island overlaps the status icons at ${width}px`).toBeGreaterThanOrEqual(
-      2,
-    );
-    expect(bar.leftGap, `island overlaps the clock at ${width}px`).toBeGreaterThanOrEqual(2);
-    expect(bar.inside, `island leaves the status strip at ${width}px`).toBe(true);
-    expect(bar.centreErr, `island is off-centre at ${width}px`).toBeLessThanOrEqual(0.5);
+    if (width <= 767) {
+      // Phone-sized layouts drop the decorative iOS chrome entirely.
+      await expect(page.locator(".lr-phone-status")).toBeHidden();
+      await expect(page.locator(".lr-phone-island")).toBeHidden();
+      expect(phoneBox!.height, `phone collapsed at ${width}px`).toBeGreaterThan(200);
+    } else {
+      // The island is absolutely centred inside a clipped phone, so it can slide
+      // under the status icons without ever producing scroll overflow — only a
+      // rectangle comparison sees it. Regressions this guards: -7px at 320px and
+      // -14px at 1024px (a wide dock squeezing the stage column).
+      const bar = await page.evaluate(() => {
+        const rect = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        const island = rect(".lr-phone-island");
+        const strip = rect(".lr-phone-status");
+        const clock = rect(".lr-phone-clock");
+        const icons = rect(".lr-phone-status-icons");
+        return {
+          leftGap: island.left - clock.right,
+          rightGap: icons.left - island.right,
+          inside: island.left >= strip.left - 0.5 && island.right <= strip.right + 0.5,
+          centreErr: Math.abs((island.left + island.right) / 2 - (strip.left + strip.right) / 2),
+        };
+      });
+      expect(bar.rightGap, `island overlaps the status icons at ${width}px`).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(bar.leftGap, `island overlaps the clock at ${width}px`).toBeGreaterThanOrEqual(2);
+      expect(bar.inside, `island leaves the status strip at ${width}px`).toBe(true);
+      expect(bar.centreErr, `island is off-centre at ${width}px`).toBeLessThanOrEqual(0.5);
+    }
   }
 
   // Wide viewports put the dock beside the stage; narrow ones stack it below.
@@ -347,6 +355,59 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
   const narrowStage = await stage.boundingBox();
   const narrowDock = await dock.boundingBox();
   expect(narrowDock!.y).toBeGreaterThan(narrowStage!.y);
+
+  const mobileScrolling = await page.evaluate(() => {
+    const metric = (selector: string) => {
+      const element = document.querySelector(selector)!;
+      return {
+        clientHeight: element.clientHeight,
+        overflowY: getComputedStyle(element).overflowY,
+        scrollHeight: element.scrollHeight,
+      };
+    };
+    return {
+      page: metric(".page-layout-content"),
+      phone: metric(".lr-phone"),
+      phoneBody: metric(".lr-phone-body"),
+      dockScroll: metric(".lr-dock-scroll"),
+    };
+  });
+  expect(mobileScrolling.phoneBody.overflowY).toBe("visible");
+  expect(mobileScrolling.phoneBody.scrollHeight).toBeLessThanOrEqual(
+    mobileScrolling.phoneBody.clientHeight + 1,
+  );
+  expect(mobileScrolling.dockScroll.overflowY).toBe("visible");
+  expect(mobileScrolling.dockScroll.scrollHeight).toBeLessThanOrEqual(
+    mobileScrolling.dockScroll.clientHeight + 1,
+  );
+  expect(mobileScrolling.phone.clientHeight).toBeGreaterThan(200);
+  expect(mobileScrolling.page.overflowY).toBe("auto");
+  expect(mobileScrolling.page.scrollHeight).toBeGreaterThan(mobileScrolling.page.clientHeight);
+
+  // The verdict capsule belongs to its own textarea, sticks above it, and keeps
+  // every hit term highlighted instead of truncating the explanation.
+  const capsules = page.locator(".lr-hack-card .lr-live-verdict");
+  const editBoxes = page.getByRole("textbox", { name: /改写第/ });
+  await expect(capsules).toHaveCount(2);
+  for (let index = 0; index < 2; index += 1) {
+    await editBoxes.nth(index).scrollIntoViewIfNeeded();
+    await editBoxes.nth(index).focus();
+    await expect(capsules.nth(index)).toBeVisible();
+    const layout = await editBoxes.nth(index).evaluate((textarea) => {
+      const capsule = textarea.parentElement!.querySelector(".lr-live-verdict")!;
+      const capsuleBox = capsule.getBoundingClientRect();
+      const textareaBox = textarea.getBoundingClientRect();
+      return {
+        capsuleBottom: capsuleBox.bottom,
+        capsulePosition: getComputedStyle(capsule).position,
+        marks: capsule.querySelectorAll("mark").length,
+        textareaTop: textareaBox.top,
+      };
+    });
+    expect(layout.capsulePosition).toBe("sticky");
+    expect(layout.capsuleBottom).toBeLessThanOrEqual(layout.textareaTop + 1);
+    expect(layout.marks).toBeGreaterThan(0);
+  }
 
   // Collapsing hands the whole width to the phone; the floating button restores it.
   await page.setViewportSize({ width: 1440, height: 900 });

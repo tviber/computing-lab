@@ -9,10 +9,14 @@ export function CircuitWires(props: {
   edges: readonly CircuitEdge[];
   nodesById: Map<string, CircuitNode>;
   components: ComponentCatalog;
+  portSpacing?: number;
   portValues: Record<string, Bit | null>;
   collapsedOf: (node: CircuitNode) => boolean;
   readOnly: boolean;
   onDeleteEdge: (edgeId: string) => void;
+  onSelectEdge: (edgeId: string) => void;
+  selectedEdgeId: string | null;
+  edgeAction: "delete" | "select";
   pendingWirePath: string | null;
 }) {
   return (
@@ -27,8 +31,20 @@ export function CircuitWires(props: {
             if (!fromNode || !toNode || props.collapsedOf(fromNode) || props.collapsedOf(toNode)) {
               return null;
             }
-            const from = portAnchor(fromNode, current.from.port, "out", props.components);
-            const to = portAnchor(toNode, current.to.port, "in", props.components);
+            const from = portAnchor(
+              fromNode,
+              current.from.port,
+              "out",
+              props.components,
+              props.portSpacing,
+            );
+            const to = portAnchor(
+              toNode,
+              current.to.port,
+              "in",
+              props.components,
+              props.portSpacing,
+            );
             return {
               edge: current,
               fromNode,
@@ -56,16 +72,31 @@ export function CircuitWires(props: {
                     aria-label={
                       props.readOnly
                         ? `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}`
-                        : `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}，删除`
+                        : `连线 ${nodeLabel(endpoint().fromNode)} → ${nodeLabel(endpoint().toNode)}，${
+                            props.edgeAction === "select" ? "选择" : "删除"
+                          }`
                     }
-                    class={`wire${valueClass(endpoint().value)}`}
+                    class="wire-hit"
                     d={endpoint().d}
                     onClick={(event) => {
                       if (props.readOnly) return;
                       event.stopPropagation();
-                      props.onDeleteEdge(endpoint().edge.id);
+                      if (props.edgeAction === "select") {
+                        props.onSelectEdge(endpoint().edge.id);
+                      } else {
+                        props.onDeleteEdge(endpoint().edge.id);
+                      }
                     }}
                     role="button"
+                    stroke-width={44}
+                  />
+                  <path
+                    aria-hidden="true"
+                    class={`wire${valueClass(endpoint().value)}${
+                      props.selectedEdgeId === endpoint().edge.id ? " is-selected" : ""
+                    }`}
+                    d={endpoint().d}
+                    pointer-events="none"
                   />
                   <path
                     aria-hidden="true"
@@ -82,7 +113,7 @@ export function CircuitWires(props: {
       </For>
 
       <Show when={props.pendingWirePath}>
-        {(path) => <path class="wire is-pending" d={path()} />}
+        {(path) => <path class="wire is-pending" d={path()} pointer-events="none" />}
       </Show>
     </g>
   );

@@ -26,11 +26,6 @@ export function rngInt(rng: Rng, lo: number, hi: number): number {
   return lo + (rng() % (hi - lo + 1));
 }
 
-/** Picks one entry of a non-empty list using the stream. */
-export function rngPick<T>(rng: Rng, values: readonly T[]): T {
-  return values[rng() % values.length];
-}
-
 /** Seeded Fisher–Yates over a fresh index array. */
 export function rngShuffleIndices(rng: Rng, length: number): number[] {
   const order = Array.from({ length }, (_value, index) => index);

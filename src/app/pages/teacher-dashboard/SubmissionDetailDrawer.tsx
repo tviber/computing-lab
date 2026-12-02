@@ -2,6 +2,7 @@ import { dynamic } from "@solidjs/web";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "@ui-sdk/solid/dialog";
 import { For, Match, Show, Switch } from "solid-js";
 import { formatDateTime, formatFullDateTime } from "../../../shared/ui/formatDateTime";
+import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { drawerChecks } from "./model";
 import type { LabOption, SubmissionDetail } from "./types";
@@ -88,8 +89,17 @@ export function SubmissionDetailDrawer(props: {
                       }}
                     </For>
                   </ul>
-                  <p class="drawer-note" title={formatFullDateTime(detail().submittedAt)}>
-                    提交时间 {formatDateTime(detail().submittedAt)}
+                  <p class="drawer-note">
+                    <Hint
+                      as="span"
+                      content={
+                        formatFullDateTime(detail().submittedAt) ??
+                        formatDateTime(detail().submittedAt)
+                      }
+                      toggleable
+                    >
+                      提交时间 {formatDateTime(detail().submittedAt)}
+                    </Hint>
                   </p>
                 </>
               )}

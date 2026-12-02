@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALCULATOR_STAGES, getStage } from "./stages";
+import { CALCULATOR_STAGES, getStage, stagePrerequisites } from "./stages";
 
 describe("calculator stage pin order", () => {
   it("places numbered pins from low bit to high bit on the canvas", () => {
@@ -32,6 +32,15 @@ describe("calculator stage pin order", () => {
     expect(getStage(11)?.unlockAfter).toEqual([2]);
   });
 
+  it("unlocks each core stage only after its immediate predecessor", () => {
+    expect(stagePrerequisites(getStage(1)!)).toEqual([]);
+    for (const index of [2, 3, 4, 5, 6]) {
+      expect(stagePrerequisites(getStage(index)!)).toEqual([index - 1]);
+    }
+    expect(stagePrerequisites(getStage(7)!)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stagePrerequisites(getStage(8)!)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it("states the 5-bit signed contract for negation and subtraction", () => {
     expect(getStage(5)?.description).toContain("逐位取反再加 1");
     expect(getStage(5)?.description).toContain("0 表示零或正数，1 表示负数");
@@ -41,6 +50,19 @@ describe("calculator stage pin order", () => {
     expect(getStage(6)?.description).toContain("Neg4");
     expect(getStage(6)?.details).toContain("5 位二进制补码");
     expect(getStage(6)?.details).toContain("$A<B$");
+  });
+
+  it("describes the half and full adders without restating the arithmetic identity", () => {
+    expect(getStage(2)?.description).not.toContain(String.raw`2\,\mathrm{Carry}`);
+    expect(getStage(3)?.description).not.toContain(String.raw`2\,\mathrm{Cout}`);
+  });
+
+  it("renders indexed bit names as KaTeX variables", () => {
+    expect(getStage(7)?.description).toContain("$A_0$");
+    expect(getStage(7)?.description).toContain("$A_3$");
+    expect(getStage(7)?.description).toContain("$B_i$");
+    expect(getStage(5)?.description).toContain("$R_3$");
+    expect(getStage(8)?.description).toContain(String.raw`\mathrm{Op}_1`);
   });
 
   it("has a non-empty takeaway for every stage", () => {

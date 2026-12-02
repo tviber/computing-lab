@@ -1,6 +1,6 @@
 import { buildScenario, type FixtureOrder } from "./scenarios.ts";
 
-export const DINNER_FIXTURES: FixtureOrder[] = [
+const DINNER_FIXTURES: FixtureOrder[] = [
   {
     request: "送到 6 号桌一份蛋炒饭，不要香菜，我不赶时间。",
     expected: { item: "蛋炒饭", note: "不要香菜", table: "6", urgent: false },

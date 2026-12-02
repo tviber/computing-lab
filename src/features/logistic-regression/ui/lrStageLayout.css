@@ -1,39 +1,15 @@
 /* Viewport-locked shell for the spam-defence lab: fixed phone stage on the
-   left, scrollable tool dock on the right. Mirrors lunch-shift's shell so the
-   two labs feel like the same product. */
+   left, scrollable tool dock on the right. The shared `.lab-shell-fill` block
+   owns the page/rail plumbing so both simulation labs stay in sync. */
 
 .lr-lab {
-  --lr-stage-pad: 12px;
+  --lab-shell-pad: 12px;
   --lr-dock-w: 400px;
   /* Narrowest stage column that can still host the desktop phone chrome: the
      dynamic island (126) plus two 28px status insets plus the 77px icon cluster
      need a 336px status strip, so the frame below it needs 368px. */
   --lr-stage-min: 368px;
   min-height: 0;
-}
-
-.lr-lab .page-layout-content {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.lr-lab .page-content {
-  height: 100%;
-  max-height: 100%;
-  padding-block: var(--lr-stage-pad);
-  overflow: hidden;
-}
-
-.lr-lab .lab-page-grid {
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-  align-items: stretch;
-}
-
-.lr-lab .lab-rail-zone {
-  top: 0;
-  max-height: 100%;
 }
 
 .lr-workspace {
@@ -562,18 +538,6 @@
 
 /* ----------------------------------------------------------------- dock */
 
-.lr-dock {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
 .lr-dock-head {
   display: flex;
   flex: 0 0 auto;
@@ -631,36 +595,10 @@
 }
 
 /* Collapsed dock: a narrow column beside the stage instead of a floating button,
-   which used to sit on top of the phone's footer. */
-.lr-dock-reopen {
+   which used to sit on top of the phone's footer. Scoped to the workspace so it
+   outranks the shared `.lab-dock-reopen` chrome regardless of load order. */
+.lr-workspace .lr-dock-reopen {
   display: none;
-  flex-direction: column;
-  align-items: center;
-  align-self: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 64px;
-  padding: 10px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--secondary);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  font-size: 12px;
-}
-
-/* Only the label runs vertically; rotating the whole button would also rotate
-   the flex axis and push the chevron beside the text. */
-.lr-dock-reopen span {
-  letter-spacing: 0.1em;
-  writing-mode: vertical-rl;
-}
-
-.lr-dock-reopen:hover {
-  border-color: var(--border-strong);
-  color: var(--primary);
 }
 
 .lr-workspace.is-stage-only .lr-dock-reopen {
@@ -1029,35 +967,10 @@
 }
 
 @media (max-width: 960px) {
-  .lr-lab .lab-page-grid {
+  .lr-lab.lab-shell-fill .lab-page-grid {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
-  }
-
-  .lr-lab .lab-rail-zone {
-    position: relative;
-    top: auto;
-    height: 54px;
-    max-height: 54px;
-    grid-template-rows: 52px;
-    overflow: visible;
-    z-index: 40;
-  }
-
-  .lr-lab .lab-page-grid.is-collapsed .lab-rail-zone {
-    max-height: 54px;
-  }
-
-  .lr-lab .lab-rail-scroll {
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    max-height: min(320px, 50dvh);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
   }
 
   .lr-workspace {
@@ -1069,20 +982,6 @@
   .lr-workspace.is-stage-only {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  /* Stacked layout: the restore control sits under the stage, never on top. */
-  .lr-dock-reopen {
-    flex-direction: row;
-    justify-content: center;
-    align-self: stretch;
-    min-height: 36px;
-    padding: 0 var(--space-3);
-  }
-
-  .lr-dock-reopen span {
-    letter-spacing: normal;
-    writing-mode: horizontal-tb;
   }
 
   .lr-workspace.is-bonus {
@@ -1134,10 +1033,10 @@
 
 @media (max-width: 640px) {
   .lr-lab {
-    --lr-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
-  .lr-lab .page-content {
+  .lr-lab.lab-shell-fill .page-content {
     padding-inline: 6px;
   }
 
@@ -1170,7 +1069,7 @@
 
 @media (max-height: 720px) and (min-width: 961px) {
   .lr-lab {
-    --lr-stage-pad: 6px;
+    --lab-shell-pad: 6px;
   }
 
   .lr-stage-head {
@@ -1187,5 +1086,140 @@
 
   .lr-phone-wrap {
     padding-block: 0;
+  }
+}
+
+@media (pointer: coarse), (hover: none) {
+  .lr-intro-hint {
+    display: none;
+  }
+}
+
+/* Phone-sized layout: drop the decorative device chrome and let the page
+   scroll instead of squeezing both panes into a fixed viewport split. */
+@media (max-width: 767px) {
+  .lr-lab.lab-shell-fill .page-layout-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-bottom: 40vh;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lr-lab.lab-shell-fill .page-content {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    padding-block: 6px max(20px, env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .lr-lab.lab-shell-fill .lab-page-grid,
+  .lr-lab.lab-shell-fill .lab-page-grid.is-collapsed {
+    align-items: start;
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .lr-workspace,
+  .lr-workspace.is-stage-only,
+  .lr-workspace.is-bonus {
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .lr-stage-shell {
+    display: block;
+    overflow: visible;
+  }
+
+  .lr-stage {
+    height: auto;
+    gap: 8px;
+  }
+
+  .lr-phone-wrap {
+    display: block;
+    flex: none;
+    padding: 0;
+  }
+
+  .lr-phone {
+    width: 100%;
+    min-height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+  }
+
+  .lr-phone-status,
+  .lr-phone-island {
+    display: none;
+  }
+
+  .lr-phone-app {
+    padding: 8px 12px;
+  }
+
+  .lr-phone-body {
+    max-height: none;
+    padding: 8px 10px 10px;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .lr-phone-foot {
+    padding: 6px 10px 8px;
+  }
+
+  .lr-dock,
+  .lr-dock-scroll {
+    overflow: visible;
+  }
+
+  .lr-dock {
+    display: block;
+    height: auto;
+    min-height: auto;
+  }
+
+  .lr-dock-scroll {
+    height: auto;
+    min-height: auto;
+    flex: none;
+  }
+
+  .lr-bonus-shell {
+    display: block;
+    overflow: visible;
+  }
+
+  .lr-bonus-scroll {
+    flex: none;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .lr-dock-scroll {
+    padding: 10px 10px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .lr-textarea {
+    scroll-margin-bottom: 40vh;
+  }
+
+  .lr-dock-head {
+    padding: 8px 10px;
+  }
+
+  .lr-dock-btn {
+    min-height: 44px;
+    padding-inline: 12px;
   }
 }

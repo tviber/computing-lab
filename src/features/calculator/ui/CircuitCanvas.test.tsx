@@ -338,4 +338,493 @@ describe("CircuitCanvas", () => {
     expect(mappings).toHaveTextContent("I0当前名：B← B 的 out → AND（gate） 的 in1");
     expect(mappings).toHaveTextContent("O0当前名：P← AND（gate） 的 out → P 的 in");
   });
+
+  it("exposes touch modes while keeping pan as the default native-scroll mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    expect(screen.getByRole("toolbar", { name: "画布触控工具" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "框选" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "全览" })).toBeInTheDocument();
+    expect(screen.getByText("双指缩放")).toBeInTheDocument();
+    expect(container.querySelector(".circuit-canvas-wrap")).not.toHaveClass("is-touch-editing");
+
+    fireEvent.click(screen.getByRole("button", { name: "连线" }));
+    flush();
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(".circuit-canvas-wrap")).toHaveClass("is-touch-editing");
+
+    Object.defineProperty(container.querySelector(".circuit-canvas-wrap"), "clientWidth", {
+      configurable: true,
+      value: 410,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "全览" }));
+    flush();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "恢复 100% 缩放" }));
+    flush();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  it("pans the canvas horizontally with one finger in pan mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const wrapper = container.querySelector(".circuit-canvas-wrap") as HTMLElement;
+    Object.defineProperty(wrapper, "scrollLeft", {
+      configurable: true,
+      value: 120,
+      writable: true,
+    });
+    const svg = container.querySelector(".circuit-canvas")!;
+    fireEvent.pointerDown(svg, {
+      clientX: 300,
+      clientY: 200,
+      pointerId: 7,
+      pointerType: "touch",
+    });
+    flush();
+    fireEvent.pointerMove(svg, {
+      clientX: 240,
+      clientY: 200,
+      pointerId: 7,
+      pointerType: "touch",
+    });
+    flush();
+    expect(wrapper.scrollLeft).toBe(180);
+    fireEvent.pointerUp(svg, { pointerId: 7, pointerType: "touch" });
+  });
+
+  it("leaves vertical drags over the canvas to native page scrolling", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const wrapper = container.querySelector(".circuit-canvas-wrap") as HTMLElement;
+    Object.defineProperty(wrapper, "scrollLeft", {
+      configurable: true,
+      value: 120,
+      writable: true,
+    });
+    const svg = container.querySelector(".circuit-canvas")!;
+    fireEvent.pointerDown(svg, {
+      clientX: 300,
+      clientY: 200,
+      pointerId: 8,
+      pointerType: "touch",
+    });
+    fireEvent.pointerMove(svg, {
+      clientX: 296,
+      clientY: 220,
+      pointerId: 8,
+      pointerType: "touch",
+    });
+    flush();
+    expect(wrapper.scrollLeft).toBe(120);
+    fireEvent.pointerUp(svg, { pointerId: 8, pointerType: "touch" });
+  });
+
+  it("selects a node first, then drags it in touch pan mode", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const node = container.querySelector(".circuit-node")!;
+    fireEvent.pointerDown(node, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: "gate" });
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+    fireEvent.pointerUp(node, { pointerId: 1 });
+    flush();
+    expect(container.querySelector(".circuit-node")).toHaveClass("is-selected");
+
+    dispatch.mockClear();
+    fireEvent.pointerDown(node, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+    expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("switches touch pan to wire mode when an output port is tapped", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+    const port = [...container.querySelectorAll(".port-hit")].find((element) =>
+      element.getAttribute("aria-label")?.includes("输出"),
+    );
+    expect(port).toBeTruthy();
+    fireEvent.click(port!);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "start-wire",
+      from: { node: "gate", port: "out" },
+    });
+    flush();
+    expect(screen.getByRole("button", { name: "连线" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("follows a mouse with a dashed pending wire but ignores touch pointers", () => {
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "a", kind: "input", name: "A", x: 40, y: 40, value: 0 }],
+          edges: [],
+        }}
+        pendingWire={{ from: { node: "a", port: "out" } }}
+        portValues={{ "a#out": 0 }}
+        selectedNodeId={null}
+      />
+    ));
+    const svg = container.querySelector(".circuit-canvas")!;
+
+    fireEvent.pointerMove(svg, {
+      clientX: 240,
+      clientY: 160,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    flush();
+    const pending = container.querySelector(".wire.is-pending");
+    expect(pending).not.toBeNull();
+    const firstPath = pending!.getAttribute("d");
+
+    fireEvent.pointerMove(svg, {
+      clientX: 300,
+      clientY: 220,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    flush();
+    expect(container.querySelector(".wire.is-pending")!.getAttribute("d")).not.toBe(firstPath);
+
+    fireEvent.pointerMove(svg, {
+      clientX: 320,
+      clientY: 240,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+    flush();
+    expect(container.querySelector(".wire.is-pending")).toBeNull();
+  });
+
+  it("zooms with a two-finger pinch inside the canvas", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const wrapper = container.querySelector(".circuit-canvas-wrap")!;
+    fireEvent.touchStart(wrapper, {
+      touches: [
+        { clientX: 100, clientY: 100 },
+        { clientX: 200, clientY: 100 },
+      ],
+    });
+    fireEvent.touchMove(wrapper, {
+      touches: [
+        { clientX: 100, clientY: 100 },
+        { clientX: 300, clientY: 100 },
+      ],
+    });
+    flush();
+    expect(screen.getByText("200%")).toBeInTheDocument();
+  });
+
+  it("finishes an active node move when the touch tool changes", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "连线" }));
+    flush();
+    fireEvent.pointerDown(container.querySelector(".circuit-node")!, {
+      clientX: 220,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
+
+    fireEvent.click(screen.getByRole("button", { name: "框选" }));
+    flush();
+    expect(dispatch).toHaveBeenCalledWith({ type: "finish-node-move" });
+  });
+
+  it("uses non-overlapping port hit discs and a 44px wire hit path", () => {
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [
+            { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+            { id: "output", kind: "output", name: "Y", x: 420, y: 40 },
+          ],
+          edges: [
+            {
+              id: "wire",
+              from: { node: "input", port: "out" },
+              to: { node: "output", port: "in" },
+            },
+          ],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const portHits = [...container.querySelectorAll(".port-hit")];
+    expect(portHits).not.toHaveLength(0);
+    for (const hit of portHits) expect(hit).toHaveAttribute("r", "9");
+
+    const inputNode = container.querySelector(".circuit-node.kind-input")!;
+    const pinHit = inputNode.querySelector(".pin-hit")!;
+    const portHit = inputNode.querySelector(".port-hit")!;
+    expect(pinHit.compareDocumentPosition(portHit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const wireHit = container.querySelector(".wire-hit")!;
+    expect(wireHit).toHaveAttribute("stroke-width", "44");
+    fireEvent.click(wireHit);
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+  });
+
+  it("places compact port targets on the same 44px rhythm as their labels", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [{ id: "gate", kind: "xor", x: 200, y: 40 }],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const gate = container.querySelector(".circuit-node.kind-xor")!;
+    const body = gate.querySelector(".node-body")!;
+    expect(body).toHaveAttribute("height", "118");
+
+    const ports = [...gate.querySelectorAll(".port-hit")];
+    const outputs = ports.filter((port) => port.getAttribute("aria-label")?.includes("输出"));
+    const inputs = ports.filter((port) => port.getAttribute("aria-label")?.includes("输入"));
+    expect(outputs.map((port) => port.getAttribute("cy"))).toEqual(["44"]);
+    expect(inputs.map((port) => port.getAttribute("cy"))).toEqual(["44", "88"]);
+
+    const labels = [...gate.querySelectorAll(".port-label")];
+    expect(labels.map((label) => label.getAttribute("y"))).toEqual(["47", "91", "47"]);
+  });
+
+  it("selects an edge on compact screens and keeps its action bar outside the scroll surface", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [
+            { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+            { id: "output", kind: "output", name: "Y", x: 420, y: 40 },
+          ],
+          edges: [
+            {
+              id: "wire",
+              from: { node: "input", port: "out" },
+              to: { node: "output", port: "in" },
+            },
+          ],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    fireEvent.click(container.querySelector(".wire-hit")!);
+    flush();
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: null });
+    const tools = container.querySelector(".circuit-canvas-tools")!;
+    expect(tools).toHaveTextContent("已选中 1 条连线");
+    expect(container.querySelector(".circuit-canvas-wrap")!.contains(tools)).toBe(false);
+    expect(container.querySelector(".wire")).toHaveClass("is-selected");
+
+    fireEvent.click(screen.getByRole("button", { name: "删除连线" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-edge", id: "wire" });
+  });
+
+  it("offers delete, collapse and undo actions for a selected component on touch", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{ HalfAdder: halfAdderGraph() }}
+        dispatch={dispatch}
+        graph={componentGraph}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("width", "44");
+    expect(container.querySelector(".node-collapse-hit")).toHaveAttribute("height", "44");
+    const portHits = [...container.querySelectorAll(".port-hit")];
+    expect(portHits).not.toHaveLength(0);
+    for (const hit of portHits) expect(hit).toHaveAttribute("r", "22");
+    fireEvent.pointerDown(container.querySelector(".circuit-node")!, {
+      clientX: 100,
+      clientY: 100,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    flush();
+
+    expect(dispatch).toHaveBeenCalledWith({ type: "select-node", id: "half-adder" });
+    fireEvent.click(screen.getByRole("button", { name: "折叠组件" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggle-collapse-node", id: "half-adder" });
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "undo" });
+    fireEvent.click(screen.getByRole("button", { name: "删除元件" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-nodes", ids: ["half-adder"] });
+  });
+
+  it("ignores a second pointer while the first is editing", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    const dispatch = vi.fn();
+    const graph: CircuitGraph = {
+      nodes: [
+        { id: "input", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+        { id: "gate", kind: "not", x: 220, y: 40 },
+      ],
+      edges: [],
+    };
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={graph}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    const nodes = container.querySelectorAll(".circuit-node");
+    fireEvent.pointerDown(nodes[0], {
+      clientX: 60,
+      clientY: 60,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    fireEvent.pointerDown(nodes[1], {
+      clientX: 260,
+      clientY: 60,
+      pointerId: 2,
+      pointerType: "touch",
+    });
+
+    const selectedIds = dispatch.mock.calls
+      .map(([action]) => action)
+      .filter((action) => action.type === "select-node")
+      .map((action) => action.id);
+    expect(selectedIds).toEqual(["input"]);
+  });
 });

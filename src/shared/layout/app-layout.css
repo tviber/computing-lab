@@ -23,8 +23,18 @@
   justify-content: space-between;
   gap: 20px;
   min-height: 64px;
-  padding: 12px var(--page-gutter);
-  padding-inline: max(var(--page-gutter), calc((100% - var(--page-max)) / 2 + var(--page-gutter)));
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: 12px;
+  padding-left: max(
+    var(--page-gutter),
+    calc((100% - var(--page-max)) / 2 + var(--page-gutter)),
+    env(safe-area-inset-left)
+  );
+  padding-right: max(
+    var(--page-gutter),
+    calc((100% - var(--page-max)) / 2 + var(--page-gutter)),
+    env(safe-area-inset-right)
+  );
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -116,6 +126,14 @@
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
+}
+
+.mobile-action-bar.is-fixed {
+  display: none;
+}
+
+.mobile-action-bar-inner {
+  display: contents;
 }
 
 .save-indicator {
@@ -355,6 +373,132 @@
   scrollbar-width: thin;
 }
 
+/*
+ * Viewport-locked lab shell. Labs whose stage owns the whole viewport (the
+ * simulation-style labs) opt in with `.lab-shell-fill` on `AppPageLayout`
+ * instead of re-declaring the same page-content/rail plumbing. The vertical
+ * gutter is tunable through `--lab-shell-pad`.
+ */
+.lab-shell-fill .page-layout-content {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lab-shell-fill .page-content {
+  height: 100%;
+  max-height: 100%;
+  padding-block: var(--lab-shell-pad, var(--space-3));
+  overflow: hidden;
+}
+
+/* Only the workspace stretches to the viewport. The rail keeps the shared
+   sticky card behaviour (`.lab-rail-zone`) and hugs its stage list — stretching
+   it leaves a large empty tray under the last stage. */
+.lab-shell-fill .lab-page-grid {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  align-items: stretch;
+}
+
+.lab-shell-fill .lab-rail-zone {
+  align-self: start;
+  top: 0;
+  max-height: 100%;
+}
+
+/*
+ * Right-hand tool dock of the simulation labs. Visibility is the lab's own
+ * concern (it knows when the dock is collapsed); this owns the chrome so both
+ * labs' docks cannot drift apart.
+ */
+.lab-dock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Narrow restore handle shown in place of a collapsed dock. Its visibility is
+   left to the lab; only the label runs vertically because rotating the whole
+   button would also rotate the flex axis and push the chevron beside the text. */
+.lab-dock-reopen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.lab-dock-reopen span {
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+}
+
+.lab-dock-reopen:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
+}
+
+/* Below the single-column breakpoint the rail collapses into a compact bar
+   whose stage list drops over the workspace instead of pushing it down, and
+   the dock's restore handle turns into a horizontal strip. */
+@media (max-width: 960px) {
+  .lab-shell-fill .lab-rail-zone {
+    position: relative;
+    top: auto;
+    height: 54px;
+    max-height: 54px;
+    grid-template-rows: 52px;
+    overflow: visible;
+    z-index: 40;
+  }
+
+  .lab-shell-fill .lab-page-grid.is-collapsed .lab-rail-zone {
+    max-height: 54px;
+  }
+
+  .lab-shell-fill .lab-rail-scroll {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    max-height: min(320px, 50dvh);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .lab-dock-reopen {
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  .lab-dock-reopen span {
+    letter-spacing: normal;
+    writing-mode: horizontal-tb;
+  }
+}
+
 .lab-rail-scroll[data-more-above] {
   --top-alpha: 0.4;
 }
@@ -566,10 +710,14 @@
   border-color: var(--danger);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .lab-page-grid,
   .lab-page-grid.is-collapsed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lab-page-grid > * {
+    min-width: 0;
   }
 
   .lab-rail-zone {
@@ -583,6 +731,7 @@
   .lab-rail-scroll {
     grid-column: 1 / -1;
     grid-row: 2;
+    max-height: min(60dvh, 520px);
     border-top: 1px solid var(--border);
   }
 
@@ -620,20 +769,165 @@
   .lab-page-grid.is-collapsed .lab-rail-action > span {
     display: inline;
   }
+
+  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-zone {
+    min-height: 44px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-bar {
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .lab-page-grid.is-overlay-rail.is-collapsed .lab-rail-toggle {
+    width: auto;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .lab-page-grid.is-overlay-rail.is-collapsed .lab-progress-tools {
+    display: none;
+  }
+
+  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-zone {
+    position: fixed;
+    z-index: 81;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    display: flex;
+    height: auto;
+    max-height: min(76dvh, 640px);
+    width: min(360px, calc(100vw - 16px));
+    grid-template-rows: none;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 24px 64px rgb(15 23 42 / 24%);
+  }
+
+  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-bar {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 2px 4px 2px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-scroll {
+    position: static;
+    inset: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    border-top: 0;
+  }
+
+  .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-progress-tools {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+  }
+
+  .lab-rail-backdrop {
+    position: fixed;
+    z-index: 80;
+    inset: 0;
+    border: 0;
+    background: rgb(15 23 42 / 36%);
+    cursor: pointer;
+    backdrop-filter: blur(1px);
+  }
+
+  .lab-rail-close {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+  }
+
+  .lab-rail-close:hover {
+    background: var(--subtle);
+    color: var(--primary);
+  }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .app-topbar {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding-top: 16px;
-    padding-bottom: 16px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-height: 54px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: 6px;
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  }
+
+  .app-topbar-left {
+    flex: 1 1 auto;
+    gap: 6px;
+  }
+
+  .app-topbar-heading {
+    flex: 1 1 auto;
+  }
+
+  .app-topbar-heading h1 {
+    font-size: 14px;
+  }
+
+  .app-topbar-heading p {
+    display: none;
   }
 
   .app-topbar-actions {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .app-brand-mark {
+    position: relative;
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-brand-mark::before {
+    position: absolute;
+    inset: -7px;
+    content: "";
+  }
+
+  .app-home-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .save-indicator {
+    min-width: 0;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .app-topbar .account-menu-trigger {
+    gap: 0;
+    min-height: 44px;
+    padding: 2px;
+  }
+
+  .app-topbar .account-menu-name,
+  .app-topbar .account-menu-chevron {
+    display: none;
   }
 
   .app-topbar:not(:has(.app-home-link)) {
@@ -647,5 +941,40 @@
   .app-topbar:not(:has(.app-home-link)) .account-menu-popover {
     right: 0;
     left: auto;
+  }
+
+  .mobile-action-bar.is-fixed {
+    position: fixed;
+    z-index: 45;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    box-shadow: 0 -10px 30px rgb(23 40 61 / 10%);
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-action-bar.is-fixed .mobile-action-bar-inner {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .mobile-action-bar.is-fixed .mobile-action-bar-inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-action-bar.is-fixed .mobile-action-bar-inner > .button,
+  .mobile-action-bar.is-fixed .mobile-action-bar-inner > button {
+    flex: 0 0 auto;
+    min-height: 48px;
+    white-space: nowrap;
   }
 }

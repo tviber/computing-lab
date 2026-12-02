@@ -8,7 +8,7 @@
  * so the failure is visible before the judge reports it.
  */
 
-import { PAPER, SOURCE_COLORS, sourcePoint, tonerPoint, TONER_COUNT, TO_PAPER } from "./palette.ts";
+import { PAPER, SOURCE_COLORS, tonerPoint, TONER_COUNT, TO_PAPER } from "./palette.ts";
 import { planeDist2 } from "./plane.ts";
 import { nnTable, type MappingTable } from "./quantize.ts";
 
@@ -79,23 +79,4 @@ export function territoryGrid(loadout: readonly number[], size: number): Int8Arr
     }
   }
   return grid;
-}
-
-/** The source inks that a loadout's default table folds together. */
-export function mergedPairsForLoadout(loadout: readonly number[]): MergedColorPair[] {
-  return mergedColorPairs(nnTable(loadout));
-}
-
-/** The inks whose nearest target is paper — printed invisibly. */
-export function paperInks(table: MappingTable): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < SOURCE_COLORS.length; i += 1) {
-    if ((table[i] ?? TO_PAPER) === TO_PAPER) out.push(i + 1);
-  }
-  return out;
-}
-
-/** Plane coordinates for a source ink index (1..8) — UI overlay helper. */
-export function territoryMarker(index: number): { lightness: number; saturation: number } {
-  return sourcePoint(index);
 }

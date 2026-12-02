@@ -90,7 +90,7 @@ for (const { width, asStudent } of [
 
     await side.fill(String(CORRECT_SIDE));
     await expect(page.locator(".coding-pair-list li")).toHaveCount(0);
-    await expect(page.locator(".coding-summary")).toContainText("撞脸");
+    await expect(page.locator(".coding-summary")).toContainText("冲突");
     await page.getByRole("button", { name: "提交判定" }).click();
 
     const verdict = page.getByRole("region", { name: "判定结果" });
@@ -101,12 +101,12 @@ for (const { width, asStudent } of [
 
     // ---- refresh without ?stage= must resume the server's stage, not stage 1 ----
     await page.goto(labUrl);
-    await expect(page.getByRole("grid", { name: "16×16 证件画板" })).toBeVisible();
+    await expect(page.getByRole("grid", { name: "16×16 卡片图画板" })).toBeVisible();
     await expect(page.locator(".coding-panel.night-watch")).toHaveCount(0);
 
     // ---- stage 2: painting moves the artwork, not (necessarily) the code ----
     await page.goto(`${labUrl}?stage=2`);
-    const board = page.getByRole("grid", { name: "16×16 证件画板" });
+    const board = page.getByRole("grid", { name: "16×16 卡片图画板" });
     await expect(board).toBeVisible();
     const meters = page.locator(".coding-meters");
     const submit = page.getByRole("button", { name: "提交判定" });
@@ -176,7 +176,7 @@ for (const { width, asStudent } of [
       // Swapping 青 for 洋红 is the magenta trap: a real collision turns the lamp red.
       await toner("青").click();
       await toner("洋红").click();
-      await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清了");
+      await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清");
       await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(1);
 
       // Put the working set back and hand it in.

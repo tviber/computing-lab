@@ -144,6 +144,10 @@
   font-weight: 600;
 }
 
+.matrix-stage-meter-hint {
+  display: block;
+}
+
 .matrix-stage-meter {
   display: flex;
   flex-wrap: wrap;

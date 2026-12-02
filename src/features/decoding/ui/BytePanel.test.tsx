@@ -17,6 +17,33 @@ function clickFirst(name: RegExp | string) {
   fireEvent.click(screen.getAllByRole("button", { name })[0]);
 }
 
+it("collapses the microscope contents from its heading", () => {
+  render(() => (
+    <BytePanel
+      controls={{ ...defaultControls(1), shift: 6 }}
+      payload={{ kind: "codes", codes: [70, 59, 60, 65, 66, 67] }}
+      stageIndex={1}
+    />
+  ));
+
+  const reader = screen.getByRole("region", { name: "原始字节流" });
+  const toggle = screen.getByRole("button", { name: "字节流显微镜" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(reader).not.toHaveClass("is-collapsed");
+  expect(reader.querySelector(".decoding-byte-scroll")).toBeInTheDocument();
+
+  fireEvent.click(toggle);
+  flush();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(reader).toHaveClass("is-collapsed");
+  expect(reader.querySelector(".decoding-byte-scroll")).toBeNull();
+
+  fireEvent.click(toggle);
+  flush();
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(reader.querySelector(".decoding-byte-scroll")).toBeInTheDocument();
+});
+
 it("maps the LAB crib to live shifted characters and the ASCII zones", () => {
   const focus: DecodingFocus[] = [];
   render(() => (
@@ -135,6 +162,12 @@ it("explains a BMP header field and fills the manual instrument", () => {
     'button[aria-label="data[18]，字节值 4，宽度 Width"]',
   );
   expect(widthCell).not.toBeNull();
+
+  const plainCell = view.container.querySelector('button[aria-label^="data[2]，字节值"]');
+  if (!plainCell) throw new Error("missing inspectable plain byte cell");
+  fireEvent.click(plainCell);
+  flush();
+  expect(screen.getByLabelText("字节详情")).toHaveTextContent("data[2]");
 });
 
 it("shows stage four as a bounded fingerprint probe, never a 32k table", () => {
@@ -164,7 +197,10 @@ it("shows stage four as a bounded fingerprint probe, never a 32k table", () => {
   });
   expect(screen.getAllByText(/32,000/).length).toBeGreaterThan(0);
   expect(screen.getByText(/可见字符占比/)).toBeVisible();
-  expect(view.container.querySelectorAll(".decoding-ascii-slice > span")).toHaveLength(64);
+  expect(view.container.querySelectorAll(".decoding-ascii-slice > button")).toHaveLength(64);
+  fireEvent.click(screen.getByRole("button", { name: /第 1 个字节/ }));
+  flush();
+  expect(screen.getByLabelText("字节详情")).toHaveTextContent("data[0]");
 
   fireEvent.click(screen.getByRole("button", { name: /RGB 色块/ }));
   flush();

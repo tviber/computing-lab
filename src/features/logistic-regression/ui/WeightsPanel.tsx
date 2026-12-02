@@ -87,7 +87,7 @@ export function WeightsPanel(props: {
           </span>
         </div>
         <p class="lr-panel-note">
-          正值把短信往垃圾箱拽，负值往收件箱拽。点左边任意一条短信，看它的词块怎么拔河。
+          正值提高垃圾概率，负值降低垃圾概率。点左侧任意一条短信，查看各个词的权重。
         </p>
         <div class="lr-weight-grid">
           <For each={DEFENDER_WORDS}>

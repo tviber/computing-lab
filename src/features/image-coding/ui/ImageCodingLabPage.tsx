@@ -143,7 +143,7 @@ export function ImageCodingLabPage() {
         }
         case "pick":
           return values.toners.length === 0
-            ? { missing: "至少装一支粉。" }
+            ? { missing: "至少选择一支墨粉。" }
             : { body: { stageIndex: 3, toners: values.toners } };
         case "free":
           return {
@@ -342,7 +342,7 @@ export function ImageCodingLabPage() {
                         {missingOf() ??
                           (shortOfForge() > 0
                             ? `还差 ${shortOfForge()} 格才能上交`
-                            : "判题图谱共 16 张证件，其中 8 张未公开。")}
+                            : "判题题库共 16 张卡片图，其中 8 张未公开。")}
                       </span>
                       <Show when={shareSearch()}>
                         <span class="submit-note">教师可分享该状态。</span>

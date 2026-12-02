@@ -1,4 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
+import { createTooltipController } from "@ui-sdk/solid/tooltip";
+import { HintLayer, HintTrigger, type HintPayload } from "../../../shared/ui/Hint";
 import { MathFormula } from "../../../shared/ui/MathFormula";
 import type { MessageInspection } from "../domain/tokenizer.ts";
 import { TOKEN_STATUS_LABELS } from "./tokenStatusLabels.ts";
@@ -35,6 +37,7 @@ export function MessageProbeCard(props: {
   trueLabel?: 0 | 1;
   title?: string;
 }) {
+  const hints = createTooltipController<HintPayload>();
   const title = () => props.title ?? "这条短信的评分依据";
   const safeThreshold = createMemo(() => Math.max(0.05, Math.min(0.95, props.threshold ?? 0.5)));
   const zCut = createMemo(() => Math.log(safeThreshold() / (1 - safeThreshold())));
@@ -68,10 +71,16 @@ export function MessageProbeCard(props: {
       <div class="logistic-regression-token-strip">
         <For each={props.inspection.tokens}>
           {(tok) => (
-            <span class={`logistic-regression-tok is-${tok.status}`} title={tok.note}>
+            <HintTrigger
+              as="span"
+              class={`logistic-regression-tok is-${tok.status}`}
+              controller={hints}
+              payload={{ title: tok.text, body: tok.note }}
+              tabindex={-1}
+            >
               <span class="logistic-regression-tok-text">{tok.text}</span>
               <span class="logistic-regression-tok-tag">{TOKEN_STATUS_LABELS[tok.status]}</span>
-            </span>
+            </HintTrigger>
           )}
         </For>
       </div>
@@ -174,6 +183,7 @@ export function MessageProbeCard(props: {
           </svg>
         </div>
       </div>
+      <HintLayer controller={hints} />
     </div>
   );
 }

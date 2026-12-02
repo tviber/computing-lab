@@ -29,7 +29,7 @@ function shuffle<T>(rng: () => number, items: readonly T[]): T[] {
 
 export type HiddenChannel = 0 | 1 | 2;
 
-export { hiddenChannelForSeed, hiddenChannelIndexForSeed } from "./rng.ts";
+export { hiddenChannelIndexForSeed } from "./rng.ts";
 
 /** First byte is the length; following selected-channel LSB bytes hold ASCII text. */
 export function extractChannelMessage(pixels: PixelMatrix, channel: HiddenChannel = 0): string {
@@ -62,15 +62,10 @@ const GLYPHS: Record<string, string[]> = {
   7: ["111", "001", "010", "010", "010"],
   9: ["111", "101", "111", "001", "111"],
 };
-export const EVIDENCE_MESSAGES = [
-  "NORTH LAB 2",
-  "EAST LAB 4",
-  "WEST LAB 7",
-  "SOUTH LAB 9",
-] as const;
+const EVIDENCE_MESSAGES = ["NORTH LAB 2", "EAST LAB 4", "WEST LAB 7", "SOUTH LAB 9"] as const;
 
 /** Visible lettering and a compact byte stream share the same selected LSB plane. */
-export function makeHiddenCat(
+function makeHiddenCat(
   pixels: PixelMatrix,
   message: string,
   channel: HiddenChannel = 0,

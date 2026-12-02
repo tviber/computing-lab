@@ -14,7 +14,7 @@ export const EXTRACTION_CHANNELS: readonly ExtractionChannelDef[] = [
   { index: 2, label: "B", name: "蓝色通道" },
 ];
 
-export function isExtractionChannel(value: unknown): value is ExtractionChannel {
+function isExtractionChannel(value: unknown): value is ExtractionChannel {
   return value === 0 || value === 1 || value === 2;
 }
 

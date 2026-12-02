@@ -29,7 +29,7 @@ import {
 } from "../runtime/pyodideRunner.ts";
 import { createDecodingViewModel } from "./createViewModel.ts";
 import { useDecodeExecution } from "./useDecodeExecution.ts";
-import type { DecodingLabActions, DecodingRunResult, DecodingWorkspaceProps } from "./viewModel.ts";
+import type { DecodingLabActions, DecodingLabController, DecodingRunResult } from "./viewModel.ts";
 
 export type DecodingControllerOptions = {
   scopeId: string;
@@ -41,7 +41,7 @@ export type DecodingControllerOptions = {
 
 export function useDecodingLabController(
   options: DecodingControllerOptions | (() => DecodingControllerOptions),
-): DecodingWorkspaceProps {
+): DecodingLabController {
   const getOpts = typeof options === "function" ? options : () => options;
 
   const [state, dispatch] = createReducer(

@@ -131,7 +131,7 @@ const gradientCancellation: Kc = {
   partIds: ["cancel"],
 };
 
-export const stages: readonly StageKnowledgeClaim[] = [
+const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [keywordEvasion, variantDiversity] },
   { stageIndex: 2, kcs: [weightCalibration, biasPrior] },
   { stageIndex: 3, kcs: [learningRate, generalization] },

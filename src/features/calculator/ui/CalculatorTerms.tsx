@@ -2,6 +2,7 @@ import { MathText } from "../../../shared/ui/MathFormula";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import { Disclosure } from "../../../shared/ui/Disclosure";
+import { Hint } from "../../../shared/ui/Hint";
 
 export const CALCULATOR_TERM_NOTES = {
   "Half Adder": "半加器：把两个 1 位输入相加，输出和位 Sum 与进位 Carry。",
@@ -52,8 +53,22 @@ const TERM_PATTERN = new RegExp(
   "g",
 );
 
-export function CalculatorTerm(props: { term: CalculatorTerm }) {
-  return <abbr title={`${props.term}：${CALCULATOR_TERM_NOTES[props.term]}`}>{props.term}</abbr>;
+function CalculatorTerm(props: { term: CalculatorTerm }) {
+  return (
+    <Hint
+      as="abbr"
+      class="calculator-term"
+      content={
+        <span class="ui-tooltip-term">
+          <strong>{props.term}</strong>
+          <span>{CALCULATOR_TERM_NOTES[props.term]}</span>
+        </span>
+      }
+      toggleable
+    >
+      {props.term}
+    </Hint>
+  );
 }
 
 export function AnnotatedMathText(props: { text: string }) {

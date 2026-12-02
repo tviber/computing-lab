@@ -6,14 +6,7 @@
  * (71/74/88) and the block-rule vocabulary no longer apply.
  */
 
-export const FOCUSES = ["intake", "kitchen", "delivery"] as const;
-export type Focus = (typeof FOCUSES)[number];
-
-export const FOCUS_LABELS: Record<Focus, string> = {
-  intake: "接单",
-  kitchen: "厨房",
-  delivery: "出餐",
-};
+export type Focus = "intake" | "kitchen" | "delivery";
 
 export const DISHES = ["鸡腿饭", "蛋炒饭", "牛肉面"] as const;
 export const NOTES = ["不要香菜", "少辣", "加蛋", "无备注"] as const;
@@ -47,7 +40,7 @@ export type ScenarioOrder = {
   request: string;
   arrivalTick: number;
   cookTicks: number;
-  /** Hidden grading ticket — stripped by publicScenario before export. */
+  /** Hidden grading ticket — never included in a public replay. */
   expected?: Ticket;
 };
 
@@ -110,13 +103,3 @@ export type RunSummary = {
 export type SimulationRun = {
   result: RunSummary;
 };
-
-export function sameTicket(left: Ticket | null | undefined, right: Ticket): boolean {
-  return (
-    left != null &&
-    left.item === right.item &&
-    left.note === right.note &&
-    left.table === right.table &&
-    left.urgent === right.urgent
-  );
-}

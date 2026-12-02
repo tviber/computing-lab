@@ -6,6 +6,10 @@
   min-height: 0;
 }
 
+.rush-touch-actions {
+  display: none;
+}
+
 .rush-game .rush-header {
   flex: 0 0 auto;
   gap: 12px;
@@ -204,5 +208,135 @@
   .rush-game .rush-controls .button,
   .rush-speed button {
     min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .rush-game .rush-settlement {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .rush-game .rush-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 8px;
+    padding: 6px 8px 4px;
+  }
+
+  .rush-game .rush-header-copy .eyebrow,
+  .rush-game .rush-header-copy > p:not(.eyebrow) {
+    display: none;
+  }
+
+  .rush-game .rush-header h2 {
+    margin: 0;
+    font-size: 0.88rem;
+  }
+
+  .rush-game .rush-score {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    font-size: 9px;
+  }
+
+  .rush-game .rush-score strong {
+    font-size: 1.12rem;
+  }
+
+  .rush-game .rush-score span {
+    padding: 2px 5px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+
+  .rush-game .rush-score span:last-child {
+    display: none;
+  }
+
+  .rush-game .rush-phase {
+    padding: 4px 8px;
+    font-size: 9px;
+  }
+
+  .rush-game .rush-phase > span:last-child {
+    max-width: 43%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rush-game .rush-diorama {
+    min-height: 250px;
+  }
+
+  .rush-game .rush-ticket-rack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 44%;
+  }
+
+  .rush-game .rush-stage-ticket small,
+  .rush-game .rush-stage-ticket strong,
+  .rush-game .rush-stage-ticket > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rush-game .rush-rulebook-button {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .rush-touch-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 5px 8px 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .rush-touch-actions:not(.is-live) {
+    display: none;
+  }
+
+  .rush-touch-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rush-touch-actions .button {
+    flex: 1 0 auto;
+    min-height: 48px;
+    font-size: 12px;
+  }
+
+  .rush-game .rush-stage-ticket,
+  .rush-game .rush-stage-burner,
+  .rush-game .rush-pass-send {
+    min-height: 48px;
+  }
+
+  .rush-game .rush-stage-pass-hotspot {
+    right: 3%;
+    bottom: 2%;
+    max-width: 34%;
+    min-width: 0;
+    padding: 5px 7px;
+  }
+
+  .rush-game .rush-controls {
+    padding-top: 5px;
+  }
+
+  .rush-game .rush-pause-control {
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 11px;
   }
 }

@@ -42,14 +42,11 @@ function bitSolution(payload: LabPayload, text: string): BitSolution {
 }
 
 async function slider(control: Locator, value: number) {
-  const min = Number(await control.getAttribute("min"));
-  const max = Number(await control.getAttribute("max"));
-  const box = await control.boundingBox();
-  if (!box || max <= min) throw new Error("range slider is not measurable");
-  const ratio = (value - min) / (max - min);
-  // Click at the thumb-center track position; this behaves like the learner
-  // dragging directly to a known calibration mark and avoids lost key repeats.
-  await control.click({ position: { x: 8 + ratio * (box.width - 16), y: box.height / 2 } });
+  // The shared slider keeps the native range input as its accessible control,
+  // but it is visually absorbed into the custom thumb. Filling the range is the
+  // reliable way to exercise the same input/change path without clicking an
+  // invisible, pointer-events:none element.
+  await control.fill(String(value), { force: true });
   await expect(control).toHaveValue(String(value));
 }
 
@@ -90,6 +87,7 @@ async function assertSingleWorkbenchScroll(page: Page) {
       };
     })(),
     nested: [
+      document.querySelector<HTMLElement>(".decoding-byte-scroll")!,
       document.querySelector<HTMLElement>(".decoding-instrument__controls")!,
       document.querySelector<HTMLElement>(".decoding-instrument__screen")!,
     ].map((element) => ({
@@ -155,12 +153,22 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await start(page);
 
   // 1. The crib is visible; the default zero shift displays ciphertext.
-  const sidebar = page.getByRole("complementary", { name: "取证关卡栏" });
-  await expect(sidebar).toContainText("第一张密码纸");
-  await expect(sidebar).toContainText("0 / 6");
+  const rail = page.getByRole("complementary", { name: "关卡进度" });
+  await expect(rail).toContainText("还原字符编码");
+  await expect(rail.getByRole("button")).toHaveCount(6);
   const stage1 = fixture(1);
   if (stage1.payload.kind !== "codes" || !("text" in stage1.expected))
     throw new Error("missing stage-1 fixture");
+  const reader = page.getByRole("region", { name: "原始字节流" });
+  const microscopeToggle = reader.getByRole("button", { name: "字节流显微镜" });
+  const microscopeBody = reader.locator(".decoding-byte-scroll");
+  await expect(microscopeToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(microscopeBody).toHaveCSS("overflow-y", "visible");
+  await microscopeToggle.click();
+  await expect(microscopeToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(microscopeBody).toHaveCount(0);
+  await microscopeToggle.click();
+  await expect(microscopeBody).toBeVisible();
   const shift = stage1.expected.text.charCodeAt(0) - stage1.payload.codes[0];
   expect(Math.abs(shift)).toBeGreaterThanOrEqual(3);
   await expect(page.getByLabel("侦探线索")).toContainText("以 LAB 开头");
@@ -251,7 +259,7 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
       name: slotFor(wrongDecoder(stage4.expected.verdicts[0].decoder)),
     })
     .click();
-  await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+  await page.getByRole("button", { name: "验证读取 / 接入解码器" }).click();
   await expect(page.getByText("判断错误", { exact: true })).toBeVisible();
   await expect(page.locator(".decoding-instrument__wrong-hint").first()).toContainText(/更像/);
 
@@ -261,7 +269,7 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     expect(meta).not.toMatch(/RGB|PCM|Hz|采集|文字|图像|声音/);
     const decoder = stage4.expected.verdicts[index].decoder;
     await prediction.getByRole("button", { name: slotFor(decoder) }).click();
-    await page.getByRole("button", { name: "通电验证 / 接入解码器" }).click();
+    await page.getByRole("button", { name: "验证读取 / 接入解码器" }).click();
     await expect(page.getByText("判断正确", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /已采用此读法/ })).toBeVisible();
     if (decoder === "audio") {
@@ -327,6 +335,8 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     .toContain(`pixel[${hiddenChannel}]`);
   await page.screenshot({ path: shot("xray-fill-complete") });
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "收起工具" }).click();
+  await expect(tools).toHaveCount(0);
   await submitAndContinue(page, 5);
 
   // 6. Three stage-3 conventions become click-only code chips. Each correct
@@ -334,7 +344,27 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   const stage6 = fixture(6);
   if (stage6.payload.kind !== "repair") throw new Error("missing repair fixture");
   const tools6 = page.getByRole("complementary", { name: "取证工具抽屉" });
+  await expect(tools6).toHaveCount(0);
+  const stage = page.locator(".decoding-stage");
+  const stageBeforeTools = await stage.boundingBox();
+  if (!stageBeforeTools) throw new Error("missing decoding stage");
+  await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
+  const repairCards = page.locator(".decoding-instrument__repair-grid figure");
+  for (const [index, sample] of stage6.payload.samples.entries()) {
+    const height = sample.height > 0 ? `+${sample.height}` : String(sample.height);
+    await expect(repairCards.nth(index).locator("figcaption span")).toHaveText(
+      `width = ${sample.width}, height = ${height}, offset = ${sample.offset}`,
+    );
+  }
+  await expect(page.getByRole("table", { name: "三张猫图文件头对比" })).toBeVisible();
+  await page.getByRole("button", { name: /03.*行序猫/ }).click();
+  await expect(repairCards.nth(2)).toHaveAttribute("aria-current", "true");
+
+  await page.getByRole("button", { name: "工具", exact: true }).click();
   await expect(tools6).toBeVisible();
+  await expect(page.locator(".decoding-drawer-scrim")).toBeVisible();
+  const stageAfterTools = await stage.boundingBox();
+  expect(stageAfterTools?.width ?? 0).toBeCloseTo(stageBeforeTools.width, 0);
   const stage6Box = await tools6.boundingBox();
   expect(stage6Box?.width ?? 0).toBeGreaterThanOrEqual(440);
   const separator = page.getByRole("separator", { name: "调整代码面板宽度" });
@@ -355,19 +385,8 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
       ),
     )
     .toBeGreaterThan(initialDrawerWidth);
-  await expect(page.getByRole("img", { name: /预览$/ })).toHaveCount(3);
-  const repairCards = page.locator(".decoding-instrument__repair-grid figure");
-  for (const [index, sample] of stage6.payload.samples.entries()) {
-    const height = sample.height > 0 ? `+${sample.height}` : String(sample.height);
-    await expect(repairCards.nth(index).locator("figcaption span")).toHaveText(
-      `width = ${sample.width}, height = ${height}, offset = ${sample.offset}`,
-    );
-  }
   const blocks = page.getByRole("region", { name: "代码积木插槽" });
   await expect(blocks).toBeVisible();
-  await expect(page.getByRole("table", { name: "三张猫图文件头对比" })).toBeVisible();
-  await page.getByRole("button", { name: /03.*行序猫/ }).click();
-  await expect(repairCards.nth(2)).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".python-editor")).toHaveCount(0);
   await expect(page.getByLabel("代码积木模板")).toContainText("read_int(data, 18)");
   await expect(page.getByRole("button", { name: "代码插槽 offset" })).toHaveText("54");
@@ -415,6 +434,8 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
     .toContain("offset = read_int(data, 10)");
   await expect(page.getByRole("button", { name: "提交本关", exact: true })).toBeEnabled();
   await page.screenshot({ path: shot("repair-complete") });
+  await page.getByRole("button", { name: "收起工具" }).click();
+  await expect(tools6).toHaveCount(0);
   await page.getByRole("button", { name: "提交本关", exact: true }).click();
   await expect(page.getByText(/E–01 取证完成/)).toBeVisible();
   await page.screenshot({ path: shot("complete") });
@@ -431,15 +452,20 @@ test("mobile keeps the stage before tools without horizontal overflow", async ({
   await page.goto("/labs/decoding");
   await start(page);
   await page.getByRole("button", { name: "工具", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "取证工具抽屉" })).toBeVisible();
+  const tools = page.getByRole("dialog", { name: "取证工具抽屉" });
+  await expect(tools).toBeVisible();
   await expect(page.getByRole("separator", { name: "调整代码面板宽度" })).toBeHidden();
+  const sheet = await tools.boundingBox();
+  expect(sheet).not.toBeNull();
+  expect(sheet!.width).toBeGreaterThan(360);
+  expect(sheet!.y + sheet!.height).toBeGreaterThanOrEqual(844);
+  expect(sheet!.y).toBeGreaterThan(0);
   const layout = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     viewport: innerWidth,
-    stageBottom: document.querySelector(".decoding-stage")!.getBoundingClientRect().bottom,
-    toolTop: document.querySelector(".decoding-tools")!.getBoundingClientRect().top,
+    stageVisible: document.querySelector(".decoding-stage")!.getBoundingClientRect().height > 0,
   }));
   expect(layout.width).toBeLessThanOrEqual(layout.viewport);
-  expect(layout.toolTop).toBeGreaterThanOrEqual(layout.stageBottom);
+  expect(layout.stageVisible).toBe(true);
   await page.screenshot({ path: shot("mobile"), fullPage: true });
 });

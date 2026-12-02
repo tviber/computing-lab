@@ -13,6 +13,7 @@ import {
   RED_TEAM_RULES,
   type RedTeamCheck,
 } from "../domain/smsDefense.ts";
+import type { MessageInspection } from "../domain/tokenizer.ts";
 import { JudgeVerdictCard } from "./JudgeVerdictCard.tsx";
 import "./lrPanels.css";
 
@@ -39,6 +40,7 @@ function RedTeamField(props: {
   ariaLabel: string;
   text: string;
   check: RedTeamCheck;
+  hits: string[];
   okText: string;
   onInput: (value: string) => void;
   onPreset: () => void;
@@ -56,6 +58,28 @@ function RedTeamField(props: {
           {(props.check.probability * 100).toFixed(1)}%
         </strong>
       </header>
+
+      <div class={`lr-live-verdict ${props.check.pred === 1 ? "is-blocked" : "is-cleared"}`}>
+        <strong>{props.check.pred === 1 ? "已拦截" : "已放行"}</strong>
+        <span>
+          垃圾概率 {(props.check.probability * 100).toFixed(1)}%
+          {props.hits.length > 0 ? (
+            <>
+              {" · 命中 "}
+              <For each={props.hits}>
+                {(hit, hitIndex) => (
+                  <>
+                    <mark>{hit}</mark>
+                    {hitIndex() < props.hits.length - 1 ? "、" : ""}
+                  </>
+                )}
+              </For>
+            </>
+          ) : (
+            " · 未命中关键词"
+          )}
+        </span>
+      </div>
 
       <textarea
         aria-label={props.ariaLabel}
@@ -106,8 +130,15 @@ export function RedTeamPanel(props: {
   onNextStage: () => void;
 }) {
   const classifier = createMemo(() => createRedTeamClassifier(props.training));
-  const spamCheck = createMemo(() => checkRedTeamSpam(classifier().inspect(props.draft.spam)));
-  const hamCheck = createMemo(() => checkRedTeamHam(classifier().inspect(props.draft.ham)));
+  const spamInspection = createMemo(() => classifier().inspect(props.draft.spam));
+  const hamInspection = createMemo(() => classifier().inspect(props.draft.ham));
+  const spamCheck = createMemo(() => checkRedTeamSpam(spamInspection()));
+  const hamCheck = createMemo(() => checkRedTeamHam(hamInspection()));
+  const topHits = (inspection: MessageInspection) =>
+    inspection.terms
+      .filter((term) => term.kind === "token" && term.weight > 0)
+      .slice(0, 3)
+      .map((term) => term.word);
 
   return (
     <div class="lr-redteam-panel">
@@ -115,7 +146,7 @@ export function RedTeamPanel(props: {
         <h3 class="lr-panel-heading">两条硬指标</h3>
         <p class="lr-panel-note">
           模型只看短信里出现过哪些词，读不懂语序。一条广告要压到 30%
-          以下混进收件箱，一条正常短信要顶到 70% 以上，让模型误杀。
+          以下通过过滤，一条正常短信要高于 70%，让模型误判。
         </p>
         <ul aria-label="第 4 关的硬指标" class="lr-redteam-kpis">
           <li class="lr-redteam-kpi">
@@ -130,6 +161,7 @@ export function RedTeamPanel(props: {
       <RedTeamField
         ariaLabel="写一条广告短信"
         check={spamCheck()}
+        hits={topHits(spamInspection())}
         okText={`达标：垃圾概率已压到 ${SPAM_MAX} 以下`}
         onInput={(value) => props.onChange({ ...props.draft, spam: value })}
         onPreset={() => props.onChange({ ...props.draft, spam: SPAM_PRESET })}
@@ -140,6 +172,7 @@ export function RedTeamPanel(props: {
       <RedTeamField
         ariaLabel="写一条正常短信"
         check={hamCheck()}
+        hits={topHits(hamInspection())}
         okText={`达标：垃圾概率已顶到 ${HAM_MIN} 以上`}
         onInput={(value) => props.onChange({ ...props.draft, ham: value })}
         onPreset={() => props.onChange({ ...props.draft, ham: HAM_PRESET })}

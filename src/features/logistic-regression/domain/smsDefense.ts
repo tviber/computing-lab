@@ -21,7 +21,7 @@ export const KEYWORD_BLACKLIST = [
 ] as const;
 
 /** Words that still smell like an advert after the banned ones are gone. */
-export const SPAM_SIGNALS = [
+const SPAM_SIGNALS = [
   "限时",
   "名额",
   "优惠",
@@ -46,12 +46,12 @@ export type KeywordFilterVerdict = {
   hits: string[];
 };
 
-export function keywordFilter(text: string): KeywordFilterVerdict {
+function keywordFilter(text: string): KeywordFilterVerdict {
   const hits = KEYWORD_BLACKLIST.filter((word) => text.includes(word));
   return { blocked: hits.length > 0, hits: [...hits] };
 }
 
-export function spamSignalsIn(text: string): string[] {
+function spamSignalsIn(text: string): string[] {
   return SPAM_SIGNALS.filter((word) => text.includes(word));
 }
 
@@ -173,7 +173,7 @@ export function checkRedTeamHam(inspection: MessageInspection): RedTeamCheck {
   if (text.length > RED_TEAM_RULES.maxChars) reasons.push("超过 80 字，短信框装不下");
   if (keywordFilter(text).blocked) reasons.push("别直接写被拉黑的词，否则一眼就被拦");
   if (inspection.probability <= RED_TEAM_RULES.hamMinProbability) {
-    reasons.push(`垃圾概率只有 ${pct(inspection.probability)}，要吓到 70% 以上`);
+    reasons.push(`垃圾概率只有 ${pct(inspection.probability)}，需要高于 70%`);
   }
   return {
     ok: reasons.length === 0,
