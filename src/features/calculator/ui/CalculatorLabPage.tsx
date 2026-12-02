@@ -41,7 +41,6 @@ export function CalculatorLabPage() {
 function CalculatorProjectPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const runtime = useLabRuntime();
-  const isStaff = createMemo(() => runtime.freeNavigation);
   const requestedStage = createMemo(() => {
     const raw = firstParam(searchParams.stage);
     if (!raw) return undefined;
@@ -127,7 +126,7 @@ function CalculatorProjectPage() {
         Object.entries(loaded.drafts ?? {}).map(([key, value]) => [Number(key), value]),
       ),
       stageIndex: meta?.isReset ? loaded.currentStage : untrack(requestedStage),
-      forceStage: untrack(isStaff),
+      forceStage: false,
       isReset: meta?.isReset,
     }),
   }));
@@ -222,7 +221,7 @@ function CalculatorProjectPage() {
         attempts={project.attemptsOf(stageIndex())}
         dispatch={dispatch}
         error={project.loadError ?? submitError()}
-        freeNavigation={isStaff()}
+        freeNavigation={false}
         onHintOpen={(level) => project.recordHint(stageIndex(), level)}
         onSubmit={() => void onSubmit()}
         resetControls={project.resetControls}
