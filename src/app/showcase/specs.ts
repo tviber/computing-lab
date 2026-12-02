@@ -8,7 +8,7 @@ import {
   evaluateCalculatorSubmission,
   mergeCustomComponents,
 } from "../../features/calculator/lesson/judge";
-import { publicCasesFor } from "../../features/calculator/lesson/publicCases";
+import { publicCasesFor, publicLessonCasesFor } from "../../features/calculator/lesson/publicCases";
 import { DECODING_STAGES, nextDecodingStage } from "../../features/decoding/domain/stages";
 import { generatePayload } from "../../features/decoding/domain/payload";
 import { seedFor } from "../../features/decoding/domain/rng";
@@ -131,6 +131,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
         body.graph,
         body.components,
         publicCasesFor(stage),
+        { lessonCases: publicLessonCasesFor },
       );
       if ("error" in evaluation) return evaluation;
       const { graph, score, total, passed, testSummary } = evaluation;

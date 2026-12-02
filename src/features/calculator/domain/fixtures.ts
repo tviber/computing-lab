@@ -80,6 +80,31 @@ export function wireGraph(): CircuitGraph {
   });
 }
 
+/** Stage 1 reference: every page of the basic-gates lesson solved. */
+export function basicGatesGraph(): CircuitGraph {
+  const wire = wireGraph();
+  const and = build((b) => {
+    const a = b.input("A");
+    const bb = b.input("B");
+    b.output("Y", b.gate("and", [a, bb]));
+  });
+  const or = build((b) => {
+    const a = b.input("A");
+    const bb = b.input("B");
+    b.output("Y", b.gate("or", [a, bb]));
+  });
+  const xor = build((b) => {
+    const a = b.input("A");
+    const bb = b.input("B");
+    b.output("Y", b.gate("xor", [a, bb]));
+  });
+  const not = build((b) => {
+    const a = b.input("A");
+    b.output("Y", b.gate("not", [a]));
+  });
+  return { ...wire, lesson: { step: 0, steps: [wire, and, or, xor, not] } };
+}
+
 /** Optional side challenge: Y is 1 only when A=0 and B=1. */
 export function secondTickGraph(): CircuitGraph {
   return build((b) => {

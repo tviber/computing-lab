@@ -31,7 +31,21 @@ export type CircuitNode = {
 
 export type CircuitEdge = { id: string; from: PortRef; to: PortRef };
 
-export type CircuitGraph = { nodes: CircuitNode[]; edges: CircuitEdge[] };
+/**
+ * A multi-page lesson draft. The outer graph mirrors the active page so the
+ * canvas, evaluator, and saved snapshot all keep their usual shape; `steps`
+ * keeps every page's graph so paging does not discard earlier work.
+ */
+export type LessonGraph = {
+  step: number;
+  steps: CircuitGraph[];
+};
+
+export type CircuitGraph = {
+  nodes: CircuitNode[];
+  edges: CircuitEdge[];
+  lesson?: LessonGraph;
+};
 
 /** A reusable black-box component, either unlocked by a stage or made by a learner. */
 export type ComponentDef = { name: string; graph: CircuitGraph; custom?: boolean };
@@ -120,7 +134,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Only the container is checked here; individual entries remain untrusted. */
-function isGraph(value: unknown): value is { nodes: unknown[]; edges: unknown[] } {
+function isGraph(
+  value: unknown,
+): value is { nodes: unknown[]; edges: unknown[]; lesson?: unknown } {
   return isRecord(value) && Array.isArray(value.nodes) && Array.isArray(value.edges);
 }
 
@@ -135,7 +151,7 @@ function portExists(node: CircuitNode | undefined, ref: PortRef, direction: "in"
   return ports.includes(ref.port);
 }
 
-export function sanitizeGraph(value: unknown): CircuitGraph {
+function sanitizeGraphAt(value: unknown, depth: number): CircuitGraph {
   if (!isGraph(value)) return emptyGraph();
   const nodes = value.nodes.flatMap((n): CircuitNode[] => {
     if (
@@ -193,7 +209,29 @@ export function sanitizeGraph(value: unknown): CircuitGraph {
     driven.add(toKey);
     edges.push({ id: raw.id, from: fromPort, to: toPort });
   }
-  return { nodes, edges };
+  const lesson = sanitizeLesson(value.lesson, depth);
+  return lesson ? { nodes, edges, lesson } : { nodes, edges };
+}
+
+function sanitizeLesson(value: unknown, depth: number): LessonGraph | undefined {
+  if (depth > 4 || !isRecord(value) || !Array.isArray(value.steps)) return undefined;
+  const steps = value.steps
+    .slice(0, 12)
+    .map((step) => {
+      const sanitized = sanitizeGraphAt(step, depth + 1);
+      return sanitized;
+    })
+    .filter((step) => step.nodes.length > 0 || step.edges.length > 0);
+  if (steps.length === 0) return undefined;
+  const rawStep = typeof value.step === "number" && Number.isFinite(value.step) ? value.step : 0;
+  return {
+    step: Math.min(Math.max(Math.trunc(rawStep), 0), steps.length - 1),
+    steps,
+  };
+}
+
+export function sanitizeGraph(value: unknown): CircuitGraph {
+  return sanitizeGraphAt(value, 0);
 }
 
 /** Named pins of a graph, used as its black-box contract. */

@@ -217,8 +217,8 @@ describe("TeacherDashboardPage", () => {
           }),
     );
     await renderAppAt("/classes/c11/dashboard?lab=calculator", { auth: multiClassTeacher });
-    expect(screen.getByRole("columnheader", { name: /连接导线/ })).toBeVisible();
-    expect(screen.queryByRole("columnheader", { name: "First Wire" })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /认识逻辑门/ })).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: "Basic Gates" })).toBeNull();
     expect(await screen.findByRole("button", { name: "1/2" })).toHaveClass("cell-score");
     expect(screen.getByRole("button", { name: "预览画布" })).toHaveClass("matrix-action");
     expect(screen.getByRole("button", { name: "清空记录" })).toHaveClass("is-destructive");
@@ -266,7 +266,7 @@ describe("TeacherDashboardPage", () => {
     await renderAppAt("/classes/c11/dashboard?lab=calculator", { auth: multiClassTeacher });
 
     await screen.findByText("甲");
-    const firstStage = await screen.findByRole("meter", { name: "连接导线完成人数" });
+    const firstStage = await screen.findByRole("meter", { name: "认识逻辑门完成人数" });
     expect(firstStage).toHaveAttribute("aria-valuenow", "2");
     expect(firstStage).toHaveAttribute("aria-valuemax", "2");
     expect(firstStage).toHaveClass("is-complete");
