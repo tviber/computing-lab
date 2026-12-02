@@ -57,16 +57,6 @@ const twoInputGateCases = (
   return cases;
 };
 
-export const HIDDEN_LESSON_TESTS: Record<string, JudgeCase[]> = {
-  wire: wireCases(),
-  not: [
-    bitCase("NOT 0", "not-gate", { A: 0 }, { Y: 1 }),
-    bitCase("NOT 1", "not-gate", { A: 1 }, { Y: 0 }),
-  ],
-  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
-  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
-};
-
 function secondTickCases(): JudgeCase[] {
   return [
     bitCase("00", "truth-table", { A: 0, B: 0 }, { Y: 0 }),
@@ -234,8 +224,4 @@ export const HIDDEN_TESTS: Record<number, JudgeCase[]> = {
 
 export function hiddenTestsFor(stageIndex: number): JudgeCase[] {
   return HIDDEN_TESTS[stageIndex] ?? [];
-}
-
-export function hiddenLessonTestsFor(lessonStepId: string): JudgeCase[] {
-  return HIDDEN_LESSON_TESTS[lessonStepId] ?? [];
 }

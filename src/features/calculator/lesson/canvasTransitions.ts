@@ -4,7 +4,6 @@
  */
 
 import { runCases } from "../domain/evaluate.ts";
-import { getStage } from "../domain/stages.ts";
 import {
   availableGraphSequence,
   emptyGraph,
@@ -13,16 +12,12 @@ import {
   type CircuitNode,
 } from "../domain/graph.ts";
 import { publicCasesFor } from "./publicCases.ts";
-import { markSaveStatus } from "../../../shared/lab/saveStatus.ts";
 import {
-  activeLessonStep,
   componentMap,
   finishNodeMove,
   graphOf,
   isStageUnlocked,
-  lessonStepUnlockLimit,
   markDirtyStagesChanged,
-  scaffoldLessonStep,
   scaffoldGraph,
   updateGraph,
   withScaffold,
@@ -48,35 +43,6 @@ export function selectStage(
     pendingWire: null,
     runOutcome: null,
     judgeOutcome: null,
-  };
-}
-
-export function selectLessonStep(
-  state: CalculatorLessonState,
-  action: Extract<CalculatorLessonAction, { type: "select-lesson-step" }>,
-): CalculatorLessonState {
-  const stage = getStage(state.stageIndex);
-  if (!stage?.steps?.length) return state;
-  const normalized = withScaffold(graphOf(state), state.stageIndex);
-  const lesson = normalized.lesson;
-  if (!lesson) return state;
-  const stepIndex = Math.min(Math.max(action.stepIndex, 0), stage.steps.length - 1);
-  if (!action.force && stepIndex > lessonStepUnlockLimit(state)) return state;
-  if (stepIndex === lesson.step) return state;
-  const steps = lesson.steps.map((step, index) =>
-    index === lesson.step ? { nodes: normalized.nodes, edges: normalized.edges } : step,
-  );
-  return {
-    ...state,
-    drafts: {
-      ...state.drafts,
-      [state.stageIndex]: { ...steps[stepIndex], lesson: { step: stepIndex, steps } },
-    },
-    nodeMove: null,
-    selectedNodeId: null,
-    pendingWire: null,
-    runOutcome: null,
-    saveStatusByStage: markSaveStatus(state.saveStatusByStage, state.stageIndex, "dirty"),
   };
 }
 
@@ -216,19 +182,6 @@ export function deleteEdge(
 }
 
 export function resetStage(state: CalculatorLessonState): CalculatorLessonState {
-  const stage = getStage(state.stageIndex);
-  const current = graphOf(state);
-  if (stage?.steps?.length && current.lesson) {
-    const stepIndex = current.lesson.step;
-    const reset = scaffoldLessonStep(stage.index, stepIndex);
-    const steps = current.lesson.steps.map((step, index) => (index === stepIndex ? reset : step));
-    return {
-      ...updateGraph(state, () => ({ ...reset, lesson: { step: stepIndex, steps } })),
-      nodeMove: null,
-      selectedNodeId: null,
-      pendingWire: null,
-    };
-  }
   return {
     ...updateGraph(state, () => scaffoldGraph(state.stageIndex)),
     nodeMove: null,
@@ -242,10 +195,6 @@ export function undoEdit(state: CalculatorLessonState): CalculatorLessonState {
   const top = settled.past[settled.past.length - 1];
   // Only restore a snapshot made on the stage currently on screen.
   if (!top || top.stageIndex !== settled.stageIndex) return settled;
-  const currentStep = graphOf(settled).lesson?.step;
-  if (top.graph.lesson?.step !== undefined && top.graph.lesson.step !== currentStep) {
-    return settled;
-  }
   const restoredDrafts = top.drafts ?? { ...settled.drafts, [settled.stageIndex]: top.graph };
   return {
     ...settled,
@@ -270,24 +219,9 @@ export function undoEdit(state: CalculatorLessonState): CalculatorLessonState {
 }
 
 export function runPublicTests(state: CalculatorLessonState): CalculatorLessonState {
-  const step = activeLessonStep(state);
-  const outcome = runCases(
-    graphOf(state),
-    publicCasesFor(state.stageIndex, step?.id),
-    componentMap(state),
-  );
-  const passed = outcome.total > 0 && outcome.score === outcome.total;
+  const outcome = runCases(graphOf(state), publicCasesFor(state.stageIndex), componentMap(state));
   return {
     ...state,
     runOutcome: outcome,
-    lessonStepPasses: step
-      ? {
-          ...state.lessonStepPasses,
-          [state.stageIndex]: {
-            ...state.lessonStepPasses[state.stageIndex],
-            [step.id]: passed,
-          },
-        }
-      : state.lessonStepPasses,
   };
 }

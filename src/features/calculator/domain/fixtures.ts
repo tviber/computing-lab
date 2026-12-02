@@ -80,26 +80,6 @@ export function wireGraph(): CircuitGraph {
   });
 }
 
-/** Stage 1 reference: every page of the basic-gates lesson solved. */
-export function basicGatesGraph(): CircuitGraph {
-  const wire = wireGraph();
-  const not = build((b) => {
-    const a = b.input("A");
-    b.output("Y", b.gate("not", [a]));
-  });
-  const and = build((b) => {
-    const a = b.input("A");
-    const bb = b.input("B");
-    b.output("Y", b.gate("and", [a, bb]));
-  });
-  const or = build((b) => {
-    const a = b.input("A");
-    const bb = b.input("B");
-    b.output("Y", b.gate("or", [a, bb]));
-  });
-  return { ...wire, lesson: { step: 0, steps: [wire, not, and, or] } };
-}
-
 /** Stage 10 challenge: XOR built from NOT, AND, and OR. */
 export function xorFromGatesGraph(): CircuitGraph {
   return build((b) => {
@@ -317,7 +297,7 @@ export function calculatorGraph(): CircuitGraph {
 /** Reference solutions keyed by stage index. */
 export function referenceSolutions(): Record<number, CircuitGraph> {
   return {
-    1: basicGatesGraph(),
+    1: wireGraph(),
     2: halfAdderGraph(),
     3: fullAdderGraph(),
     4: add4Graph(),

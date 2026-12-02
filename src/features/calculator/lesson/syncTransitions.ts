@@ -16,7 +16,6 @@ import {
   markSyncConflict,
   statusForStage,
 } from "../../../shared/lab/saveStatus.ts";
-import { runCases } from "../domain/evaluate.ts";
 import { emptyGraph, type CircuitGraph } from "../domain/graph.ts";
 import { getStage, nextMainlineStage, stagePrerequisites } from "../domain/stages.ts";
 import {
@@ -25,28 +24,6 @@ import {
   type CalculatorLessonAction,
   type CalculatorLessonState,
 } from "./stateTypes.ts";
-import { publicCasesFor } from "./publicCases.ts";
-
-function lessonStepPassesForLoad(
-  stageIndex: number,
-  graph: CircuitGraph,
-  components: Record<string, CircuitGraph>,
-): Record<number, Record<string, boolean>> {
-  const stage = getStage(stageIndex);
-  if (!stage?.steps?.length) return {};
-  const steps = graph.lesson?.steps ?? [];
-  const active = Math.min(Math.max(graph.lesson?.step ?? 0, 0), stage.steps.length - 1);
-  const passed: Record<string, boolean> = {};
-  for (let index = 0; index < active; index += 1) {
-    const step = stage.steps[index];
-    const stepGraph = steps[index];
-    if (!stepGraph) break;
-    const outcome = runCases(stepGraph, publicCasesFor(stageIndex, step.id), components);
-    if (outcome.total === 0 || outcome.score !== outcome.total) break;
-    passed[step.id] = true;
-  }
-  return Object.keys(passed).length > 0 ? { [stageIndex]: passed } : {};
-}
 
 export function loadProject(
   state: CalculatorLessonState,
@@ -68,15 +45,11 @@ export function loadProject(
       stagePrerequisites(requestedStage).every((i) => action.passedStages.includes(i)));
   const stageIndex = canOpen ? requested : Math.min(state.stageIndex, action.currentStage);
   drafts[stageIndex] = withScaffold(drafts[stageIndex] ?? emptyGraph(), stageIndex);
-  const components = Object.fromEntries(
-    action.unlockedSubmodules.map((component) => [component.name, component.graph]),
-  );
   return {
     ...state,
     stageIndex,
     currentStage: action.currentStage,
     passedStages: action.passedStages,
-    lessonStepPasses: lessonStepPassesForLoad(stageIndex, drafts[stageIndex], components),
     guideAcknowledged: state.guideAcknowledged || !!action.guideAcknowledged,
     unlockedSubmodules: action.unlockedSubmodules,
     componentsRevision: action.componentsRevision ?? 0,

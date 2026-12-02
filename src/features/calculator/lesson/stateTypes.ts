@@ -15,12 +15,7 @@ import {
   type NodeKind,
   type PortRef,
 } from "../domain/graph.ts";
-import {
-  getStage,
-  stagePrerequisites,
-  type StageDef,
-  type StageLessonStep,
-} from "../domain/stages.ts";
+import { getStage, stagePrerequisites, type StageDef } from "../domain/stages.ts";
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
@@ -64,7 +59,6 @@ export type JudgeOutcome = {
 export type UndoSnapshot = {
   stageIndex: number;
   graph: CircuitGraph;
-  lessonStep?: number;
   unlockedSubmodules?: ComponentDef[];
   drafts?: Record<number, CircuitGraph>;
 };
@@ -77,8 +71,6 @@ export type CalculatorLessonState = {
   currentStage: number;
   /** Stages fully passed, ascending, deduplicated. */
   passedStages: number[];
-  /** Local public-test results for each page of a multi-page lesson. */
-  lessonStepPasses: Record<number, Record<string, boolean>>;
   guideAcknowledged: boolean;
   unlockedSubmodules: ComponentDef[];
   /** Monotonic server revision of the component library for OCC saves. */
@@ -128,7 +120,6 @@ export type CalculatorLessonAction =
       draftNotice?: string;
     }
   | { type: "select-stage"; stageIndex: number; force?: boolean }
-  | { type: "select-lesson-step"; stepIndex: number; force?: boolean }
   | { type: "undo" }
   | { type: "start-node-move"; id: string }
   | { type: "finish-node-move" }
@@ -207,38 +198,6 @@ export function stageOf(state: CalculatorLessonState): StageDef | undefined {
   return getStage(state.stageIndex);
 }
 
-export function lessonStepIndex(state: CalculatorLessonState): number {
-  return graphOf(state).lesson?.step ?? 0;
-}
-
-export function activeLessonStep(state: CalculatorLessonState): StageLessonStep | undefined {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return undefined;
-  return steps[Math.min(Math.max(lessonStepIndex(state), 0), steps.length - 1)];
-}
-
-export function isLessonStepPassed(state: CalculatorLessonState, stepIndex: number): boolean {
-  const step = stageOf(state)?.steps?.[stepIndex];
-  return Boolean(step && state.lessonStepPasses[state.stageIndex]?.[step.id]);
-}
-
-export function lessonStepUnlockLimit(state: CalculatorLessonState): number {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return 0;
-  if (state.passedStages.includes(state.stageIndex)) return steps.length - 1;
-  const firstIncomplete = steps.findIndex((_, index) => !isLessonStepPassed(state, index));
-  return firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
-}
-
-export function canSubmitLesson(state: CalculatorLessonState): boolean {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return true;
-  return (
-    state.passedStages.includes(state.stageIndex) ||
-    steps.every((_, index) => isLessonStepPassed(state, index))
-  );
-}
-
 export function isStageUnlocked(state: CalculatorLessonState, stageIndex: number): boolean {
   const stage = getStage(stageIndex);
   if (!stage) return false;
@@ -267,19 +226,10 @@ function emptyScaffold(inputs: readonly string[], outputs: readonly string[]): C
   return { nodes, edges: [] };
 }
 
-export function scaffoldLessonStep(stageIndex: number, stepIndex: number): CircuitGraph {
-  const step = getStage(stageIndex)?.steps?.[stepIndex];
-  return step ? emptyScaffold(step.inputs, step.outputs) : emptyGraph();
-}
-
 /** A stage starts with its required pins placed at fixed contract positions. */
 export function scaffoldGraph(stageIndex: number): CircuitGraph {
   const stage = getStage(stageIndex);
   if (!stage) return emptyGraph();
-  if (stage.steps?.length) {
-    const steps = stage.steps.map((step) => emptyScaffold(step.inputs, step.outputs));
-    return { ...steps[0], lesson: { step: 0, steps } };
-  }
   return emptyScaffold(stage.inputs, stage.outputs);
 }
 
@@ -288,7 +238,6 @@ export function createCalculatorLessonState(stageIndex = 1): CalculatorLessonSta
     stageIndex,
     currentStage: stageIndex,
     passedStages: [],
-    lessonStepPasses: {},
     guideAcknowledged: false,
     unlockedSubmodules: [],
     componentsRevision: 0,
@@ -360,22 +309,9 @@ function withContractPins(
   return realignScaffoldPins(merged, scaffold);
 }
 
-function withLessonScaffold(graph: CircuitGraph, stage: StageDef): CircuitGraph {
-  const steps = stage.steps ?? [];
-  const stored = graph.lesson?.steps ?? [];
-  const nextSteps = steps.map((step, index) => {
-    const source = stored[index] ?? (index === 0 && !graph.lesson ? graph : emptyGraph());
-    return withContractPins(source, step.inputs, step.outputs);
-  });
-  if (nextSteps.length === 0) return graph;
-  const active = Math.min(Math.max(graph.lesson?.step ?? 0, 0), nextSteps.length - 1);
-  return { ...nextSteps[active], lesson: { step: active, steps: nextSteps } };
-}
-
 /** Ensure the stage's required pins exist even in a restored draft. */
 export function withScaffold(graph: CircuitGraph, stageIndex: number): CircuitGraph {
   const stage = getStage(stageIndex);
-  if (stage?.steps?.length) return withLessonScaffold(graph, stage);
   if (!stage) return graph;
   return withContractPins(graph, stage.inputs, stage.outputs);
 }
@@ -437,18 +373,6 @@ export function appendPast(
   return next;
 }
 
-function circuitLogicKey(graph: CircuitGraph): string {
-  const nodes = [...graph.nodes]
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map((node) => `${node.id}:${node.kind}:${node.name ?? ""}`)
-    .join("|");
-  const edges = [...graph.edges]
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map((edge) => `${edge.id}:${edge.from.node}:${edge.from.port}>${edge.to.node}:${edge.to.port}`)
-    .join("|");
-  return `${nodes}::${edges}`;
-}
-
 export function updateGraph(
   state: CalculatorLessonState,
   update: (graph: CircuitGraph) => CircuitGraph,
@@ -457,23 +381,9 @@ export function updateGraph(
   const before = graphOf(state);
   const updated = update(before);
   if (updated === before) return state;
-  const lesson = updated.lesson ?? before.lesson;
-  const next = lesson
-    ? {
-        ...updated,
-        lesson: {
-          ...lesson,
-          steps: lesson.steps.map((step, index) =>
-            index === lesson.step ? { nodes: updated.nodes, edges: updated.edges } : step,
-          ),
-        },
-      }
-    : updated;
-  const lessonStep = lesson ? getStage(state.stageIndex)?.steps?.[lesson.step] : undefined;
-  const logicChanged = circuitLogicKey(before) !== circuitLogicKey(next);
   return {
     ...state,
-    drafts: { ...state.drafts, [state.stageIndex]: next },
+    drafts: { ...state.drafts, [state.stageIndex]: updated },
     past: recordHistory
       ? appendPast(state.past, {
           stageIndex: state.stageIndex,
@@ -482,16 +392,6 @@ export function updateGraph(
         })
       : state.past,
     saveStatusByStage: markSaveStatus(state.saveStatusByStage, state.stageIndex, "dirty"),
-    lessonStepPasses:
-      lessonStep && logicChanged
-        ? {
-            ...state.lessonStepPasses,
-            [state.stageIndex]: {
-              ...state.lessonStepPasses[state.stageIndex],
-              [lessonStep.id]: false,
-            },
-          }
-        : state.lessonStepPasses,
     runOutcome: null,
     judgeOutcome: null,
   };

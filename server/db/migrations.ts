@@ -5,7 +5,7 @@ import { parseJsonColumn } from "./json.ts";
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
 /** Bump alongside a new step in `MIGRATION_STEPS`. */
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 export interface MigrationStep {
   targetVersion: number;
@@ -17,6 +17,10 @@ function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
     name: string;
   }[];
   return rows.some((row) => row.name === column);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function shiftLogisticRegressionStageMap(raw: string): string {
@@ -715,6 +719,46 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
             )
         );
       `);
+    },
+  },
+  {
+    // v30 -> v31: calculator stage 1 was a four-page basic-gates lesson
+    // (wire, NOT, AND, OR). It is now a single wire task. Keep the stored
+    // wire page and drop the retired NOT/AND/OR page drafts; submissions
+    // graded against the multi-page snapshot also carry those retired
+    // cases, so remove only those rows. Legacy plain wire submissions stay.
+    targetVersion: 31,
+    apply(db) {
+      db.exec(`
+        DELETE FROM submissions
+        WHERE lab_id = 'calculator' AND stage_index = 1
+          AND json_valid(snapshot_graph)
+          AND json_type(snapshot_graph, '$.lesson') IS NOT NULL;
+      `);
+      const projects = db
+        .prepare(
+          `SELECT id, draft_graph FROM student_projects
+           WHERE lab_id = 'calculator' AND json_valid(draft_graph)
+             AND json_type(draft_graph, '$."1".lesson') IS NOT NULL`,
+        )
+        .all() as { id: string; draft_graph: string }[];
+      const update = db.prepare(
+        `UPDATE student_projects
+         SET draft_graph = ?, project_generation = project_generation + 1
+         WHERE id = ?`,
+      );
+      for (const project of projects) {
+        const drafts = parseJsonColumn<Record<string, unknown>>(project.draft_graph, {});
+        const stageOne = drafts["1"];
+        const lesson = isRecord(stageOne) ? stageOne.lesson : undefined;
+        const wire = isRecord(lesson) && Array.isArray(lesson.steps) ? lesson.steps[0] : undefined;
+        if (isRecord(wire) && Array.isArray(wire.nodes) && Array.isArray(wire.edges)) {
+          drafts["1"] = { nodes: wire.nodes, edges: wire.edges };
+        } else {
+          delete drafts["1"];
+        }
+        update.run(JSON.stringify(drafts), project.id);
+      }
     },
   },
 ];

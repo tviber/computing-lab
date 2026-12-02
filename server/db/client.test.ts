@@ -557,6 +557,102 @@ describe("migrate", () => {
     db.close();
   });
 
+  it("drops retired calculator basic-gates pages but keeps the wire work (v30 -> v31)", () => {
+    const db = fixtureDb(30);
+    const wire = {
+      nodes: [
+        { id: "in-A", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+        { id: "out-Y", kind: "output", name: "Y", x: 720, y: 40 },
+      ],
+      edges: [{ id: "e1", from: { node: "in-A", port: "out" }, to: { node: "out-Y", port: "in" } }],
+    };
+    const retiredPage = (kind: "not" | "and" | "or") => ({
+      nodes: [
+        { id: "in-A", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+        { id: `gate-${kind}`, kind, x: 320, y: 40 },
+        { id: "out-Y", kind: "output", name: "Y", x: 720, y: 40 },
+      ],
+      edges: [],
+    });
+    const multiPage = {
+      ...wire,
+      lesson: {
+        step: 3,
+        steps: [wire, retiredPage("not"), retiredPage("and"), retiredPage("or")],
+      },
+    };
+    const secondStage = {
+      nodes: [
+        { id: "in-A", kind: "input", name: "A", value: 0, x: 40, y: 40 },
+        { id: "in-B", kind: "input", name: "B", value: 0, x: 40, y: 86 },
+        { id: "out-Sum", kind: "output", name: "Sum", x: 720, y: 40 },
+        { id: "out-Carry", kind: "output", name: "Carry", x: 720, y: 86 },
+      ],
+      edges: [],
+    };
+    db.exec(`
+      INSERT INTO users (id, student_no, name, password_hash) VALUES
+        ('u31a', 'n31a', 'n', 'h'),
+        ('u31b', 'n31b', 'n', 'h'),
+        ('u31c', 'n31c', 'n', 'h');
+      INSERT INTO student_projects
+        (id,user_id,class_id,lab_id,current_stage,passed_stages,draft_graph,draft_revisions)
+      VALUES
+        ('p31a','u31a','c31','calculator',3,'[1,2]','{}','{"1":4,"2":3}'),
+        ('p31b','u31b','c31','calculator',1,'[]','{}','{"1":2}'),
+        ('p31c','u31c','c31','decoding',1,'[]','{}','{"1":7}');
+    `);
+    const setDraft = db.prepare("UPDATE student_projects SET draft_graph = ? WHERE id = ?");
+    setDraft.run(JSON.stringify({ 1: multiPage, 2: secondStage }), "p31a");
+    setDraft.run(JSON.stringify({ 1: wire }), "p31b");
+    setDraft.run(JSON.stringify({ 1: multiPage }), "p31c");
+    const insertSubmission = db.prepare(
+      `INSERT INTO submissions
+        (id,project_id,user_id,lab_id,stage_index,snapshot_graph,score,total,passed,test_summary)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, '{}')`,
+    );
+    insertSubmission.run("s31a", "p31a", "u31a", "calculator", 1, JSON.stringify(multiPage));
+    insertSubmission.run("s31b", "p31a", "u31a", "calculator", 1, JSON.stringify(wire));
+    insertSubmission.run("s31c", "p31a", "u31a", "calculator", 2, "{}");
+    insertSubmission.run("s31d", "p31c", "u31c", "decoding", 1, JSON.stringify(multiPage));
+
+    migrate(db);
+
+    expect(versionOf(db)).toBe(SCHEMA_VERSION);
+    const migrated = db
+      .prepare(
+        "SELECT current_stage,passed_stages,draft_graph,project_generation FROM student_projects WHERE id='p31a'",
+      )
+      .get() as {
+      current_stage: number;
+      passed_stages: string;
+      draft_graph: string;
+      project_generation: number;
+    };
+    expect(migrated).toMatchObject({
+      current_stage: 3,
+      passed_stages: "[1,2]",
+      project_generation: 1,
+    });
+    expect(JSON.parse(migrated.draft_graph)).toEqual({ "1": wire, "2": secondStage });
+    expect(
+      db
+        .prepare("SELECT draft_graph,project_generation FROM student_projects WHERE id='p31b'")
+        .get(),
+    ).toEqual({ draft_graph: JSON.stringify({ "1": wire }), project_generation: 0 });
+    expect(
+      db
+        .prepare("SELECT draft_graph,project_generation FROM student_projects WHERE id='p31c'")
+        .get(),
+    ).toEqual({ draft_graph: JSON.stringify({ "1": multiPage }), project_generation: 0 });
+    expect(db.prepare("SELECT id FROM submissions ORDER BY id").all()).toEqual([
+      { id: "s31b" },
+      { id: "s31c" },
+      { id: "s31d" },
+    ]);
+    db.close();
+  });
+
   it("migrates a real v3 database whose rows survive the chain", () => {
     const db = fixtureDb(3);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
