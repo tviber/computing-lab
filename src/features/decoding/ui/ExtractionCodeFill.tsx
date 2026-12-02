@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import { buildExtractionCode, EXTRACTION_CHANNELS } from "../domain/extractionCode.ts";
 import "../../../shared/ui/pythonCode.css";
 
@@ -127,17 +128,17 @@ export function ExtractionCodeFill(props: {
                 }
               >
                 {(slot) => (
-                  <button
+                  <Hint
                     aria-controls={`${groupId}-channel-options`}
                     aria-expanded={open() ? "true" : "false"}
                     aria-label="代码插槽 channel"
                     class="decoding-code-slot"
+                    content="点击选择 R、G 或 B 通道"
                     onClick={() => setOpen(!open())}
-                    title="点击选择 R、G 或 B 通道"
                     type="button"
                   >
                     {slot().value}
-                  </button>
+                  </Hint>
                 )}
               </Show>
             )}

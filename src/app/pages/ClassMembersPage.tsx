@@ -14,6 +14,7 @@ import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { AppLink, Redirect } from "../../shared/ui/AppLink";
+import { HintButton } from "../../shared/ui/Hint";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import "./admin.css";
 import "./dashboard.css";
@@ -420,35 +421,36 @@ export function ClassMembersPage() {
                               <Switch
                                 fallback={
                                   <span class="admin-actions">
-                                    <Button
+                                    <HintButton
                                       class="button button-ghost admin-inline-button"
                                       disabled={busy()}
+                                      hint="修改该学生的姓名"
                                       onClick={() => {
                                         setRenameTarget(member().userId);
                                         setRenameValue(member().name);
                                         setResetTarget(null);
                                       }}
-                                      title="修改该学生的姓名"
                                       type="button"
                                     >
                                       改名
-                                    </Button>
-                                    <Button
+                                    </HintButton>
+                                    <HintButton
                                       class="button button-ghost admin-inline-button"
                                       disabled={busy()}
+                                      hint="重置该学生的密码，其登录会话将失效"
                                       onClick={() => {
                                         setResetTarget(member().userId);
                                         setResetPassword("");
                                         setRenameTarget(null);
                                       }}
-                                      title="重置该学生的密码，其登录会话将失效"
                                       type="button"
                                     >
                                       重置密码
-                                    </Button>
-                                    <Button
+                                    </HintButton>
+                                    <HintButton
                                       class="button button-ghost admin-inline-button admin-danger"
                                       disabled={busy()}
+                                      hint="把该学生移出本班（账号保留）"
                                       onClick={() =>
                                         setRemoveTarget({
                                           label: `学生「${member().name}（${member().studentNo}）」`,
@@ -457,11 +459,10 @@ export function ClassMembersPage() {
                                           userId: member().userId,
                                         })
                                       }
-                                      title="把该学生移出本班（账号保留）"
                                       type="button"
                                     >
                                       移出班级
-                                    </Button>
+                                    </HintButton>
                                   </span>
                                 }
                               >

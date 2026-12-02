@@ -1,6 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import { createTooltipController } from "@ui-sdk/solid/tooltip";
 
+import { HintLayer, HintTrigger, type HintPayload } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { createStatusBarClock } from "./useStatusBarClock.ts";
 
@@ -43,6 +45,7 @@ export function PhoneStage(props: {
   footer?: JSX.Element;
   empty?: string;
 }) {
+  const hints = createTooltipController<HintPayload>();
   const clock = createStatusBarClock();
   const inboxCount = () => props.sms.filter((item) => item.verdict === "inbox").length;
   const spamCount = () => props.sms.filter((item) => item.verdict === "spam").length;
@@ -131,16 +134,22 @@ export function PhoneStage(props: {
                             <div class="lr-sms-chips">
                               <For each={item().chips}>
                                 {(chip) => (
-                                  <span
+                                  <HintTrigger
+                                    as="span"
                                     class={`lr-sms-chip ${chip.weight >= 0 ? "is-spam" : "is-ham"}`}
-                                    title={`权重 ${chip.weight >= 0 ? "+" : ""}${chip.weight.toFixed(2)}`}
+                                    controller={hints}
+                                    payload={{
+                                      title: chip.word,
+                                      body: `权重 ${chip.weight >= 0 ? "+" : ""}${chip.weight.toFixed(2)}`,
+                                    }}
+                                    tabindex={-1}
                                   >
                                     {chip.word}
                                     <b>
                                       {chip.weight >= 0 ? "+" : ""}
                                       {chip.weight.toFixed(1)}
                                     </b>
-                                  </span>
+                                  </HintTrigger>
                                 )}
                               </For>
                             </div>
@@ -184,6 +193,7 @@ export function PhoneStage(props: {
           </Show>
         </div>
       </div>
+      <HintLayer controller={hints} />
     </div>
   );
 }

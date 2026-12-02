@@ -12,7 +12,7 @@ import { checkStoveTable, STOVE_REFERENCE_CODE, STOVE_STARTER_CODE } from "../do
 import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { PRIORITY_SHORTCUTS, STOVE_SHORTCUTS } from "./dockShortcuts.ts";
-import { runPriorityTable, runStoveTable } from "./pyodideRunner.ts";
+import { runPriorityTable, runStoveTable } from "../runtime/pyodideRunner.ts";
 import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 

@@ -18,6 +18,7 @@ import {
 import { CHAIN_RULE_STEPS, LIKELIHOOD_STEPS, LOGARITHM_STEPS } from "../domain/derivation.ts";
 import type {
   ChainRuleDraft,
+  DerivationDraft,
   HackDraft,
   LikelihoodDraft,
   LogisticRegressionDraft,
@@ -43,6 +44,19 @@ export type { SaveStatus };
 const MAX_MESSAGE_CHARS = 120;
 const STAGE_INDEXES = [1, 2, 3, 4, 5, 6, 7] as const;
 const MAX_STAGE_INDEX = STAGE_INDEXES[STAGE_INDEXES.length - 1];
+
+type DraftByStage = {
+  1: HackDraft;
+  2: WeightsDraft;
+  3: TrainDraft;
+  4: RedTeamDraft;
+  5: LikelihoodDraft;
+  6: LogLossDraft;
+  7: ChainRuleDraft;
+};
+
+export type LogisticRegressionStageIndex = keyof DraftByStage;
+export type LogisticRegressionDerivationStageIndex = 5 | 6 | 7;
 
 function defaultHackDraft(): HackDraft {
   return {
@@ -382,11 +396,35 @@ export function isStageUnlocked(state: LogisticRegressionLessonState, stageIndex
   return logisticRegressionStageUnlocked(state.passedStages, stageIndex);
 }
 
+export function draftOf<Index extends LogisticRegressionStageIndex>(
+  state: LogisticRegressionLessonState,
+  stageIndex: Index,
+): DraftByStage[Index];
+export function draftOf(
+  state: LogisticRegressionLessonState,
+  stageIndex: number,
+): LogisticRegressionDraft;
 export function draftOf(
   state: LogisticRegressionLessonState,
   stageIndex: number,
 ): LogisticRegressionDraft {
   return state.drafts[stageIndex] ?? defaultDraftForStage(stageIndex);
+}
+
+export function derivationDraftOf(
+  state: LogisticRegressionLessonState,
+  stageIndex: LogisticRegressionDerivationStageIndex,
+): DerivationDraft {
+  switch (stageIndex) {
+    case 5:
+      return draftOf(state, 5);
+    case 6:
+      return draftOf(state, 6);
+    case 7:
+      return draftOf(state, 7);
+    default:
+      throw new Error(`Stage ${stageIndex} is not a derivation stage`);
+  }
 }
 
 function withDraft(

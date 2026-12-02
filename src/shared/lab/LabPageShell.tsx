@@ -11,6 +11,7 @@ import {
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
 import { createEffect, createSignal, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
+import { Hint, HintButton } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { useScrollEdges } from "../ui/scrollEdges";
 
@@ -60,12 +61,13 @@ function LabProgressTools(props: LabResetControlsProps) {
 
   return (
     <div class="lab-progress-tools">
-      <Button
+      <HintButton
         aria-disabled={props.resetting ? "true" : undefined}
         aria-haspopup="dialog"
         aria-label="重置进度"
         class="lab-rail-action"
         disabled={!props.canReset}
+        hint="重置进度"
         onClick={() => {
           if (props.resetting) return;
           setScope("stage");
@@ -73,12 +75,11 @@ function LabProgressTools(props: LabResetControlsProps) {
           setNotice("");
           setOpen(true);
         }}
-        title="重置进度"
         type="button"
       >
         <Icon name="rotate-ccw" size={16} />
         <span>重置进度</span>
-      </Button>
+      </HintButton>
       <span class="sr-only" role="status">
         {notice()}
       </span>
@@ -254,25 +255,30 @@ export function LabPageShell(props: LabPageShellProps) {
         role={narrow() && !collapsed() ? "dialog" : undefined}
       >
         <div class="lab-rail-bar">
-          <CollapsibleTrigger
-            aria-label={collapsed() ? "展开关卡栏" : "收起关卡栏"}
-            class="lab-rail-toggle"
+          <Hint
+            content={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             ref={(element) => (railToggleButton = element)}
-            title={collapsed() ? "展开关卡栏" : "收起关卡栏"}
-            type="button"
-          >
-            <Show
-              fallback={
-                <Icon name={collapsed() ? "panel-left-open" : "panel-left-close"} size={18} />
-              }
-              when={narrow()}
-            >
-              <DisclosureChevron open={!collapsed()} size={18} />
-            </Show>
-            <Show when={narrow()}>
-              <span>{props.collapsedLabel ?? "关卡"}</span>
-            </Show>
-          </CollapsibleTrigger>
+            render={(triggerProps) => (
+              <CollapsibleTrigger
+                {...(triggerProps as Parameters<typeof CollapsibleTrigger>[0])}
+                aria-label={collapsed() ? "展开关卡栏" : "收起关卡栏"}
+                class="lab-rail-toggle"
+                type="button"
+              >
+                <Show
+                  fallback={
+                    <Icon name={collapsed() ? "panel-left-open" : "panel-left-close"} size={18} />
+                  }
+                  when={narrow()}
+                >
+                  <DisclosureChevron open={!collapsed()} size={18} />
+                </Show>
+                <Show when={narrow()}>
+                  <span>{props.collapsedLabel ?? "关卡"}</span>
+                </Show>
+              </CollapsibleTrigger>
+            )}
+          />
           <Show when={narrow() && !collapsed()}>
             <button
               aria-label="关闭关卡栏"

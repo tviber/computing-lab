@@ -2,6 +2,7 @@ import { Button } from "@ui-sdk/solid/button";
 import { Meter, MeterIndicator, MeterTrack, MeterValue } from "@ui-sdk/solid/meter";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { formatDateTime, formatFullDateTime } from "../../../shared/ui/formatDateTime";
+import { Hint, HintButton } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { useScrollEdges } from "../../../shared/ui/scrollEdges";
 import { stageCompletion } from "./model";
@@ -21,7 +22,7 @@ function CellView(props: {
   const attemptNote = () => (attempts() > 1 ? `第 ${attempts()} 次提交` : undefined);
 
   return (
-    <span class="cell-wrap" title={attemptNote()}>
+    <span class="cell-wrap">
       <Switch fallback={<span class="cell-empty">—</span>}>
         <Match when={props.cell?.passed}>
           <Show
@@ -33,14 +34,14 @@ function CellView(props: {
             when={props.onOpen}
           >
             {(open) => (
-              <Button
+              <HintButton
                 class="cell-pass"
+                hint={props.openTitle ?? "查看提交详情"}
                 onClick={(event) => open()(event)}
-                title={props.openTitle ?? "查看提交详情"}
                 type="button"
               >
                 <Icon name="check" size={14} />
-              </Button>
+              </HintButton>
             )}
           </Show>
         </Match>
@@ -69,7 +70,11 @@ function CellView(props: {
         </Match>
       </Switch>
       <Show when={attemptNote()}>
-        <span class="cell-attempts">×{attempts()}</span>
+        {(note) => (
+          <Hint as="span" class="cell-attempts" content={note()} toggleable>
+            ×{attempts()}
+          </Hint>
+        )}
       </Show>
     </span>
   );
@@ -102,36 +107,49 @@ export function ProgressMatrix(props: {
                 const completed = () => completion().counts.get(stage.index) ?? 0;
                 const total = () => completion().total;
                 return (
-                  <th aria-label={stage.title} scope="col" title={stage.englishTitle}>
+                  <th aria-label={stage.title} scope="col">
                     <span aria-hidden="true" class="matrix-stage-index">
                       {String(stage.index).padStart(2, "0")}
                     </span>
-                    <span class="matrix-stage-title">{stage.title}</span>
+                    <Hint
+                      as="span"
+                      class="matrix-stage-title"
+                      content={stage.englishTitle}
+                      toggleable
+                    >
+                      {stage.title}
+                    </Hint>
                     <Show
                       fallback={<span class="matrix-stage-completion is-empty">完成 —</span>}
                       when={total() > 0}
                     >
-                      <Meter
-                        aria-label={`${stage.title}完成人数`}
-                        class={(state) =>
-                          state.percent === 100
-                            ? "matrix-stage-meter is-complete"
-                            : "matrix-stage-meter"
-                        }
-                        format={(value) => `${value}/${total()}`}
-                        getValueLabel={(value, details) => `${value} / ${details.max} 人已完成`}
-                        max={total()}
-                        title={`${completed()} 人已完成，${total() - completed()} 人未完成`}
-                        value={completed()}
+                      <Hint
+                        as="span"
+                        class="matrix-stage-meter-hint"
+                        content={`${completed()} 人已完成，${total() - completed()} 人未完成`}
+                        toggleable
                       >
-                        <span aria-hidden="true" class="matrix-stage-meter-label">
-                          完成
-                        </span>
-                        <MeterValue class="matrix-stage-meter-value" />
-                        <MeterTrack class="matrix-stage-meter-track">
-                          <MeterIndicator class="matrix-stage-meter-fill" />
-                        </MeterTrack>
-                      </Meter>
+                        <Meter
+                          aria-label={`${stage.title}完成人数`}
+                          class={(state) =>
+                            state.percent === 100
+                              ? "matrix-stage-meter is-complete"
+                              : "matrix-stage-meter"
+                          }
+                          format={(value) => `${value}/${total()}`}
+                          getValueLabel={(value, details) => `${value} / ${details.max} 人已完成`}
+                          max={total()}
+                          value={completed()}
+                        >
+                          <span aria-hidden="true" class="matrix-stage-meter-label">
+                            完成
+                          </span>
+                          <MeterValue class="matrix-stage-meter-value" />
+                          <MeterTrack class="matrix-stage-meter-track">
+                            <MeterIndicator class="matrix-stage-meter-fill" />
+                          </MeterTrack>
+                        </Meter>
+                      </Hint>
                     </Show>
                   </th>
                 );
@@ -170,30 +188,39 @@ export function ProgressMatrix(props: {
                     );
                   }}
                 </For>
-                <td title={formatFullDateTime(row.lastActiveAt)}>
-                  {formatDateTime(row.lastActiveAt)}
+                <td>
+                  <Show
+                    fallback={formatDateTime(row.lastActiveAt)}
+                    when={formatFullDateTime(row.lastActiveAt)}
+                  >
+                    {(full) => (
+                      <Hint as="span" content={full()} toggleable>
+                        {formatDateTime(row.lastActiveAt)}
+                      </Hint>
+                    )}
+                  </Show>
                 </td>
                 <Show when={props.isAdmin}>
                   <td>
                     <div class="matrix-row-actions">
                       <Show when={props.lab.supportsCanvasPreview}>
-                        <Button
+                        <HintButton
                           class="matrix-action"
+                          hint="模拟该学生看到的画布（仅前端预览，刷新还原）"
                           onClick={() => props.onOpenPreview(row)}
-                          title="模拟该学生看到的画布（仅前端预览，刷新还原）"
                           type="button"
                         >
                           预览画布
-                        </Button>
+                        </HintButton>
                       </Show>
-                      <Button
+                      <HintButton
                         class="matrix-action is-destructive"
+                        hint="删除该学生的全部提交和关卡进度"
                         onClick={() => props.onClearRecords(row)}
-                        title="删除该学生的全部提交和关卡进度"
                         type="button"
                       >
                         清空记录
-                      </Button>
+                      </HintButton>
                     </div>
                   </td>
                 </Show>

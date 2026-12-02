@@ -5,11 +5,20 @@ import { AnnotatedMathText, AnnotatedText } from "./CalculatorTerms";
 
 describe("calculator term annotations", () => {
   it("explains technical labels without changing their visible spelling", () => {
-    render(() => <AnnotatedText text="Sum = XOR，Carry = AND" />);
+    const { container } = render(() => <AnnotatedText text="Sum = XOR，Carry = AND" />);
 
-    expect(screen.getByText("Sum")).toHaveAttribute("title", expect.stringContaining("和位"));
-    expect(screen.getByText("Carry")).toHaveAttribute("title", expect.stringContaining("进位"));
-    expect(screen.getByText("XOR")).toHaveAttribute("title", expect.stringContaining("异或门"));
+    const terms = container.querySelectorAll<HTMLElement>(".calculator-term");
+    expect(terms).toHaveLength(4);
+    expect(terms[0]).toHaveTextContent("Sum");
+    expect(terms[1]).toHaveTextContent("XOR");
+    expect(terms[2]).toHaveTextContent("Carry");
+
+    const descriptionId = terms[0].getAttribute("aria-describedby");
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId!)).toHaveTextContent("和位");
+    expect(document.getElementById(terms[2].getAttribute("aria-describedby")!)).toHaveTextContent(
+      "进位",
+    );
   });
 
   it("renders indexed bit variables from the lesson description as KaTeX", () => {

@@ -9,6 +9,7 @@
  */
 
 import { createEffect, createMemo, For, Show } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import { hslToRgb, type PlaneColor } from "../domain/plane.ts";
 import {
   PAPER,
@@ -134,8 +135,10 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
         />
         <For each={SOURCE_COLORS}>
           {(color, index) => (
-            <span
+            <Hint
+              as="span"
               class="coding-marker"
+              content={color.name}
               style={{
                 ...pointStyle(
                   sourcePoint(index() + 1).lightness,
@@ -143,7 +146,7 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
                 ),
                 "--chip-color": `hsl(${color.hue} ${color.saturation}% ${color.lightness}%)`,
               }}
-              title={color.name}
+              tabindex={-1}
             />
           )}
         </For>

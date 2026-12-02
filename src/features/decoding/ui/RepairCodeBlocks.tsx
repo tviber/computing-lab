@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import { Hint } from "../../../shared/ui/Hint";
 import {
   buildRepairCode,
   REPAIR_CODE_SLOTS,
@@ -134,21 +135,21 @@ export function RepairCodeBlocks(props: {
                 }
               >
                 {(slotSegment) => (
-                  <button
+                  <Hint
                     aria-controls={`${groupId}-${slotSegment().slot.id}-options`}
                     aria-expanded={activeSlot() === slotSegment().slot.id ? "true" : "false"}
                     aria-label={`代码插槽 ${slotSegment().slot.id}`}
                     class="decoding-code-slot"
+                    content={`点击切换${slotSegment().slot.label}`}
                     onClick={() =>
                       setActiveSlot(
                         activeSlot() === slotSegment().slot.id ? null : slotSegment().slot.id,
                       )
                     }
-                    title={`点击切换${slotSegment().slot.label}`}
                     type="button"
                   >
                     {slotSegment().value}
-                  </button>
+                  </Hint>
                 )}
               </Show>
             )}

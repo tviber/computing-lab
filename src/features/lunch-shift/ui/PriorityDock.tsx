@@ -8,7 +8,7 @@ import { QUEUE_PASS } from "../domain/stages.ts";
 import { DockActions, DockError, DockHeader } from "./AutomationDockParts.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { PRIORITY_SHORTCUTS } from "./dockShortcuts.ts";
-import { runPriorityTable } from "./pyodideRunner.ts";
+import { runPriorityTable } from "../runtime/pyodideRunner.ts";
 import { TouchCodeChips } from "./TouchCodeChips.tsx";
 import "./automationDock.css";
 

@@ -4,6 +4,7 @@ import { isStaffRole, useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility, type TeacherLabView } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { Redirect } from "../../shared/ui/AppLink";
+import { Hint } from "../../shared/ui/Hint";
 import { mergeTeacherLabCatalog, type TeacherLabCatalogEntry } from "../labCatalog";
 import "./admin.css";
 
@@ -183,26 +184,30 @@ export function TeacherLabsPage() {
                                       {(gateClassId) => {
                                         const gate = () => gatesByClassId().get(gateClassId)!;
                                         return (
-                                          <label
-                                            class="admin-lab-class"
-                                            title={
+                                          <Hint
+                                            as="span"
+                                            class="ui-hint-anchor"
+                                            content={
                                               gate().adminAllowed
-                                                ? undefined
+                                                ? "本班已由管理员开放，勾选后学生即可进入"
                                                 : "管理员未勾选这个班，勾选即对本班学生开放"
                                             }
+                                            tabindex={-1}
                                           >
-                                            <input
-                                              checked={gate().teacherOpen}
-                                              disabled={busy().has(gateKey(labId, gateClassId))}
-                                              onChange={(event) => {
-                                                const currentOpen = gate().teacherOpen;
-                                                event.currentTarget.checked = currentOpen;
-                                                void toggle(lab(), gateClassId, !currentOpen);
-                                              }}
-                                              type="checkbox"
-                                            />
-                                            {classNames().get(gateClassId) ?? gateClassId}
-                                          </label>
+                                            <label class="admin-lab-class">
+                                              <input
+                                                checked={gate().teacherOpen}
+                                                disabled={busy().has(gateKey(labId, gateClassId))}
+                                                onChange={(event) => {
+                                                  const currentOpen = gate().teacherOpen;
+                                                  event.currentTarget.checked = currentOpen;
+                                                  void toggle(lab(), gateClassId, !currentOpen);
+                                                }}
+                                                type="checkbox"
+                                              />
+                                              {classNames().get(gateClassId) ?? gateClassId}
+                                            </label>
+                                          </Hint>
                                         );
                                       }}
                                     </For>
