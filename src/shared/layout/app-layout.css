@@ -349,8 +349,9 @@
 }
 
 .lab-page-grid {
-  --lab-rail-motion-duration: 260ms;
-  --lab-rail-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lab-rail-collapse-duration: 200ms;
+  --lab-rail-expand-duration: 240ms;
+  --lab-rail-motion-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
   grid-template-columns: var(--rail-w, 240px) minmax(0, 1fr);
   gap: 20px;
@@ -378,40 +379,34 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .lab-page-grid {
-    transition: grid-template-columns var(--lab-rail-motion-duration) var(--lab-rail-motion-ease);
+    transition: grid-template-columns var(--lab-rail-expand-duration) var(--lab-rail-motion-ease);
   }
 
-  .lab-rail-scroll {
-    height: var(--collapsible-panel-height, auto);
-    transition:
-      height var(--lab-rail-motion-duration) var(--lab-rail-motion-ease),
-      opacity 150ms ease-out,
-      translate var(--lab-rail-motion-duration) var(--lab-rail-motion-ease);
-  }
-
-  .lab-rail-scroll:is([data-starting-style], [data-ending-style]) {
-    height: 0;
-    overflow: hidden;
+  .lab-page-grid.is-collapsed {
+    transition-duration: var(--lab-rail-collapse-duration);
   }
 
   .lab-page-grid.is-collapsed .lab-rail-scroll {
     opacity: 0;
-    translate: -6px 0;
+  }
+}
+
+/* The collapsible panel hides itself as soon as it closes unless an exit
+   animation keeps it mounted. Hold the list for the width transition, fading
+   quickly so it does not read as clipped text sliding under the edge. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .lab-rail-scroll[data-ending-style] {
+    animation: lab-rail-scroll-collapse var(--lab-rail-collapse-duration) linear both;
   }
 
-  .lab-rail-bar-label {
-    animation: lab-rail-label-in 160ms ease-out both;
-  }
-
-  @keyframes lab-rail-label-in {
-    from {
-      opacity: 0;
-      translate: 0 -3px;
+  @keyframes lab-rail-scroll-collapse {
+    0% {
+      opacity: 1;
     }
 
-    to {
-      opacity: 1;
-      translate: 0 0;
+    60%,
+    100% {
+      opacity: 0;
     }
   }
 }
@@ -779,13 +774,7 @@
     opacity: 1;
     border-top: 1px solid var(--border);
     translate: 0 0;
-    transition: opacity 150ms ease-out;
-  }
-
-  .lab-rail-scroll:is([data-starting-style], [data-ending-style]) {
-    height: auto;
-    overflow-y: auto;
-    opacity: 0;
+    transition: none;
   }
 
   .lab-page-grid.is-collapsed .lab-rail-scroll {
@@ -920,14 +909,12 @@
 
 @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
   .lab-page-grid.is-overlay-rail:not(.is-collapsed) .lab-rail-zone {
-    transform-origin: left top;
-    animation: lab-rail-drawer-in 220ms var(--lab-rail-motion-ease) both;
+    animation: lab-rail-drawer-in 240ms var(--lab-rail-motion-ease) both;
   }
 
   .lab-page-grid.is-overlay-rail.is-rail-closing .lab-rail-zone {
-    transform-origin: left top;
     pointer-events: none;
-    animation: lab-rail-drawer-out 180ms ease-in both;
+    animation: lab-rail-drawer-out 190ms var(--lab-rail-motion-ease) both;
   }
 
   .lab-rail-backdrop {
@@ -935,30 +922,32 @@
   }
 
   .lab-rail-backdrop.is-closing {
-    animation: lab-rail-backdrop-out 160ms ease-in both;
+    animation: lab-rail-backdrop-out 190ms linear both;
+  }
+
+  /* Keep the rail contents visible while the panel slides away instead of
+     letting the collapsible exit collapse them first. */
+  .lab-page-grid.is-overlay-rail .lab-rail-scroll[data-ending-style] {
+    animation: lab-rail-scroll-hold 190ms linear both;
   }
 
   @keyframes lab-rail-drawer-in {
     from {
-      opacity: 0;
-      transform: translate3d(-12px, 0, 0) scale(0.985);
+      transform: translate3d(calc(-100% - 12px), 0, 0);
     }
 
     to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+      transform: translate3d(0, 0, 0);
     }
   }
 
   @keyframes lab-rail-drawer-out {
     from {
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+      transform: translate3d(0, 0, 0);
     }
 
     to {
-      opacity: 0;
-      transform: translate3d(-8px, 0, 0) scale(0.99);
+      transform: translate3d(calc(-100% - 12px), 0, 0);
     }
   }
 
@@ -978,6 +967,17 @@
     }
 
     to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes lab-rail-scroll-hold {
+    0%,
+    94% {
+      opacity: 1;
+    }
+
+    100% {
       opacity: 0;
     }
   }
