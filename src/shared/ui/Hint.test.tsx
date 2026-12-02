@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createTooltipController } from "@ui-sdk/solid/tooltip";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hint, HintButton, HintLayer, HintTrigger, type HintPayload } from "./Hint";
 
 describe("Hint", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("opens a low-latency tooltip on focus and describes the trigger", () => {
     render(() => <Hint content="半加器：把两个 1 位输入相加。">Half Adder</Hint>);
 
@@ -110,5 +112,78 @@ describe("Hint", () => {
     ));
 
     expect(screen.getByRole("button", { name: "L" })).toBeInTheDocument();
+  });
+
+  it("closes the shared layer once scrolling moves it out of the viewport", async () => {
+    const hints = createTooltipController<HintPayload>();
+    render(() => (
+      <>
+        <div class="scroll-area">
+          <HintTrigger controller={hints} payload={{ title: "Byte 76" }}>
+            L
+          </HintTrigger>
+        </div>
+        <HintLayer controller={hints} />
+      </>
+    ));
+
+    hints.setOpen(true);
+    const tip = document.querySelector<HTMLElement>(".ui-tooltip-content")!;
+    await vi.waitFor(() => expect(tip).toHaveAttribute("data-open"));
+
+    const rect = vi.spyOn(tip, "getBoundingClientRect").mockReturnValue({
+      x: 12,
+      y: -24,
+      top: -24,
+      right: 212,
+      bottom: 140,
+      left: 12,
+      width: 200,
+      height: 164,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.scroll(document.querySelector(".scroll-area")!);
+
+    await vi.waitFor(() => expect(tip).not.toHaveAttribute("data-open"));
+    rect.mockRestore();
+  });
+
+  it("keeps the shared layer open while scrolling leaves it in view", async () => {
+    const hints = createTooltipController<HintPayload>();
+    render(() => (
+      <>
+        <div class="scroll-area">
+          <HintTrigger controller={hints} payload={{ title: "Byte 76" }}>
+            L
+          </HintTrigger>
+        </div>
+        <HintLayer controller={hints} />
+      </>
+    ));
+
+    hints.setOpen(true);
+    const tip = document.querySelector<HTMLElement>(".ui-tooltip-content")!;
+    await vi.waitFor(() => expect(tip).toHaveAttribute("data-open"));
+
+    const rect = vi.spyOn(tip, "getBoundingClientRect").mockReturnValue({
+      x: 12,
+      y: 24,
+      top: 24,
+      right: 212,
+      bottom: 188,
+      left: 12,
+      width: 200,
+      height: 164,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.scroll(document.querySelector(".scroll-area")!);
+
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    expect(tip).toHaveAttribute("data-open");
+    rect.mockRestore();
   });
 });
