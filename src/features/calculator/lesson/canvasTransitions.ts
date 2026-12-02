@@ -20,6 +20,7 @@ import {
   finishNodeMove,
   graphOf,
   isStageUnlocked,
+  lessonStepUnlockLimit,
   markDirtyStagesChanged,
   scaffoldLessonStep,
   scaffoldGraph,
@@ -60,6 +61,7 @@ export function selectLessonStep(
   const lesson = normalized.lesson;
   if (!lesson) return state;
   const stepIndex = Math.min(Math.max(action.stepIndex, 0), stage.steps.length - 1);
+  if (!action.force && stepIndex > lessonStepUnlockLimit(state)) return state;
   if (stepIndex === lesson.step) return state;
   const steps = lesson.steps.map((step, index) =>
     index === lesson.step ? { nodes: normalized.nodes, edges: normalized.edges } : step,
@@ -274,5 +276,18 @@ export function runPublicTests(state: CalculatorLessonState): CalculatorLessonSt
     publicCasesFor(state.stageIndex, step?.id),
     componentMap(state),
   );
-  return { ...state, runOutcome: outcome };
+  const passed = outcome.total > 0 && outcome.score === outcome.total;
+  return {
+    ...state,
+    runOutcome: outcome,
+    lessonStepPasses: step
+      ? {
+          ...state.lessonStepPasses,
+          [state.stageIndex]: {
+            ...state.lessonStepPasses[state.stageIndex],
+            [step.id]: passed,
+          },
+        }
+      : state.lessonStepPasses,
+  };
 }

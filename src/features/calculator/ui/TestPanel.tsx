@@ -163,6 +163,7 @@ export function TestPanel(props: {
   stage: StageDef | undefined;
   runOutcome: RunOutcome;
   judgeOutcome: JudgeOutcome;
+  note?: string;
 }) {
   const outputBuses = createMemo(() => busesFor(props.stage, "output"));
 
@@ -232,7 +233,7 @@ export function TestPanel(props: {
               <span class="test-score">
                 {run().score} / {run().total}
               </span>
-              <span class="test-note">公开用例仅供调试，不影响解锁</span>
+              <span class="test-note">{props.note ?? "公开用例仅供调试，不影响解锁"}</span>
             </header>
 
             <table class="test-table">

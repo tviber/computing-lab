@@ -77,6 +77,8 @@ export type CalculatorLessonState = {
   currentStage: number;
   /** Stages fully passed, ascending, deduplicated. */
   passedStages: number[];
+  /** Local public-test results for each page of a multi-page lesson. */
+  lessonStepPasses: Record<number, Record<string, boolean>>;
   guideAcknowledged: boolean;
   unlockedSubmodules: ComponentDef[];
   /** Monotonic server revision of the component library for OCC saves. */
@@ -126,7 +128,7 @@ export type CalculatorLessonAction =
       draftNotice?: string;
     }
   | { type: "select-stage"; stageIndex: number; force?: boolean }
-  | { type: "select-lesson-step"; stepIndex: number }
+  | { type: "select-lesson-step"; stepIndex: number; force?: boolean }
   | { type: "undo" }
   | { type: "start-node-move"; id: string }
   | { type: "finish-node-move" }
@@ -215,6 +217,28 @@ export function activeLessonStep(state: CalculatorLessonState): StageLessonStep 
   return steps[Math.min(Math.max(lessonStepIndex(state), 0), steps.length - 1)];
 }
 
+export function isLessonStepPassed(state: CalculatorLessonState, stepIndex: number): boolean {
+  const step = stageOf(state)?.steps?.[stepIndex];
+  return Boolean(step && state.lessonStepPasses[state.stageIndex]?.[step.id]);
+}
+
+export function lessonStepUnlockLimit(state: CalculatorLessonState): number {
+  const steps = stageOf(state)?.steps;
+  if (!steps?.length) return 0;
+  if (state.passedStages.includes(state.stageIndex)) return steps.length - 1;
+  const firstIncomplete = steps.findIndex((_, index) => !isLessonStepPassed(state, index));
+  return firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
+}
+
+export function canSubmitLesson(state: CalculatorLessonState): boolean {
+  const steps = stageOf(state)?.steps;
+  if (!steps?.length) return true;
+  return (
+    state.passedStages.includes(state.stageIndex) ||
+    steps.every((_, index) => isLessonStepPassed(state, index))
+  );
+}
+
 export function isStageUnlocked(state: CalculatorLessonState, stageIndex: number): boolean {
   const stage = getStage(stageIndex);
   if (!stage) return false;
@@ -264,6 +288,7 @@ export function createCalculatorLessonState(stageIndex = 1): CalculatorLessonSta
     stageIndex,
     currentStage: stageIndex,
     passedStages: [],
+    lessonStepPasses: {},
     guideAcknowledged: false,
     unlockedSubmodules: [],
     componentsRevision: 0,
@@ -412,6 +437,18 @@ export function appendPast(
   return next;
 }
 
+function circuitLogicKey(graph: CircuitGraph): string {
+  const nodes = [...graph.nodes]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((node) => `${node.id}:${node.kind}:${node.name ?? ""}`)
+    .join("|");
+  const edges = [...graph.edges]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((edge) => `${edge.id}:${edge.from.node}:${edge.from.port}>${edge.to.node}:${edge.to.port}`)
+    .join("|");
+  return `${nodes}::${edges}`;
+}
+
 export function updateGraph(
   state: CalculatorLessonState,
   update: (graph: CircuitGraph) => CircuitGraph,
@@ -432,6 +469,8 @@ export function updateGraph(
         },
       }
     : updated;
+  const lessonStep = lesson ? getStage(state.stageIndex)?.steps?.[lesson.step] : undefined;
+  const logicChanged = circuitLogicKey(before) !== circuitLogicKey(next);
   return {
     ...state,
     drafts: { ...state.drafts, [state.stageIndex]: next },
@@ -443,6 +482,16 @@ export function updateGraph(
         })
       : state.past,
     saveStatusByStage: markSaveStatus(state.saveStatusByStage, state.stageIndex, "dirty"),
+    lessonStepPasses:
+      lessonStep && logicChanged
+        ? {
+            ...state.lessonStepPasses,
+            [state.stageIndex]: {
+              ...state.lessonStepPasses[state.stageIndex],
+              [lessonStep.id]: false,
+            },
+          }
+        : state.lessonStepPasses,
     runOutcome: null,
     judgeOutcome: null,
   };
