@@ -57,9 +57,9 @@ export const LIKELIHOOD_STEPS: DerivationStep[] = [
     id: "single",
     eyebrow: "第 1 节 · 一条短信的猜对概率",
     question:
-      "真实标签是 $y$（垃圾 = 1，正常 = 0），模型给出的垃圾概率是 $p$。哪张卡能一个式子同时说清两种标签？",
+      "真实标签是 $y$（垃圾 = $1$，正常 = $0$），模型给出的垃圾概率是 $p$。哪张卡能一个式子同时说清两种标签？",
     correct: "pow",
-    cheat: String.raw`指数是 0 时，正数的 0 次方等于 1，所以可以让另一项自动消失。`,
+    cheat: String.raw`指数是 $0$ 时，正数的 $0$ 次方等于 $1$，所以可以让另一项自动消失。`,
     options: [
       {
         id: "pow",
@@ -109,7 +109,7 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
     id: "logBoth",
     eyebrow: "第 1 节 · 先决定怎么拆连乘",
     question:
-      "几千个小于 1 的概率乘起来会迅速贴近 0，电脑直接存不下。等号两边先同时做什么，最能把连乘打开？",
+      "几千个小于 $1$ 的概率乘起来会迅速贴近 $0$，电脑直接存不下。等号两边先同时做什么，最能把连乘打开？",
     correct: "ln-both",
     cheat: String.raw`$\ln(ab)=\ln a+\ln b$：对数把乘法降成加法，而且两边同时取对数，等号仍然成立。`,
     options: [
@@ -126,7 +126,7 @@ export const LOGARITHM_STEPS: DerivationStep[] = [
       {
         id: "square",
         tex: String.raw`L^{2}=\left(\prod_{i=1}^{n}P_i\right)^{2}`,
-        note: "平方会让本来就小于 1 的数更小，数值下溢更严重。",
+        note: "平方会让本来就小于 $1$ 的数更小，数值下溢更严重。",
       },
     ],
   },
@@ -196,7 +196,7 @@ export const CHAIN_RULE_STEPS: DerivationStep[] = [
       {
         id: "quotient",
         tex: String.raw`-\frac{y}{p}+\frac{1-y}{1-p}`,
-        note: "外层负号分别作用到两项；第二项再对 1-p 求导，负负得正。",
+        note: "外层负号分别作用到两项；第二项再对 $1-p$ 求导，负负得正。",
       },
       {
         id: "same-sign",
@@ -248,7 +248,7 @@ f(z)&=1+e^{-z},\\[2pt]
     eyebrow: "步骤 ③ · 分数对权重",
     question: String.raw`$z=\sum_k w_kx_k+b$。对 $w_j$ 求偏导，只剩什么？`,
     correct: "xj",
-    cheat: "求和里只有 $w_j$ 那一项带着 $w_j$；其他项、偏置 $b$ 和别的权重都当常数，导数为 0。",
+    cheat: "求和里只有 $w_j$ 那一项带着 $w_j$；其他项、偏置 $b$ 和别的权重都当常数，导数为 $0$。",
     options: [
       { id: "xj", tex: String.raw`x_j` },
       {
@@ -259,7 +259,7 @@ f(z)&=1+e^{-z},\\[2pt]
       {
         id: "one",
         tex: String.raw`1`,
-        note: "只有偏置 $b$ 的导数是 1，$w_j$ 的导数要看它乘的特征 $x_j$。",
+        note: "只有偏置 $b$ 的导数是 $1$，$w_j$ 的导数要看它乘的特征 $x_j$。",
       },
     ],
   },
@@ -276,13 +276,13 @@ export const DERIVATIVE_RULES = [
     id: "constant",
     label: "常数",
     tex: String.raw`(C)'=0`,
-    note: "常数不随变量变化，导数为 0。",
+    note: "常数不随变量变化，导数为 $0$。",
   },
   {
     id: "power",
     label: "幂函数",
     tex: String.raw`(x^n)'=n\,x^{n-1}`,
-    note: "指数搬到前面，再把指数减 1。",
+    note: "指数搬到前面，再把指数减 $1$。",
   },
   {
     id: "sum",

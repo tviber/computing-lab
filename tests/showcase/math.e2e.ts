@@ -89,7 +89,7 @@ test("statistics math updates through sliders, answers, feedback and narrow layo
       await page.getByRole("button", { name: /所有概率都会变成/ }).click();
       await expect(page.locator(".concept-checklist-note math")).toBeAttached();
       await page.getByRole("button", { name: /取对数能把/ }).click();
-      await expect(page.locator(".concept-checklist-reveal math")).toHaveCount(2);
+      await expect(page.locator(".concept-checklist-reveal math")).toHaveCount(3);
       const prompt = page.locator(".concept-checklist-prompt");
       await expect(prompt.locator(":scope > span")).toHaveCount(2);
       await expect(prompt.locator(":scope > span:last-child math")).toHaveCount(3);
@@ -113,6 +113,11 @@ test("other formula-heavy labs preserve data and render their teaching math", as
   ] as const) {
     for (const stage of stages) {
       await openStage(page, labId, stage);
+      if (labId === "calculator") {
+        const term = page.locator(".calculator-term").first();
+        await expect(term).toHaveCSS("cursor", "pointer");
+        await expect(term).toHaveAttribute("aria-describedby", /.+/);
+      }
       if (labId === "logistic-regression" && stage >= 5) {
         await expect(page.locator(".lr-bonus-step .quiz-choice-card")).toHaveCount(3);
         await expect(page.getByRole("button", { name: /提交第 5 关判定/ })).toHaveCount(
