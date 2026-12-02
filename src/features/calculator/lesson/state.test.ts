@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   activeLessonStep,
+  canSubmitLesson,
   createCalculatorLessonState,
   graphOf,
+  isLessonStepPassed,
   isStageUnlocked,
+  lessonStepUnlockLimit,
   scaffoldGraph,
   transitionCalculatorLesson,
   type CalculatorLessonAction,
   type CalculatorLessonState,
 } from "./state";
-import { halfAdderGraph } from "../domain/fixtures";
+import { basicGatesGraph, halfAdderGraph } from "../domain/fixtures";
 import type { CircuitGraph } from "../domain/graph";
 import { CALCULATOR_STAGES } from "../domain/stages";
 import { statusForStage } from "../../../shared/lab/saveStatus.ts";
@@ -27,7 +30,17 @@ describe("calculator lesson state", () => {
     expect(start.drafts[1].lesson?.steps).toHaveLength(4);
     expect(activeLessonStep(start)?.id).toBe("wire");
 
-    const notPage = apply(start, { type: "select-lesson-step", stepIndex: 1 });
+    expect(apply(start, { type: "select-lesson-step", stepIndex: 1 })).toBe(start);
+    const wired = apply(
+      start,
+      { type: "start-wire", from: { node: "in-A", port: "out" } },
+      { type: "complete-wire", to: { node: "out-Y", port: "in" } },
+      { type: "run-public-tests" },
+    );
+    expect(isLessonStepPassed(wired, 0)).toBe(true);
+    expect(lessonStepUnlockLimit(wired)).toBe(1);
+
+    const notPage = apply(wired, { type: "select-lesson-step", stepIndex: 1 });
     expect(activeLessonStep(notPage)?.id).toBe("not");
     expect(graphOf(notPage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
 
@@ -41,6 +54,77 @@ describe("calculator lesson state", () => {
     const backToNot = apply(wirePage, { type: "select-lesson-step", stepIndex: 1 });
     expect(graphOf(backToNot).nodes.some((node) => node.kind === "not")).toBe(true);
     expect(statusForStage(backToNot.saveStatusByStage, 1)).toBe("dirty");
+  });
+
+  it("requires a passing test on wire, NOT, AND, and OR before submission", () => {
+    const loaded = apply(createCalculatorLessonState(), {
+      type: "load-project",
+      currentStage: 1,
+      passedStages: [],
+      unlockedSubmodules: [],
+      drafts: { 1: basicGatesGraph() },
+    });
+    expect(lessonStepUnlockLimit(loaded)).toBe(0);
+    expect(canSubmitLesson(loaded)).toBe(false);
+
+    const wirePassed = apply(loaded, { type: "run-public-tests" });
+    expect(lessonStepUnlockLimit(wirePassed)).toBe(1);
+
+    const notPassed = apply(
+      wirePassed,
+      { type: "select-lesson-step", stepIndex: 1 },
+      { type: "run-public-tests" },
+    );
+    expect(lessonStepUnlockLimit(notPassed)).toBe(2);
+
+    const andPassed = apply(
+      notPassed,
+      { type: "select-lesson-step", stepIndex: 2 },
+      { type: "run-public-tests" },
+    );
+    expect(lessonStepUnlockLimit(andPassed)).toBe(3);
+    expect(canSubmitLesson(andPassed)).toBe(false);
+
+    const orPassed = apply(
+      andPassed,
+      { type: "select-lesson-step", stepIndex: 3 },
+      { type: "run-public-tests" },
+    );
+    expect(lessonStepUnlockLimit(orPassed)).toBe(3);
+    expect(canSubmitLesson(orPassed)).toBe(true);
+
+    const inputA = graphOf(orPassed).nodes.find(
+      (node) => node.kind === "input" && node.name === "A",
+    );
+    expect(inputA).toBeDefined();
+    const toggled = apply(orPassed, { type: "toggle-input", id: inputA!.id });
+    expect(isLessonStepPassed(toggled, 3)).toBe(true);
+
+    const edited = apply(orPassed, { type: "add-node", kind: "buffer", x: 300, y: 300 });
+    expect(isLessonStepPassed(edited, 3)).toBe(false);
+    expect(canSubmitLesson(edited)).toBe(false);
+  });
+
+  it("restores passes for pages before the saved step on reload", () => {
+    const solved = basicGatesGraph();
+    const resumed = apply(createCalculatorLessonState(), {
+      type: "load-project",
+      currentStage: 1,
+      passedStages: [],
+      unlockedSubmodules: [],
+      drafts: {
+        1: {
+          ...solved,
+          lesson: { step: 2, steps: solved.lesson?.steps ?? [] },
+        },
+      },
+    });
+
+    expect(lessonStepUnlockLimit(resumed)).toBe(2);
+    expect(isLessonStepPassed(resumed, 0)).toBe(true);
+    expect(isLessonStepPassed(resumed, 1)).toBe(true);
+    expect(isLessonStepPassed(resumed, 2)).toBe(false);
+    expect(canSubmitLesson(resumed)).toBe(false);
   });
 
   it("keeps a judged lesson verdict while paging through the lesson", () => {

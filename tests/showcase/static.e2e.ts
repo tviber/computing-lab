@@ -126,7 +126,17 @@ test("calculator runs and judges the four-page lesson locally", async ({ page })
   await expect(page.getByRole("region", { name: "基本操作分页" })).toBeVisible();
   await page.getByRole("button", { name: /切换 A/ }).click();
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "运行公开测试", exact: true }).click();
+  const runTests = page.getByRole("button", { name: "运行公开测试", exact: true });
+  const nextPage = page.getByRole("button", { name: /下一页/ });
+  for (let pageIndex = 0; pageIndex < 4; pageIndex += 1) {
+    await runTests.click();
+    if (pageIndex < 3) {
+      await expect(nextPage).toBeEnabled();
+      await nextPage.click();
+      await expect(page.getByText(`第 ${pageIndex + 2} 页 / 共 4 页`)).toBeVisible();
+    }
+  }
+  await expect(page.getByRole("button", { name: "提交", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "提交", exact: true }).click();
   await expect
     .poll(() =>

@@ -179,6 +179,7 @@ export function LabPageShell(props: LabPageShellProps) {
     untrack(() => narrow() || readCollapsed(props.labId)),
   );
   const [railClosing, setRailClosing] = createSignal(false);
+  let pageGridElement: HTMLDivElement | undefined;
   let railToggleButton: HTMLButtonElement | undefined;
   let railCloseButton: HTMLButtonElement | undefined;
   let railCloseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -231,7 +232,16 @@ export function LabPageShell(props: LabPageShellProps) {
   };
 
   const closeNarrowRail = () => {
-    if (narrow() && !collapsed()) setRailCollapsed(true, true);
+    if (!narrow() || collapsed()) return;
+    const zoneRect = railZoneElement?.getBoundingClientRect();
+    const gridRect = pageGridElement?.getBoundingClientRect();
+    if (zoneRect && gridRect && railZoneElement) {
+      railZoneElement.style.setProperty(
+        "--lab-rail-drawer-shift-y",
+        `${Math.max(0, Math.round(gridRect.top - zoneRect.top))}px`,
+      );
+    }
+    setRailCollapsed(true, true);
   };
 
   let railZoneElement: HTMLDivElement | undefined;
@@ -262,6 +272,7 @@ export function LabPageShell(props: LabPageShellProps) {
   return (
     <div
       class={`page-content lab-page-grid${props.contentClassName ? ` ${props.contentClassName}` : ""}${collapsed() ? " is-collapsed" : ""}${narrow() ? " is-overlay-rail" : ""}${railClosing() ? " is-rail-closing" : ""}`}
+      ref={(element) => (pageGridElement = element)}
       style={{ "--rail-w": `${props.railWidth ?? 240}px` } as JSX.CSSProperties}
     >
       <Show when={narrow() && (!collapsed() || railClosing())}>
@@ -287,9 +298,10 @@ export function LabPageShell(props: LabPageShellProps) {
       >
         <div class="lab-rail-bar">
           <Hint
+            align="start"
             content={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             ref={(element) => (railToggleButton = element)}
-            side="right"
+            side="bottom"
             render={(triggerProps) => (
               <CollapsibleTrigger
                 {...(triggerProps as Parameters<typeof CollapsibleTrigger>[0])}

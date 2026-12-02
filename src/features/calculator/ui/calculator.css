@@ -246,6 +246,14 @@
   color: var(--primary);
 }
 
+.calculator-pager-step:disabled,
+.calculator-pager-step:disabled:hover {
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
 .calculator-pager-step.is-active {
   border-color: var(--accent-line);
   background: var(--accent-soft);

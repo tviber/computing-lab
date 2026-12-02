@@ -43,12 +43,15 @@ import {
 
 export {
   activeLessonStep,
+  canSubmitLesson,
   componentCatalog,
   componentMap,
   createCalculatorLessonState,
   graphOf,
+  isLessonStepPassed,
   isStageUnlocked,
   lessonStepIndex,
+  lessonStepUnlockLimit,
   portsForNode,
   scaffoldGraph,
   stageOf,

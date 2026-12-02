@@ -9,9 +9,11 @@ import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import { evaluateGraph } from "../domain/evaluate";
 import { GATE_LABEL, type CircuitGraph, type CircuitNode } from "../domain/graph";
 import {
+  canSubmitLesson,
   componentCatalog,
   componentMap,
   graphOf,
+  lessonStepUnlockLimit,
   stageOf,
   type CalculatorLessonAction,
   type CalculatorLessonState,
@@ -62,20 +64,23 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
   });
   const lessonStep = createMemo(() => stage()?.steps?.[currentStepIndex()]);
   const canvasKey = createMemo(() => `${props.state.stageIndex}:${currentStepIndex()}`);
-  const stepComplete = (stepIndex: number) => {
-    const step = stage()?.steps?.[stepIndex];
-    if (!step) return false;
-    const bucket = props.state.judgeOutcome?.categories[step.id];
-    if (bucket && bucket.total > 0 && bucket.passed === bucket.total) return true;
-    if (lessonStep()?.id !== step.id) return false;
-    const run = props.state.runOutcome;
-    return Boolean(run && run.total > 0 && run.score === run.total);
-  };
   const stagePassed = createMemo(() => {
     const current = stage();
     return current ? props.state.passedStages.includes(current.index) : false;
   });
+  const unlockedStepLimit = createMemo(() =>
+    stagePassed()
+      ? Math.max((stage()?.steps?.length ?? 1) - 1, 0)
+      : lessonStepUnlockLimit(props.state),
+  );
+  const stepComplete = (stepIndex: number) => {
+    const step = stage()?.steps?.[stepIndex];
+    if (!step) return false;
+    if (stagePassed()) return true;
+    return Boolean(props.state.lessonStepPasses[props.state.stageIndex]?.[step.id]);
+  };
   const currentStepPassed = createMemo(() => stepComplete(currentStepIndex()));
+  const canSubmit = createMemo(() => canSubmitLesson(props.state));
   const selectedNode = createMemo(() =>
     graph().nodes.find((node) => node.id === props.state.selectedNodeId),
   );
@@ -161,10 +166,15 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
                               stepComplete(steps().findIndex((item) => item.id === _candidate.id))
                             }
                             onSelect={(stepIndex) =>
-                              props.dispatch({ type: "select-lesson-step", stepIndex })
+                              props.dispatch({
+                                type: "select-lesson-step",
+                                stepIndex,
+                                force: freeNavigation(),
+                              })
                             }
                             stepIndex={currentStepIndex()}
                             steps={steps()}
+                            unlockedStepLimit={unlockedStepLimit()}
                           />
                         )}
                       </Show>
@@ -337,7 +347,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
                   {(submit) => (
                     <Button
                       class="button button-primary"
-                      disabled={submitting()}
+                      disabled={submitting() || !canSubmit()}
                       onClick={() => submit()()}
                       type="button"
                     >
@@ -400,6 +410,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
 
             <TestPanel
               judgeOutcome={props.state.judgeOutcome}
+              note={stage()?.steps?.length ? "本页公开用例全部通过后解锁下一页" : undefined}
               runOutcome={props.state.runOutcome}
               stage={stage()}
             />
@@ -429,7 +440,7 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
             {(submit) => (
               <Button
                 class="button button-primary"
-                disabled={submitting()}
+                disabled={submitting() || !canSubmit()}
                 onClick={() => submit()()}
                 type="button"
               >

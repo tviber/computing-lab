@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAppAt } from "../../../test/router-test-helpers";
-import { halfAdderGraph } from "../domain/fixtures";
+import { halfAdderGraph, wireGraph } from "../domain/fixtures";
 import type { CircuitGraph } from "../domain/graph";
 
 afterEach(() => {
@@ -57,7 +57,7 @@ describe("CalculatorLabPage autosave", () => {
 });
 
 describe("CalculatorLabPage basic-gates lesson", () => {
-  it("pages through wiring, NOT, AND, and OR inside one rail stage", async () => {
+  it("unlocks each page only after its public test passes", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -68,7 +68,7 @@ describe("CalculatorLabPage basic-gates lesson", () => {
                 currentStage: 1,
                 passedStages: [],
                 unlockedSubmodules: [],
-                drafts: {},
+                drafts: { 1: wireGraph() },
               },
         ),
       ),
@@ -77,10 +77,19 @@ describe("CalculatorLabPage basic-gates lesson", () => {
     await renderAppAt("/classes/c1/labs/calculator");
 
     expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "重置进度" })).not.toBeDisabled(),
+    );
     expect(screen.getByRole("region", { name: "基本操作分页" })).toBeVisible();
     expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "AND" })).toBeNull();
+    expect(screen.getByRole("button", { name: /下一页/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /第 2 页：NOT 门/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "提交" })).toBeDisabled();
 
+    fireEvent.click(screen.getByRole("button", { name: "运行公开测试" }));
+    flush();
+    await waitFor(() => expect(screen.getByRole("button", { name: /下一页/ })).not.toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: /下一页/ }));
     flush();
 
@@ -88,11 +97,9 @@ describe("CalculatorLabPage basic-gates lesson", () => {
     expect(screen.getByRole("button", { name: "NOT" })).toBeVisible();
     expect(screen.getByText("第 2 页 / 共 4 页")).toBeVisible();
     expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: /上一页/ }));
-    flush();
-    expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
-    expect(screen.getByText("第 1 页 / 共 4 页")).toBeVisible();
+    expect(screen.getByRole("button", { name: /下一页/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /第 3 页：AND 门/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "提交" })).toBeDisabled();
   });
 });
 
