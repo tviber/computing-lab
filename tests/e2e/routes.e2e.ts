@@ -109,8 +109,9 @@ test("ALU stage drawer stays on the shared page edge", async ({ page }, testInfo
       if (expanded !== initial) await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", expanded!);
       for (const selector of [".app-brand-mark", ".lab-rail-zone"]) {
-        const box = await page.locator(selector).boundingBox();
-        expect(box?.x).toBe(inset);
+        await expect
+          .poll(async () => (await page.locator(selector).boundingBox())?.x)
+          .toBe(inset);
       }
       if (expanded === "true") {
         const branch = page.locator(".stage-branch-summary").first();
