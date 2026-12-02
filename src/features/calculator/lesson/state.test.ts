@@ -85,20 +85,23 @@ describe("calculator lesson state", () => {
     }
   });
 
-  it("unlocks mainline stages in order and gates side challenges on local passes", () => {
+  it("opens the half adder and first challenges immediately while gating later stages", () => {
     const state = createCalculatorLessonState();
-    expect(isStageUnlocked(state, 1)).toBe(true);
-    for (const index of [2, 3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(false);
+    for (const index of [1, 2, 9, 10]) {
+      expect(isStageUnlocked(state, index)).toBe(true);
+      expect(apply(state, { type: "select-stage", stageIndex: index }).stageIndex).toBe(index);
+    }
+    for (const index of [3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(false);
     expect(isStageUnlocked(state, 7)).toBe(false);
     expect(isStageUnlocked(state, 8)).toBe(false);
-    for (const index of [9, 10, 11, 12]) expect(isStageUnlocked(state, index)).toBe(false);
+    for (const index of [11, 12]) expect(isStageUnlocked(state, index)).toBe(false);
     // Selecting a core stage before its predecessor is passed is a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(1);
     // Selecting a locked optional stage is also a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 7 }).stageIndex).toBe(1);
   });
 
-  it("unlocks side challenges after their anchor and late challenges after core", () => {
+  it("unlocks later challenges without completing basic gates", () => {
     const afterWire = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 2,
@@ -115,7 +118,7 @@ describe("calculator lesson state", () => {
     const loaded = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 7,
-      passedStages: [1, 2, 3, 4, 5, 6],
+      passedStages: [2, 3, 4, 5, 6],
       unlockedSubmodules: [],
       drafts: {},
     });

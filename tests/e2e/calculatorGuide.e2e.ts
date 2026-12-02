@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { basicGatesGraph, halfAdderGraph } from "../../src/features/calculator/domain/fixtures";
+import { halfAdderGraph } from "../../src/features/calculator/domain/fixtures";
 
 test("the full-adder guide stays in the lower left until acknowledged and stays dismissed on reload", async ({
   page,
@@ -22,19 +22,25 @@ test("the full-adder guide stays in the lower left until acknowledged and stays 
     true,
   );
   const lab = `classes/${membership.classId}/labs/calculator`;
-  const stageOne = await page.request.post(`/api/${lab}/judge`, {
-    data: { stageIndex: 1, expectedGeneration: 0, graph: basicGatesGraph() },
-  });
-  expect(await stageOne.json()).toMatchObject({ passed: true });
+  for (const [index, title] of [
+    [9, "只有一行亮"],
+    [10, "用基础门搭 XOR"],
+  ] as const) {
+    await page.goto(`${lab}?stage=${index}`);
+    await expect(
+      page.getByRole("heading", { name: `实现ALU - ${title}`, exact: true }),
+    ).toBeVisible();
+  }
   await page.goto(`${lab}?stage=2`);
   const confirm = page.getByRole("button", { name: "我知道了" });
   await expect(page.getByRole("heading", { name: "实现ALU - 半加器", exact: true })).toBeVisible();
   await expect(confirm).toHaveCount(0);
   const project = await (await page.request.get(`/api/${lab}/project`)).json();
+  expect(project.passedStages).toEqual([]);
   const judge = await page.request.post(`/api/${lab}/judge`, {
     data: { stageIndex: 2, expectedGeneration: project.projectGeneration, graph: halfAdderGraph() },
   });
-  expect(await judge.json()).toMatchObject({ passed: true });
+  expect(await judge.json()).toMatchObject({ passed: true, passedStages: [2], currentStage: 3 });
   await page.reload();
   await page.getByRole("button", { name: /全加器/ }).click();
   const card = page.getByRole("region", { name: "用上你搭好的半加器" });

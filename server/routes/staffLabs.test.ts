@@ -432,6 +432,12 @@ describe("shared staff privilege abstraction across all registered labs", () => 
   it.each([
     {
       labId: "calculator",
+      fromStage: 1,
+      completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      preserved: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    },
+    {
+      labId: "calculator",
       fromStage: 3,
       completed: [1, 2, 3, 4, 9, 10, 11, 12],
       preserved: [1, 2, 9, 10, 11, 12],
