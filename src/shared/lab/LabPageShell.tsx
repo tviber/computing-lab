@@ -289,6 +289,7 @@ export function LabPageShell(props: LabPageShellProps) {
           <Hint
             content={collapsed() ? "展开关卡栏" : "收起关卡栏"}
             ref={(element) => (railToggleButton = element)}
+            side="right"
             render={(triggerProps) => (
               <CollapsibleTrigger
                 {...(triggerProps as Parameters<typeof CollapsibleTrigger>[0])}
