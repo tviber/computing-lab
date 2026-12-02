@@ -1,13 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { Button } from "@ui-sdk/solid/button";
 import {
+  createTooltipController,
   Tooltip as TooltipRoot,
   TooltipArrow,
   TooltipContent,
   TooltipTrigger,
   type TooltipController,
 } from "@ui-sdk/solid/tooltip";
-import { createSignal, merge, omit, Show } from "solid-js";
+import { createSignal, merge, omit, onCleanup, Show } from "solid-js";
 
 export type HintSide = "top" | "right" | "bottom" | "left";
 export type HintAlign = "start" | "center" | "end";
@@ -28,6 +29,58 @@ const DEFAULT_DELAY = 120;
 const DEFAULT_CLOSE_DELAY = 90;
 const DEFAULT_SIDE_OFFSET = 8;
 const defaultContainer = () => (typeof document === "undefined" ? null : document.body);
+
+function useDismissWhenClipped<Payload>(
+  controller: TooltipController<Payload>,
+  content: () => HTMLElement | null,
+) {
+  if (typeof window === "undefined") return;
+  let frame: number | undefined;
+
+  const dismissIfClipped = () => {
+    if (!controller.isOpen()) return;
+    const element = content();
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    const width = viewport?.width || document.documentElement.clientWidth || window.innerWidth;
+    const height = viewport?.height || document.documentElement.clientHeight || window.innerHeight;
+    const right = left + width;
+    const bottom = top + height;
+    if (
+      rect.top < top - 0.5 ||
+      rect.left < left - 0.5 ||
+      rect.bottom > bottom + 0.5 ||
+      rect.right > right + 0.5
+    ) {
+      controller.setOpen(false, { reason: "imperative" });
+    }
+  };
+
+  const dismissAfterPosition = () => {
+    if (!controller.isOpen()) return;
+    window.cancelAnimationFrame(frame ?? 0);
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(dismissIfClipped);
+    });
+  };
+
+  window.addEventListener("scroll", dismissAfterPosition, { capture: true, passive: true });
+  window.addEventListener("resize", dismissAfterPosition);
+  window.visualViewport?.addEventListener("resize", dismissAfterPosition);
+  window.visualViewport?.addEventListener("scroll", dismissAfterPosition);
+
+  onCleanup(() => {
+    window.cancelAnimationFrame(frame ?? 0);
+    window.removeEventListener("scroll", dismissAfterPosition, { capture: true });
+    window.removeEventListener("resize", dismissAfterPosition);
+    window.visualViewport?.removeEventListener("resize", dismissAfterPosition);
+    window.visualViewport?.removeEventListener("scroll", dismissAfterPosition);
+  });
+}
 
 type TriggerAttributes = Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -98,6 +151,7 @@ function TooltipSurface(props: {
   align?: HintAlign;
   sideOffset?: number;
   container?: Element | DocumentFragment | null;
+  contentRef?: (element: HTMLElement | null) => void;
 }) {
   return (
     <TooltipContent
@@ -105,6 +159,7 @@ function TooltipSurface(props: {
       class={`ui-tooltip-content${props.class ? ` ${props.class}` : ""}`}
       collisionPadding={12}
       container={props.container ?? defaultContainer()}
+      ref={props.contentRef}
       side={props.side ?? "top"}
       sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
     >
@@ -116,6 +171,13 @@ function TooltipSurface(props: {
 
 /** A low-latency tooltip for a single trigger. */
 export function Hint(props: HintProps) {
+  const controller = createTooltipController();
+  let contentElement: HTMLElement | null = null;
+  const setContentElement = (element: HTMLElement | null) => {
+    contentElement = element;
+  };
+  useDismissWhenClipped(controller, () => contentElement);
+
   const trigger = omit(
     props,
     "content",
@@ -138,6 +200,7 @@ export function Hint(props: HintProps) {
   return (
     <TooltipRoot
       closeDelay={props.closeDelay ?? DEFAULT_CLOSE_DELAY}
+      controller={controller}
       delay={props.delay ?? DEFAULT_DELAY}
       toggleable={props.toggleable}
     >
@@ -156,6 +219,7 @@ export function Hint(props: HintProps) {
         align={props.align}
         class={props.contentClass}
         container={props.container}
+        contentRef={setContentElement}
         side={props.side}
         sideOffset={props.sideOffset}
       >
@@ -216,6 +280,11 @@ export function HintTrigger(props: HintTriggerProps) {
 /** One tooltip shared by many `HintTrigger`s, so dense grids stay cheap. */
 export function HintLayer(props: HintLayerProps) {
   const [payload, setPayload] = createSignal<HintPayload | undefined>();
+  let contentElement: HTMLElement | null = null;
+  const setContentElement = (element: HTMLElement | null) => {
+    contentElement = element;
+  };
+  useDismissWhenClipped(props.controller, () => contentElement);
 
   return (
     <TooltipRoot
@@ -229,6 +298,7 @@ export function HintLayer(props: HintLayerProps) {
         class="ui-tooltip-content"
         collisionPadding={12}
         container={props.container ?? defaultContainer()}
+        ref={setContentElement}
         side={props.side ?? "top"}
         sideOffset={props.sideOffset ?? DEFAULT_SIDE_OFFSET}
       >

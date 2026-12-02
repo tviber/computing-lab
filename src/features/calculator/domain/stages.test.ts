@@ -71,4 +71,19 @@ describe("calculator stage pin order", () => {
       expect(stage.takeaway.length).toBeGreaterThan(0);
     }
   });
+
+  it("keeps the gate tutorial as five pages in the first stage", () => {
+    const stage = getStage(1)!;
+    expect(stage.title).toBe("认识逻辑门");
+    expect(stage.englishTitle).toBe("Basic Gates");
+    expect(stage.steps?.map((step) => step.id)).toEqual(["wire", "and", "or", "xor", "not"]);
+    expect(stage.steps?.map((step) => step.title)).toEqual([
+      "直连导线",
+      "AND 门",
+      "OR 门",
+      "XOR 门",
+      "NOT 门",
+    ]);
+    expect(stage.steps?.every((step) => step.primitives.length <= 1)).toBe(true);
+  });
 });

@@ -31,6 +31,38 @@ const threeInputCases = (
   return cases;
 };
 
+const twoInputGateCases = (
+  outputFor: (a: Bit, b: Bit) => Bit,
+  category: string,
+  name: string,
+): JudgeCase[] => {
+  const cases: JudgeCase[] = [];
+  for (const a of [0, 1] as const)
+    for (const b of [0, 1] as const) {
+      cases.push({
+        name: `${name} ${a}${b}`,
+        category,
+        inputs: { A: a, B: b },
+        outputs: { Y: outputFor(a, b) },
+      });
+    }
+  return cases;
+};
+
+export const LESSON_CASES: Record<string, JudgeCase[]> = {
+  wire: [
+    { name: "导线 A = 0", category: "basic", inputs: { A: 0 }, outputs: { Y: 0 } },
+    { name: "导线 A = 1", category: "basic", inputs: { A: 1 }, outputs: { Y: 1 } },
+  ],
+  and: twoInputGateCases((a, b) => (a === 1 && b === 1 ? 1 : 0), "and-gate", "AND"),
+  or: twoInputGateCases((a, b) => (a === 1 || b === 1 ? 1 : 0), "or-gate", "OR"),
+  xor: twoInputGateCases((a, b) => (a !== b ? 1 : 0), "xor-gate", "XOR"),
+  not: [
+    { name: "NOT 0", category: "not-gate", inputs: { A: 0 }, outputs: { Y: 1 } },
+    { name: "NOT 1", category: "not-gate", inputs: { A: 1 }, outputs: { Y: 0 } },
+  ],
+};
+
 const CASES: Record<number, JudgeCase[]> = {
   1: [
     { name: "A = 0", category: "basic", inputs: { A: 0 }, outputs: { Y: 0 } },
@@ -194,6 +226,11 @@ const CASES: Record<number, JudgeCase[]> = {
   11: threeInputCases((a, b, c) => (a + b + c >= 2 ? 1 : 0)),
 };
 
-export function publicCasesFor(stageIndex: number): JudgeCase[] {
+export function publicCasesFor(stageIndex: number, lessonStepId?: string): JudgeCase[] {
+  if (stageIndex === 1 && lessonStepId) return LESSON_CASES[lessonStepId] ?? [];
   return CASES[stageIndex] ?? [];
+}
+
+export function publicLessonCasesFor(lessonStepId: string): JudgeCase[] {
+  return LESSON_CASES[lessonStepId] ?? [];
 }

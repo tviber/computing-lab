@@ -31,7 +31,7 @@ import {
   type ProjectRow,
 } from "./pipeline.ts";
 import { judgeEvidence } from "../knowledge.ts";
-import { hiddenTestsFor } from "./testcases.ts";
+import { hiddenLessonTestsFor, hiddenTestsFor } from "./testcases.ts";
 
 export type { CalculatorJudgeResult as JudgeOutcome, CalculatorTestSummary as TestSummary };
 
@@ -74,7 +74,7 @@ export function judgeSubmission(
     rawGraph,
     rawComponents,
     hiddenTestsFor(stageIndex),
-    options,
+    { ...options, lessonCases: hiddenLessonTestsFor },
   );
   if ("error" in evaluation) return evaluation;
   const { graph, stage, score, total, passed, testSummary } = evaluation;

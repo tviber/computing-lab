@@ -171,6 +171,122 @@
   padding: 20px 24px 40px;
 }
 
+/* Multi-page lessons keep one rail stage. This card is the only place that
+   changes the page, so the drawer entry stays stable across all five pages. */
+.calculator-pager {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.calculator-pager-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calculator-pager-head .eyebrow {
+  margin: 0;
+}
+
+.calculator-pager-count {
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.calculator-pager-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.calculator-pager-nav {
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.calculator-pager-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calculator-pager-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.calculator-pager-step:hover {
+  background: var(--subtle);
+  color: var(--primary);
+}
+
+.calculator-pager-step.is-active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.calculator-pager-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--subtle);
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.calculator-pager-step.is-active .calculator-pager-step-mark {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.calculator-pager-step.is-complete .calculator-pager-step-mark {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.calculator-pager-step-title {
+  white-space: nowrap;
+}
+
+.calculator-pager-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .calculator-term-guide {
   margin-top: 14px;
   border-top: 1px solid var(--border);
@@ -1345,6 +1461,27 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
     padding: 16px;
   }
 
+  .calculator-pager-steps {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .calculator-pager-steps::-webkit-scrollbar {
+    display: none;
+  }
+
+  .calculator-pager-step {
+    width: 34px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .calculator-pager-step-title {
+    display: none;
+  }
+
   .calculator-workspace:has(.circuit-canvas-selection-bar) {
     padding-bottom: 104px;
   }
@@ -1400,6 +1537,15 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
 }
 
 @media (max-width: 1023px), (pointer: coarse) {
+  .calculator-pager-nav,
+  .calculator-pager-step {
+    min-height: 44px;
+  }
+
+  .calculator-pager-step {
+    width: 44px;
+  }
+
   .palette-chip,
   .palette-more > .disclosure-trigger {
     min-width: 44px;
@@ -1493,6 +1639,19 @@ body:has(.custom-component-dialog) .calculator-lab .full-adder-guide,
 }
 
 @media (max-width: 767px) {
+  .calculator-pager {
+    padding: 12px;
+  }
+
+  .calculator-pager-nav {
+    width: 38px;
+    padding: 0;
+  }
+
+  .calculator-pager-nav-label {
+    display: none;
+  }
+
   .circuit-canvas-pinch-hint {
     display: none;
   }
