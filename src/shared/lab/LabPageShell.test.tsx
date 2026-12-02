@@ -114,6 +114,30 @@ describe("LabPageShell", () => {
     expect(grid).toHaveClass("is-collapsed");
   });
 
+  it("keeps the narrow drawer mounted until its closing animation finishes", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query === "(max-width: 1023px)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const { container } = renderShell();
+
+    await user.click(screen.getByRole("button", { name: "展开关卡栏" }));
+    const grid = container.querySelector(".lab-page-grid")!;
+    await user.click(screen.getByRole("button", { name: "收起关卡栏" }));
+
+    expect(grid).toHaveClass("is-collapsed");
+    expect(grid).toHaveClass("is-rail-closing");
+    expect(container.querySelector(".lab-rail-backdrop")).toHaveClass("is-closing");
+    await waitFor(() => expect(grid).not.toHaveClass("is-rail-closing"));
+    expect(container.querySelector(".lab-rail-backdrop")).toBeNull();
+  });
+
   it("persists the collapsed state under the lab-scoped key and restores it", async () => {
     const user = userEvent.setup();
     const first = renderShell({ labId: "decoding" });
