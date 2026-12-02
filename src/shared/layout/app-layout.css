@@ -351,6 +351,7 @@
 .lab-page-grid {
   --lab-rail-collapse-duration: 200ms;
   --lab-rail-expand-duration: 240ms;
+  --lab-rail-collapsed-height: 46px;
   --lab-rail-motion-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
   grid-template-columns: var(--rail-w, 240px) minmax(0, 1fr);
@@ -395,7 +396,18 @@
    animation keeps it mounted. Hold the list for the width transition, fading
    quickly so it does not read as clipped text sliding under the edge. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .lab-rail-scroll {
+    height: var(--collapsible-panel-height);
+    transition: height var(--lab-rail-expand-duration) var(--lab-rail-motion-ease);
+  }
+
+  .lab-page-grid.is-collapsed .lab-rail-scroll {
+    transition-duration: var(--lab-rail-collapse-duration);
+  }
+
+  .lab-rail-scroll[data-starting-style],
   .lab-rail-scroll[data-ending-style] {
+    height: 0;
     animation: lab-rail-scroll-collapse var(--lab-rail-collapse-duration) linear both;
   }
 
@@ -777,6 +789,10 @@
     transition: none;
   }
 
+  .lab-page-grid.is-overlay-rail.is-collapsed:not(.is-rail-closing) .lab-rail-scroll {
+    display: none;
+  }
+
   .lab-page-grid.is-collapsed .lab-rail-scroll {
     opacity: 1;
     translate: 0 0;
@@ -944,10 +960,12 @@
   @keyframes lab-rail-drawer-out {
     from {
       transform: translate3d(0, 0, 0);
+      max-height: min(76dvh, 640px);
     }
 
     to {
-      transform: translate3d(calc(-100% - 12px), 0, 0);
+      transform: translate3d(calc(-100% - 12px), var(--lab-rail-drawer-shift-y, 0px), 0);
+      max-height: var(--lab-rail-collapsed-height);
     }
   }
 

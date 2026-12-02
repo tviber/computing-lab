@@ -47,6 +47,22 @@
   rotate: 45deg;
 }
 
+.ui-tooltip-arrow[data-side="bottom"] {
+  top: -4px;
+}
+
+.ui-tooltip-arrow[data-side="top"] {
+  bottom: -4px;
+}
+
+.ui-tooltip-arrow[data-side="left"] {
+  right: -4px;
+}
+
+.ui-tooltip-arrow[data-side="right"] {
+  left: -4px;
+}
+
 .ui-tooltip-body {
   display: grid;
   gap: 4px;
