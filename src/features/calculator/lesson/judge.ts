@@ -94,7 +94,7 @@ export function evaluateCalculatorSubmission(
   let score = 0;
   let total = 0;
 
-  if (stage.steps?.length && graph.lesson && options?.lessonCases) {
+  if (stage.steps?.length && options?.lessonCases) {
     stage.steps.forEach((step, index) => {
       const stepGraph = graph.lesson?.steps[index] ?? emptyGraph();
       const stepCases = options.lessonCases?.(step.id) ?? [];

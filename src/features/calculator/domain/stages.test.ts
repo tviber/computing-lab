@@ -22,14 +22,16 @@ describe("calculator stage pin order", () => {
 
   it("keeps optional logic challenges beside, rather than inside, the mainline", () => {
     expect(CALCULATOR_STAGES.map((stage) => stage.index)).toEqual(
-      Array.from({ length: 11 }, (_, index) => index + 1),
+      Array.from({ length: 12 }, (_, index) => index + 1),
     );
     expect(getStage(9)?.railAfter).toBe(1);
-    expect(getStage(10)?.railAfter).toBe(2);
+    expect(getStage(10)?.railAfter).toBe(1);
     expect(getStage(11)?.railAfter).toBe(2);
+    expect(getStage(12)?.railAfter).toBe(2);
     expect(getStage(9)?.unlockAfter).toEqual([1]);
-    expect(getStage(10)?.unlockAfter).toEqual([2]);
+    expect(getStage(10)?.unlockAfter).toEqual([1]);
     expect(getStage(11)?.unlockAfter).toEqual([2]);
+    expect(getStage(12)?.unlockAfter).toEqual([2]);
   });
 
   it("unlocks each core stage only after its immediate predecessor", () => {
@@ -72,18 +74,25 @@ describe("calculator stage pin order", () => {
     }
   });
 
-  it("keeps the gate tutorial as five pages in the first stage", () => {
+  it("teaches wiring with NOT, AND, and OR, then offers XOR as a challenge", () => {
     const stage = getStage(1)!;
     expect(stage.title).toBe("认识逻辑门");
     expect(stage.englishTitle).toBe("Basic Gates");
-    expect(stage.steps?.map((step) => step.id)).toEqual(["wire", "and", "or", "xor", "not"]);
+    expect(stage.steps?.map((step) => step.id)).toEqual(["wire", "not", "and", "or"]);
     expect(stage.steps?.map((step) => step.title)).toEqual([
       "直连导线",
+      "NOT 门",
       "AND 门",
       "OR 门",
-      "XOR 门",
-      "NOT 门",
     ]);
     expect(stage.steps?.every((step) => step.primitives.length <= 1)).toBe(true);
+
+    const xor = getStage(10)!;
+    expect(xor.id).toBe("xor-from-gates");
+    expect(xor.track).toBe("challenge");
+    expect(xor.railAfter).toBe(1);
+    expect(xor.unlockAfter).toEqual([1]);
+    expect(xor.primitives).toEqual(["not", "and", "or"]);
+    expect(xor.primitives).not.toContain("xor");
   });
 });

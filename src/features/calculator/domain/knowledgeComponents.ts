@@ -45,12 +45,6 @@ const orGate: Kc = {
   summary: "任意一个输入为 1 时输出就为 1，用 OR 表达至少一个条件成立。",
 };
 
-const xorGate: Kc = {
-  id: `${CALCULATOR}.xor-gate`,
-  label: "XOR 门",
-  summary: "两个输入不同时输出 1、相同时输出 0，用 XOR 判断是否不同。",
-};
-
 const notGate: Kc = {
   id: `${CALCULATOR}.not-gate`,
   label: "NOT 门",
@@ -160,7 +154,7 @@ const subBasic: Kc = {
 };
 
 const stages: readonly StageKnowledgeClaim[] = [
-  { stageIndex: 1, kcs: [directWire, liveSignal, andGate, orGate, xorGate, notGate] },
+  { stageIndex: 1, kcs: [directWire, liveSignal, notGate, andGate, orGate] },
   { stageIndex: 2, kcs: [sumXor, carryAnd, halfAdderModel] },
   { stageIndex: 3, kcs: [noCarryAdd, carryIn, twoHalfAdders] },
   { stageIndex: 4, kcs: [zeroOperand, carryChain, overflowBit, multiBitAdd] },
@@ -174,7 +168,6 @@ const KC_CATEGORIES: Record<string, readonly string[]> = {
   [`${CALCULATOR}.live-signal`]: [],
   [`${CALCULATOR}.and-gate`]: ["and-gate"],
   [`${CALCULATOR}.or-gate`]: ["or-gate"],
-  [`${CALCULATOR}.xor-gate`]: ["xor-gate"],
   [`${CALCULATOR}.not-gate`]: ["not-gate"],
   [`${CALCULATOR}.sum-xor`]: ["basic"],
   [`${CALCULATOR}.carry-and`]: ["basic"],

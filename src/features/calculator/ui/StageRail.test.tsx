@@ -75,7 +75,11 @@ describe("StageRail custom components", () => {
     );
     expect(branches[2].querySelector(".stage-branch-summary")).toHaveTextContent("选做挑战");
 
-    const exactCase = branches[0].querySelector(".lab-stage-link")!;
+    const anchoredChallenges = branches[0].querySelectorAll(".lab-stage-link");
+    expect(anchoredChallenges).toHaveLength(2);
+    expect(anchoredChallenges[0]).toHaveTextContent("只有一行亮");
+    expect(anchoredChallenges[1]).toHaveTextContent("用基础门搭 XOR");
+    const exactCase = anchoredChallenges[0];
     expect(exactCase).toBeDisabled();
     expect(exactCase.className).toContain("is-optional");
     expect(branches[2].querySelector(".lab-stage-link")).toBeDisabled();
@@ -83,7 +87,8 @@ describe("StageRail custom components", () => {
 
     setPassedStages([1]);
     flush();
-    expect(branches[0].querySelector(".lab-stage-link")).not.toBeDisabled();
+    expect(anchoredChallenges[0]).not.toBeDisabled();
+    expect(anchoredChallenges[1]).not.toBeDisabled();
     expect(branches[1].querySelectorAll(".lab-stage-link")[0]).toBeDisabled();
     expect(branches[1].querySelectorAll(".lab-stage-link")[1]).toBeDisabled();
     expect(screen.getByText("1 / 6 主线")).toBeInTheDocument();
