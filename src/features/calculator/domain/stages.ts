@@ -92,7 +92,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
         englishTitle: "Wire",
         description: "用一根导线把输入 $A$ 连到输出 $Y$：接好后，$Y$ 会实时跟着 $A$ 变。",
         hint: "点击 $A$ 右边的输出圆点，再点击 $Y$ 左边的输入圆点。",
-        takeaway: "导线只是把信号原样送达，不改变 0 和 1。",
+        takeaway: "导线只是把信号原样送达，不改变 $0$ 和 $1$。",
         inputs: ["A"],
         outputs: ["Y"],
         primitives: [],
@@ -101,7 +101,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
         id: "not",
         title: "NOT 门",
         englishTitle: "NOT Gate",
-        description: "让 $Y=\\lnot A$：把 0 变 1，把 1 变 0。",
+        description: "让 $Y=\\lnot A$：把 $0$ 变 $1$，把 $1$ 变 $0$。",
         hint: "把 $A$ 接到 NOT 门的输入，再把 NOT 门的输出接到 $Y$。",
         takeaway: "NOT 把信号取反，是后面做补码和减法时最常用的门之一。",
         inputs: ["A"],
@@ -112,9 +112,9 @@ export const CALCULATOR_STAGES: StageDef[] = [
         id: "and",
         title: "AND 门",
         englishTitle: "AND Gate",
-        description: "让 $Y=A\\land B$：只有 $A$、$B$ 都为 1 时，$Y$ 才为 1。",
+        description: "让 $Y=A\\land B$：只有 $A$、$B$ 都为 $1$ 时，$Y$ 才为 $1$。",
         hint: "从 $A$、$B$ 各拉一根线到 AND 门的两个输入，再把 AND 的输出接到 $Y$。",
-        takeaway: "AND 把“同时成立”变成电路：两个条件都为 1，输出才为 1。",
+        takeaway: "AND 把“同时成立”变成电路：两个条件都为 $1$，输出才为 $1$。",
         inputs: ["A", "B"],
         outputs: ["Y"],
         primitives: ["and"],
@@ -123,9 +123,9 @@ export const CALCULATOR_STAGES: StageDef[] = [
         id: "or",
         title: "OR 门",
         englishTitle: "OR Gate",
-        description: "让 $Y=A\\lor B$：只要 $A$、$B$ 中有一个为 1，$Y$ 就为 1。",
+        description: "让 $Y=A\\lor B$：只要 $A$、$B$ 中有一个为 $1$，$Y$ 就为 $1$。",
         hint: "从 $A$、$B$ 各拉一根线到 OR 门的两个输入，再把 OR 的输出接到 $Y$。",
-        takeaway: "OR 表达“至少一个成立”：任意一个输入为 1，输出就为 1。",
+        takeaway: "OR 表达“至少一个成立”：任意一个输入为 $1$，输出就为 $1$。",
         inputs: ["A", "B"],
         outputs: ["Y"],
         primitives: ["or"],
@@ -145,7 +145,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     primitives: ["xor", "and"],
     extraPrimitives: ["or", "not", "nand", "nor", "buffer"],
     unlocks: "HalfAdder",
-    hint: "Sum 只在两个输入不同时为 1；Carry 只在都为 1 时为 1。",
+    hint: "Sum 只在两个输入不同时为 $1$；Carry 只在都为 $1$ 时为 $1$。",
     takeaway: "XOR 给出和位，AND 给出进位，合起来就是一位加法器。",
   },
   {
@@ -191,7 +191,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     primitives: ALL_GATES,
     constants: true,
     unlocks: "Add4",
-    hint: "第 0 位的 Cin 接常量 0；进位像波浪一样从低位传到高位。",
+    hint: "第 $0$ 位的 Cin 接常量 $0$；进位像波浪一样从低位传到高位。",
     takeaway: "低位的 Cout 接到高位的 Cin，四个全加器串起来就完成了多位加法。",
   },
   {
@@ -200,9 +200,9 @@ export const CALCULATOR_STAGES: StageDef[] = [
     title: "求补码",
     englishTitle: "Negation",
     description:
-      "计算机用固定位数的二进制补码表示有符号整数时，最高位（最左边一位）是符号位。0 表示零或正数，1 表示负数。例如用 5 位表示时，3 写作 00011，−3 写作 11101。本关只需把 $A$ 的低 4 位逐位取反再加 1，输出结果的低 4 位 $R_3$～$R_0$。",
+      "计算机用固定位数的二进制补码表示有符号整数时，最高位（最左边一位）是符号位。$0$ 表示零或正数，$1$ 表示负数。例如用 5 位表示时，$3$ 写作 00011，$-3$ 写作 11101。本关只需把 $A$ 的低 4 位逐位取反再加 $1$，输出结果的低 4 位 $R_3$～$R_0$。",
     details:
-      "把 $A$ 看作一个 5 位二进制补码正数的低 4 位（$1\\le A\\le15$；$A=0$ 仅作为零的边界用例）：最高位是符号位，恒为 0，不出现在引脚上。求 $-A$ 的 5 位补码：$-15\\le -A\\le0$，在 5 位补码范围（$[-16,15]$）内不会溢出，其符号位恒为 1（$A=0$ 时结果为全 0），已由题意确定，不需要用电路实现。对 $A$ 按位取反再加 1，计算固定在 4 位内，超出第 4 位的进位不保留。",
+      "把 $A$ 看作一个 5 位二进制补码正数的低 4 位（$1\\le A\\le15$；$A=0$ 仅作为零的边界用例）：最高位是符号位，恒为 $0$，不出现在引脚上。求 $-A$ 的 5 位补码：$-15\\le -A\\le0$，在 5 位补码范围（$[-16,15]$）内不会溢出，其符号位恒为 $1$（$A=0$ 时结果为全 $0$），已由题意确定，不需要用电路实现。对 $A$ 按位取反再加 $1$，计算固定在 4 位内，超出第 4 位的进位不保留。",
     track: "core",
     buses: [
       {
@@ -225,8 +225,8 @@ export const CALCULATOR_STAGES: StageDef[] = [
     primitives: ALL_GATES,
     constants: true,
     unlocks: "Neg4",
-    hint: "NOT 每个输入位，然后把结果当作加数送进 Add4，另一个加数是常量 1。",
-    takeaway: "补码把逐位取反再加 1 的结果作为负数编码，电路里仍沿用加法器。",
+    hint: "NOT 每个输入位，然后把结果当作加数送进 Add4，另一个加数是常量 $1$。",
+    takeaway: "补码把逐位取反再加 $1$ 的结果作为负数编码，电路里仍沿用加法器。",
   },
   {
     index: 6,
@@ -236,7 +236,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     description:
       "计算 $A-B$，输出低 4 位 $R_3$～$R_0$。减法就是加上补码：先用 Neg4 求 $-B$，再用 Add4 相加，超出第 4 位的进位不保留。",
     details:
-      "把 $A$、$B$ 看作两个 5 位二进制补码正数的低 4 位（$0\\le A,B\\le15$）：最高位是符号位，恒为 0，不出现在引脚上。计算 $A-B$ 的 5 位补码：$-15\\le A-B\\le15$，在 5 位补码范围（$[-16,15]$）内不会溢出；符号位为 1 当且仅当 $A<B$，由输入决定，不需要用电路实现。",
+      "把 $A$、$B$ 看作两个 5 位二进制补码正数的低 4 位（$0\\le A,B\\le15$）：最高位是符号位，恒为 $0$，不出现在引脚上。计算 $A-B$ 的 5 位补码：$-15\\le A-B\\le15$，在 5 位补码范围（$[-16,15]$）内不会溢出；符号位为 $1$ 当且仅当 $A<B$，由输入决定，不需要用电路实现。",
     track: "core",
     buses: [
       {
@@ -287,7 +287,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     primitives: ALL_GATES,
     constants: true,
     unlocks: "Mul4",
-    hint: "把 $A$ 的每一位分别与 $B_0$、$B_1$、$B_2$、$B_3$ 做 AND，得到四行部分积。第一行的最低位就是 $P_0$。把这一行剩下的三位高位补 0，用 Add4 与下一行相加。和的最低位就是 $P_1$，把 Cout 和其余三位拼成下一轮的加数。处理第三行时同样取出 $P_2$。加完第四行，Cout 和四位和就是 $P_7$～$P_3$。",
+    hint: "把 $A$ 的每一位分别与 $B_0$、$B_1$、$B_2$、$B_3$ 做 AND，得到四行部分积。第一行的最低位就是 $P_0$。把这一行剩下的三位高位补 $0$，用 Add4 与下一行相加。和的最低位就是 $P_1$，把 Cout 和其余三位拼成下一轮的加数。处理第三行时同样取出 $P_2$。加完第四行，Cout 和四位和就是 $P_7$～$P_3$。",
     takeaway: "乘法拆成若干行部分积，再用加法器逐行累加。",
   },
   {
@@ -317,7 +317,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     title: "只有一行亮",
     englishTitle: "One Exact Case",
     description:
-      "四种输入里，只有 $A=0$、$B=1$ 时 $Y=1$；其他三种组合都为 0。把这个条件拆成可以逐段检查的小块。",
+      "四种输入里，只有 $A=0$、$B=1$ 时 $Y=1$；其他三种组合都为 $0$。把这个条件拆成可以逐段检查的小块。",
     track: "challenge",
     railAfter: 1,
     unlockAfter: [1],
@@ -343,9 +343,9 @@ export const CALCULATOR_STAGES: StageDef[] = [
     outputs: ["Y"],
     primitives: ["not", "and", "or"],
     unlocks: null,
-    hint: "先把“至少一个为 1”和“两个都为 1”分别算出来，再用 NOT 与 AND 组合：$Y=(A\\lor B)\\land\\lnot(A\\land B)$。",
+    hint: "先把“至少一个为 $1$”和“两个都为 $1$”分别算出来，再用 NOT 与 AND 组合：$Y=(A\\lor B)\\land\\lnot(A\\land B)$。",
     takeaway:
-      "XOR 不必是新门：用 OR 找出不同处的候选，再用 AND 与 NOT 排除两个都为 1 的情况，就能把基础门组合成异或。",
+      "XOR 不必是新门：用 OR 找出不同处的候选，再用 AND 与 NOT 排除两个都为 $1$ 的情况，就能把基础门组合成异或。",
   },
   {
     index: 11,
@@ -353,7 +353,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     title: "三个输入的奇偶",
     englishTitle: "Odd Signals",
     description:
-      "当 $A$、$B$、$C$ 中有奇数个 1 时输出 $Y=1$，有偶数个 1 时输出 $Y=0$。这个行为会在全加器的和位再次出现。",
+      "当 $A$、$B$、$C$ 中有奇数个 $1$ 时输出 $Y=1$，有偶数个 $1$ 时输出 $Y=0$。这个行为会在全加器的和位再次出现。",
     track: "challenge",
     railAfter: 2,
     unlockAfter: [2],
@@ -363,7 +363,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     primitives: ["xor"],
     unlocks: null,
     hint: "先对 $A$、$B$ 做 XOR，再把中间结果和 $C$ 做 XOR。",
-    takeaway: "XOR 级联可以判断三个输入中 1 的个数是否为奇数，全加器的和位也使用同一逻辑。",
+    takeaway: "XOR 级联可以判断三个输入中 $1$ 的个数是否为奇数，全加器的和位也使用同一逻辑。",
   },
   {
     index: 12,
@@ -371,7 +371,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     title: "至少两个为 1",
     englishTitle: "Double Trouble",
     description:
-      "当 $A$、$B$、$C$ 中至少两个为 1 时输出 $Y=1$。先找出所有能让结果为 1 的成对条件，再把它们合起来。",
+      "当 $A$、$B$、$C$ 中至少两个为 $1$ 时输出 $Y=1$。先找出所有能让结果为 $1$ 的成对条件，再把它们合起来。",
     track: "challenge",
     railAfter: 2,
     unlockAfter: [2],
@@ -380,7 +380,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     outputs: ["Y"],
     primitives: ["and", "or"],
     unlocks: null,
-    hint: "分别判断 $A\\land B$、$A\\land C$、$B\\land C$，三个条件只要有一个成立就输出 1。",
+    hint: "分别判断 $A\\land B$、$A\\land C$、$B\\land C$，三个条件只要有一个成立就输出 $1$。",
     takeaway:
       "把三组成对条件分别用 AND 判断，再用 OR 合并，就得到多数决；全加器的进位输出也采用这个结构。",
   },
