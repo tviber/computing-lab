@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { openMemoryDb, newId } from "../db/client.ts";
 import { getOrCreateProject } from "./pipeline.ts";
 import { judgeSubmission, saveDraft } from "./run.ts";
-import { hiddenTestsFor } from "./testcases.ts";
+import { hiddenLessonTestsFor, hiddenTestsFor } from "./testcases.ts";
 import { runCases } from "../../src/features/calculator/domain/evaluate.ts";
 import type { ComponentDef } from "../../src/features/calculator/domain/graph.ts";
 import {
   add4Graph,
+  basicGatesGraph,
   calculatorGraph,
   fullAdderGraph,
   fullAdderPrimitiveGraph,
@@ -25,6 +26,7 @@ import {
   coreStages,
 } from "../../src/features/calculator/domain/stages.ts";
 import type { CircuitGraph } from "../../src/features/calculator/domain/graph.ts";
+import { evaluateCalculatorSubmission } from "../../src/features/calculator/lesson/judge.ts";
 
 /**
  * The reference solutions are correct by construction; every hidden vector
@@ -139,6 +141,45 @@ describe("hidden tests accept the reference solutions", () => {
     };
     const { results } = runCases(looped, hiddenTestsFor(2), {});
     expect(results[0].error?.kind).toBe("cycle");
+  });
+});
+
+describe("basic-gates lesson judging", () => {
+  it("requires every page to pass before the stage is complete", () => {
+    const project = {
+      userId: "lesson",
+      labId: "calculator",
+      currentStage: 1,
+      passedStages: [],
+      unlockedSubmodules: [],
+      drafts: {},
+    };
+    const solved = evaluateCalculatorSubmission(
+      project,
+      1,
+      basicGatesGraph(),
+      undefined,
+      hiddenTestsFor(1),
+      { lessonCases: hiddenLessonTestsFor },
+    );
+    if ("error" in solved) throw new Error(solved.error);
+    expect(solved.passed).toBe(true);
+    expect(solved.score).toBe(16);
+    expect(solved.total).toBe(16);
+
+    const wiresOnly = basicGatesGraph();
+    wiresOnly.lesson = { step: 0, steps: wiresOnly.lesson!.steps.slice(0, 1) };
+    const incomplete = evaluateCalculatorSubmission(
+      project,
+      1,
+      wiresOnly,
+      undefined,
+      hiddenTestsFor(1),
+      { lessonCases: hiddenLessonTestsFor },
+    );
+    if ("error" in incomplete) throw new Error(incomplete.error);
+    expect(incomplete.passed).toBe(false);
+    expect(incomplete.score).toBeLessThan(incomplete.total);
   });
 });
 

@@ -1,11 +1,13 @@
 import { isValidComponentIdentifier } from "../domain/componentize.ts";
 import { runCases, type CaseResult } from "../domain/evaluate.ts";
 import {
+  emptyGraph,
   findContractIssues,
   sanitizeGraph,
   type CircuitGraph,
   type ComponentDef,
 } from "../domain/graph.ts";
+import type { EvalError } from "../domain/evaluate.ts";
 import type { CalculatorTestSummary } from "../domain/protocol.ts";
 import { getStage, stagePrerequisites } from "../domain/stages.ts";
 
@@ -68,7 +70,10 @@ export function evaluateCalculatorSubmission(
   rawGraph: unknown,
   rawComponents: unknown,
   cases: import("../domain/evaluate.ts").JudgeCase[],
-  options?: { bypassLock?: boolean },
+  options?: {
+    bypassLock?: boolean;
+    lessonCases?: (stepId: string) => import("../domain/evaluate.ts").JudgeCase[];
+  },
 ) {
   const gated = gateStage(
     getStage(stageIndex),
@@ -84,10 +89,49 @@ export function evaluateCalculatorSubmission(
     ...mergeCustomComponents(project.unlockedSubmodules as ComponentDef[], rawComponents),
   ];
 
-  const structureIssues = findContractIssues(graph, stage.inputs, stage.outputs);
-  const { results, score, total } = structureIssues.length
-    ? { results: [] as CaseResult[], score: 0, total: cases.length }
-    : runCases(graph, cases, componentMap(evalSubmodules));
+  const structureIssues: string[] = [];
+  let results: CaseResult[] = [];
+  let score = 0;
+  let total = 0;
+
+  if (stage.steps?.length && graph.lesson && options?.lessonCases) {
+    stage.steps.forEach((step, index) => {
+      const stepGraph = graph.lesson?.steps[index] ?? emptyGraph();
+      const stepCases = options.lessonCases?.(step.id) ?? [];
+      total += stepCases.length;
+      const issues = findContractIssues(stepGraph, step.inputs, step.outputs);
+      if (issues.length > 0) {
+        structureIssues.push(`第 ${index + 1} 页（${step.title}）：${issues.join("；")}`);
+        const error: EvalError = { kind: "unresolved", detail: issues.join("；") };
+        results.push(
+          ...stepCases.map((testCase): CaseResult => ({
+            name: `${step.title} · ${testCase.name}`,
+            category: testCase.category,
+            passed: false,
+            inputs: testCase.inputs,
+            expected: testCase.outputs,
+            actual: {},
+            error,
+          })),
+        );
+        return;
+      }
+      const run = runCases(stepGraph, stepCases, componentMap(evalSubmodules));
+      score += run.score;
+      results.push(
+        ...run.results.map((result) => ({ ...result, name: `${step.title} · ${result.name}` })),
+      );
+    });
+  } else {
+    const issues = findContractIssues(graph, stage.inputs, stage.outputs);
+    structureIssues.push(...issues);
+    total = cases.length;
+    if (issues.length === 0) {
+      const run = runCases(graph, cases, componentMap(evalSubmodules));
+      results = run.results;
+      score = run.score;
+    }
+  }
 
   const categories: CalculatorTestSummary["categories"] = {};
   for (const r of results as CaseResult[]) {
@@ -97,19 +141,19 @@ export function evaluateCalculatorSubmission(
   }
   const firstError = results.find((r) => r.error)?.error;
   const failIndex = results.findIndex((r) => !r.passed);
+  const failure = failIndex >= 0 ? results[failIndex] : undefined;
   const testSummary: CalculatorTestSummary = {
     categories,
     results: results.map((r) => ({ name: r.name, category: r.category, passed: r.passed })),
-    counterexample:
-      failIndex >= 0
-        ? {
-            name: results[failIndex].name,
-            category: results[failIndex].category,
-            inputs: cases[failIndex].inputs,
-            expected: results[failIndex].expected,
-            actual: results[failIndex].actual,
-          }
-        : null,
+    counterexample: failure
+      ? {
+          name: failure.name,
+          category: failure.category,
+          inputs: failure.inputs,
+          expected: failure.expected,
+          actual: failure.actual,
+        }
+      : null,
     error: structureIssues.length
       ? `结构问题：${structureIssues.join("；")}`
       : firstError

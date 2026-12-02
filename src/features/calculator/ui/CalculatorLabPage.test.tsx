@@ -56,6 +56,46 @@ describe("CalculatorLabPage autosave", () => {
   });
 });
 
+describe("CalculatorLabPage basic-gates lesson", () => {
+  it("pages through the five basic operations inside one rail stage", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        Response.json(
+          init?.method === "PUT"
+            ? null
+            : {
+                currentStage: 1,
+                passedStages: [],
+                unlockedSubmodules: [],
+                drafts: {},
+              },
+        ),
+      ),
+    );
+
+    await renderAppAt("/classes/c1/labs/calculator");
+
+    expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "基本操作分页" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "AND" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /下一页/ }));
+    flush();
+
+    expect(await screen.findByRole("heading", { name: "AND 门" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "AND" })).toBeVisible();
+    expect(screen.getByText("第 2 页 / 共 5 页")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /认识逻辑门/ })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /上一页/ }));
+    flush();
+    expect(await screen.findByRole("heading", { name: "直连导线" })).toBeVisible();
+    expect(screen.getByText("第 1 页 / 共 5 页")).toBeVisible();
+  });
+});
+
 describe("CalculatorLabPage full-adder guide", () => {
   const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
   it.each([

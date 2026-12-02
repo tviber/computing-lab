@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeLessonStep,
   createCalculatorLessonState,
   graphOf,
   isStageUnlocked,
@@ -21,6 +22,57 @@ function apply(
 }
 
 describe("calculator lesson state", () => {
+  it("keeps a draft for every page of a multi-page lesson", () => {
+    const start = createCalculatorLessonState();
+    expect(start.drafts[1].lesson?.steps).toHaveLength(5);
+    expect(activeLessonStep(start)?.id).toBe("wire");
+
+    const andPage = apply(start, { type: "select-lesson-step", stepIndex: 1 });
+    expect(activeLessonStep(andPage)?.id).toBe("and");
+    expect(graphOf(andPage).nodes.map((node) => node.name)).toEqual(["A", "B", "Y"]);
+
+    const edited = apply(andPage, { type: "add-node", kind: "and", x: 300, y: 60 });
+    expect(graphOf(edited).lesson?.steps[1].nodes.some((node) => node.kind === "and")).toBe(true);
+
+    const wirePage = apply(edited, { type: "select-lesson-step", stepIndex: 0 });
+    expect(graphOf(wirePage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
+    expect(graphOf(wirePage).lesson?.steps[1].nodes.some((node) => node.kind === "and")).toBe(true);
+
+    const backToAnd = apply(wirePage, { type: "select-lesson-step", stepIndex: 1 });
+    expect(graphOf(backToAnd).nodes.some((node) => node.kind === "and")).toBe(true);
+    expect(statusForStage(backToAnd.saveStatusByStage, 1)).toBe("dirty");
+  });
+
+  it("keeps a judged lesson verdict while paging through the lesson", () => {
+    const outcome = {
+      score: 16,
+      total: 16,
+      passed: true,
+      categories: {
+        basic: { passed: 2, total: 2 },
+        "and-gate": { passed: 4, total: 4 },
+        "or-gate": { passed: 4, total: 4 },
+        "xor-gate": { passed: 4, total: 4 },
+        "not-gate": { passed: 2, total: 2 },
+      },
+      counterexample: null,
+      passedStages: [1],
+      error: null,
+      unlockedComponent: null,
+      componentsRevision: null,
+      unlockedSubmodules: null,
+    };
+    const judged = apply(createCalculatorLessonState(), {
+      type: "judge-result",
+      stageIndex: 1,
+      outcome,
+    });
+    const nextPage = apply(judged, { type: "select-lesson-step", stepIndex: 2 });
+
+    expect(nextPage.judgeOutcome).toBe(outcome);
+    expect(graphOf(nextPage).lesson?.step).toBe(2);
+  });
+
   it("scaffolds every stage with its declared contract pins", () => {
     for (const stage of CALCULATOR_STAGES) {
       const graph = scaffoldGraph(stage.index);

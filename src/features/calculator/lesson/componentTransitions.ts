@@ -114,8 +114,9 @@ export function componentizeSelectionAction(
   }
   const sequence = availableGraphSequence(graphOf(state), state.nextId);
   const componentNodeId = `n${sequence}`;
+  const before = graphOf(state);
   const result = componentizeSelection({
-    graph: graphOf(state),
+    graph: before,
     selectedIds: action.selectedIds,
     name,
     inputNames: action.inputNames,
@@ -126,10 +127,20 @@ export function componentizeSelectionAction(
     edgeIdPrefix: `e${sequence}-component`,
   });
   if ("error" in result) return { ...state, message: result.error };
-  const before = graphOf(state);
+  const nextGraph = before.lesson
+    ? {
+        ...result.graph,
+        lesson: {
+          ...before.lesson,
+          steps: before.lesson.steps.map((step, index) =>
+            index === before.lesson?.step ? result.graph : step,
+          ),
+        },
+      }
+    : result.graph;
   return {
     ...state,
-    drafts: { ...state.drafts, [state.stageIndex]: result.graph },
+    drafts: { ...state.drafts, [state.stageIndex]: nextGraph },
     past: appendPast(state.past, {
       stageIndex: state.stageIndex,
       graph: before,
@@ -187,7 +198,7 @@ export function editCustomComponent(
   });
   if ("error" in result) return { ...state, message: result.error };
 
-  const updateReferences = (graph: CircuitGraph) => {
+  const updatePlainGraph = (graph: CircuitGraph) => {
     const portsRewritten = rewriteComponentPortReferences(
       graph,
       component.name,
@@ -197,6 +208,14 @@ export function editCustomComponent(
     return renamed
       ? rewriteComponentNameReferences(portsRewritten, component.name, nextName)
       : portsRewritten;
+  };
+  const updateReferences = (graph: CircuitGraph) => {
+    const updated = updatePlainGraph(graph);
+    if (!graph.lesson) return updated;
+    const steps = graph.lesson.steps.map((step) => updatePlainGraph(step));
+    const changed =
+      updated !== graph || steps.some((step, index) => step !== graph.lesson!.steps[index]);
+    return changed ? { ...updated, lesson: { ...graph.lesson, steps } } : graph;
   };
   const editedComponent = {
     ...result.component,

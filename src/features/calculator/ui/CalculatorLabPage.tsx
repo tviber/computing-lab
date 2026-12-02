@@ -13,6 +13,7 @@ import type {
 } from "../domain/protocol";
 import { calculatorStageAffectedByReset } from "../domain/stages";
 import {
+  activeLessonStep,
   createCalculatorLessonState,
   graphOf,
   stageOf,
@@ -56,6 +57,7 @@ function CalculatorProjectPage() {
 
   const graph = createMemo(() => graphOf(state()));
   const stage = createMemo(() => stageOf(state()));
+  const lessonStep = createMemo(() => activeLessonStep(state()));
   const stageIndex = createMemo(() => state().stageIndex);
 
   const session = useLabSession<
@@ -210,7 +212,9 @@ function CalculatorProjectPage() {
         </div>
       }
       topbarProps={{
-        subtitle: stage() ? <AnnotatedText text={stage()!.englishTitle} /> : undefined,
+        subtitle: stage() ? (
+          <AnnotatedText text={lessonStep()?.englishTitle ?? stage()!.englishTitle} />
+        ) : undefined,
         title: labStageTitle("calculator", stage()?.title),
       }}
     >

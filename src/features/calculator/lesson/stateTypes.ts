@@ -15,7 +15,12 @@ import {
   type NodeKind,
   type PortRef,
 } from "../domain/graph.ts";
-import { getStage, stagePrerequisites, type StageDef } from "../domain/stages.ts";
+import {
+  getStage,
+  stagePrerequisites,
+  type StageDef,
+  type StageLessonStep,
+} from "../domain/stages.ts";
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
@@ -59,6 +64,7 @@ export type JudgeOutcome = {
 export type UndoSnapshot = {
   stageIndex: number;
   graph: CircuitGraph;
+  lessonStep?: number;
   unlockedSubmodules?: ComponentDef[];
   drafts?: Record<number, CircuitGraph>;
 };
@@ -120,6 +126,7 @@ export type CalculatorLessonAction =
       draftNotice?: string;
     }
   | { type: "select-stage"; stageIndex: number; force?: boolean }
+  | { type: "select-lesson-step"; stepIndex: number }
   | { type: "undo" }
   | { type: "start-node-move"; id: string }
   | { type: "finish-node-move" }
@@ -198,6 +205,16 @@ export function stageOf(state: CalculatorLessonState): StageDef | undefined {
   return getStage(state.stageIndex);
 }
 
+export function lessonStepIndex(state: CalculatorLessonState): number {
+  return graphOf(state).lesson?.step ?? 0;
+}
+
+export function activeLessonStep(state: CalculatorLessonState): StageLessonStep | undefined {
+  const steps = stageOf(state)?.steps;
+  if (!steps?.length) return undefined;
+  return steps[Math.min(Math.max(lessonStepIndex(state), 0), steps.length - 1)];
+}
+
 export function isStageUnlocked(state: CalculatorLessonState, stageIndex: number): boolean {
   const stage = getStage(stageIndex);
   if (!stage) return false;
@@ -215,18 +232,31 @@ export function componentCatalog(state: CalculatorLessonState): Record<string, C
   );
 }
 
+function emptyScaffold(inputs: readonly string[], outputs: readonly string[]): CircuitGraph {
+  const nodes: CircuitNode[] = [];
+  inputs.forEach((name, index) => {
+    nodes.push({ id: `in-${name}`, kind: "input", name, value: 0, x: 40, y: 40 + index * 46 });
+  });
+  outputs.forEach((name, index) => {
+    nodes.push({ id: `out-${name}`, kind: "output", name, x: 720, y: 40 + index * 46 });
+  });
+  return { nodes, edges: [] };
+}
+
+export function scaffoldLessonStep(stageIndex: number, stepIndex: number): CircuitGraph {
+  const step = getStage(stageIndex)?.steps?.[stepIndex];
+  return step ? emptyScaffold(step.inputs, step.outputs) : emptyGraph();
+}
+
 /** A stage starts with its required pins placed at fixed contract positions. */
 export function scaffoldGraph(stageIndex: number): CircuitGraph {
   const stage = getStage(stageIndex);
   if (!stage) return emptyGraph();
-  const nodes: CircuitNode[] = [];
-  stage.inputs.forEach((name, index) => {
-    nodes.push({ id: `in-${name}`, kind: "input", name, value: 0, x: 40, y: 40 + index * 46 });
-  });
-  stage.outputs.forEach((name, index) => {
-    nodes.push({ id: `out-${name}`, kind: "output", name, x: 720, y: 40 + index * 46 });
-  });
-  return { nodes, edges: [] };
+  if (stage.steps?.length) {
+    const steps = stage.steps.map((step) => emptyScaffold(step.inputs, step.outputs));
+    return { ...steps[0], lesson: { step: 0, steps } };
+  }
+  return emptyScaffold(stage.inputs, stage.outputs);
 }
 
 export function createCalculatorLessonState(stageIndex = 1): CalculatorLessonState {
@@ -290,9 +320,12 @@ function realignScaffoldPins(graph: CircuitGraph, scaffold: CircuitGraph): Circu
   return changed ? { ...graph, nodes } : graph;
 }
 
-/** Ensure the stage's required pins exist even in a restored draft. */
-export function withScaffold(graph: CircuitGraph, stageIndex: number): CircuitGraph {
-  const scaffold = scaffoldGraph(stageIndex);
+function withContractPins(
+  graph: CircuitGraph,
+  inputs: readonly string[],
+  outputs: readonly string[],
+): CircuitGraph {
+  const scaffold = emptyScaffold(inputs, outputs);
   if (graph.nodes.length === 0) return scaffold;
   const names = new Set(
     graph.nodes.filter((n) => n.kind === "input" || n.kind === "output").map((n) => n.name),
@@ -300,6 +333,26 @@ export function withScaffold(graph: CircuitGraph, stageIndex: number): CircuitGr
   const missing = scaffold.nodes.filter((n) => !names.has(n.name));
   const merged = missing.length === 0 ? graph : { ...graph, nodes: [...graph.nodes, ...missing] };
   return realignScaffoldPins(merged, scaffold);
+}
+
+function withLessonScaffold(graph: CircuitGraph, stage: StageDef): CircuitGraph {
+  const steps = stage.steps ?? [];
+  const stored = graph.lesson?.steps ?? [];
+  const nextSteps = steps.map((step, index) => {
+    const source = stored[index] ?? (index === 0 && !graph.lesson ? graph : emptyGraph());
+    return withContractPins(source, step.inputs, step.outputs);
+  });
+  if (nextSteps.length === 0) return graph;
+  const active = Math.min(Math.max(graph.lesson?.step ?? 0, 0), nextSteps.length - 1);
+  return { ...nextSteps[active], lesson: { step: active, steps: nextSteps } };
+}
+
+/** Ensure the stage's required pins exist even in a restored draft. */
+export function withScaffold(graph: CircuitGraph, stageIndex: number): CircuitGraph {
+  const stage = getStage(stageIndex);
+  if (stage?.steps?.length) return withLessonScaffold(graph, stage);
+  if (!stage) return graph;
+  return withContractPins(graph, stage.inputs, stage.outputs);
 }
 
 function numericPortName(name: string): { prefix: string; index: number } | null {
@@ -365,8 +418,20 @@ export function updateGraph(
   recordHistory = true,
 ): CalculatorLessonState {
   const before = graphOf(state);
-  const next = update(before);
-  if (next === before) return state;
+  const updated = update(before);
+  if (updated === before) return state;
+  const lesson = updated.lesson ?? before.lesson;
+  const next = lesson
+    ? {
+        ...updated,
+        lesson: {
+          ...lesson,
+          steps: lesson.steps.map((step, index) =>
+            index === lesson.step ? { nodes: updated.nodes, edges: updated.edges } : step,
+          ),
+        },
+      }
+    : updated;
   return {
     ...state,
     drafts: { ...state.drafts, [state.stageIndex]: next },

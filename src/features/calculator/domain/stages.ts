@@ -15,6 +15,19 @@ export type BusDef = {
 
 export type StageTrack = "core" | "challenge";
 
+export type StageLessonStep = {
+  id: string;
+  title: string;
+  englishTitle: string;
+  description: string;
+  hint: string;
+  takeaway: string;
+  inputs: string[];
+  outputs: string[];
+  primitives: GateKind[];
+  extraPrimitives?: GateKind[];
+};
+
 export type StageDef = {
   index: number;
   id: string;
@@ -34,6 +47,8 @@ export type StageDef = {
   unlocks: string | null;
   hint: string;
   takeaway: string;
+  /** Multi-page lessons stay one rail stage; each step gets its own draft. */
+  steps?: StageLessonStep[];
 };
 
 const ALL_GATES: GateKind[] = ["and", "or", "xor", "not", "nand", "nor", "buffer"];
@@ -57,17 +72,76 @@ export const CALCULATOR_STAGES: StageDef[] = [
   {
     index: 1,
     id: "wire",
-    title: "连接导线",
-    englishTitle: "First Wire",
-    description: "用一根导线把输入 $A$ 连到输出 $Y$：接好后，$Y$ 会实时跟着 $A$ 变。",
+    title: "认识逻辑门",
+    englishTitle: "Basic Gates",
+    description:
+      "用五页小练习认识导线和四种基本逻辑门。每一页都在同一块画布上完成一个电路，五页都通过后再提交本关。",
     track: "core",
     buses: [],
     inputs: ["A"],
     outputs: ["Y"],
     primitives: [],
     unlocks: null,
-    hint: "点击 $A$ 右边的输出圆点，再点击 $Y$ 左边的输入圆点。",
-    takeaway: "导线把输入直接送到输出，是数据通路的最小单元。",
+    hint: "先在元件区把这一页需要的门拖到画布，再按提示连接输入和输出。",
+    takeaway:
+      "导线把输入直接送到输出，是数据通路的最小单元；AND、OR、XOR、NOT 则用不同规则组合或翻转信号。",
+    steps: [
+      {
+        id: "wire",
+        title: "直连导线",
+        englishTitle: "Wire",
+        description: "用一根导线把输入 $A$ 连到输出 $Y$：接好后，$Y$ 会实时跟着 $A$ 变。",
+        hint: "点击 $A$ 右边的输出圆点，再点击 $Y$ 左边的输入圆点。",
+        takeaway: "导线只是把信号原样送达，不改变 0 和 1。",
+        inputs: ["A"],
+        outputs: ["Y"],
+        primitives: [],
+      },
+      {
+        id: "and",
+        title: "AND 门",
+        englishTitle: "AND Gate",
+        description: "让 $Y=A\\land B$：只有 $A$、$B$ 都为 1 时，$Y$ 才为 1。",
+        hint: "从 $A$、$B$ 各拉一根线到 AND 门的两个输入，再把 AND 的输出接到 $Y$。",
+        takeaway: "AND 把“同时成立”变成电路：两个条件都为 1，输出才为 1。",
+        inputs: ["A", "B"],
+        outputs: ["Y"],
+        primitives: ["and"],
+      },
+      {
+        id: "or",
+        title: "OR 门",
+        englishTitle: "OR Gate",
+        description: "让 $Y=A\\lor B$：只要 $A$、$B$ 中有一个为 1，$Y$ 就为 1。",
+        hint: "从 $A$、$B$ 各拉一根线到 OR 门的两个输入，再把 OR 的输出接到 $Y$。",
+        takeaway: "OR 表达“至少一个成立”：任意一个输入为 1，输出就为 1。",
+        inputs: ["A", "B"],
+        outputs: ["Y"],
+        primitives: ["or"],
+      },
+      {
+        id: "xor",
+        title: "XOR 门",
+        englishTitle: "XOR Gate",
+        description: "让 $Y=A\\oplus B$：两个输入不同时 $Y$ 为 1，相同时为 0。",
+        hint: "从 $A$、$B$ 各拉一根线到 XOR 门的两个输入，再把 XOR 的输出接到 $Y$。",
+        takeaway: "XOR 只在两个输入不一样时输出 1，常用来判断“是否不同”。",
+        inputs: ["A", "B"],
+        outputs: ["Y"],
+        primitives: ["xor"],
+      },
+      {
+        id: "not",
+        title: "NOT 门",
+        englishTitle: "NOT Gate",
+        description: "让 $Y=\\lnot A$：把 0 变 1，把 1 变 0。",
+        hint: "把 $A$ 接到 NOT 门的输入，再把 NOT 门的输出接到 $Y$。",
+        takeaway: "NOT 把信号取反，是后面做补码和减法时最常用的门之一。",
+        inputs: ["A"],
+        outputs: ["Y"],
+        primitives: ["not"],
+      },
+    ],
   },
   {
     index: 2,
