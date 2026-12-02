@@ -500,6 +500,35 @@ describe("CircuitCanvas", () => {
     expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("shows selection styling only for removable nodes", () => {
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [
+            { id: "a", kind: "input", name: "A", x: 0, y: 0 },
+            { id: "b", kind: "input", name: "B", x: 0, y: 40 },
+            { id: "gate", kind: "and", x: 80, y: 20 },
+            { id: "carry", kind: "output", name: "Carry", x: 160, y: 20 },
+          ],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId="gate"
+      />
+    ));
+
+    expect(
+      [...container.querySelectorAll(".kind-input")].every(
+        (node) => !node.classList.contains("is-selected"),
+      ),
+    ).toBe(true);
+    expect(container.querySelector(".kind-output")).not.toHaveClass("is-selected");
+    expect(container.querySelector(".kind-and")).toHaveClass("is-selected");
+  });
+
   it("switches touch pan to wire mode when an output port is tapped", () => {
     vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
     const dispatch = vi.fn();
