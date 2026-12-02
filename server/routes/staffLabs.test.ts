@@ -167,7 +167,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       const studentCookie = cookieFor(studentId);
       const teacherCookie = cookieFor(teacherId);
       const adminCookie = cookieFor(adminId);
-      const staffFreeNavigation = labId !== "logistic-regression";
+      const staffFreeNavigation = !["logistic-regression", "calculator"].includes(labId);
 
       const stuProjRes = await app.fetch(
         new Request(labUrl(classId, labId, "/project"), { headers: { cookie: studentCookie } }),
