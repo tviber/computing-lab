@@ -18,6 +18,16 @@ function authoredStrings(value: unknown): string[] {
   return [];
 }
 
+function textOutsideMath(root: HTMLElement): string {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let text = "";
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.parentElement?.closest(".math-formula")) text += node.textContent ?? "";
+  }
+  return text;
+}
+
 describe("explicit classroom math", () => {
   it("renders every marked course formula with MathML and no invalid or leftover delimiters", () => {
     const prose = authoredStrings([
@@ -86,8 +96,25 @@ describe("explicit classroom math", () => {
     expect(view.container.querySelector(".concept-checklist-note math")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /取对数能把/ }));
     flush();
-    expect(view.container.querySelectorAll(".concept-checklist-reveal math")).toHaveLength(2);
+    expect(view.container.querySelectorAll(".concept-checklist-reveal math")).toHaveLength(3);
     expect(view.container.textContent).not.toContain("$");
+  });
+
+  it("renders semantic bit values as math across formula-heavy labs", () => {
+    const copies = [
+      CALCULATOR_STAGES[0].steps![1].description,
+      CALCULATOR_STAGES[8].description,
+      IMAGE_CODING_STAGES[0].takeaway,
+      LOGISTIC_REGRESSION_STAGES[4].hints[0],
+      STATS_FOUNDATIONS_STAGES[3].description,
+    ];
+
+    for (const text of copies) {
+      const view = render(() => <MathText>{text}</MathText>);
+      expect(textOutsideMath(view.container), text).not.toMatch(/[01]/);
+      expect(view.container.querySelector(".katex-error"), text).toBeNull();
+      view.unmount();
+    }
   });
 
   it("keeps student answers literal in teacher feedback, even with TeX delimiters", () => {
