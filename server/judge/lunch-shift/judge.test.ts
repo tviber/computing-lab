@@ -177,9 +177,16 @@ describe("lunch-shift authoritative replay", () => {
       ),
     ).toMatchObject({ passed: false });
   });
-  it("rejects the retired fifth stage even after completing the core path", () => {
+  it("rejects a legacy compensation draft in the new dispatch stage", () => {
     const { db, project } = setupProject([1, 2, 3, 4]);
-    expect(judgeLunchShiftSubmission(db, project, 5, {})).toMatchObject({
+    expect(judgeLunchShiftSubmission(db, project, 5, { compensate: [] })).toMatchObject({
+      error: "missing-run",
+    });
+  });
+
+  it("rejects requests past the last stage", () => {
+    const { db, project } = setupProject([1, 2, 3, 4, 5, 6]);
+    expect(judgeLunchShiftSubmission(db, project, 7, {})).toMatchObject({
       error: "unknown-stage",
     });
   });

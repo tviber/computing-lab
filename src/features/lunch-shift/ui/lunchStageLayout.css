@@ -439,3 +439,21 @@
     padding-block: 8px;
   }
 }
+
+.lunch-workspace .lunch-stage-shell.is-production {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 767px) {
+  .lunch-workspace .lunch-stage-shell.is-production {
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .lunch-workspace.mobile-panel-rules .lunch-stage-shell.is-production {
+    display: none;
+  }
+}

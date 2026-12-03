@@ -1,0 +1,217 @@
+.lunch-prep-scene {
+  --prep-ink: #352620;
+  --prep-ink-muted: #6e5240;
+  --prep-cream: #faf2e2;
+  --prep-shadow: #e7d3ae;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--prep-shadow);
+  border-radius: var(--radius-panel);
+  background: var(--prep-cream);
+  color: var(--prep-ink);
+}
+
+.lunch-prep-scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) clamp(12px, 3vw, 24px);
+  border-block-end: 1px dashed var(--prep-shadow);
+  background: #f4e7cb;
+}
+
+.lunch-prep-scene-head h2 {
+  margin: 0 0 var(--space-1);
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+}
+
+.lunch-prep-scene-head img {
+  display: block;
+  flex: 0 0 auto;
+  inline-size: clamp(52px, 10vw, 80px);
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.lunch-prep-scene-kicker,
+.lunch-prep-scene-head p,
+.lunch-prep-scene-row p {
+  margin: 0;
+  color: var(--prep-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.lunch-prep-scene-kicker {
+  display: block;
+  margin-block-end: var(--space-1);
+  font-weight: 700;
+}
+
+.lunch-prep-scene-main {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) clamp(12px, 3vw, 24px);
+}
+
+.lunch-prep-scene-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.lunch-prep-scene-row h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lunch-prep-rack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 10px);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid #d2b791;
+  border-block-end-width: 5px;
+  border-radius: var(--radius-panel);
+  background: #ead7b5;
+  list-style: none;
+}
+
+.lunch-prep-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-inline-size: 0;
+  min-block-size: 108px;
+  gap: 2px;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  border: 1px solid #d9c5a4;
+  border-radius: var(--radius-control);
+  background: #fffaf0;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.lunch-prep-slot strong {
+  font-size: 0.875rem;
+}
+
+.lunch-prep-slot img {
+  display: block;
+  inline-size: min(100%, 52px);
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.lunch-prep-slot[data-expired="true"] {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
+.lunch-prep-slot-number,
+.lunch-prep-slot-empty {
+  color: var(--prep-ink-muted);
+}
+
+.lunch-prep-slot-empty {
+  margin-block: auto;
+}
+
+.lunch-prep-scene-orders {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lunch-prep-order-strip,
+.lunch-prep-order-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.lunch-prep-order-strip li {
+  padding: 2px var(--space-1);
+  border: 1px solid var(--prep-shadow);
+  border-radius: var(--radius-mini);
+  background: #fffaf0;
+}
+
+.lunch-prep-order-counts {
+  column-gap: var(--space-3);
+  color: var(--prep-ink-muted);
+}
+
+.lunch-prep-readout {
+  min-block-size: 5.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--topic-systems);
+  border-radius: var(--radius-mini);
+  background: #fffaf0;
+}
+
+.lunch-prep-readout p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.lunch-prep-readout .lunch-prep-readout-time {
+  color: var(--prep-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.lunch-prep-readout .lunch-prep-readout-waste {
+  color: var(--danger-ink);
+}
+
+.lunch-prep-readout .lunch-prep-score {
+  margin-block-start: var(--space-1);
+  color: var(--prep-ink-muted);
+}
+
+.lunch-prep-scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) clamp(12px, 3vw, 24px);
+  border-block-start: 1px dashed var(--prep-shadow);
+}
+
+.lunch-prep-nav-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+}
+
+.lunch-prep-nav-group .button {
+  min-block-size: 36px;
+  padding-inline: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .lunch-prep-nav-group .button {
+    min-block-size: 44px;
+  }
+}

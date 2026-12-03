@@ -1,4 +1,6 @@
 import { baselineStoveTable, checkStoveTable } from "../domain/stove.ts";
+import { evaluateDelivery } from "../domain/delivery.ts";
+import { evaluatePrep } from "../domain/prep.ts";
 import { type Scenario } from "../domain/contracts.ts";
 import { checkPriorityTable } from "../domain/priority.ts";
 import type { LunchJudgeResult, LunchTestSummary } from "../domain/protocol.ts";
@@ -15,6 +17,8 @@ import {
 } from "../domain/stages.ts";
 import {
   sanitizeFullAutoDraft,
+  sanitizeDeliveryDraft,
+  sanitizePrepDraft,
   sanitizeStoveDraft,
   sanitizeManualDraft,
   sanitizeQueueDraft,
@@ -97,6 +101,26 @@ export function evaluateLunchShiftSubmission(
       passed = passedProbes >= QUEUE_PASS;
       testSummary = { kind: "queue", onTime: passedProbes, total, run, probes: probeRows };
     }
+  } else if (stageIndex === 5) {
+    const draft = sanitizeDeliveryDraft(rawDraft);
+    const rawPair = (rawDraft as { pair?: unknown } | null)?.pair;
+    if (!draft.delivery || (rawPair != null && !draft.pair)) {
+      return { error: "missing-run", status: 400 };
+    }
+    if (draft.pair && !project.passedStages.includes(5) && !options?.bypassLock) {
+      return { error: "stage-locked", status: 409 };
+    }
+    snapshot = draft;
+    const summary = evaluateDelivery(draft.delivery, draft.pair);
+    ({ score, total, passed } = summary);
+    testSummary = { kind: "delivery", ...summary };
+  } else if (stageIndex === 6) {
+    const draft = sanitizePrepDraft(rawDraft);
+    if (!draft.prep) return { error: "missing-run", status: 400 };
+    snapshot = draft;
+    const summary = evaluatePrep(draft.prep);
+    ({ score, total, passed } = summary);
+    testSummary = { kind: "prep", ...summary };
   } else {
     const draft = sanitizeFullAutoDraft(rawDraft);
     snapshot = draft;

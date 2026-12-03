@@ -37,3 +37,12 @@ export async function runStoveTable(
   const payload = await client.run<{ result: unknown }>({ kind: "assign_stove", code }, timeoutMs);
   return payload.result;
 }
+
+/** Call the selected Python function on the production-stage replay fixtures. */
+export async function runProductionRule(
+  kind: "pick_delivery" | "pick_delivery_pair" | "decide_prep",
+  code: string,
+): Promise<unknown> {
+  const payload = await client.run<{ result: unknown }>({ kind, code }, WORKER_RUN_TIMEOUT_MS);
+  return payload.result;
+}

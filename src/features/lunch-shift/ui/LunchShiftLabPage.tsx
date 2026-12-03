@@ -1,5 +1,14 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  lazy,
+  Loading,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
 import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
@@ -11,6 +20,8 @@ import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
 import type {
+  DeliveryDraft,
+  PrepDraft,
   FullAutoDraft,
   StoveDraft,
   LunchDraft,
@@ -39,9 +50,15 @@ import { warmPyodide } from "../runtime/pyodideRunner.ts";
 import { PRIORITY_STARTER_CODE } from "../domain/priority.ts";
 import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
 import { PressureChallenge } from "./PressureChallenge.tsx";
+import type { DeliveryMode } from "./ProductionRuleDock.tsx";
 import "./lunchShift.css";
 import "./lunchStageLayout.css";
 import "./pressureChallenge.css";
+
+const DeliveryStageScene = lazy(() => import("./DeliveryStageScene.tsx"), {
+  export: "DeliveryStageScene",
+});
+const PrepStageScene = lazy(() => import("./PrepStageScene.tsx"), { export: "PrepStageScene" });
 
 type MobilePanel = "stage" | "rules";
 
@@ -62,11 +79,12 @@ export function LunchShiftLabPage() {
   const [dockHighlight, setDockHighlight] = createSignal(false);
   const [mobilePanel, setMobilePanel] = createSignal<MobilePanel>("stage");
   const [challengeOpen, setChallengeOpen] = createSignal(false);
+  const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("single");
   let dockHighlightTimer: number | undefined;
   onCleanup(() => window.clearTimeout(dockHighlightTimer));
 
   const stage = createMemo(() => stageOf(state()));
-  const stageIndex = () => (stage()?.index ?? 1) as 1 | 2 | 3 | 4;
+  const stageIndex = () => stage()?.index ?? 1;
 
   const session = useLabSession<
     LunchDraft,
@@ -86,6 +104,7 @@ export function LunchShiftLabPage() {
       setSubmitError(null);
       setJudgedStage(null);
       setManualReport(null);
+      setDeliveryMode("single");
     },
     toAction: (project: LunchProjectPayload, meta) => ({
       type: "load-project",
@@ -121,6 +140,7 @@ export function LunchShiftLabPage() {
       setManualReport(null);
       setSubmitError(null);
       setMobilePanel("stage");
+      setDeliveryMode("single");
     },
   );
 
@@ -147,6 +167,8 @@ export function LunchShiftLabPage() {
   const intakeDraft = () => draftOf(state(), 2) as StoveDraft;
   const queueDraft = () => draftOf(state(), 3) as QueueDraft;
   const finalDraft = () => draftOf(state(), 4) as FullAutoDraft;
+  const deliveryDraft = () => draftOf(state(), 5) as DeliveryDraft;
+  const prepDraft = () => draftOf(state(), 6) as PrepDraft;
 
   const untouched = (code: string, starter: string) =>
     !code.trim() || code.trim() === starter.trim();
@@ -156,7 +178,7 @@ export function LunchShiftLabPage() {
     table !== null || untouched(code, PRIORITY_STARTER_CODE);
   const finalOrders = () => state().aiOrders ?? [];
   const stageSeeds = () =>
-    stageIndex() >= 4
+    stageIndex() === 4
       ? finalRushSeeds(finalOrders())
       : stageIndex() >= 2
         ? practiceRushSeeds()
@@ -164,7 +186,7 @@ export function LunchShiftLabPage() {
   const stageAutomation = (): RushStageAutomation => {
     if (stageIndex() === 1)
       return { intake: "auto", kitchen: "manual", delivery: "manual", priority: null };
-    const final = stageIndex() >= 4;
+    const final = stageIndex() === 4;
     return {
       intake: "auto",
       kitchen: "priority",
@@ -176,7 +198,7 @@ export function LunchShiftLabPage() {
   };
   const stageReady = () => {
     if (stageIndex() === 1) return true;
-    if (stageIndex() >= 4)
+    if (stageIndex() === 4)
       return (
         assignmentReady(finalDraft().assignCode, finalDraft().assignment) &&
         priorityReady(finalDraft().queueCode, finalDraft().priority)
@@ -216,6 +238,8 @@ export function LunchShiftLabPage() {
     if (stageIndex() === 2) return void submitJudge(2, intakeDraft());
     if (stageIndex() === 3) return void submitJudge(3, queueDraft());
     if (stageIndex() === 4) return void submitJudge(4, finalDraft());
+    if (stageIndex() === 5) return void submitJudge(5, deliveryDraft());
+    if (stageIndex() === 6) return void submitJudge(6, prepDraft());
   };
   const canSubmitCurrentStage = () => {
     if (submitting()) return false;
@@ -224,7 +248,12 @@ export function LunchShiftLabPage() {
     if (stageIndex() === 3) return queueDraft().priority !== null;
     if (stageIndex() === 4)
       return finalDraft().assignment !== null && finalDraft().priority !== null;
-    return false;
+    if (stageIndex() === 5)
+      return (
+        deliveryDraft().delivery !== null &&
+        (deliveryMode() === "single" || deliveryDraft().pair !== null)
+      );
+    return stageIndex() === 6 && prepDraft().prep !== null;
   };
 
   const onRunComplete = (actions: ManualShiftDraft["actions"], report: RushReport) => {
@@ -308,24 +337,46 @@ export function LunchShiftLabPage() {
                     规则编辑
                   </button>
                 </nav>
-                <section aria-label="餐馆舞台" class="lunch-stage-shell" id="lunch-stage-panel">
-                  <RushGame
-                    automation={stageAutomation()}
-                    onNextStage={
-                      stageIndex() < 4
-                        ? () => dispatch({ type: "select-stage", stageIndex: stageIndex() + 1 })
-                        : undefined
+                <section
+                  aria-label="餐馆舞台"
+                  class={`lunch-stage-shell${stageIndex() >= 5 ? " is-production" : ""}`}
+                  id="lunch-stage-panel"
+                >
+                  <Show when={stageIndex() <= 4}>
+                    <RushGame
+                      automation={stageAutomation()}
+                      onNextStage={() =>
+                        dispatch({ type: "select-stage", stageIndex: stageIndex() + 1 })
+                      }
+                      onRunComplete={onRunComplete}
+                      onRequestRules={focusRules}
+                      onSubmit={submitCurrentStage}
+                      passed={passedStages().includes(stageIndex())}
+                      ready={stageReady()}
+                      seeds={stageSeeds()}
+                      stage={stageIndex() as 1 | 2 | 3 | 4}
+                      submitting={submitting()}
+                      waitingNote={waitingNote()}
+                    />
+                  </Show>
+                  <Loading
+                    fallback={
+                      <p class="home-loading" role="status">
+                        正在加载回放…
+                      </p>
                     }
-                    onRunComplete={onRunComplete}
-                    onRequestRules={focusRules}
-                    onSubmit={submitCurrentStage}
-                    passed={passedStages().includes(stageIndex())}
-                    ready={stageReady()}
-                    seeds={stageSeeds()}
-                    stage={stageIndex()}
-                    submitting={submitting()}
-                    waitingNote={waitingNote()}
-                  />
+                  >
+                    <Show when={stageIndex() === 5}>
+                      <DeliveryStageScene
+                        mode={deliveryMode()}
+                        delivery={deliveryDraft().delivery}
+                        pair={deliveryDraft().pair}
+                      />
+                    </Show>
+                    <Show when={stageIndex() === 6}>
+                      <PrepStageScene prep={prepDraft().prep} />
+                    </Show>
+                  </Loading>
                 </section>
 
                 <LunchStageDock
@@ -341,6 +392,12 @@ export function LunchShiftLabPage() {
                   outcomeForStage={outcomeForStage}
                   passedStages={passedStages()}
                   projectLoaded={project.projectLoaded}
+                  production={{
+                    delivery: deliveryDraft(),
+                    prep: prepDraft(),
+                    deliveryMode: deliveryMode(),
+                    onDeliveryMode: setDeliveryMode,
+                  }}
                   queueDraft={queueDraft()}
                   recordHint={project.recordHint}
                   stage={stage()}
@@ -373,14 +430,16 @@ export function LunchShiftLabPage() {
                   >
                     {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
                   </button>
-                  <Button
-                    class="button button-primary"
-                    disabled={!canSubmitCurrentStage()}
-                    onClick={submitCurrentStage}
-                    type="button"
-                  >
-                    {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
-                  </Button>
+                  <Show when={stageIndex() <= 4 || mobilePanel() === "stage"}>
+                    <Button
+                      class="button button-primary"
+                      disabled={!canSubmitCurrentStage()}
+                      onClick={submitCurrentStage}
+                      type="button"
+                    >
+                      {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
+                    </Button>
+                  </Show>
                 </MobileActionBar>
               </main>
             </Show>

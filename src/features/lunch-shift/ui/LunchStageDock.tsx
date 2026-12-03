@@ -5,6 +5,8 @@ import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { StageBrief } from "../../../shared/lab/StageBrief";
 import type {
+  DeliveryDraft,
+  PrepDraft,
   FullAutoDraft,
   LunchDraft,
   LunchJudgeResult,
@@ -20,6 +22,7 @@ import type { LunchLessonAction, LunchLessonState } from "../lesson/state.ts";
 import { FullAutoDock } from "./FullAutoDock.tsx";
 import { PriorityDock } from "./PriorityDock.tsx";
 import { StoveDock } from "./StoveDock.tsx";
+import { DeliveryRuleDock, PrepRuleDock, type DeliveryMode } from "./ProductionRuleDock.tsx";
 
 type StageSummaryKey = keyof LunchProjectExtras["runSummaries"];
 
@@ -37,6 +40,12 @@ export type LunchStageDockProps = {
   intakeDraft: StoveDraft;
   queueDraft: QueueDraft;
   finalDraft: FullAutoDraft;
+  production: {
+    delivery: DeliveryDraft;
+    prep: PrepDraft;
+    deliveryMode: DeliveryMode;
+    onDeliveryMode: (mode: DeliveryMode) => void;
+  };
   attemptsOf: (stageIndex: number) => number;
   recordHint: (stageIndex: number, level: number) => void;
   summaryFor: (stageIndex: number, key: StageSummaryKey) => LunchTestSummary | null | undefined;
@@ -190,6 +199,28 @@ export function LunchStageDock(props: LunchStageDockProps) {
               onSubmit={() => props.submitJudge(4, props.finalDraft)}
               result={props.summaryFor(4, "final") ?? null}
               submitting={props.submitting}
+            />
+          </Show>
+          <Show when={props.projectLoaded && props.stageIndex === 5}>
+            <DeliveryRuleDock
+              draft={props.production.delivery}
+              mode={props.production.deliveryMode}
+              passed={props.passedStages.includes(5)}
+              result={props.summaryFor(5, "delivery")}
+              submitting={props.submitting}
+              onMode={props.production.onDeliveryMode}
+              onChange={(draft) => props.dispatch({ type: "update-delivery", draft })}
+              onSubmit={() => props.submitJudge(5, props.production.delivery)}
+              onNext={() => props.dispatch({ type: "select-stage", stageIndex: 6 })}
+            />
+          </Show>
+          <Show when={props.projectLoaded && props.stageIndex === 6}>
+            <PrepRuleDock
+              draft={props.production.prep}
+              result={props.summaryFor(6, "prep")}
+              submitting={props.submitting}
+              onChange={(draft) => props.dispatch({ type: "update-prep", draft })}
+              onSubmit={() => props.submitJudge(6, props.production.prep)}
             />
           </Show>
         </div>
