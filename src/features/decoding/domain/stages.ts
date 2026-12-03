@@ -1,6 +1,7 @@
 import { hiddenChannelIndexForSeed } from "./rng.ts";
 import { buildRepairCode, defaultRepairSlotValues } from "./repairCode.ts";
 import { buildExtractionCode } from "./extractionCode.ts";
+import { previousStages, stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
 
 /** Six sequential actions on the same damaged evidence disk, E-01. */
 export type DecodingKind = "codes" | "bits" | "bmp" | "bmp-script" | "files" | "repair";
@@ -146,9 +147,7 @@ export function starterCodeFor(stage: DecodingStageDef, seed: number): string {
 export function decodingStageUnlocked(passedStages: readonly number[], index: number): boolean {
   return (
     Boolean(getDecodingStage(index)) &&
-    Array.from({ length: index - 1 }, (_, i) => i + 1).every((previous) =>
-      passedStages.includes(previous),
-    )
+    stagePrerequisitesPassed(passedStages, previousStages(index))
   );
 }
 export function nextDecodingStage(passedStages: readonly number[]): number {

@@ -1,3 +1,5 @@
+import { previousStages, stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
+
 export type LunchStageDef = {
   index: number;
   id: string;
@@ -104,8 +106,7 @@ function lunchStagePrerequisite(index: number): number {
 
 export function lunchStageUnlocked(passedStages: readonly number[], index: number): boolean {
   return (
-    Boolean(getLunchStage(index)) &&
-    (index === 1 || passedStages.includes(lunchStagePrerequisite(index)))
+    Boolean(getLunchStage(index)) && stagePrerequisitesPassed(passedStages, previousStages(index))
   );
 }
 

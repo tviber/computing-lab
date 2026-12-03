@@ -1,11 +1,12 @@
 import { Button } from "@ui-sdk/solid/button";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import { Redirect } from "../../shared/ui/AppLink";
-import { HintButton } from "../../shared/ui/Hint";
+import { Icon } from "../../shared/ui/Icon";
 import { mergeAdminLabCatalog, type AdminLabCatalogEntry } from "../labCatalog";
 import type { AdminClass } from "./AdminTypes";
 import "./admin.css";
@@ -41,13 +42,9 @@ export function AdminLabsPage() {
   const [labsLoadError, setLabsLoadError] = createSignal<string | null>(null);
   const [classesLoadError, setClassesLoadError] = createSignal<string | null>(null);
   const [catalogWarning, setCatalogWarning] = createSignal<string | null>(null);
-  const [busyLab, setBusyLab] = createSignal<string | null>(null);
-  const [reloadTick, setReloadTick] = createSignal(0);
-
-  const reload = () => setReloadTick((n) => n + 1);
-
+  const [saving, setSaving] = createSignal(false);
   const fetchKey = createMemo(() =>
-    auth.status === "authenticated" && auth.role === "admin" ? String(reloadTick()) : "",
+    auth.status === "authenticated" && auth.role === "admin" ? "load" : "",
   );
 
   createEffect(fetchKey, (key) => {
@@ -86,13 +83,15 @@ export function AdminLabsPage() {
     };
   });
 
-  // Drafts follow the freshly loaded server rows once both sources are in.
+  // Initialize once both sources arrive; updating saved baselines must not erase failed drafts.
   createEffect(
     () => [labs(), classes()] as const,
     ([currentLabs, currentClasses]) => {
       if (!currentLabs || currentClasses === null) return;
-      setDrafts(
-        Object.fromEntries(currentLabs.map((lab) => [lab.id, draftOf(lab, currentClasses)])),
+      setDrafts((current) =>
+        Object.fromEntries(
+          currentLabs.map((lab) => [lab.id, current[lab.id] ?? draftOf(lab, currentClasses)]),
+        ),
       );
     },
   );
@@ -104,27 +103,65 @@ export function AdminLabsPage() {
     });
   };
 
-  const save = async (lab: AdminLabCatalogEntry) => {
-    const draft = drafts()[lab.id];
+  const save = async () => {
     const currentClasses = classes();
-    if (!lab.serverRegistered || !draft || currentClasses === null) return;
+    const currentLabs = labs();
+    if (!currentLabs || currentClasses === null || saving()) return;
+    const dirtyLabs = currentLabs.filter((lab) => {
+      const draft = drafts()[lab.id];
+      return lab.serverRegistered && draft && !sameDraft(draft, draftOf(lab, currentClasses));
+    });
+    if (dirtyLabs.length === 0) return;
     setError(null);
-    setBusyLab(lab.id);
+    setSaving(true);
     try {
-      const allChecked = draft.checked.size === currentClasses.length;
-      await api.put(`/api/admin/labs/${lab.id}/visibility`, {
-        hidden: draft.hidden,
-        // Every class checked stores null — "all classes" also covers
-        // classes created later; a subset stores the pinned ids.
-        openClassIds: allChecked
-          ? null
-          : currentClasses.map((c) => c.id).filter((id) => draft.checked.has(id)),
-      });
-      reload();
+      const results = await Promise.allSettled(
+        dirtyLabs.map((lab) => {
+          const draft = drafts()[lab.id]!;
+          const allChecked = draft.checked.size === currentClasses.length;
+          return api.put(`/api/admin/labs/${lab.id}/visibility`, {
+            hidden: draft.hidden,
+            // All classes stays open to classes added in the future.
+            openClassIds: allChecked
+              ? null
+              : currentClasses.map((c) => c.id).filter((id) => draft.checked.has(id)),
+          });
+        }),
+      );
+      const failed = results.flatMap((result, index) =>
+        result.status === "rejected" ? [dirtyLabs[index]!.id] : [],
+      );
+      const failedIds = new Set(failed);
+      setLabs(
+        (current) =>
+          current?.map((lab) => {
+            if (!dirtyLabs.some((dirtyLab) => dirtyLab.id === lab.id) || failedIds.has(lab.id))
+              return lab;
+            const draft = drafts()[lab.id]!;
+            const openClassIds =
+              draft.checked.size === currentClasses.length
+                ? null
+                : currentClasses.map((klass) => klass.id).filter((id) => draft.checked.has(id));
+            return {
+              ...lab,
+              hidden: draft.hidden,
+              openClassIds,
+              visible: !draft.hidden && (openClassIds === null || openClassIds.length > 0),
+              visibleClassIds: draft.hidden
+                ? []
+                : (openClassIds ?? currentClasses.map((c) => c.id)),
+            };
+          }) ?? null,
+      );
+      if (failed.length) {
+        setError(
+          `部分实验保存失败：${failed.map((id) => LAB_TITLES[id] ?? id).join("、")}。请重试。`,
+        );
+      }
     } catch (caught) {
       setError(describeApiError(caught));
     } finally {
-      setBusyLab(null);
+      setSaving(false);
     }
   };
 
@@ -137,6 +174,14 @@ export function AdminLabsPage() {
   const classesById = createMemo(
     () => new Map((classes() ?? []).map((klass) => [klass.id, klass])),
   );
+  const dirtyCount = createMemo(() => {
+    const currentClasses = classes();
+    if (!currentClasses) return 0;
+    return (labs() ?? []).filter((lab) => {
+      const draft = drafts()[lab.id];
+      return lab.serverRegistered && draft && !sameDraft(draft, draftOf(lab, currentClasses));
+    }).length;
+  });
 
   return (
     <Switch
@@ -169,8 +214,21 @@ export function AdminLabsPage() {
                   <h2 id="labs-title">实验开放状态</h2>
                 </div>
                 <p class="admin-labs-hint">
-                  隐藏的实验只有管理员可见；开放的实验对勾选班级的成员可见。保存后生效。
+                  隐藏的实验只有管理员可见；开放的实验对勾选班级的成员可见。修改后统一保存生效。
                 </p>
+                <div class="admin-labs-savebar">
+                  <span aria-live="polite" class="admin-labs-dirty-count">
+                    {dirtyCount() > 0 ? `${dirtyCount()} 个实验有未保存修改` : "所有设置已保存"}
+                  </span>
+                  <Button
+                    class="button button-primary"
+                    disabled={dirtyCount() === 0 || classes() === null || saving()}
+                    onClick={() => void save()}
+                    type="button"
+                  >
+                    {saving() ? "正在保存…" : "保存全部修改"}
+                  </Button>
+                </div>
                 <div
                   aria-label="实验开放设置"
                   class="admin-account-table-scroll"
@@ -184,7 +242,7 @@ export function AdminLabsPage() {
                         <th scope="col">关卡数</th>
                         <th scope="col">状态</th>
                         <th scope="col">开放设置</th>
-                        <th scope="col">操作</th>
+                        <th scope="col">修改状态</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -235,7 +293,7 @@ export function AdminLabsPage() {
                                           <label class="admin-lab-mode-option">
                                             <input
                                               checked={!currentDraft().hidden}
-                                              disabled={classes() === null}
+                                              disabled={classes() === null || saving()}
                                               name={`visibility-${labId}`}
                                               onChange={() =>
                                                 patchDraft(labId, (d) => ({
@@ -250,7 +308,7 @@ export function AdminLabsPage() {
                                           <label class="admin-lab-mode-option">
                                             <input
                                               checked={currentDraft().hidden}
-                                              disabled={classes() === null}
+                                              disabled={classes() === null || saving()}
                                               name={`visibility-${labId}`}
                                               onChange={() =>
                                                 patchDraft(labId, (d) => ({
@@ -268,7 +326,7 @@ export function AdminLabsPage() {
                                             <div class="admin-lab-class-actions">
                                               <Button
                                                 class="admin-lab-class-action"
-                                                disabled={classes() === null}
+                                                disabled={classes() === null || saving()}
                                                 onClick={() =>
                                                   patchDraft(labId, (d) => ({
                                                     ...d,
@@ -283,7 +341,7 @@ export function AdminLabsPage() {
                                               </Button>
                                               <Button
                                                 class="admin-lab-class-action"
-                                                disabled={classes() === null}
+                                                disabled={classes() === null || saving()}
                                                 onClick={() =>
                                                   patchDraft(labId, (d) => ({
                                                     ...d,
@@ -300,20 +358,23 @@ export function AdminLabsPage() {
                                                 const klass = () => classesById().get(klassId)!;
                                                 return (
                                                   <label class="admin-lab-class">
-                                                    <input
+                                                    <Checkbox
                                                       checked={currentDraft().checked.has(klassId)}
-                                                      disabled={classes() === null}
-                                                      onChange={() =>
+                                                      disabled={classes() === null || saving()}
+                                                      onCheckedChange={(nextChecked) =>
                                                         patchDraft(labId, (d) => {
-                                                          const checked = new Set(d.checked);
-                                                          if (checked.has(klassId))
-                                                            checked.delete(klassId);
-                                                          else checked.add(klassId);
-                                                          return { ...d, checked };
+                                                          const checkedClasses = new Set(d.checked);
+                                                          if (nextChecked === true)
+                                                            checkedClasses.add(klassId);
+                                                          else checkedClasses.delete(klassId);
+                                                          return { ...d, checked: checkedClasses };
                                                         })
                                                       }
-                                                      type="checkbox"
-                                                    />
+                                                    >
+                                                      <CheckboxIndicator>
+                                                        <Icon name="check" size={14} />
+                                                      </CheckboxIndicator>
+                                                    </Checkbox>
                                                     {klass().name}
                                                   </label>
                                                 );
@@ -332,20 +393,7 @@ export function AdminLabsPage() {
                                 </Show>
                               </td>
                               <td>
-                                <HintButton
-                                  class="button button-ghost admin-inline-button"
-                                  disabled={
-                                    !lab().serverRegistered ||
-                                    !dirty() ||
-                                    classes() === null ||
-                                    busyLab() === labId
-                                  }
-                                  hint="保存这个实验的开放设置"
-                                  onClick={() => void save(lab())}
-                                  type="button"
-                                >
-                                  {busyLab() === labId ? "保存中…" : "保存"}
-                                </HintButton>
+                                {dirty() ? <span class="admin-lab-unsaved">未保存</span> : "—"}
                               </td>
                             </tr>
                           );

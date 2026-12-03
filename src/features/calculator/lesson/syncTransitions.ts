@@ -17,7 +17,7 @@ import {
   statusForStage,
 } from "../../../shared/lab/saveStatus.ts";
 import { emptyGraph, type CircuitGraph } from "../domain/graph.ts";
-import { getStage, nextMainlineStage, stagePrerequisites } from "../domain/stages.ts";
+import { getStage, nextMainlineStage, calculatorStageUnlocked } from "../domain/stages.ts";
 import {
   graphOf,
   withScaffold,
@@ -41,8 +41,7 @@ export function loadProject(
   const requestedStage = getStage(requested);
   const canOpen =
     requestedStage !== undefined &&
-    (action.forceStage ||
-      stagePrerequisites(requestedStage).every((i) => action.passedStages.includes(i)));
+    (action.forceStage || calculatorStageUnlocked(action.passedStages, requestedStage.index));
   const stageIndex = canOpen ? requested : Math.min(state.stageIndex, action.currentStage);
   drafts[stageIndex] = withScaffold(drafts[stageIndex] ?? emptyGraph(), stageIndex);
   return {

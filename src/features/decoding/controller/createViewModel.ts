@@ -53,7 +53,7 @@ export function createDecodingViewModel(input: {
     englishTitle: s.englishTitle,
     active: s.index === state.stageIndex,
     passed: state.passedStages.includes(s.index),
-    unlocked: state.freeNavigation || decodingStageUnlocked(state.passedStages, s.index),
+    unlocked: decodingStageUnlocked(state.passedStages, s.index),
   });
   const next = nextDecodingStage(state.passedStages);
   const hiddenPayload = state.payloads[5];

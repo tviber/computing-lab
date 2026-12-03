@@ -217,7 +217,6 @@ function CalculatorProjectPage() {
         attempts={project.attemptsOf(stageIndex())}
         dispatch={dispatch}
         error={project.loadError ?? submitError()}
-        freeNavigation={false}
         onHintOpen={(level) => project.recordHint(stageIndex(), level)}
         onSubmit={() => void onSubmit()}
         resetControls={project.resetControls}

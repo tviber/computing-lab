@@ -140,7 +140,12 @@ describe("decoding lesson state", () => {
       freeNavigation: true,
     });
     const jumped = transitionDecodingLesson(staffLoaded, { type: "select-stage", stageIndex: 6 });
-    expect(jumped.stageIndex).toBe(6);
+    expect(jumped.stageIndex).toBe(1);
+    const unlocked = transitionDecodingLesson(
+      { ...staffLoaded, passedStages: [1, 2, 3, 4, 5] },
+      { type: "select-stage", stageIndex: 6 },
+    );
+    expect(unlocked.stageIndex).toBe(6);
     const afterReset = transitionDecodingLesson(jumped, {
       type: "load-project",
       currentStage: 1,

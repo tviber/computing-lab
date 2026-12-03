@@ -1,3 +1,5 @@
+import { stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
+
 export type LogisticRegressionStageKind = "hack" | "weights" | "train" | "redteam" | "bonus";
 
 export type LogisticRegressionStageDef = {
@@ -186,12 +188,18 @@ export function logisticRegressionStageUnlocked(
       passedStages.includes(core.index),
     );
     if (!coreDone) return false;
-    return LOGISTIC_REGRESSION_OPTIONAL_STAGES.filter(
-      (optional) => optional.index < stage.index,
-    ).every((optional) => passedStages.includes(optional.index));
+    return stagePrerequisitesPassed(
+      passedStages,
+      LOGISTIC_REGRESSION_OPTIONAL_STAGES.filter((optional) => optional.index < stage.index).map(
+        (optional) => optional.index,
+      ),
+    );
   }
-  return LOGISTIC_REGRESSION_CORE_STAGES.every(
-    (core) => core.index >= stage.index || passedStages.includes(core.index),
+  return stagePrerequisitesPassed(
+    passedStages,
+    LOGISTIC_REGRESSION_CORE_STAGES.filter((core) => core.index < stage.index).map(
+      (core) => core.index,
+    ),
   );
 }
 

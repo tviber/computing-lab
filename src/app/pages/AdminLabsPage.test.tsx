@@ -71,14 +71,14 @@ describe("AdminLabsPage", () => {
     const calc = labRow("实现ALU");
     // openClassIds null → every class box checked, nothing to save yet.
     await waitFor(() => expect(calc.getByRole("radio", { name: "开放" })).toBeChecked());
-    expect(calc.getByRole("button", { name: "保存" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存全部修改" })).toBeDisabled();
     expect(calc.getByRole("checkbox", { name: "二班" })).toBeChecked();
     expect(calc.getByText("全部班级")).toBeInTheDocument();
 
     // Uncheck one class → the row becomes dirty and stores the pinned subset.
     await user.click(calc.getByRole("checkbox", { name: "二班" }));
     expect(calc.getByText("1 个班")).toBeInTheDocument();
-    await user.click(calc.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/admin/labs/calculator/visibility",
@@ -110,7 +110,7 @@ describe("AdminLabsPage", () => {
     expect(decoding.getByRole("checkbox", { name: "一班" })).toBeChecked();
     await user.click(decoding.getByRole("button", { name: "取消全部" }));
 
-    await user.click(decoding.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/admin/labs/decoding/visibility",
@@ -124,7 +124,7 @@ describe("AdminLabsPage", () => {
     // Picking 隐藏 sends the hidden flag with the scope left as "all".
     const calc = labRow("实现ALU");
     await user.click(calc.getByRole("radio", { name: /隐藏/ }));
-    await user.click(calc.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/admin/labs/calculator/visibility",
@@ -151,7 +151,7 @@ describe("AdminLabsPage", () => {
     );
 
     await user.click(logisticRegressionRow.getByRole("radio", { name: /隐藏/ }));
-    await user.click(logisticRegressionRow.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/admin/labs/logistic-regression/visibility",
@@ -164,7 +164,7 @@ describe("AdminLabsPage", () => {
 
     await user.click(logisticRegressionRow.getByRole("radio", { name: "开放" }));
     await user.click(logisticRegressionRow.getByRole("checkbox", { name: "二班" }));
-    await user.click(logisticRegressionRow.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -175,6 +175,67 @@ describe("AdminLabsPage", () => {
         }),
       ),
     );
+  });
+
+  it("saves changes from multiple lab rows with one action", async () => {
+    const fetchMock = mockApi();
+    const user = userEvent.setup();
+    await renderAppAt("/admin/labs", { auth: adminAuthState });
+    await waitFor(() => expect(screen.getByText("实现ALU")).toBeInTheDocument());
+
+    await user.click(labRow("实现ALU").getByRole("checkbox", { name: "二班" }));
+    await user.click(labRow("逻辑回归").getByRole("checkbox", { name: "一班" }));
+    expect(screen.getByText("2 个实验有未保存修改")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "保存全部修改" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/labs/calculator/visibility",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ hidden: false, openClassIds: ["c1"] }),
+        }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/labs/logistic-regression/visibility",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ hidden: false, openClassIds: ["c2"] }),
+        }),
+      );
+    });
+  });
+
+  it("retains failed drafts and retries only the failed rows", async () => {
+    const fetchMock = mockApi();
+    const original = fetchMock.getMockImplementation()!;
+    let fail = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "PUT" && String(input).includes("logistic-regression") && fail)
+        return new Response(JSON.stringify({ error: "internal-error" }), { status: 500 });
+      return original(input, init);
+    });
+    const user = userEvent.setup();
+    await renderAppAt("/admin/labs", { auth: adminAuthState });
+    const save = await screen.findByRole("button", { name: "保存全部修改" });
+    await waitFor(() =>
+      expect(labRow("实现ALU").getByRole("checkbox", { name: "二班" })).toBeChecked(),
+    );
+    await user.click(labRow("实现ALU").getByRole("checkbox", { name: "二班" }));
+    await user.click(labRow("逻辑回归").getByRole("checkbox", { name: "一班" }));
+    await user.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("部分实验保存失败：逻辑回归");
+    expect(labRow("逻辑回归").getByRole("checkbox", { name: "一班" })).not.toBeChecked();
+    expect(screen.getByText("1 个实验有未保存修改")).toBeInTheDocument();
+    fail = false;
+    fetchMock.mockClear();
+    await user.click(save);
+    await waitFor(() => expect(save).toBeDisabled());
+    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toBe("/api/admin/labs/logistic-regression/visibility");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(labRow("实现ALU").getByRole("checkbox", { name: "二班" })).not.toBeChecked();
   });
 
   it("keeps the lab list when the class list request fails", async () => {
@@ -195,7 +256,7 @@ describe("AdminLabsPage", () => {
     expect(await screen.findByText("实现ALU")).toBeInTheDocument();
     expect(screen.queryByText("还没有实验。")).not.toBeInTheDocument();
     expect(screen.getByText("班级列表不可用，开放范围暂时无法编辑。")).toBeInTheDocument();
-    expect(labRow("实现ALU").getByRole("button", { name: "保存" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存全部修改" })).toBeDisabled();
   });
 
   it("shows current registered labs when an older API still returns retired ids", async () => {
@@ -223,7 +284,7 @@ describe("AdminLabsPage", () => {
       expect(screen.queryByText(retiredId)).not.toBeInTheDocument();
     }
     expect(screen.getByText(/服务器尚未注册：.*逻辑回归/)).toBeInTheDocument();
-    expect(labRow("逻辑回归").getByRole("button", { name: "保存" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存全部修改" })).toBeDisabled();
   });
 
   it("shows a loading status while classes are still being fetched", async () => {

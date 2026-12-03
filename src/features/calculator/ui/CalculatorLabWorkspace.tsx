@@ -32,7 +32,6 @@ export type CalculatorLabWorkspaceProps = {
   error?: string | null;
   onSubmit?: () => void;
   submitting?: boolean;
-  freeNavigation?: boolean;
   resetControls?: LabResetControlsProps;
   /** Judge attempts on the current stage; drives progressive hint unlocking. */
   attempts?: number;
@@ -47,7 +46,6 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
   );
 
   const submitting = () => props.submitting ?? false;
-  const freeNavigation = () => props.freeNavigation ?? false;
   const inspect = () => props.inspect ?? null;
 
   const graph = createMemo(() => inspect()?.graph ?? graphOf(props.state));
@@ -112,15 +110,12 @@ export function CalculatorLabWorkspace(props: CalculatorLabWorkspaceProps) {
         labId="calculator"
         rail={
           <StageRail
-            freeNavigation={freeNavigation()}
             onDeleteCustomComponent={(name) =>
               props.dispatch({ type: "delete-custom-component", name })
             }
             onEditCustomComponent={setEditingComponentName}
             onPlaceComponent={(name) => placeNode({ kind: "component", name })}
-            onSelectStage={(index) =>
-              props.dispatch({ type: "select-stage", stageIndex: index, force: freeNavigation() })
-            }
+            onSelectStage={(index) => props.dispatch({ type: "select-stage", stageIndex: index })}
             passedStages={props.state.passedStages}
             stageIndex={props.state.stageIndex}
             unlockedSubmodules={props.state.unlockedSubmodules}

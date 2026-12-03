@@ -8,7 +8,7 @@ const pureInfrastructureImports = {
   // saveStatus is a runtime dependency; judging and knowledge are the two
   // contract modules domain/lesson code is allowed to import.
   regex:
-    "(?:^|/)shared/(?:api|auth|layout)(?:/|$)|(?:^|/)shared/lab(?:$|/(?!(?:saveStatus|judging|knowledge)(?:\\.ts)?$))",
+    "(?:^|/)shared/(?:api|auth|layout)(?:/|$)|(?:^|/)shared/lab(?:$|/(?!(?:saveStatus|judging|knowledge|stageUnlock)(?:\\.ts)?$))",
   allowTypeImports: true,
 };
 

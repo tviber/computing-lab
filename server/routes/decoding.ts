@@ -42,21 +42,15 @@ export function decodingRoutes() {
         expectedRevision,
         expectedGeneration,
       }),
-    judge: (db, project, stageIndex, body, { staff }) => {
+    judge: (db, project, stageIndex, body) => {
       const key = `${project.userId}|decoding|${stageIndex}`;
       if (judgeLimiter.exceeded(key)) return { error: "rate-limited", status: 429 };
       judgeLimiter.hit(key);
-      return judgeDecodingSubmission(
-        db,
-        project,
-        stageIndex,
-        {
-          artifact: body.artifact,
-          code: body.code,
-          controls: body.controls,
-        },
-        { bypassLock: staff },
-      );
+      return judgeDecodingSubmission(db, project, stageIndex, {
+        artifact: body.artifact,
+        code: body.code,
+        controls: body.controls,
+      });
     },
   });
 }
