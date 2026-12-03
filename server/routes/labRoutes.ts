@@ -39,7 +39,6 @@ type LabSpec<TDraft, TOutcome> = {
   stageCount: number;
   optionalStageIndexes?: number[];
   usesComponents?: boolean;
-  staffNavigation?: boolean;
   stageAffectedByReset?: (fromStage: number, stageIndex: number) => boolean;
   keepSubmodulesOnReset?: (
     library: unknown[],
@@ -86,11 +85,8 @@ export function labRoutes<TDraft, TOutcome extends object>(
   const projectOf = (db: DatabaseSync, auth: LabAuth) =>
     getOrCreateProject<TDraft>(db, auth.user.id, auth.membership.classId, spec.labId);
 
-  const canNavigateFreely = (auth: LabAuth) =>
-    spec.staffNavigation !== false && isStaffUser(auth.user);
-
   const projectPayload = (db: DatabaseSync, auth: LabAuth, project: ProjectRow<TDraft>) => {
-    const staff = canNavigateFreely(auth);
+    const staff = isStaffUser(auth.user);
     return {
       labId: project.labId,
       currentStage: project.currentStage,
@@ -98,7 +94,7 @@ export function labRoutes<TDraft, TOutcome extends object>(
       drafts: project.drafts,
       draftRevisions: project.draftRevisions,
       projectGeneration: project.projectGeneration,
-      staffFreeNavigation: staff,
+      staffFreeNavigation: false,
       ...studyPayload(db, project.id),
       ...(spec.projectExtras?.(db, project, { staff }) ?? {}),
     };
@@ -274,7 +270,7 @@ export function labRoutes<TDraft, TOutcome extends object>(
       return jsonError(c, 409, "stale-project-generation");
     }
     const outcome = spec.judge(db, project, stageIndex, body, {
-      staff: canNavigateFreely(auth),
+      staff: false,
     });
     if ("error" in outcome) {
       return jsonError(c, (outcome as LabJudgeError).status, (outcome as LabJudgeError).error);

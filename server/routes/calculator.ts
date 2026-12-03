@@ -15,7 +15,6 @@ export function calculatorRoutes() {
     labId: "calculator",
     // Calculator progression is part of the lesson contract for every role.
     // Keep classroom teachers on the same sequential stage locks as students.
-    staffNavigation: false,
     stageCount: CALCULATOR_STAGES.length,
     usesComponents: true,
     stageAffectedByReset: calculatorStageAffectedByReset,
@@ -66,8 +65,8 @@ export function calculatorRoutes() {
         expectedComponentsRevision,
         expectedGeneration,
       ),
-    judge: (db, project, stageIndex, body, { staff }) =>
-      judgeSubmission(db, project, stageIndex, body.graph, body.components, { bypassLock: staff }),
+    judge: (db, project, stageIndex, body) =>
+      judgeSubmission(db, project, stageIndex, body.graph, body.components),
   });
 
   app.post("/guide/full-adder/acknowledge", (c) => {

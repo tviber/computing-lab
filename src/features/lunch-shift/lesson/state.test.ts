@@ -192,7 +192,7 @@ describe("judge-result", () => {
     expect(back.runSummaries.queue).toEqual(summary);
   });
 
-  it("unlocks all six core stages under freeNavigation and resets to stage 1 on isReset", () => {
+  it("locks all six core stages despite freeNavigation and resets to stage 1 on isReset", () => {
     let staff = transitionLunchLesson(createLunchLessonState(1), {
       type: "load-project",
       currentStage: 1,
@@ -202,6 +202,11 @@ describe("judge-result", () => {
       freeNavigation: true,
     });
     staff = transitionLunchLesson(staff, { type: "select-stage", stageIndex: 6 });
+    expect(staff.stageIndex).toBe(1);
+    staff = transitionLunchLesson(
+      { ...staff, passedStages: [1, 2, 3, 4, 5] },
+      { type: "select-stage", stageIndex: 6 },
+    );
     expect(staff.stageIndex).toBe(6);
     expect(transitionLunchLesson(staff, { type: "select-stage", stageIndex: 7 })).toBe(staff);
 

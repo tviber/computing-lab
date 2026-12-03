@@ -1,4 +1,5 @@
 import type { GateKind } from "./graph.ts";
+import { stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
 
 export type ImplicitSign =
   | { kind: "zero" }
@@ -339,6 +340,11 @@ export function stagePrerequisites(stage: StageDef): number[] {
   if (stage.unlockAfter !== undefined) return stage.unlockAfter;
   if (stage.track === "core") return stage.index <= 1 ? [] : [stage.index - 1];
   return coreStages().map((core) => core.index);
+}
+
+export function calculatorStageUnlocked(passedStages: readonly number[], index: number): boolean {
+  const stage = getStage(index);
+  return Boolean(stage && stagePrerequisitesPassed(passedStages, stagePrerequisites(stage)));
 }
 
 export function calculatorStageAffectedByReset(fromStage: number, stageIndex: number): boolean {

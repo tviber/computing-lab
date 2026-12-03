@@ -6,9 +6,9 @@ import { Icon } from "../../../shared/ui/Icon";
 import type { ComponentDef } from "../domain/graph";
 import {
   CALCULATOR_STAGES,
+  calculatorStageUnlocked,
   challengeStages,
   coreStages,
-  stagePrerequisites,
 } from "../domain/stages";
 import { AnnotatedText } from "./CalculatorTerms";
 
@@ -16,8 +16,6 @@ type StageRailProps = {
   stageIndex: number;
   passedStages: number[];
   unlockedSubmodules: ComponentDef[];
-  /** Staff free navigation: unlock optional challenges regardless of passed prerequisites. */
-  freeNavigation?: boolean;
   onSelectStage: (stageIndex: number) => void;
   onPlaceComponent: (name: string) => void;
   onEditCustomComponent: (name: string) => void;
@@ -44,14 +42,9 @@ function StageItem(props: {
   optional?: boolean;
   stageIndex: number;
   passedStages: number[];
-  freeNavigation: boolean;
   onSelectStage: (stageIndex: number) => void;
 }) {
-  const unlocked = createMemo(
-    () =>
-      props.freeNavigation ||
-      stagePrerequisites(props.stage).every((index) => props.passedStages.includes(index)),
-  );
+  const unlocked = createMemo(() => calculatorStageUnlocked(props.passedStages, props.stage.index));
   return (
     <li>
       <StageLink
@@ -71,7 +64,6 @@ function OptionalBranch(props: {
   anchor: number;
   stageIndex: number;
   passedStages: number[];
-  freeNavigation: boolean;
   onSelectStage: (stageIndex: number) => void;
 }) {
   const stages = OPTIONAL_BY_ANCHOR.get(props.anchor) ?? [];
@@ -87,7 +79,6 @@ function OptionalBranch(props: {
           <For each={stages}>
             {(stage) => (
               <StageItem
-                freeNavigation={props.freeNavigation}
                 onSelectStage={props.onSelectStage}
                 optional
                 passedStages={props.passedStages}
@@ -103,13 +94,8 @@ function OptionalBranch(props: {
 }
 
 export function StageRail(props: StageRailProps) {
-  const freeNavigation = () => props.freeNavigation ?? false;
-  const lateChallengesUnlocked = createMemo(
-    () =>
-      freeNavigation() ||
-      LATE_CHALLENGES.every((stage) =>
-        stagePrerequisites(stage).every((index) => props.passedStages.includes(index)),
-      ),
+  const lateChallengesUnlocked = createMemo(() =>
+    LATE_CHALLENGES.every((stage) => calculatorStageUnlocked(props.passedStages, stage.index)),
   );
   const lateChallengesPassed = createMemo(
     () => LATE_CHALLENGES.filter((stage) => props.passedStages.includes(stage.index)).length,
@@ -137,7 +123,6 @@ export function StageRail(props: StageRailProps) {
             {(stage) => (
               <>
                 <StageItem
-                  freeNavigation={freeNavigation()}
                   onSelectStage={props.onSelectStage}
                   passedStages={props.passedStages}
                   stage={stage}
@@ -145,7 +130,6 @@ export function StageRail(props: StageRailProps) {
                 />
                 <OptionalBranch
                   anchor={stage.index}
-                  freeNavigation={freeNavigation()}
                   onSelectStage={props.onSelectStage}
                   passedStages={props.passedStages}
                   stageIndex={props.stageIndex}
@@ -171,7 +155,6 @@ export function StageRail(props: StageRailProps) {
           <For each={LATE_CHALLENGES}>
             {(stage) => (
               <StageItem
-                freeNavigation={freeNavigation()}
                 onSelectStage={props.onSelectStage}
                 optional
                 passedStages={props.passedStages}

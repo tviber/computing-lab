@@ -232,7 +232,9 @@ describe("architecture boundaries", () => {
                   target === join(sharedRoot, "lab/judging") ||
                   target === join(sharedRoot, "lab/judging.ts") ||
                   target === join(sharedRoot, "lab/knowledge") ||
-                  target === join(sharedRoot, "lab/knowledge.ts")
+                  target === join(sharedRoot, "lab/knowledge.ts") ||
+                  target === join(sharedRoot, "lab/stageUnlock") ||
+                  target === join(sharedRoot, "lab/stageUnlock.ts")
                 : !/^(solid-js(?:\/|$)|@solidjs\/|@ui-sdk\/|react(?:-dom)?(?:\/|$)|node:)/.test(
                     specifier,
                   );

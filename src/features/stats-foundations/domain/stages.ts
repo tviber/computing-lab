@@ -1,3 +1,5 @@
+import { previousStages, stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
+
 export type StatsConceptOption = {
   label: string;
   note?: string;
@@ -167,6 +169,8 @@ export function statsFoundationsStageUnlocked(
   stageIndex: number,
   passedStages: readonly number[],
 ): boolean {
-  if (stageIndex <= 1) return true;
-  return passedStages.includes(stageIndex - 1);
+  return (
+    Boolean(getStatsFoundationsStage(stageIndex)) &&
+    stagePrerequisitesPassed(passedStages, previousStages(stageIndex))
+  );
 }

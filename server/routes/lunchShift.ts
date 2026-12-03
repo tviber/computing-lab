@@ -67,11 +67,11 @@ export function lunchShiftRoutes() {
         expectedRevision,
         expectedGeneration,
       }),
-    judge: (db, project, stageIndex, body, { staff }) => {
+    judge: (db, project, stageIndex, body) => {
       const key = `${project.userId}|lunch-shift|${stageIndex}`;
       if (judgeLimiter.exceeded(key)) return { error: "rate-limited", status: 429 };
       judgeLimiter.hit(key);
-      return judgeLunchShiftSubmission(db, project, stageIndex, body.draft, { bypassLock: staff });
+      return judgeLunchShiftSubmission(db, project, stageIndex, body.draft);
     },
   });
 }

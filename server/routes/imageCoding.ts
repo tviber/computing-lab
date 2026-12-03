@@ -23,7 +23,6 @@ export function imageCodingRoutes() {
         expectedRevision,
         expectedGeneration,
       }),
-    judge: (db, project, stageIndex, body, { staff }) =>
-      judgeImageCoding(db, project, stageIndex, body, { bypassLock: staff }),
+    judge: (db, project, stageIndex, body) => judgeImageCoding(db, project, stageIndex, body),
   });
 }

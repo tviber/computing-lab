@@ -64,7 +64,6 @@ export function logisticRegressionRoutes() {
     labId: "logistic-regression",
     stageCount: LOGISTIC_REGRESSION_CORE_STAGES.length,
     optionalStageIndexes: [...LOGISTIC_REGRESSION_OPTIONAL_INDEXES],
-    staffNavigation: false,
     projectExtras: (db, project) => {
       const trainedSettings = latestPassedTraining(db, project.id);
       return {

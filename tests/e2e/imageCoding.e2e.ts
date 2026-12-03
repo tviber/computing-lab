@@ -11,6 +11,12 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
  * forged board is student artwork and its exact shape is not the contract.
  */
 
+import { badgeToMask } from "../../src/features/image-coding/domain/badge";
+import { bitmaskToBase64, setBit } from "../../src/features/image-coding/domain/bits";
+import { officialBadge } from "../../src/features/image-coding/domain/fixtures";
+import { forgePlan, passingTable } from "../../src/features/image-coding/domain/solvability";
+import { judgeGallery } from "../../server/judge/image-coding/hiddenSet";
+
 const CORRECT_SIDE = 10;
 
 async function enterLesson(page: Page, request: APIRequestContext, asStudent: boolean) {
@@ -140,8 +146,23 @@ for (const { width, asStudent } of [
       .locator(".coding-panel.forge-board")
       .screenshot({ path: testInfo.outputPath("stage-2-board.png") });
 
-    // ---- stage 4 (staff only): the row you click is the row that is rewritten ----
+    // Complete prerequisites through the real judge before inspecting later stages.
     if (!asStudent) {
+      const apiPath = `/api${new URL(labUrl).pathname}`;
+      const progress = await (await page.request.get(`${apiPath}/project`)).json();
+      const judge = async (body: Record<string, unknown>) => {
+        const response = await page.request.post(`${apiPath}/judge`, {
+          data: { expectedGeneration: progress.projectGeneration, ...body },
+        });
+        expect(response.ok()).toBe(true);
+        expect((await response.json()).passed).toBe(true);
+      };
+      const board = badgeToMask(officialBadge());
+      const plan = forgePlan(board, 8);
+      for (const cell of plan)
+        setBit(board, cell.x, cell.y, board.cells[cell.y * 16 + cell.x] === 1 ? 0 : 1);
+      await judge({ stageIndex: 2, board: { width: 16, height: 16, b64: bitmaskToBase64(board) } });
+      await judge({ stageIndex: 3, toners: [0, 1, 2, 6] });
       await page.goto(`${labUrl}?stage=4`);
       const table = page.locator(".coding-panel.map-hacker .coding-table");
       await expect(table).toBeVisible();
@@ -187,6 +208,7 @@ for (const { width, asStudent } of [
       await expect(verdict.getByRole("heading", { name: "通过", exact: true })).toBeVisible();
       await territory.screenshot({ path: testInfo.outputPath("stage-3-territory.png") });
 
+      await judge({ stageIndex: 4, table: passingTable(judgeGallery(), [0, 1, 2, 3], 4) });
       // ---- stage 5: the budget bar gates the transfer ----
       await page.goto(`${labUrl}?stage=5`);
       const budgetPanel = page.locator(".coding-panel.bit-budget");

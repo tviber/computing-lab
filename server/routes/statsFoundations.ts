@@ -31,7 +31,7 @@ export function statsFoundationsRoutes() {
           expectedGeneration,
         },
       ),
-    judge: (db, project, stageIndex, body, { staff }) =>
-      judgeStatsFoundationsSubmission(db, project, stageIndex, body.draft, { bypassLock: staff }),
+    judge: (db, project, stageIndex, body) =>
+      judgeStatsFoundationsSubmission(db, project, stageIndex, body.draft),
   });
 }

@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+import { generatePayload } from "../../src/features/decoding/domain/payload";
+import { seedFor } from "../../src/features/decoding/domain/rng";
+import { getDecodingStage } from "../../src/features/decoding/domain/stages";
+
 // Keep the three independent page flows on separate timeout budgets and browser
 // contexts. A slow screenshot must not consume the next page's interaction time.
 for (const width of [1440, 390]) {
@@ -37,6 +41,20 @@ for (const width of [1440, 390]) {
     });
 
     test("reads and edits a BMP header", async ({ page }, testInfo) => {
+      const api = `/api/${labs}/decoding`;
+      const project = await (await page.request.get(`${api}/project`)).json();
+      const { user } = await (await page.request.get("/api/auth/me")).json();
+      for (const stageIndex of [1, 2]) {
+        const { expected } = generatePayload(
+          getDecodingStage(stageIndex)!,
+          seedFor(user.id, "decoding", stageIndex),
+        );
+        const result = await page.request.post(`${api}/judge`, {
+          data: { stageIndex, artifact: expected, expectedGeneration: project.projectGeneration },
+        });
+        expect(result.ok()).toBe(true);
+        expect((await result.json()).passed).toBe(true);
+      }
       await page.goto(`${labs}/decoding?stage=3`);
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.getByRole("button", { name: "开始破译" }).click();
@@ -87,6 +105,13 @@ for (const width of [1440, 390]) {
     test("compares original and edited print territories", async ({ page }, testInfo) => {
       // Stage 2 evidence: the 8×8 pass code, the difference counter, and the
       // painted board that produced both.
+      const api = `/api/${labs}/image-coding`;
+      const project = await (await page.request.get(`${api}/project`)).json();
+      const result = await page.request.post(`${api}/judge`, {
+        data: { stageIndex: 1, n: 10, expectedGeneration: project.projectGeneration },
+      });
+      expect(result.ok()).toBe(true);
+      expect((await result.json()).passed).toBe(true);
       await page.goto(`${labs}/image-coding?stage=2`);
       const board = page.getByRole("grid", { name: "16×16 卡片图画板" });
       await expect(board).toBeVisible();

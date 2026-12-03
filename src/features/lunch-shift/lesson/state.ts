@@ -87,10 +87,7 @@ export function stageOf(state: LunchLessonState): LunchStageDef | undefined {
 }
 
 export function isStageUnlocked(state: LunchLessonState, stageIndex: number): boolean {
-  return (
-    Boolean(getLunchStage(stageIndex)) &&
-    (state.freeNavigation || lunchStageUnlocked(state.passedStages, stageIndex))
-  );
+  return Boolean(getLunchStage(stageIndex)) && lunchStageUnlocked(state.passedStages, stageIndex);
 }
 
 function emptyManualDraft(): ManualShiftDraft {
@@ -313,13 +310,11 @@ export function transitionLunchLesson(
       const target = completed ? LUNCH_STAGES.length : action.currentStage;
       const candidate = action.isReset
         ? target
-        : freeNavigation
+        : lunchStageUnlocked(action.passedStages, target)
           ? target
-          : lunchStageUnlocked(action.passedStages, target)
-            ? target
-            : lunchStageUnlocked(action.passedStages, state.stageIndex)
-              ? state.stageIndex
-              : 1;
+          : lunchStageUnlocked(action.passedStages, state.stageIndex)
+            ? state.stageIndex
+            : 1;
       const stageIndex = getLunchStage(candidate) ? candidate : LUNCH_STAGES.length;
       return {
         ...state,

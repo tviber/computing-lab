@@ -7,7 +7,7 @@ import {
   type ComponentDef,
 } from "../domain/graph.ts";
 import type { CalculatorTestSummary } from "../domain/protocol.ts";
-import { getStage, stagePrerequisites } from "../domain/stages.ts";
+import { getStage, calculatorStageUnlocked } from "../domain/stages.ts";
 
 import { gateStage, type JudgeProject } from "../../../shared/lab/judging.ts";
 function componentMap(submodules: ComponentDef[]): Record<string, CircuitGraph> {
@@ -74,7 +74,7 @@ export function evaluateCalculatorSubmission(
 ) {
   const gated = gateStage(
     getStage(stageIndex),
-    (stage) => stagePrerequisites(stage).every((index) => project.passedStages.includes(index)),
+    (stage) => calculatorStageUnlocked(project.passedStages, stage.index),
     options,
   );
   if ("error" in gated) return gated;

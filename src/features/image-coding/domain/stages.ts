@@ -1,3 +1,5 @@
+import { previousStages, stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
+
 /**
  * The five stage contracts of 《极限传图》.
  *
@@ -174,7 +176,7 @@ export function getCodingStage(index: number): CodingStageDef | undefined {
 /** Stages unlock in order: stage 1 is open, each later stage needs the previous pass. */
 export function codingStageUnlocked(passedStages: readonly number[], index: number): boolean {
   if (!getCodingStage(index)) return false;
-  return index === 1 || passedStages.includes(index - 1);
+  return stagePrerequisitesPassed(passedStages, previousStages(index));
 }
 
 /** Next stage to work on: first unpassed index, capped past the last stage. */

@@ -174,7 +174,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       const studentCookie = cookieFor(studentId);
       const teacherCookie = cookieFor(teacherId);
       const adminCookie = cookieFor(adminId);
-      const staffFreeNavigation = !["logistic-regression", "calculator"].includes(labId);
+      const staffFreeNavigation = false;
 
       const stuProjRes = await app.fetch(
         new Request(labUrl(classId, labId, "/project"), { headers: { cookie: studentCookie } }),
@@ -707,7 +707,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
           }),
         )
       ).json()) as { aiOrders: unknown[] | null; staffFreeNavigation: boolean };
-      expect(staffBody.staffFreeNavigation).toBe(true);
+      expect(staffBody.staffFreeNavigation).toBe(false);
       expect(Array.isArray(staffBody.aiOrders)).toBe(true);
       expect((staffBody.aiOrders ?? []).length).toBeGreaterThan(0);
     }
