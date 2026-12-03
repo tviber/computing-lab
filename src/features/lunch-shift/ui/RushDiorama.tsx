@@ -1,4 +1,5 @@
 /** Interactive 2.5D restaurant stage. All game rules stay in the domain. */
+import { Button } from "@ui-sdk/solid/button";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import {
@@ -29,7 +30,7 @@ function eventTextFor(pulse: RushEvent) {
   const { type } = pulse;
   if (type === "served")
     return pulse.onTime
-      ? `+${pulse.points ?? 0} 分 · 连击 ×${pulse.combo ?? 0}${pulse.urgent ? " · 加急准时" : ""}`
+      ? `+${pulse.points ?? 0} 分 · 连击 ×${pulse.combo ?? 0} · ${pulse.urgent ? "加急准时" : "准时送达"}`
       : `晚送 +${pulse.points ?? 0} 分 · 连击中断`;
   if (type === "ready") return "菜好了，点小票送餐";
   if (type === "lost") return "等太久，客人走了";
@@ -38,6 +39,51 @@ function eventTextFor(pulse: RushEvent) {
   if (type === "reserve") return "B 灶先留着，给后面的快菜";
   if (type === "arrive") return "新订单来了";
   return "";
+}
+
+function StageFeedback(props: { event: RushEvent; manualDelivery: boolean }) {
+  const event = () => props.event;
+  const isDelivery = () => event().type === "served";
+  const onTime = () => Boolean(event().onTime);
+  const message = () =>
+    event().type === "ready" && !props.manualDelivery ? "出锅，等待跑堂" : eventTextFor(event());
+
+  return (
+    <div
+      aria-hidden="true"
+      class={`rush-stage-toast rush-stage-toast--${event().type}`}
+      data-toast-key={event().eventId}
+      data-outcome={isDelivery() ? (onTime() ? "on-time" : "late") : undefined}
+      data-urgent={isDelivery() && onTime() && event().urgent ? "true" : undefined}
+    >
+      <Show
+        when={isDelivery()}
+        fallback={
+          <>
+            <Icon name={event().type === "lost" ? "x" : "check"} size={14} />
+            <span>{message()}</span>
+          </>
+        }
+      >
+        <span class="rush-toast-icon">
+          <Icon name={onTime() ? "check" : "warning"} size={16} />
+        </span>
+        <div class="rush-toast-points">
+          <strong>+{event().points ?? 0}</strong>
+          <span> 分</span>
+        </div>
+        <div class="rush-toast-meta">
+          <Show when={onTime()} fallback={<span>连击中断</span>}>
+            <strong>×{event().combo ?? 0}</strong>
+            <span>连击</span>
+          </Show>
+        </div>
+        <span class="rush-toast-result">
+          {onTime() ? (event().urgent ? "加急准时" : "准时送达") : "晚送"}
+        </span>
+      </Show>
+    </div>
+  );
 }
 
 /** Four layered frame images keep swaps local and avoid source flicker. */
@@ -111,6 +157,7 @@ export function RushDiorama(props: {
   });
 
   const state = () => props.state();
+  const settled = () => state().tick >= state().duration;
   const visible = createMemo(() =>
     state().tickets.filter(
       (ticket) => ticket.arrival <= state().tick && !["served", "lost"].includes(ticket.status),
@@ -187,15 +234,25 @@ export function RushDiorama(props: {
     if (rushPatience(ticket, state().tick) < 0.5) return "worried";
     return "waiting";
   };
-  const toastEvents = () =>
-    events()
-      .filter((pulse) => ["ready", "served", "lost", "reserve"].includes(pulse.type))
-      .slice(-2);
+  const showNotice = (pulse: RushEvent) =>
+    pulse.type === "ready"
+      ? visible().some((ticket) => ticket.id === pulse.ticketId && ticket.status === "ready")
+      : pulse.type === "lost" || pulse.type === "reserve";
+  const toastEvents = () => {
+    if (settled()) return [];
+    return [events().filter(showNotice).at(-1), latest(["served"])].filter(
+      (pulse): pulse is RushEvent => pulse !== undefined,
+    );
+  };
   const activityCount = (statuses: string[]) =>
     visible().filter((ticket) => statuses.includes(ticket.status)).length;
   const announcement = () => {
     const pulse = events()
-      .filter((item) => ["served", "lost", "reserve"].includes(item.type))
+      .filter(
+        (item) =>
+          item.type === "served" ||
+          (showNotice(item) && (item.type !== "ready" || props.automation?.delivery === "manual")),
+      )
       .at(-1);
     return pulse ? eventTextFor(pulse) : "";
   };
@@ -319,9 +376,10 @@ export function RushDiorama(props: {
       <Show when={nextWave()}>
         {(ticket) => (
           <div class="rush-wave-preview" aria-label="下一张小票">
-            <small>
-              下一单 · {Math.max(0, (ticket().arrival - state().tick) / 10).toFixed(1)}s 后
-            </small>
+            <div class="rush-wave-heading">
+              <span>下一单</span>
+              <b>{Math.max(0, (ticket().arrival - state().tick) / 10).toFixed(1)}s 后</b>
+            </div>
             <strong>
               <Show when={ticket().urgent}>
                 <span class="rush-wave-urgent">
@@ -331,7 +389,7 @@ export function RushDiorama(props: {
               </Show>
               {ticket().dish}
             </strong>
-            <span>要煮 {ticket().cook / 10} 秒。先看预告，再决定留不留灶。</span>
+            <span class="rush-wave-cook">要煮 {ticket().cook / 10} 秒</span>
           </div>
         )}
       </Show>
@@ -351,7 +409,7 @@ export function RushDiorama(props: {
               <div
                 class={`rush-stage-ticket-wrap${ticket().status === "ready" ? " has-ready" : ""}${selected() ? " has-selected" : ""}`}
               >
-                <button
+                <Button
                   aria-pressed={
                     ticket().status === "queued" ? (selected() ? "true" : "false") : undefined
                   }
@@ -393,20 +451,20 @@ export function RushDiorama(props: {
                         : "晚送也有 +60 分"
                       : `要煮 ${ticket().cook / 10}s · ${rushSecondsLeft(ticket(), state().tick).toFixed(1)}s 离席`}
                   </span>
-                </button>
+                </Button>
               </div>
             );
           }}
         </For>
         <Show when={overflowTickets() > 0}>
-          <button
+          <Button
             aria-expanded={showAllTickets() ? "true" : "false"}
             class="rush-ticket-overflow"
             onClick={() => setShowAllTickets((shown) => !shown)}
             type="button"
           >
             {showAllTickets() ? "收起小票" : `还有 ${overflowTickets()} 张`}
-          </button>
+          </Button>
         </Show>
       </div>
       <Show when={selectedQueued()}>
@@ -643,7 +701,7 @@ export function RushDiorama(props: {
         </strong>
         <Show when={readyPass()}>
           {(ticket) => (
-            <button
+            <Button
               aria-label={`出餐口送出 ${ticket().id} 号 ${ticket().dish}`}
               class="rush-pass-send"
               disabled={!deliveryEnabled() || runnerBusy()}
@@ -651,7 +709,7 @@ export function RushDiorama(props: {
               type="button"
             >
               <Icon name="arrow-right" size={14} />送 {ticket().id} 号桌
-            </button>
+            </Button>
           )}
         </Show>
       </div>
@@ -685,35 +743,43 @@ export function RushDiorama(props: {
       </Show>
       <For each={toastEvents()}>
         {(pulse) => (
-          <div
-            class={`rush-stage-toast rush-stage-toast--${pulse.type}`}
-            data-toast-key={pulse.eventId}
-            style={{
-              "--toast-x": `${pulse.type === "served" ? 74 : pulse.type === "lost" ? 22 : 46 + (pulse.station ?? 0) * 17}%`,
-              "--toast-y": `${pulse.type === "served" ? 63 : pulse.type === "lost" ? 73 : 48}%`,
-            }}
-          >
-            {eventTextFor(pulse)}
-          </div>
+          <StageFeedback event={pulse} manualDelivery={props.automation?.delivery === "manual"} />
         )}
       </For>
-      <Show when={state().tick >= state().duration}>
+      <Show when={settled()}>
         <div class="rush-settlement-toast" data-toast-key="settled">
-          <strong>午市结束 · {state().score} 分</strong>
-          <span>
-            准时{" "}
-            {state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length}{" "}
-            · 晚送{" "}
-            {
-              state().tickets.filter((ticket) => ticket.status === "served" && !ticket.onTime)
-                .length
-            }{" "}
-            · 离席 {state().tickets.filter((ticket) => ticket.status === "lost").length}
-          </span>
+          <div class="rush-settlement-toast-heading">
+            <span>午市结束</span>
+            <strong>{state().score.toLocaleString()} 分</strong>
+          </div>
+          <dl class="rush-settlement-toast-stats">
+            <div>
+              <dt>准时</dt>
+              <dd>
+                {
+                  state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime)
+                    .length
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>晚送</dt>
+              <dd>
+                {
+                  state().tickets.filter((ticket) => ticket.status === "served" && !ticket.onTime)
+                    .length
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>离席</dt>
+              <dd>{state().tickets.filter((ticket) => ticket.status === "lost").length}</dd>
+            </div>
+          </dl>
         </div>
       </Show>
-      <div class="sr-only" aria-live="polite">
-        {state().tick >= state().duration
+      <div class="sr-only" aria-live="polite" aria-atomic="true">
+        {settled()
           ? `午市收档，总分 ${state().score} 分，准时 ${state().tickets.filter((ticket) => ticket.status === "served" && ticket.onTime).length} 单。`
           : announcement()}
       </div>

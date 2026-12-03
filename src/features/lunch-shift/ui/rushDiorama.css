@@ -1,5 +1,19 @@
 /* Diorama-only layer: frame rigs, actor states, wave previews, and pass targets. */
 
+.rush-diorama .rush-diorama-chip,
+.rush-diorama .rush-diorama-counts,
+.rush-diorama .rush-automation-chip,
+.rush-diorama .rush-burner-wrap .rush-stage-burner > span,
+.rush-diorama .rush-burner-wrap .rush-stage-burner > strong,
+.rush-diorama .rush-zone-tags span,
+.rush-diorama .rush-stage-pass-hotspot,
+.rush-diorama .rush-stage-toast--served,
+.rush-diorama .rush-settlement-toast {
+  /* Dim bright artwork beneath the translucent panels so small labels stay readable. */
+  -webkit-backdrop-filter: brightness(0.72) blur(2px);
+  backdrop-filter: brightness(0.72) blur(2px);
+}
+
 .rush-diorama .rush-frame-rig {
   display: block;
   height: auto;
@@ -15,6 +29,10 @@
 .rush-diorama:not(.is-playing) *::before,
 .rush-diorama:not(.is-playing) *::after {
   animation-play-state: paused !important;
+}
+
+.rush-diorama:not(.is-playing) .rush-stage-toast {
+  animation: none;
 }
 
 .rush-pressure-alert {
@@ -65,7 +83,7 @@
 }
 
 .rush-stage-ticket[data-phase="queued"] {
-  border-left: 4px solid var(--topic-systems);
+  border-inline-start: 3px solid var(--accent-line);
 }
 
 .rush-stage-ticket[data-phase="cooking"] {
@@ -567,7 +585,6 @@
   box-shadow: var(--shadow-sm);
   font-size: 10px;
   transform: translateX(-50%);
-  backdrop-filter: blur(7px);
 }
 
 .rush-automation-chip b {
@@ -624,7 +641,6 @@
   border: 1px solid var(--hud-line);
   border-radius: 999px;
   background: var(--hud-surface);
-  backdrop-filter: blur(4px);
 }
 
 .rush-zone-tags span[data-zone="kitchen"] {
@@ -876,43 +892,59 @@
   top: 14%;
   left: 2%;
   display: grid;
-  gap: 5px;
-  width: 26%;
-  padding: 9px;
+  gap: var(--space-1);
+  width: min(27%, 170px);
+  padding: var(--space-2);
   color: var(--primary);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-sm);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-md);
 }
 
-.rush-wave-preview small,
-.rush-wave-preview span {
-  font-size: clamp(8px, 0.8vw, 11px);
-  line-height: 1.4;
+.rush-wave-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px var(--space-1);
+  color: var(--secondary);
+  font-size: clamp(9px, 0.85vw, 11px);
+  line-height: 1.25;
+}
+
+.rush-wave-heading b {
+  padding: 2px var(--space-1);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: var(--radius-mini);
+  font-variant-numeric: tabular-nums;
 }
 
 .rush-wave-preview strong {
-  font-size: clamp(11px, 1.1vw, 15px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-1);
+  line-height: 1.25;
+  font-size: clamp(11px, 1.1vw, 16px);
+}
+
+.rush-wave-cook {
+  color: var(--secondary);
+  font-size: clamp(9px, 0.9vw, 12px);
 }
 
 .rush-wave-urgent {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-inline-end: var(--space-1);
   padding: 1px var(--space-1);
   border-radius: var(--radius-mini);
   color: var(--warning-ink);
   background: var(--warning-soft);
-}
-
-.rush-stage-toast--reserve {
-  max-width: 70%;
-  color: var(--success-ink);
-  background: var(--success-soft);
-  border: 1px solid var(--success-border);
-  white-space: normal;
+  font-size: 9px;
 }
 
 .rush-game .rush-settlement .rush-stars {
