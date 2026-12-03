@@ -65,7 +65,7 @@
   --error-surface: #fdf1ef;
   --error-ink: #991b1b;
   /* Text overlays on variable artwork use a separate slate palette from the light editor. */
-  --hud-surface: rgb(15 23 42 / 94%);
+  --hud-surface: rgb(15 23 42 / 50%);
   --hud-line: #64748b;
   --hud-subtle: rgb(255 255 255 / 8%);
   --hud-ink: #e2e8f0;
@@ -89,6 +89,12 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --hud-surface: #0f172a;
+  }
 }
 
 @media (max-width: 680px) {

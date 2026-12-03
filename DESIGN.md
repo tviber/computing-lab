@@ -43,7 +43,7 @@ colors:
   code-accent: "#075985"
   error-surface: "#fdf1ef"
   error-ink: "#991b1b"
-  hud-surface: "rgb(15 23 42 / 94%)"
+  hud-surface: "rgb(15 23 42 / 50%)"
   hud-line: "#64748b"
   hud-subtle: "rgb(255 255 255 / 8%)"
   hud-ink: "#e2e8f0"

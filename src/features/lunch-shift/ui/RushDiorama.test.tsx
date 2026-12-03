@@ -16,7 +16,7 @@ function seeds(count: number) {
   }));
 }
 
-function stage(initial: RushState, challengeOnly = false) {
+function stage(initial: RushState, challengeOnly = false, useEventPulses = false) {
   const [state, setState] = createSignal(initial);
   render(() => (
     <RushDiorama
@@ -28,12 +28,57 @@ function stage(initial: RushState, challengeOnly = false) {
       onAction={() => {}}
       selected={() => null}
       onSelect={() => {}}
-      eventPulse={() => []}
+      eventPulse={() => (useEventPulses ? state().events : [])}
       hitstop={() => false}
     />
   ));
   return setState;
 }
+
+it("shows one score card at a time with separate urgent and late delivery feedback", async () => {
+  const state = createRushStateFromOrders(seeds(3));
+  const urgent = {
+    eventId: 2,
+    ticketId: 2,
+    tick: 20,
+    type: "served" as const,
+    onTime: true,
+    urgent: true,
+    points: 330,
+    combo: 8,
+  };
+  const setState = stage(
+    {
+      ...state,
+      events: [
+        { ...urgent, eventId: 1, ticketId: 1, urgent: false, combo: 7 },
+        urgent,
+        { ...urgent, eventId: 3, type: "ready", ticketId: 3 },
+      ],
+    },
+    false,
+    true,
+  );
+  const score = () => document.querySelector(".rush-stage-toast--served");
+  expect(document.querySelectorAll(".rush-stage-toast--served")).toHaveLength(1);
+  expect(score()?.querySelector(".rush-toast-points")).toHaveTextContent("+330 分");
+  expect(score()?.querySelector(".rush-toast-meta")).toHaveTextContent("×8");
+  expect(score()).toHaveTextContent("加急准时");
+  expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("连击 ×8");
+
+  setState({
+    ...state,
+    events: [urgent, { ...urgent, eventId: 4, onTime: false, points: 60 }],
+  });
+  await waitFor(() => expect(score()).toHaveAttribute("data-outcome", "late"));
+  expect(score()).toHaveTextContent("晚送");
+  expect(score()).toHaveTextContent("连击中断");
+  expect(score()).not.toHaveAttribute("data-urgent");
+
+  setState({ ...state, tick: state.duration, events: [urgent] });
+  await waitFor(() => expect(screen.getByText("午市结束")).toBeInTheDocument());
+  expect(score()).toBeNull();
+});
 
 it("keeps a busy rack bounded and lets the player expand the remaining tickets", async () => {
   stage(createRushStateFromOrders(seeds(10)));
