@@ -86,6 +86,11 @@ test("stage 1 teaches the first order and rewards leaving B free for the urgent 
   await expect(page.locator(".stage-brief-hints")).toHaveCount(0);
   await pauseClock(page);
   await page.getByRole("button", { name: "开门营业" }).click();
+  await expect(page.getByRole("button", { name: "1x", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "0.5x", exact: true }).click();
   await expect(page.getByRole("button", { name: "0.5x", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
