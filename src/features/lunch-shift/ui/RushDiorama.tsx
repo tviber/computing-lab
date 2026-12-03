@@ -215,19 +215,16 @@ export function RushDiorama(props: {
     if (ticket && rushPatience(ticket, state().tick) < 0.35) return "worried";
     return props.started() ? "waiting" : "idle";
   };
-  const pressure = () => {
-    const queue = visible().filter((ticket) => ticket.status === "queued");
-    const slowStoves = visible().filter(
-      (ticket) => ticket.status === "cooking" && ticket.cook >= 75,
-    ).length;
-    return queue.length >= 4 || (slowStoves === 2 && queue.length > 0);
-  };
+  const blockedStoves = () =>
+    (busy(0)?.cook ?? 0) >= 75 && (busy(1)?.cook ?? 0) >= 75 && activityCount(["queued"]) > 0;
+  const pressure = () => activityCount(["queued"]) >= 4 || blockedStoves();
   const blockedFastTicket = () =>
-    busy(0) && busy(0)!.cook >= 75 && busy(1) && busy(1)!.cook >= 75
+    blockedStoves()
       ? visible().find(
           (ticket) => ticket.status === "queued" && (ticket.urgent || ticket.cook <= 30),
         )
       : undefined;
+  const lowPatience = (ticket: RushTicket) => rushPatience(ticket, state().tick) < 0.25;
   const riskReason = (ticket: RushTicket) => {
     if (ticket.status === "ready") return "菜已出锅，等待跑堂送达";
     if (ticket.status === "delivering") return "跑堂正在送往这桌";
@@ -264,6 +261,7 @@ export function RushDiorama(props: {
       class={`rush-diorama is-ready${props.challengeOnly ? " is-challenge" : ""}${props.playing() ? " is-playing" : ""}${props.hitstop() ? " is-hitstop" : ""}${events().some((pulse) => pulse.type === "lost") ? " has-error-event" : ""}${props.automation ? " is-automated" : ""}`}
       aria-label="餐馆营业舞台"
       data-pressure={String(pressure())}
+      data-blocked={String(blockedStoves())}
       data-reduced-motion={String(reducedMotion())}
       data-tick={state().tick}
       data-event-key={events().at(-1)?.eventId ?? 0}
@@ -293,7 +291,7 @@ export function RushDiorama(props: {
         </span>
       </div>
       <Show when={pressure()}>
-        <div class="rush-pressure-alert" role="status">
+        <div class={`rush-pressure-alert${blockedStoves() ? " is-blocked" : ""}`} role="status">
           <Icon name="warning" size={14} />
           <span>
             {blockedFastTicket()
@@ -325,7 +323,12 @@ export function RushDiorama(props: {
               下一单 · {Math.max(0, (ticket().arrival - state().tick) / 10).toFixed(1)}s 后
             </small>
             <strong>
-              {ticket().urgent ? "加急 · " : ""}
+              <Show when={ticket().urgent}>
+                <span class="rush-wave-urgent">
+                  <Icon name="warning" size={12} />
+                  加急
+                </span>
+              </Show>
               {ticket().dish}
             </strong>
             <span>要煮 {ticket().cook / 10} 秒。先看预告，再决定留不留灶。</span>
@@ -355,7 +358,7 @@ export function RushDiorama(props: {
                   aria-label={`${ticket().urgent ? "加急" : "普通"}小票 ${ticket().id} 号 ${ticket().dish}，${ticket().status === "ready" ? (runnerBusy() ? "成品待跑堂回位" : "点此出餐") : `要煮 ${ticket().cook / 10} 秒，还有 ${rushSecondsLeft(ticket(), state().tick).toFixed(0)} 秒离席`}`}
                   data-ticket-id={ticket().id}
                   data-phase={ticket().status}
-                  class={`rush-stage-ticket${ticket().urgent ? " is-urgent" : ""}${rushSecondsLeft(ticket(), state().tick) <= 4.5 ? " is-critical" : ""}${ticket().status === "ready" ? " is-ready" : ""}${selected() ? " is-selected" : ""}`}
+                  class={`rush-stage-ticket${ticket().urgent ? " is-urgent" : ""}${lowPatience(ticket()) ? " is-critical" : ""}${ticket().status === "ready" ? " is-ready" : ""}${selected() ? " is-selected" : ""}`}
                   disabled={
                     (ticket().status === "ready" ? !deliveryEnabled() : !kitchenEnabled()) ||
                     !["queued", "ready"].includes(ticket().status) ||
@@ -369,6 +372,9 @@ export function RushDiorama(props: {
                   type="button"
                 >
                   <small>
+                    <Show when={ticket().urgent}>
+                      <Icon name="warning" size={11} />
+                    </Show>
                     {ticket().status === "ready"
                       ? runnerBusy()
                         ? "成品 · 等跑堂回来"
@@ -380,6 +386,7 @@ export function RushDiorama(props: {
                     <i style={{ transform: `scaleX(${rushPatience(ticket(), state().tick)})` }} />
                   </span>
                   <span>
+                    {lowPatience(ticket()) && <Icon name="warning" size={10} />}
                     {ticket().status === "ready"
                       ? rushSecondsLeft(ticket(), state().tick) > 0
                         ? `${ticket().id}号桌 · 还剩 ${rushSecondsLeft(ticket(), state().tick).toFixed(1)}s`
@@ -415,7 +422,6 @@ export function RushDiorama(props: {
 
       <div class={`rush-stage-scene${lastError() ? " has-error-event" : ""}`}>
         <img class="rush-room-base" alt="" aria-hidden="true" src={DIORAMA_STILLS.room} />
-        <div class="rush-stage-vignette" aria-hidden="true" />
 
         <ActorRig
           class={`rush-actor-clerk is-${clerkMotion()}`}
@@ -491,7 +497,7 @@ export function RushDiorama(props: {
             <For each={tableTickets()}>
               {({ table, ticket }) => (
                 <div
-                  class={`rush-customer-table${ticket?.status === "lost" ? " is-lost" : ""}${ticket?.status === "served" ? " is-served" : ""}`}
+                  class={`rush-customer-table${ticket?.status === "lost" ? " is-lost" : ""}${ticket?.status === "served" ? (ticket.onTime ? " is-served" : " is-late") : ""}${ticket && !["served", "lost"].includes(ticket.status) && lowPatience(ticket) ? " is-critical" : ""}`}
                   data-table={table}
                   data-order-id={ticket?.id}
                 >
@@ -526,11 +532,14 @@ export function RushDiorama(props: {
                           </span>
                           <Show
                             when={
-                              !["served", "lost"].includes(order().status) &&
-                              rushPatience(order(), state().tick) < 0.25
+                              !["served", "lost"].includes(order().status) && lowPatience(order())
                             }
                           >
-                            <span class="rush-table-cause">{riskReason(order())}</span>
+                            <span class="rush-table-cause">
+                              <Icon name="warning" size={10} />
+                              <span>耐心不足</span>
+                              <span class="rush-table-cause-detail">{riskReason(order())}</span>
+                            </span>
                           </Show>
                           <span
                             class="rush-table-patience"

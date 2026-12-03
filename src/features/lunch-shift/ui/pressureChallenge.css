@@ -105,16 +105,19 @@
   justify-items: center;
   text-align: center;
   gap: var(--space-3);
-  background: radial-gradient(ellipse at center, var(--warning-soft), var(--surface) 70%);
+  background: var(--canvas);
+  border: 1px solid var(--border);
   padding: var(--space-6);
   border-radius: var(--radius-panel);
 }
 
 .lunch-challenge-sign {
-  padding: var(--space-3) var(--space-6);
-  background: var(--topic-systems);
-  color: var(--surface);
-  font-size: 24px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--topic-systems);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 16px;
   font-weight: 760;
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-sm);
@@ -135,8 +138,9 @@
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-control);
-  background: var(--primary);
-  color: var(--surface);
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--primary);
   font-size: 13px;
 }
 
@@ -146,7 +150,7 @@
 }
 
 .lunch-challenge-reputation {
-  color: var(--marker);
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -170,11 +174,13 @@
 }
 
 .lunch-challenge-scene {
+  container: rush / inline-size;
   min-height: 0;
 }
 
 .lunch-challenge-stage .rush-diorama {
   width: 100%;
+  min-height: 0;
   margin: 0;
   aspect-ratio: 16 / 10;
 }

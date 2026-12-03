@@ -242,10 +242,6 @@
     --lab-shell-pad: 6px;
   }
 
-  .lunch-lab.lab-shell-fill .page-content {
-    padding-inline: 6px;
-  }
-
   .lunch-workspace {
     grid-template-rows: minmax(0, 58%) minmax(0, 42%);
   }
@@ -325,7 +321,7 @@
   .lunch-mobile-tabs button[aria-pressed="true"] {
     background: var(--surface);
     color: var(--primary);
-    box-shadow: 0 1px 3px rgb(23 40 61 / 12%);
+    box-shadow: var(--shadow-sm);
   }
 
   .lunch-workspace .lunch-stage-shell,
