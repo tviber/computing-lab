@@ -49,10 +49,11 @@ it("keeps the 40-second clock in sync and pauses with the button", async () => {
   renderManual();
   fireEvent.click(screen.getAllByRole("button", { name: "开门营业" })[0]!);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(screen.getByText(/39\.5s/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "1x" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/39\.0s/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "暂停营业" }));
   await vi.advanceTimersByTimeAsync(5000);
-  expect(screen.getByText(/39\.5s/)).toBeInTheDocument();
+  expect(screen.getByText(/39\.0s/)).toBeInTheDocument();
 });
 
 it("automatically creates tickets and lets the player explicitly choose either stove", async () => {
@@ -193,12 +194,12 @@ it("reopens the rule card, pauses the round, and lets the player resume", async 
   await vi.advanceTimersByTimeAsync(0);
   expect(screen.getByRole("dialog")).toHaveTextContent("先点小票，再点灶");
   await vi.advanceTimersByTimeAsync(10_000);
-  expect(screen.getByText(/39\.5s/)).toBeInTheDocument();
+  expect(screen.getByText(/39\.0s/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "继续本关" }));
   await vi.advanceTimersByTimeAsync(0);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(2000);
-  expect(screen.getByText(/38\.5s/)).toBeInTheDocument();
+  expect(screen.getByText(/37\.0s/)).toBeInTheDocument();
 });
 
 it("prepares a replay without starting its clock and exposes one start action", async () => {
@@ -214,5 +215,5 @@ it("prepares a replay without starting its clock and exposes one start action", 
   expect(screen.getAllByRole("button", { name: "开门营业" })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "开门营业" }));
   await vi.advanceTimersByTimeAsync(2000);
-  expect(screen.getByText(/39\.0s/)).toBeInTheDocument();
+  expect(screen.getByText(/38\.0s/)).toBeInTheDocument();
 });

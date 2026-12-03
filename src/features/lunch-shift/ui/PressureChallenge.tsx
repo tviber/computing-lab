@@ -32,6 +32,12 @@ const PHASE_LABEL = {
   breather: "清队喘息",
   closed: "营业收档",
 };
+const FINITE_PHASE_LABEL = {
+  prelude: "来单阶段",
+  burst: "来单阶段",
+  breather: "清队收尾",
+  closed: "营业收档",
+};
 const THEMES: Record<WavePreset, { title: string; forecast: string }> = {
   "slow-flood": {
     title: "面馆团购",
@@ -72,6 +78,7 @@ export function PressureChallenge(props: {
   const [replay, setReplay] = createSignal<readonly RushState[] | null>(null);
   const [replayIndex, setReplayIndex] = createSignal(0);
   let disposed = false;
+  let challengeRunId = 0;
   onCleanup(() => {
     disposed = true;
   });
@@ -118,6 +125,8 @@ export function PressureChallenge(props: {
     if (fresh) setPlaying(false);
     setRunning(true);
     setError(null);
+    if (fresh) challengeRunId++;
+    const compileRunId = challengeRunId;
     const captured = {
       preset: preset(),
       seed: normalizeWaveSeed(seed()),
@@ -125,11 +134,34 @@ export function PressureChallenge(props: {
       priorityCode: priorityCode(),
     };
     try {
-      const assignment = checkStoveTable(await runStoveTable(captured.assignCode));
-      const priority = checkPriorityTable(await runPriorityTable(captured.priorityCode));
+      const assignment = checkStoveTable(
+        captured.assignCode === (props.assignCode || STOVE_STARTER_CODE) && props.assignment
+          ? props.assignment
+          : await runStoveTable(captured.assignCode),
+      );
+      const priority = checkPriorityTable(
+        captured.priorityCode === (props.priorityCode || PRIORITY_STARTER_CODE) && props.priority
+          ? props.priority
+          : await runPriorityTable(captured.priorityCode),
+      );
       if (!assignment.table || !priority.table)
         throw new Error(assignment.errors[0] ?? priority.errors[0] ?? "这两条规则还不能运行。");
       if (disposed) return;
+      if (!fresh) {
+        const current = session();
+        if (compileRunId !== challengeRunId || !current || current.ended) {
+          setNote("本局已结束或已切换，规则已保留在编辑器中。");
+          return;
+        }
+        setSession(
+          queueChallengeRules(current, {
+            assignment: assignment.table,
+            priority: priority.table,
+          }),
+        );
+        setNote("新版已排班，将在下一波启用；当前波继续使用原规则。");
+        return;
+      }
       if (fresh || !session() || session()!.ended) {
         setPrevious(null);
         setBest(null);
@@ -238,14 +270,25 @@ export function PressureChallenge(props: {
               <>
                 <div class="lunch-challenge-hud" aria-label="营业状态">
                   <strong>Wave {current().wave}</strong>
-                  <span class="lunch-challenge-reputation">
-                    声誉 {Math.max(0, 3 - current().reputation)} / 3
-                  </span>
+                  <Show
+                    when={current().preset === "endless-rush"}
+                    fallback={
+                      <span>失单 / 晚送 {current().stats.lost + current().stats.late}</span>
+                    }
+                  >
+                    <span class="lunch-challenge-reputation">
+                      声誉 {Math.max(0, 3 - current().reputation)} / 3
+                    </span>
+                  </Show>
                   <span>准时 {current().stats.onTime}</span>
                   <span>连击 ×{current().state.combo}</span>
                 </div>
                 <div class={`lunch-challenge-phase is-${current().phase}`}>
-                  <b>{PHASE_LABEL[current().phase]}</b>
+                  <b>
+                    {current().preset === "endless-rush"
+                      ? PHASE_LABEL[current().phase]
+                      : FINITE_PHASE_LABEL[current().phase]}
+                  </b>
                   <span>
                     {current().ended
                       ? "打开失误卡片，回看关键现场"

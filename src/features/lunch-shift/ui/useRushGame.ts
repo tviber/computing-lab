@@ -88,7 +88,7 @@ export function useRushGame(props: RushGameProps) {
   const [note, setNote] = createSignal<string>(copy().paused);
   const [juice, setJuice] = createSignal<RushEvent[]>([]);
   const [hitstop, setHitstop] = createSignal(false);
-  const [speed, setSpeed] = createSignal<0.5 | 1 | 2>(props.stage === 1 ? 0.5 : 1);
+  const [speed, setSpeed] = createSignal<0.5 | 1 | 2>(1);
   const [actions, setActions] = createSignal<ManualShiftAction[]>([]);
   const [completed, setCompleted] = createSignal(false);
   const [rushResult, setRushResult] = createSignal<RushReport | null>(null);
@@ -197,7 +197,7 @@ export function useRushGame(props: RushGameProps) {
     setActions([]);
     setCompleted(false);
     setRushResult(null);
-    setSpeed(props.stage === 1 ? 0.5 : 1);
+    setSpeed(1);
     setState(untrack(newState));
     setNote(untrack(copy).paused);
     setGuideArmed(false);
@@ -233,7 +233,7 @@ export function useRushGame(props: RushGameProps) {
     setPlaying(true);
     setCompleted(false);
     setRushResult(null);
-    setSpeed(props.stage === 1 ? 0.5 : 1);
+    setSpeed(1);
     setNote(
       options.baseline
         ? "先按默认规则跑：哪口空就放哪口。两碗面一到，看加急单怎么被卡住。"
@@ -257,7 +257,7 @@ export function useRushGame(props: RushGameProps) {
     setCompleted(false);
     setRushResult(null);
     setState(newState());
-    setSpeed(props.stage === 1 ? 0.5 : 1);
+    setSpeed(1);
     setUseBaselineDemo(false);
     setGuideArmed(false);
     setNote("新一轮已经准备好。准备好了再开门，营业时可以随时暂停。");

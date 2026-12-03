@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { baselineStoveTable } from "../domain/stove.ts";
+import { runPriorityTable, runStoveTable } from "../runtime/pyodideRunner.ts";
 import { PressureChallenge } from "./PressureChallenge.tsx";
 
 vi.mock("../runtime/pyodideRunner.ts", () => ({
@@ -21,11 +22,16 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
 });
-function mount() {
+function mount(
+  rules: {
+    assignment?: ReturnType<typeof baselineStoveTable> | null;
+    priority?: number[] | null;
+  } = {},
+) {
   return render(() => (
     <PressureChallenge
-      assignment={null}
-      priority={null}
+      assignment={rules.assignment ?? null}
+      priority={rules.priority ?? null}
       assignCode=""
       priorityCode=""
       onBack={() => undefined}
@@ -36,6 +42,16 @@ async function start() {
   fireEvent.click(screen.getAllByRole("button", { name: "运行 / 同种子复盘" })[0]!);
   await vi.advanceTimersByTimeAsync(0);
 }
+it("reuses unchanged compiled mainline rules when opening a fresh challenge", async () => {
+  vi.useFakeTimers();
+  vi.mocked(runStoveTable).mockClear();
+  vi.mocked(runPriorityTable).mockClear();
+  mount({ assignment: baselineStoveTable(), priority: Array<number>(124).fill(0) });
+  await start();
+  expect(runStoveTable).not.toHaveBeenCalled();
+  expect(runPriorityTable).not.toHaveBeenCalled();
+});
+
 it("runs the actual stage clock and pauses, single steps and changes speed", async () => {
   vi.useFakeTimers();
   mount();
@@ -90,4 +106,15 @@ it("queues edited endless rules for the next wave and keeps the running shift mo
   ).toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(1000);
   expect(stage()).toBeGreaterThan(before);
+});
+
+it("shows finite preset progress without endless reputation or recurring wave labels", async () => {
+  vi.useFakeTimers();
+  mount();
+  await start();
+  expect(screen.getByText("失单 / 晚送 0")).toBeInTheDocument();
+  expect(screen.queryByText(/声誉 .*\/ 3/)).not.toBeInTheDocument();
+  expect(screen.getByText("来单阶段")).toBeInTheDocument();
+  await vi.advanceTimersByTimeAsync(12000);
+  expect(screen.getByText("清队收尾")).toBeInTheDocument();
 });

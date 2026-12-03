@@ -56,6 +56,19 @@ describe("live challenge sessions", () => {
     expect(waiting.diagnostics.length).toBeGreaterThan(0);
     expect(waiting.diagnostics.every((item) => item.trace.at(-1)?.tick === item.tick)).toBe(true);
   });
+  it("ends finite presets when reputation reaches the shop limit", () => {
+    const session = createChallengeSession({
+      ...rules,
+      seed: "finite-reputation",
+      preset: "slow-flood",
+      assignment: Array(24).fill("wait"),
+      priority: null,
+    });
+    const closed = steps(session, 2000);
+    expect(closed.ended).toBe(true);
+    expect(closed.reputation).toBeGreaterThanOrEqual(3);
+    expect(closed.phase).toBe("closed");
+  });
   it("binds edits to the next wave and copies table inputs", () => {
     const assignment = referenceStoveTable();
     let session = createChallengeSession({ ...rules, assignment, seed: "rules" });
@@ -102,6 +115,24 @@ describe("live challenge sessions", () => {
     expect(
       chooseChallengeUpgrade(createChallengeSession(options), "reserve").upgrades.reserve,
     ).toBe(0);
+  });
+  it("applies the calm upgrade to newly arrived non-urgent tickets at a wave boundary", () => {
+    const session = createChallengeSession({ ...rules, seed: "calm-boundary" });
+    const atBoundary = {
+      ...session,
+      wave: 3,
+      state: { ...session.state, tick: 149 },
+      upgrades: { ...session.upgrades, calm: 1 },
+    };
+
+    const next = advanceChallengeSession(atBoundary);
+    const newTicket = next.state.tickets.find(
+      (ticket) => ticket.orderId.startsWith("W4-") && !ticket.urgent,
+    );
+
+    expect(next.wave).toBe(4);
+    expect(newTicket).toBeDefined();
+    expect(newTicket?.patience).toBeGreaterThan(300);
   });
   it("checkpoints the bounded action log and still replays the exact current run", () => {
     const options = { ...rules, seed: "checkpoint" };

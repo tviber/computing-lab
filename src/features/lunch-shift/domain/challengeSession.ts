@@ -265,20 +265,20 @@ function beginWaveAtBoundary(session: ChallengeSession): ChallengeSession {
           : []),
       ]),
     };
-  }
-  if (working.upgrades.calm > 0) {
-    const existing = new Set(session.state.tickets.map((ticket) => ticket.id));
-    working = {
-      ...working,
-      state: {
-        ...working.state,
-        tickets: working.state.tickets.map((ticket) =>
-          !existing.has(ticket.id) && !ticket.urgent
-            ? { ...ticket, patience: ticket.patience + working.upgrades.calm * 20 }
-            : ticket,
-        ),
-      },
-    };
+    if (working.upgrades.calm > 0) {
+      const existing = new Set(session.state.tickets.map((ticket) => ticket.id));
+      working = {
+        ...working,
+        state: {
+          ...working.state,
+          tickets: working.state.tickets.map((ticket) =>
+            !existing.has(ticket.id) && !ticket.urgent
+              ? { ...ticket, patience: ticket.patience + working.upgrades.calm * 20 }
+              : ticket,
+          ),
+        },
+      };
+    }
   }
   return working;
 }
@@ -355,7 +355,10 @@ export function advanceChallengeSession(session: ChallengeSession): ChallengeSes
     working.preset !== "endless-rush" &&
     (state.tick >= FINITE_CLEAR_TICK ||
       state.tickets.every((ticket) => ticket.status === "served" || ticket.status === "lost"));
-  const ended = working.preset === "endless-rush" ? reputation >= REPUTATION_LIMIT : finiteComplete;
+  const ended =
+    working.preset === "endless-rush"
+      ? reputation >= REPUTATION_LIMIT
+      : reputation >= REPUTATION_LIMIT || finiteComplete;
   return beginWaveAtBoundary({
     ...working,
     state: trimRushHistory(state),

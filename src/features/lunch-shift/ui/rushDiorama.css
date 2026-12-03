@@ -523,6 +523,10 @@
   object-fit: contain;
 }
 
+.rush-diorama .rush-wok-frames[data-motion="overheat"] {
+  filter: drop-shadow(0 0 7px var(--warning)) drop-shadow(0 0 12px var(--danger-soft));
+}
+
 .rush-automation-chip {
   position: absolute;
   z-index: 9;
