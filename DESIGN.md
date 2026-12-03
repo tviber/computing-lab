@@ -44,6 +44,7 @@ colors:
   error-surface: "#fdf1ef"
   error-ink: "#991b1b"
   hud-surface: "rgb(15 23 42 / 50%)"
+  hud-light-surface: "rgb(255 255 255 / 50%)"
   hud-line: "#64748b"
   hud-subtle: "rgb(255 255 255 / 8%)"
   hud-ink: "#e2e8f0"
@@ -154,6 +155,7 @@ rail 的竖向分隔线画在网格内部（`border-right`），内容仍然受 
 | `--code-surface`/`--code-line`/`--code-ink`/`--code-accent`              | 浅色代码面板的底、描边、文字、高亮         |
 | `--error-surface`/`--error-ink`                                          | 错误输出面板                               |
 | `--hud-surface`/`--hud-line`/`--hud-subtle`/`--hud-ink`                  | 插画上浮层的深石板底、描边、次级填色、文字 |
+| `--hud-light-surface`                                                    | 插画上浅色小票和提示的半透明底             |
 | `--scrim`/`--scrim-deep`                                                 | 色块描边 / 色块内文字阴影                  |
 | `--marker`/`--paper`                                                     | 领域色：高亮标记、小票纸                   |
 | `--topic-architecture`/`--topic-encoding`/`--topic-systems`/`--topic-ai` | 学科主题点缀色（图版、主题标签、筛选条）   |

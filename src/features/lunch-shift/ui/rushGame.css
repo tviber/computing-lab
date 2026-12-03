@@ -195,7 +195,7 @@
 }
 
 .rush-stage-ticket small {
-  color: var(--secondary);
+  color: var(--primary);
   font-size: clamp(8px, 1.05vw, 11px);
   font-weight: 850;
 }
@@ -271,7 +271,7 @@
   padding: 7px;
   color: var(--primary);
   text-align: left;
-  background: var(--surface);
+  background: var(--hud-light-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-sm);
@@ -295,7 +295,7 @@
   line-height: 1.15;
 }
 .rush-stage-ticket > span {
-  color: var(--secondary);
+  color: var(--primary);
   font-size: clamp(8px, 0.82vw, 10px);
   line-height: 1.25;
 }

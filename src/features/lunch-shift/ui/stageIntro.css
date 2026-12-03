@@ -50,7 +50,7 @@
   max-width: 34%;
   padding: 9px 13px;
   color: var(--accent-ink);
-  background: var(--surface);
+  background: var(--hud-light-surface);
   border: 2px solid var(--focus-ring);
   border-radius: 999px;
   box-shadow: var(--shadow-md);
@@ -67,11 +67,10 @@
   left: 24px;
   width: 0;
   height: 0;
-  border-top: 9px solid var(--surface);
+  border-top: 9px solid var(--focus-ring);
   border-right: 7px solid transparent;
   border-left: 7px solid transparent;
   content: "";
-  filter: drop-shadow(0 2px 0 var(--focus-ring));
 }
 
 .rush-stage-frame.is-guide-ticket .rush-stage-ticket[data-ticket-id="1"],

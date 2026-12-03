@@ -66,6 +66,7 @@
   --error-ink: #991b1b;
   /* Text overlays on variable artwork use a separate slate palette from the light editor. */
   --hud-surface: rgb(15 23 42 / 50%);
+  --hud-light-surface: var(--surface);
   --hud-line: #64748b;
   --hud-subtle: rgb(255 255 255 / 8%);
   --hud-ink: #e2e8f0;
@@ -91,9 +92,16 @@
   --space-8: 32px;
 }
 
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --hud-light-surface: rgb(255 255 255 / 50%);
+  }
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {
     --hud-surface: #0f172a;
+    --hud-light-surface: var(--surface);
   }
 }
 

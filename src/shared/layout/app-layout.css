@@ -290,7 +290,7 @@
   color: var(--primary);
 }
 
-.stage-branch-summary span:last-child {
+.stage-branch-summary .stage-branch-progress {
   margin-inline-start: auto;
   padding-inline-start: var(--space-1);
   white-space: nowrap;
