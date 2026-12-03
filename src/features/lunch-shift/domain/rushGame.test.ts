@@ -16,7 +16,6 @@ import {
 import { replayRushRun, type TimedRushAction } from "./rushRun.ts";
 import { finalRushSeeds, practiceRushSeeds, simulateRush } from "./rushScenario.ts";
 import { baselineStoveTable, referenceStoveTable } from "./stove.ts";
-import { compensateLateOrdersFromRush } from "./compensate.ts";
 import { priorityIndex, PRIORITY_TABLE_SIZE } from "./priority.ts";
 import { DINNER_SCENARIO } from "./dinnerScenario.ts";
 
@@ -251,26 +250,5 @@ describe("replay and final scenarios", () => {
     const run = simulateRush(seeds, referenceStoveTable()).report;
     expect(run.onTime).toBe(2);
     expect(run.total).toBe(2);
-  });
-  it("derives compensation from actual deadlines and delivered timestamps", () => {
-    let state = createRushStateFromOrders([
-      {
-        id: "late",
-        request: "urgent",
-        trueDish: "鸡腿饭",
-        arrival: 0,
-        urgent: true,
-        patience: 160,
-      },
-      { id: "lost", request: "normal", trueDish: "蛋炒饭", arrival: 0, urgent: false },
-    ]);
-    state = advanceRush(state, { type: "cook", id: 1, station: 0 });
-    state = until(state, 210);
-    state = advanceRush(state, { type: "serve", id: 1 });
-    state = until(state, state.duration);
-    expect(compensateLateOrdersFromRush(state)).toEqual([
-      { id: "late", urgent: true, delivered: true, overtime: 30, price: 16 },
-      { id: "lost", urgent: false, delivered: false, overtime: 0, price: 12 },
-    ]);
   });
 });

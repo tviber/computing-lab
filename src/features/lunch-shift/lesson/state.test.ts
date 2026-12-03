@@ -152,7 +152,8 @@ describe("judge-result", () => {
       intake: null,
       queue: null,
       final: null,
-      compensate: null,
+      delivery: null,
+      prep: null,
     });
   });
 
@@ -191,7 +192,7 @@ describe("judge-result", () => {
     expect(back.runSummaries.queue).toEqual(summary);
   });
 
-  it("unlocks core + stage 5 under freeNavigation and resets to stage 1 on isReset", () => {
+  it("unlocks all six core stages under freeNavigation and resets to stage 1 on isReset", () => {
     let staff = transitionLunchLesson(createLunchLessonState(1), {
       type: "load-project",
       currentStage: 1,
@@ -200,8 +201,9 @@ describe("judge-result", () => {
       aiOrders: [{ id: "F01", request: "牛肉面" }],
       freeNavigation: true,
     });
-    staff = transitionLunchLesson(staff, { type: "select-stage", stageIndex: 5 });
-    expect(staff.stageIndex).toBe(5);
+    staff = transitionLunchLesson(staff, { type: "select-stage", stageIndex: 6 });
+    expect(staff.stageIndex).toBe(6);
+    expect(transitionLunchLesson(staff, { type: "select-stage", stageIndex: 7 })).toBe(staff);
 
     const reset = transitionLunchLesson(staff, {
       type: "load-project",

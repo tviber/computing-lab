@@ -7,10 +7,14 @@ import {
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 import { MAX_CODE_CHARS } from "../domain/priority.ts";
+import { checkDeliveryPairTable, checkDeliveryTable } from "../domain/delivery.ts";
+import { checkPrepTable } from "../domain/prep.ts";
+import { emptyLunchSummaries } from "../domain/protocol.ts";
 import type {
+  DeliveryDraft,
+  PrepDraft,
   FullAutoDraft,
   StoveDraft,
-  CompensateDraft,
   LunchDraft,
   LunchJudgeResult,
   LunchProjectExtras,
@@ -27,7 +31,6 @@ import {
   nextLunchStage,
   type LunchStageDef,
 } from "../domain/stages.ts";
-import { checkCompensateTable } from "../domain/compensate.ts";
 import { sanitizePriorityTable } from "../domain/priority.ts";
 import { MANUAL_RUSH_DURATION } from "../domain/rushGame.ts";
 
@@ -66,7 +69,8 @@ export type LunchLessonAction =
   | { type: "update-intake"; draft: StoveDraft }
   | { type: "update-queue"; draft: QueueDraft }
   | { type: "update-final"; draft: FullAutoDraft }
-  | { type: "update-compensate"; draft: CompensateDraft }
+  | { type: "update-delivery"; draft: DeliveryDraft }
+  | { type: "update-prep"; draft: PrepDraft }
   | { type: "judge-result"; outcome: LunchJudgeResult }
   | { type: "mark-saving"; stageIndex: number }
   | { type: "mark-saved"; stageIndex: number; revision?: number }
@@ -115,7 +119,8 @@ export function draftOf(state: LunchLessonState, stageIndex = state.stageIndex):
   if (stageIndex === 1) return emptyManualDraft();
   if (stageIndex === 2) return emptyStoveDraft();
   if (stageIndex === 3) return emptyQueueDraft();
-  if (stageIndex === 5) return emptyCompensateDraft();
+  if (stageIndex === 5) return sanitizeDeliveryDraft(null);
+  if (stageIndex === 6) return sanitizePrepDraft(null);
   const intake = sanitizeLunchDraft(2, state.drafts[2] ?? {}) as StoveDraft;
   const queue = sanitizeLunchDraft(3, state.drafts[3] ?? {}) as QueueDraft;
   return {
@@ -194,24 +199,27 @@ export function sanitizeFullAutoDraft(raw: unknown): FullAutoDraft {
   return draft;
 }
 
-function emptyCompensateDraft(): CompensateDraft {
-  return { code: "", compensate: null };
+export function sanitizeDeliveryDraft(raw: unknown): DeliveryDraft {
+  const record = raw as Partial<Record<keyof DeliveryDraft, unknown>> | null;
+  return {
+    code: codeOf(record?.code),
+    delivery: checkDeliveryTable(record?.delivery).table,
+    pairCode: codeOf(record?.pairCode),
+    pair: checkDeliveryPairTable(record?.pair).table,
+  };
 }
 
-export function sanitizeCompensateDraft(raw: unknown): CompensateDraft {
-  const draft = emptyCompensateDraft();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return draft;
-  const record = raw as Record<string, unknown>;
-  draft.code = codeOf(record.code);
-  draft.compensate = checkCompensateTable(record.compensate).table;
-  return draft;
+export function sanitizePrepDraft(raw: unknown): PrepDraft {
+  const record = raw as Partial<Record<keyof PrepDraft, unknown>> | null;
+  return { code: codeOf(record?.code), prep: checkPrepTable(record?.prep).table };
 }
 
 export function sanitizeLunchDraft(stageIndex: number, raw: unknown): LunchDraft {
   if (stageIndex === 1) return sanitizeManualDraft(raw);
   if (stageIndex === 2) return sanitizeStoveDraft(raw);
   if (stageIndex === 3) return sanitizeQueueDraft(raw);
-  if (stageIndex === 5) return sanitizeCompensateDraft(raw);
+  if (stageIndex === 5) return sanitizeDeliveryDraft(raw);
+  if (stageIndex === 6) return sanitizePrepDraft(raw);
   return sanitizeFullAutoDraft(raw);
 }
 
@@ -250,7 +258,7 @@ function withUpstreamRule(
     ...next,
     drafts: { ...next.drafts, 4: combined },
     saveStatusByStage: markSaveStatus(next.saveStatusByStage, 4, "dirty"),
-    runSummaries: { ...next.runSummaries, final: null, compensate: null },
+    runSummaries: { ...next.runSummaries, final: null },
   };
 }
 
@@ -264,7 +272,7 @@ export function createLunchLessonState(stageIndex = 1, freeNavigation = false): 
     conflictedLocalDrafts: {},
     draftRevisions: {},
     judgeOutcome: null,
-    runSummaries: { manual: null, intake: null, queue: null, final: null, compensate: null },
+    runSummaries: emptyLunchSummaries(),
     aiOrders: null,
     saveStatusByStage: {},
     unresolvedSyncConflicts: {},
@@ -279,7 +287,8 @@ const SUMMARY_KEY_BY_KIND: Partial<
   stove: "intake",
   queue: "queue",
   final: "final",
-  compensate: "compensate",
+  delivery: "delivery",
+  prep: "prep",
 };
 
 export function transitionLunchLesson(
@@ -298,12 +307,16 @@ export function transitionLunchLesson(
         drafts[stageIndex] = sanitizeLunchDraft(stageIndex, draft);
       }
       const freeNavigation = action.freeNavigation ?? state.freeNavigation;
+      const completed =
+        action.currentStage === LUNCH_STAGES.length + 1 &&
+        nextLunchStage(action.passedStages) === action.currentStage;
+      const target = completed ? LUNCH_STAGES.length : action.currentStage;
       const candidate = action.isReset
-        ? action.currentStage
+        ? target
         : freeNavigation
-          ? action.currentStage
-          : lunchStageUnlocked(action.passedStages, action.currentStage)
-            ? action.currentStage
+          ? target
+          : lunchStageUnlocked(action.passedStages, target)
+            ? target
             : lunchStageUnlocked(action.passedStages, state.stageIndex)
               ? state.stageIndex
               : 1;
@@ -322,11 +335,7 @@ export function transitionLunchLesson(
         judgeOutcome: null,
         message: action.isReset ? null : state.message,
         runSummaries: {
-          manual: null,
-          intake: null,
-          queue: null,
-          final: null,
-          compensate: null,
+          ...emptyLunchSummaries(),
           ...(action.runSummaries ?? {}),
         },
         aiOrders: action.aiOrders ?? null,
@@ -346,13 +355,10 @@ export function transitionLunchLesson(
       return state.stageIndex === 3 ? withUpstreamRule(state, action.draft) : state;
     case "update-final":
       return state.stageIndex === 4 ? withDraft(state, action.draft) : state;
-    case "update-compensate":
-      return {
-        ...state,
-        drafts: { ...state.drafts, 5: sanitizeCompensateDraft(action.draft) },
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, 5, "dirty"),
-        judgeOutcome: null,
-      };
+    case "update-delivery":
+      return state.stageIndex === 5 ? withDraft(state, action.draft) : state;
+    case "update-prep":
+      return state.stageIndex === 6 ? withDraft(state, action.draft) : state;
 
     case "judge-result": {
       const summaryKey = SUMMARY_KEY_BY_KIND[action.outcome.testSummary.kind];

@@ -58,3 +58,11 @@ with the visible counter, stove, pass, and table positions.
   be added, but the mapping table in `dioramaFrames.ts` must be updated.
 - The room, stove, flame, plate, burst, and upset stills remain separate
   layers so effects can be reused by multiple actors.
+
+The pressure frames for `customer-furious` and `wok-overheat` were edited as
+whole 2×2 transparent sheets with GPT Image 2.6 Flare in Magpie. The customer
+poses contain only the person and share the normal foot baseline. The wok
+cels align the rim, handle, and burner base with `effect-1..4`. The
+`runner-sprint` cels use the existing artwork with detached edge pixels
+removed and a shared foot baseline. The repository stores only the final
+512×512 transparent WebP frames.

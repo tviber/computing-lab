@@ -242,10 +242,6 @@
     --lab-shell-pad: 6px;
   }
 
-  .lunch-lab.lab-shell-fill .page-content {
-    padding-inline: 6px;
-  }
-
   .lunch-workspace {
     grid-template-rows: minmax(0, 58%) minmax(0, 42%);
   }
@@ -325,7 +321,7 @@
   .lunch-mobile-tabs button[aria-pressed="true"] {
     background: var(--surface);
     color: var(--primary);
-    box-shadow: 0 1px 3px rgb(23 40 61 / 12%);
+    box-shadow: var(--shadow-sm);
   }
 
   .lunch-workspace .lunch-stage-shell,
@@ -437,5 +433,23 @@
 
   .lunch-stage-dock-head {
     padding-block: 8px;
+  }
+}
+
+.lunch-workspace .lunch-stage-shell.is-production {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 767px) {
+  .lunch-workspace .lunch-stage-shell.is-production {
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .lunch-workspace.mobile-panel-rules .lunch-stage-shell.is-production {
+    display: none;
   }
 }
