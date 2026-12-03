@@ -98,6 +98,12 @@ test("stage 1 teaches the first order and rewards leaving B free for the urgent 
   await page.getByRole("button", { name: "1x", exact: true }).click();
   await expect(page.locator(".rush-intro-overlay")).toHaveCount(0);
   await expect(page.getByText("点这里下锅！")).toBeVisible();
+  for (const selector of [".rush-stage-ticket", ".rush-wave-preview", ".rush-guide-bubble"]) {
+    await expect(page.locator(selector).first()).toHaveCSS(
+      "background-color",
+      "rgba(255, 255, 255, 0.5)",
+    );
+  }
   await expect(page.locator(".rush-stage-frame.is-guide-ticket")).toBeVisible();
   await expect(page.locator(".rush-key-guide")).toHaveCount(0);
   await expect(page.getByText(/40\.0s/)).toBeVisible();
@@ -245,6 +251,7 @@ test("pressure challenge opens outside the mainline and replays a deterministic 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLunchStage(page, 4);
+  await page.getByRole("button", { name: "选做挑战", exact: true }).click();
   await page.getByRole("button", { name: "压力测试 · 无尽波次" }).click();
   await expect(page.getByRole("heading", { name: "压力测试 · 极端订单分布" })).toBeVisible();
   await page.getByRole("button", { name: "运行 / 同种子复盘" }).first().click();
@@ -273,10 +280,23 @@ test("pressure challenge opens outside the mainline and replays a deterministic 
 test("fresh showcase players can enter pressure challenges without completing the mainline", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/labs/lunch-shift");
   await expect(page.locator(".rush-game--stage-1")).toBeVisible();
-  await page.getByRole("button", { name: "压力测试 · 无尽波次" }).click();
+  await page.getByRole("button", { name: "开门营业", exact: true }).click();
+  await page.getByRole("button", { name: "展开关卡栏" }).click();
+  const optional = page.getByRole("button", { name: "选做挑战", exact: true });
+  const endless = page.getByRole("button", { name: "压力测试 · 无尽波次" });
+  await expect(optional).toHaveAttribute("aria-expanded", "false");
+  await expect(endless).toBeHidden();
+  await optional.click();
+  await endless.click();
   await expect(page.getByRole("heading", { name: "压力测试 · 极端订单分布" })).toBeVisible();
+  await page
+    .locator("select")
+    .filter({ has: page.locator('option[value="endless-rush"]') })
+    .selectOption("endless-rush");
+  await expect(page.getByText("今晚不打烊", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "返回主线" }).click();
   await expect(page.locator(".rush-game--stage-1")).toBeVisible();
 });

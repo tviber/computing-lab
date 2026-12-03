@@ -1,5 +1,13 @@
 /* Diorama-only layer: frame rigs, actor states, wave previews, and pass targets. */
 
+.rush-diorama .rush-stage-ticket,
+.rush-diorama .rush-wave-preview,
+.rush-stage-frame .rush-guide-bubble {
+  /* Lift dark artwork behind the white tint while keeping the room visible. */
+  -webkit-backdrop-filter: blur(2px) contrast(0.28) brightness(1.8);
+  backdrop-filter: blur(2px) contrast(0.28) brightness(1.8);
+}
+
 .rush-diorama .rush-diorama-chip,
 .rush-diorama .rush-diorama-counts,
 .rush-diorama .rush-automation-chip,
@@ -896,7 +904,7 @@
   width: min(27%, 170px);
   padding: var(--space-2);
   color: var(--primary);
-  background: var(--surface);
+  background: var(--hud-light-surface);
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-control);
@@ -909,7 +917,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 2px var(--space-1);
-  color: var(--secondary);
+  color: var(--primary);
   font-size: clamp(9px, 0.85vw, 11px);
   line-height: 1.25;
 }
@@ -932,7 +940,7 @@
 }
 
 .rush-wave-cook {
-  color: var(--secondary);
+  color: var(--primary);
   font-size: clamp(9px, 0.9vw, 12px);
 }
 

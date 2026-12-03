@@ -13,7 +13,7 @@ import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { useLabRuntime } from "../../../shared/lab/runtime";
-import { StageRail } from "../../../shared/lab/StageRail";
+import { StageLink, StageRail } from "../../../shared/lab/StageRail";
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { Hint } from "../../../shared/ui/Hint";
@@ -273,29 +273,28 @@ export function LunchShiftLabPage() {
         collapsedLabel={stage() ? `第 ${stage()!.index} 关` : undefined}
         labId="lunch-shift"
         rail={
-          <>
-            <Show
-              when={challengeUnlocked(passedStages(), isStaff() || runtime.scopeId === "browser")}
-            >
-              <button
-                class="lab-stage-link is-optional"
-                type="button"
-                onClick={() => setChallengeOpen(true)}
-              >
-                压力测试 · 无尽波次
-              </button>
-            </Show>
-            <Show when={!challengeOpen()}>
-              <StageRail
-                label={labMetadata["lunch-shift"].title}
-                onSelect={(index) => dispatch({ type: "select-stage", stageIndex: index })}
-                passedStages={passedStages()}
-                stageIndex={state().stageIndex}
-                stages={LUNCH_STAGES}
-                unlocked={(item) => isStageUnlocked(state(), item.index)}
-              />
-            </Show>
-          </>
+          <StageRail
+            label={labMetadata["lunch-shift"].title}
+            onSelect={(index) => dispatch({ type: "select-stage", stageIndex: index })}
+            optionalActivities={
+              challengeUnlocked(passedStages(), isStaff() || runtime.scopeId === "browser") ? (
+                <li>
+                  <StageLink
+                    active={challengeOpen()}
+                    onSelect={() => setChallengeOpen(true)}
+                    optional
+                    passed={false}
+                    title="压力测试 · 无尽波次"
+                    unlocked
+                  />
+                </li>
+              ) : undefined
+            }
+            passedStages={passedStages()}
+            stageIndex={state().stageIndex}
+            stages={LUNCH_STAGES}
+            unlocked={(item) => isStageUnlocked(state(), item.index)}
+          />
         }
         resetControls={project.resetControls}
       >
