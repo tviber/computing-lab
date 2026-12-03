@@ -31,8 +31,7 @@ async function setup() {
     studentId,
     "student",
   );
-  // A teacher may jump to any stage, which is how the locked-stage bodies below
-  // get far enough to be validated.
+  // Teacher projects follow the same prerequisite rules as student projects.
   const teacherId = newId();
   db.prepare(
     "INSERT INTO users (id, student_no, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
@@ -60,7 +59,7 @@ async function setup() {
     send(cookie, path, init);
   const staffJudge = (body: Record<string, unknown>) =>
     send(staffCookie, "/judge", { method: "POST", body: { expectedGeneration: 0, ...body } });
-  return { db, classId, studentId, cookie, app, call, staffJudge };
+  return { db, classId, studentId, teacherId, cookie, app, call, staffJudge };
 }
 
 type Call = Awaited<ReturnType<typeof setup>>["call"];
@@ -142,7 +141,7 @@ describe("image-coding routes", () => {
   });
 
   it("rejects a non-integer submission with 400 instead of rounding it", async () => {
-    const { call, staffJudge } = await setup();
+    const { call, staffJudge, db, teacherId } = await setup();
 
     const half = await judge(call, { stageIndex: 1, n: 2.5 });
     expect(half.status).toBe(400);
@@ -152,7 +151,11 @@ describe("image-coding routes", () => {
     expect(eightAndAHalf.status).toBe(400);
     expect(await eightAndAHalf.json()).toMatchObject({ error: "invalid-side" });
 
-    // Stage 5 is locked for a student, so a teacher submits it.
+    // Establish prerequisite progress before testing the transfer body.
+    await staffJudge({ stageIndex: 1, n: 10 });
+    db.prepare(
+      "UPDATE student_projects SET passed_stages = ?, current_stage = 5 WHERE user_id = ?",
+    ).run(JSON.stringify([1, 2, 3, 4]), teacherId);
     const transfer = await staffJudge({ stageIndex: 5, width: 8.5, height: 8, bits: 2 });
     expect(transfer.status).toBe(400);
     expect(await transfer.json()).toMatchObject({ error: "invalid-transfer" });

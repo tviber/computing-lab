@@ -43,7 +43,7 @@ import {
   type GalleryEntry,
 } from "../domain/recognize.ts";
 import { mergedColorPairs, territories } from "../domain/territories.ts";
-import { getCodingStage, type CodingStageDef } from "../domain/stages.ts";
+import { codingStageUnlocked, getCodingStage, type CodingStageDef } from "../domain/stages.ts";
 import type {
   BitBudgetReport,
   ForgeReport,
@@ -371,7 +371,7 @@ export function evaluateImageCodingSubmission(
 ): Evaluation | LabJudgeError {
   const gated = gateStage(
     getCodingStage(stageIndex),
-    (stage) => stage.index === 1 || project.passedStages.includes(stage.index - 1),
+    (stage) => codingStageUnlocked(project.passedStages, stage.index),
     options,
   );
   if ("error" in gated) return gated;

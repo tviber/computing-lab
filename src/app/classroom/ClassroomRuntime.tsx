@@ -1,6 +1,6 @@
 import { useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { isStaffRole, useAuth } from "../../shared/auth";
+import { useAuth } from "../../shared/auth";
 import { LabRuntimeProvider, type LabRuntime } from "../../shared/lab/runtime";
 import { classroomTransport } from "./transport";
 
@@ -17,9 +17,7 @@ export function ClassroomRuntime(props: { children?: JSX.Element }) {
     get ready() {
       return auth.status === "authenticated";
     },
-    get freeNavigation() {
-      return isStaffRole(auth.role);
-    },
+    freeNavigation: false,
     transport: classroomTransport,
   };
   return <LabRuntimeProvider value={runtime}>{props.children}</LabRuntimeProvider>;

@@ -15,7 +15,7 @@ import {
   type NodeKind,
   type PortRef,
 } from "../domain/graph.ts";
-import { getStage, stagePrerequisites, type StageDef } from "../domain/stages.ts";
+import { calculatorStageUnlocked, getStage, type StageDef } from "../domain/stages.ts";
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
@@ -199,9 +199,7 @@ export function stageOf(state: CalculatorLessonState): StageDef | undefined {
 }
 
 export function isStageUnlocked(state: CalculatorLessonState, stageIndex: number): boolean {
-  const stage = getStage(stageIndex);
-  if (!stage) return false;
-  return stagePrerequisites(stage).every((index) => state.passedStages.includes(index));
+  return calculatorStageUnlocked(state.passedStages, stageIndex);
 }
 
 export function componentMap(state: CalculatorLessonState): Record<string, CircuitGraph> {
