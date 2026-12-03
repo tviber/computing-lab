@@ -1,4 +1,4 @@
-/** Discrete queue-probe fixtures for the priority and compensation reference exercises.
+/** Discrete queue-probe fixture for the priority reference exercise.
  * Continuous service uses rushScenario.ts and dinnerScenario.ts.
  */
 

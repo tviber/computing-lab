@@ -1,0 +1,241 @@
+.delivery-replay {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-header,
+.delivery-case-nav,
+.delivery-ticket-topline,
+.delivery-actions,
+.delivery-source,
+.delivery-replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.delivery-header,
+.delivery-ticket-topline,
+.delivery-actions {
+  justify-content: space-between;
+}
+
+.delivery-heading h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.delivery-heading p,
+.delivery-case-nav span {
+  margin: 0 0 3px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.delivery-replay .button {
+  min-block-size: 36px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.delivery-source .button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--primary);
+}
+
+.delivery-tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-ticket {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: clamp(8px, 1.1vw, 14px);
+  border: 1px solid var(--border);
+  border-block-start: 3px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.delivery-ticket[data-status="已准时送到"] {
+  border-block-start-color: var(--success-ink);
+}
+
+.delivery-ticket[data-status="已超时"],
+.delivery-ticket[data-status="已晚送"] {
+  border-block-start-color: var(--danger-ink);
+}
+
+.delivery-ticket-id {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.delivery-ticket-kind {
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.delivery-ticket-kind[data-urgent="true"] {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-weight: 700;
+}
+
+.delivery-ticket-dish {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 14px;
+}
+
+.delivery-ticket-dish img {
+  display: block;
+  inline-size: min(100%, 68px);
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.delivery-ticket-times {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.delivery-ticket-times > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+
+.delivery-ticket-times dt {
+  color: var(--secondary);
+}
+
+.delivery-ticket-times dd {
+  margin: 0;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.delivery-ticket-status {
+  margin: 0;
+  padding-block-start: 4px;
+  border-block-start: 1px dashed var(--border);
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.delivery-ticket[data-status="已准时送到"] .delivery-ticket-status {
+  color: var(--success-ink);
+}
+
+.delivery-ticket[data-status="已超时"] .delivery-ticket-status,
+.delivery-ticket[data-status="已晚送"] .delivery-ticket-status {
+  color: var(--danger-ink);
+}
+
+.delivery-empty,
+.delivery-route {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+}
+
+.delivery-route-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.delivery-route-intro h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.delivery-route-intro p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.delivery-runner {
+  display: block;
+  flex: 0 0 auto;
+  inline-size: 52px;
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.delivery-route-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-route-track li {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding-block-start: 5px;
+  border-block-start: 2px dotted var(--border-strong);
+  font-size: 12px;
+}
+
+.delivery-route-track li.is-on-time {
+  border-block-start-color: var(--success-ink);
+  color: var(--success-ink);
+}
+
+.delivery-route-track li.is-late {
+  border-block-start-color: var(--danger-ink);
+  color: var(--danger-ink);
+}
+
+.delivery-step-text {
+  margin: 0;
+  color: var(--primary);
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .delivery-replay .button {
+    min-block-size: 44px;
+  }
+}

@@ -60,21 +60,34 @@ export const LUNCH_STAGES: LunchStageDef[] = [
     hints: [
       "规则没改也能先开店，看看默认版本会怎么堵。",
       "暂停在“两碗牛肉面占着灶、加急炒饭刚到”的时候，看 wait 有没有把 B 留出来。",
-      "结算里晚送和没送到的单，会直接进第 5 关等你补偿。",
+      "看失误回放定位堵点，再用同一批订单重跑，比较哪条规则真正救回了订单。",
     ],
   },
   {
     index: 5,
-    id: "compensate",
-    title: "补偿问题单",
-    optional: true,
-    task: "晚市结束，排单改不了。写 compensate(urgent, overtime, delivered, price)，给每张出问题的单选：不补、送小食、退款。最多花 70 元，把差评压到 4 单以内。",
-    judgeNote: "拿第 4 关真晚送、真没送到的单一张张算。差评不超过 4 单，补偿不超过 70 元，就过。",
-    takeaway: "补偿先算账。便宜单退款可能更省，贵单送份小食反而划算。",
+    id: "delivery-dispatch",
+    title: "跑堂派单员",
+    task: "出餐口堆了三盘菜。跑堂先端走还能等 20 秒的牛肉面，1.5 秒后就要超时的加急炒饭却留在台上。写 pick_delivery(ready_orders)，挑出这一趟先送的订单。",
+    judgeNote: "单盘场景全部选对就过关。可继续写双盘规则，试着把顺路的两盘合在一趟送。",
+    takeaway:
+      "先筛掉送不到的单，再看谁最早超时。这就是最早截止时间优先（EDF）。顺路合单能省下一趟往返。",
     hints: [
-      "delivered 是送到没有；overtime 是晚了几拍，1 拍 = 0.1 秒；price 是原价。",
-      "没送到就全退；送到了但晚点，只退一半。送小食每单固定 2 元。",
-      "加急客人更容易给差评。先处理差评风险高、退款又不贵的单。",
+      "time_left 是还剩几秒，table_dist 是从出餐口走到桌边要几秒。必须在超时前送到。",
+      "用 for 遍历，记住目前最好的那张单。时间相同先看加急，再看距离，最后保留先出锅的单。",
+      "双盘先定第一站，再找相距不超过 1 秒的第二站。第二盘到达时刻要加上两桌之间的步行时间。",
+    ],
+  },
+  {
+    index: 6,
+    id: "prep-warming",
+    title: "备料预热师",
+    task: "牛肉面现煮要 8 秒，拿一份保温架上的半成品只需 2 秒。写 decide_prep(recent_orders, warming_rack)，观察最近 10 单，决定要不要提前备一份。",
+    judgeNote: "逐个检查补货、满架、冷门和过期等场景。所有场景的备料决策正确就过关。",
+    takeaway: "先猜什么会被用到，是缓存预取。每份备料到 15 秒就报废，这个有效期叫 TTL。",
+    hints: [
+      "最近的订单在列表末尾。用字典给每种菜计数，只考虑至少出现两次的菜。",
+      "只有未满 15 秒的备料占格。同一种菜有一份有效备料就够了，三格都占满时返回 None。",
+      "在还没有有效备料的菜里选次数最多的。同样多就看哪道菜最近被点过。",
     ],
   },
 ];
@@ -90,7 +103,10 @@ function lunchStagePrerequisite(index: number): number {
 }
 
 export function lunchStageUnlocked(passedStages: readonly number[], index: number): boolean {
-  return index === 1 || passedStages.includes(lunchStagePrerequisite(index));
+  return (
+    Boolean(getLunchStage(index)) &&
+    (index === 1 || passedStages.includes(lunchStagePrerequisite(index)))
+  );
 }
 
 export function lunchStageAffectedByReset(fromStage: number, stageIndex: number): boolean {

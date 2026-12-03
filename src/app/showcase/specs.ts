@@ -18,6 +18,7 @@ import { evaluateImageCodingSubmission } from "../../features/image-coding/lesso
 import { sanitizeDraft as sanitizeCoding } from "../../features/image-coding/lesson/state";
 import { IMAGE_CODING_STAGES, nextCodingStage } from "../../features/image-coding/domain/stages";
 import { publicBadges } from "../../features/image-coding/domain/fixtures";
+import { LUNCH_SUMMARY_STAGES } from "../../features/lunch-shift/domain/protocol";
 import { evaluateLunchShiftSubmission } from "../../features/lunch-shift/lesson/judge";
 import { sanitizeLunchDraft } from "../../features/lunch-shift/lesson/state";
 import { DINNER_SCENARIO } from "../../features/lunch-shift/domain/dinnerScenario";
@@ -222,7 +223,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
       project.projectGeneration++;
       return ["餐馆已升级为快慢灶分流：旧午市记录已重置，排单代码已保留。"];
     },
-    summaryKeys: { 1: "manual", 2: "intake", 3: "queue", 4: "final", 5: "compensate" },
+    summaryKeys: LUNCH_SUMMARY_STAGES,
     sanitize: (stage, body) => sanitizeLunchDraft(stage, body.draft),
     evaluate: (project, stage, body) =>
       verdict(evaluateLunchShiftSubmission(project, stage, body.draft, DINNER_SCENARIO)),

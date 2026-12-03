@@ -28,6 +28,7 @@ export function RushGame(props: RushGameProps) {
     note,
     onSelect,
     openIntro,
+    prepareReplay,
     phase,
     playing,
     progressLabel,
@@ -169,14 +170,14 @@ export function RushGame(props: RushGameProps) {
         </Button>
       </div>
       <div class="rush-controls">
-        <Show when={!started() && !introOpen()}>
+        <Show when={!introOpen() && (!started() || ended())}>
           <Button
             class="button button-primary"
             disabled={!ready()}
-            onClick={() => start()}
+            onClick={() => (ended() ? prepareReplay() : start())}
             type="button"
           >
-            {ready() ? copy().start : "先运行规则"}
+            {ended() ? "再开一局" : copy().start}
           </Button>
         </Show>
         <Show when={started() && !ended()}>
@@ -188,8 +189,15 @@ export function RushGame(props: RushGameProps) {
             {playing() ? "暂停营业" : "继续营业"}
           </Button>
         </Show>
-        <Show when={started() && automatic() && !ended()}>
+        <Show when={started() && !ended()}>
           <span class="rush-speed" aria-label="播放倍速">
+            <button
+              aria-pressed={speed() === 0.5 ? "true" : "false"}
+              onClick={() => setSpeed(0.5)}
+              type="button"
+            >
+              0.5x
+            </button>
             <button
               aria-pressed={speed() === 1 ? "true" : "false"}
               onClick={() => setSpeed(1)}
@@ -205,11 +213,6 @@ export function RushGame(props: RushGameProps) {
               2x
             </button>
           </span>
-        </Show>
-        <Show when={ended()}>
-          <Button class="button button-primary" onClick={() => start()} type="button">
-            再开一局
-          </Button>
         </Show>
         <Button
           aria-pressed={sound.muted() ? "true" : "false"}
@@ -251,9 +254,7 @@ export function RushGame(props: RushGameProps) {
                 ? "看右边：同一批单，默认规则救回几单加急？你的规则又救回几单？"
                 : props.stage === 3
                   ? "哪一单选错了，就展开右边的场景看一眼，再改 priority。"
-                  : props.stage === 4
-                    ? "这轮跑完了。哪张单出事，就点舞台上的气泡回看。改完规则可以再跑。"
-                    : "这些就是刚才真出问题的单。右边一张张算补偿。"}
+                  : "这轮跑完了。哪张单出事，就回看原因。改完规则可以挑战同一批订单。"}
           </p>
           <span class="rush-settlement-audit">
             已结束订单{" "}

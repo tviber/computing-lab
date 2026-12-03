@@ -1,7 +1,7 @@
 import { Button } from "@ui-sdk/solid/button";
 import { For, Show } from "solid-js";
 
-export type StageIntroAction = "start" | "preview" | "rules" | "resume" | "skip";
+export type StageIntroAction = "start" | "preview" | "rules" | "resume" | "skip" | "restart";
 
 type PipelineState = "auto" | "new" | "manual" | "done" | "now-auto";
 
@@ -13,7 +13,7 @@ const PIPELINE_STATE_LABEL: Record<PipelineState, string> = {
   "now-auto": "也交给规则",
 };
 
-const PIPELINES: Record<3 | 4 | 5, readonly { label: string; state: PipelineState }[]> = {
+const PIPELINES: Record<3 | 4, readonly { label: string; state: PipelineState }[]> = {
   3: [
     { label: "接单", state: "auto" },
     { label: "分灶", state: "auto" },
@@ -26,18 +26,13 @@ const PIPELINES: Record<3 | 4 | 5, readonly { label: string; state: PipelineStat
     { label: "排单", state: "auto" },
     { label: "送餐", state: "now-auto" },
   ],
-  5: [
-    { label: "晚市", state: "done" },
-    { label: "补偿", state: "new" },
-  ],
 };
 
-const STAGE_GOALS: Record<1 | 2 | 3 | 4 | 5, string> = {
+const STAGE_GOALS: Record<1 | 2 | 3 | 4, string> = {
   1: "先点小票，再点灶。菜熟了，再点小票让跑堂端走。",
   2: "牛肉面要煮 8 秒。两口灶都塞给它，急单就没路了。",
   3: "这一关你排先后：谁最等不起，谁先下锅。",
   4: "分灶、排单、送餐都由规则完成。暂停时检查哪一步卡住。",
-  5: "晚市收摊，给出问题的客人一个交代。少差评，也别超预算。",
 };
 
 function StageOneCard() {
@@ -99,7 +94,7 @@ function StageTwoComic() {
   );
 }
 
-function AutomationPipeline(props: { stage: 3 | 4 | 5 }) {
+function AutomationPipeline(props: { stage: 3 | 4 }) {
   return (
     <ol class="rush-intro-pipeline" aria-label="这一关谁做什么">
       <For each={PIPELINES[props.stage]}>
@@ -118,7 +113,7 @@ function AutomationPipeline(props: { stage: 3 | 4 | 5 }) {
 }
 
 export function StageIntroOverlay(props: {
-  stage: 1 | 2 | 3 | 4 | 5;
+  stage: 1 | 2 | 3 | 4;
   passed: boolean;
   started: boolean;
   ended: boolean;
@@ -126,12 +121,16 @@ export function StageIntroOverlay(props: {
 }) {
   const primaryLabel = () => {
     if (props.started && !props.ended) return "继续本关";
+    if (props.started && props.ended) return "再开一局";
     if (props.stage === 1) return "开门营业";
     if (props.stage === 2) return "看默认规则怎么堵灶";
     return "开始这一关";
   };
-  const primaryAction = (): StageIntroAction =>
-    props.started && !props.ended ? "resume" : props.stage === 2 ? "preview" : "start";
+  const primaryAction = (): StageIntroAction => {
+    if (props.started && !props.ended) return "resume";
+    if (props.started && props.ended) return "restart";
+    return props.stage === 2 ? "preview" : "start";
+  };
 
   return (
     <div
@@ -157,8 +156,8 @@ export function StageIntroOverlay(props: {
         <Show when={props.stage === 2}>
           <StageTwoComic />
         </Show>
-        <Show when={props.stage === 3 || props.stage === 4 || props.stage === 5}>
-          <AutomationPipeline stage={props.stage as 3 | 4 | 5} />
+        <Show when={props.stage === 3 || props.stage === 4}>
+          <AutomationPipeline stage={props.stage as 3 | 4} />
         </Show>
 
         <div class="rush-intro-actions">
@@ -184,6 +183,11 @@ export function StageIntroOverlay(props: {
             </button>
           </Show>
         </div>
+        <Show when={props.stage === 1}>
+          <p class="rush-intro-footnote">
+            第 1 关以 0.5× 慢速练习开场，你也可以随时暂停或调快节奏。
+          </p>
+        </Show>
         <p class="rush-intro-footnote">
           {props.stage === 4
             ? "写不出来就点右边【填入这版答案】，先跑通，再慢慢改。"

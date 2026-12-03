@@ -6,8 +6,18 @@
  */
 
 const ASSET_BASE = `${import.meta.env.BASE_URL}assets/lunch-shift/diorama`;
+const PRESSURE_ASSET_BASE = `${ASSET_BASE}/frames`;
 
-export type DioramaRole = "clerk" | "chef" | "runner" | "customer" | "wok";
+export type DioramaRole =
+  | "clerk"
+  | "chef"
+  | "runner"
+  | "customer"
+  | "wok"
+  | "chef-panic"
+  | "runner-sprint"
+  | "customer-furious"
+  | "wok-overheat";
 
 export const DIORAMA_STILLS = {
   room: `${ASSET_BASE}/room-base.webp`,
@@ -28,10 +38,30 @@ export const DIORAMA_FRAMES: Record<DioramaRole, readonly string[]> = {
   runner: framesFor("runner"),
   customer: framesFor("customer"),
   wok: [1, 2, 3, 4].map((frame) => `${ASSET_BASE}/frames/effect-${frame}.webp`),
+  "chef-panic": [1, 2, 3, 4].map((frame) => `${PRESSURE_ASSET_BASE}/chef-panic-${frame}.webp`),
+  "runner-sprint": [1, 2, 3, 4].map(
+    (frame) => `${PRESSURE_ASSET_BASE}/runner-sprint-${frame}.webp`,
+  ),
+  "customer-furious": [1, 2, 3, 4].map(
+    (frame) => `${PRESSURE_ASSET_BASE}/customer-furious-${frame}.webp`,
+  ),
+  "wok-overheat": [1, 2, 3, 4].map((frame) => `${PRESSURE_ASSET_BASE}/wok-overheat-${frame}.webp`),
 };
 
 export type ActorMotion =
-  "idle" | "working" | "cooking" | "burst" | "running" | "waiting" | "worried" | "happy" | "upset";
+  | "idle"
+  | "working"
+  | "cooking"
+  | "burst"
+  | "running"
+  | "waiting"
+  | "worried"
+  | "happy"
+  | "upset"
+  | "panic"
+  | "sprint"
+  | "furious"
+  | "overheat";
 
 /**
  * Deterministic frame timeline. All timers in the stage come from the
@@ -45,7 +75,9 @@ export function actorFrame(
 ): number {
   if (reducedMotion) {
     if (motion === "upset") return 3;
-    if (motion === "cooking" || motion === "burst") return 2;
+    if (motion === "cooking" || motion === "burst" || motion === "panic" || motion === "overheat")
+      return 2;
+    if (motion === "sprint" || motion === "furious") return 0;
     return 0;
   }
   const cursor = Math.floor(tick / 4);
@@ -57,5 +89,7 @@ export function actorFrame(
   if (motion === "worried") return [2, 3, 2, 1][cursor % 4]!;
   if (motion === "happy") return cursor % 2 === 0 ? 3 : 2;
   if (motion === "upset") return cursor % 2 === 0 ? 3 : 2;
+  if (motion === "panic" || motion === "overheat") return [1, 2, 3, 2][cursor % 4]!;
+  if (motion === "sprint" || motion === "furious") return [0, 1, 2, 3][cursor % 4]!;
   return 0;
 }
