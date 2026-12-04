@@ -107,16 +107,21 @@ bun run format:check
 bun run lint
 bun run typecheck
 bun run test:run
+bun run test:meta
 bun run build
 ```
 
 修改浏览器路由、认证、API/持久化边界或完整用户流程时，再运行一个相关的
 Playwright spec。完整的 `bun run test:e2e` 留给 CI 或发布验证。
 
-测试分为两个 Vitest project：
+Agent 日常迭代可运行 `bun run check:fast`，它会检查改动文件、执行增量类型检查和相关测试。
+ESLint 规则测试通过 `bun run test:meta` 单独运行，CI 会运行它。
 
-- `app` 运行 `src/**/*.test.{ts,tsx}`，需要 jsdom
-- `node` 运行 `server/**/*.test.ts` 和 `scripts/**/*.test.*`，需要 Node 与 `node:sqlite`
+测试分为三个 Vitest project：
+
+- `app` 运行需要 jsdom 的 UI 测试
+- `node` 运行服务端、脚本与纯 domain/lesson 测试
+- `meta` 运行 ESLint 架构规则测试
 
 新测试必须放进对应 glob，否则不会被执行。部署脚本可用 `bun run test:deploy`
 和 `bun run test:caddy` 单独验证。
@@ -132,7 +137,7 @@ Playwright spec。完整的 `bun run test:e2e` 留给 CI 或发布验证。
 ## 参与开发
 
 从 `staging` 切出功能分支，使用 Conventional Commits，PR 合并回 `staging`。
-`main` 与 `staging` 都受分支保护。运行 `bun run hooks:install` 启用提交信息检查。
+`main` 与 `staging` 都受分支保护。运行 `bun run hooks:install` 启用提交前快检与提交信息检查。
 模型权重和超过 2 MiB 的文件不进入主库。
 
 更完整的流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，分支保护规则见

@@ -1,5 +1,5 @@
 import js from "@eslint/js";
-import eslintPluginPrettier from "eslint-plugin-prettier/recommended";
+import prettierConfig from "eslint-config-prettier";
 import globals from "globals";
 import { builtinModules } from "node:module";
 import tseslint from "typescript-eslint";
@@ -40,7 +40,6 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
-  eslintPluginPrettier,
   {
     files: ["src/shared/**/*.{ts,tsx}"],
     rules: {
@@ -284,6 +283,7 @@ export default tseslint.config(
       ],
     },
   },
+  prettierConfig,
   {
     files: ["server/**/*.{ts,tsx}"],
     rules: {

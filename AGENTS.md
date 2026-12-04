@@ -6,19 +6,23 @@
   locally; CI installs the exact version in `.bun-version` and nothing else pins it,
   so a newer local Bun never blocks development.
 - Keep repository as one Vite package. Do not add workspace packages.
-- Run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build` before handoff.
+- Run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`,
+  `bun run test:meta`, and `bun run build` before handoff.
 - Test concurrency is left to the runner: Vitest and Playwright default to the host's own
   core count. Do not reintroduce `maxWorkers` / `workers` caps or per-machine overrides.
-- Vitest runs two projects and each declares an explicit `include`; there is no fallback
+- Vitest runs three projects and each declares an explicit `include`; there is no fallback
   `**/*.test.*` glob, so a suite outside these globs silently never runs. New suites go in
   the matching project, inside its glob. The `node` suite imports `node:sqlite`, which a
   jsdom environment cannot bundle, and the two `app` suites that touch `server/` code rely
   on the `node:sqlite` shim aliased in `vitest.config.ts`. Playwright specs
   (`tests/**/*.e2e.ts`) and `deploy/tests/*.sh` run through their own commands, not Vitest.
-  - `app` (jsdom): `src/**/*.test.{ts,tsx}` — anything that renders Solid or touches DOM.
-  - `node` (node runtime): `server/**/*.test.ts` and `scripts/**/*.test.?(c|m)[jt]s?(x)` —
-    API/DB code and root-level tooling; the `scripts/` glob mirrors Vitest's default
-    pattern so a new `.cjs`/`.mts` suite cannot silently fall outside it.
+  - `app` (jsdom): DOM and Solid tests under `src/**/*.test.{ts,tsx}`, excluding pure
+    `domain`/`lesson` TypeScript tests and the ESLint meta test.
+  - `node` (node runtime): `server/**/*.test.ts`, `scripts/**/*.test.?(c|m)[jt]s?(x)`, and
+    pure `src/features/**/{domain,lesson}/**/*.test.ts` tests. The `scripts/` glob mirrors
+    Vitest's default pattern so a new `.cjs`/`.mts` suite cannot silently fall outside it.
+  - `meta` (node runtime): `src/app/lint-constraints.test.ts`, which exercises ESLint rules.
+    It runs separately through `bun run test:meta` and in CI.
 - `local/` holds gitignored local-only material. For deployment, start with
   `docs/deployment.md` and `deploy/` and check `local/deploy/` if provisioned.
 - Lunch-shift runs Python rules in the shared Pyodide worker; it has no embedding-model dependency.
@@ -54,8 +58,12 @@ Prefer explicit formulas and observable state. A scenario may be encoded in the 
 ## Verification
 
 - During implementation, use the narrowest relevant tests and changed-file lint/format checks. Run typecheck when types or contracts change, or when the feature is complete.
+- For the Agent edit/repair loop, use `bun run check:fast` to check changed files, run the
+  incremental typecheck, and execute related Vitest suites. Use `bun run test:related -- <files>`
+  when only related tests are needed. Run `bun run test:meta` when changing ESLint constraints.
 - Keep the full test suite, build, and Playwright out of the edit/repair loop. Fix issues with focused feedback first; do not repeat a passing expensive check unless relevant code changed afterward.
-- After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`, and `bun run build`. Stop on crashes or sustained hangs.
+- After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`,
+  `bun run test:run`, `bun run test:meta`, and `bun run build`. Stop on crashes or sustained hangs.
 - For changes to browser routes, authentication, API/persistence boundaries, or complete user flows, run one relevant Playwright spec after build. Reserve the full `bun run test:e2e` suite for CI, release validation, or an explicit request.
 
 ## Commits and pull requests
