@@ -31,7 +31,7 @@ SQLite 账号数据相互独立。
 
 ## 校内课堂与服务端自托管（按需启用）
 
-前置条件：Node 26 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.4.5（CI 用
+前置条件：Node 24 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.4.5（CI 用
 `.bun-version` 固定版本；发布脚本要求生产机 Bun 恰好 1.4.5。已有 1.2.17 元数据的
 版本仍可作为当前/上一版本验证）、SQLite 数据目录的写权限。
 
