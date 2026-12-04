@@ -2,15 +2,15 @@
 
 ## 环境
 
-使用 Bun 1.2.17 和 Node 24：
+使用 Bun `>=1.4.5 <2.0.0`，Node 版本见 `.node-version`：
 
 ```sh
 bun install --frozen-lockfile
 bun run hooks:install
 ```
 
-`hooks:install` 将 `core.hooksPath` 指向仓库内的 `.githooks/`，提交时用 commitlint
-检查提交信息。不要用 `--no-verify` 绕过；确需紧急提交时，在 PR 里说明。
+`hooks:install` 将 `core.hooksPath` 指向仓库内的 `.githooks/`，提交前检查暂存快照，
+并用 commitlint 检查提交信息。不要用 `--no-verify` 绕过；确需紧急提交时，在 PR 里说明。
 
 ## 分支与发布
 

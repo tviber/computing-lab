@@ -19,7 +19,7 @@
 
 ## 快速开始
 
-需要 [Bun](https://bun.sh/) `>=1.2.17 <2.0.0`：
+需要 [Bun](https://bun.sh/) `>=1.4.5 <2.0.0`：
 
 ```sh
 bun install --frozen-lockfile
@@ -116,6 +116,7 @@ Playwright spec。完整的 `bun run test:e2e` 留给 CI 或发布验证。
 
 Agent 日常迭代可运行 `bun run check:fast`，它会检查改动文件、执行增量类型检查和相关测试。
 ESLint 规则测试通过 `bun run test:meta` 单独运行，CI 会运行它。
+提交前 Hook 使用 `bun run check:fast -- --staged` 检查暂存快照。
 
 测试分为三个 Vitest project：
 

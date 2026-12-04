@@ -12,7 +12,9 @@ retired.
    `receive-release.sh` from `deploy/` under `/usr/local/libexec/computing-lab/`,
    owned by root and not writable by the deployment or publisher accounts.
 2. Install `/etc/computing-lab/deploy.env` from `deploy/host.env.example`.
-   Keep `BUN_BIN` pinned to Bun 1.2.17.
+   Set `BUN_BIN` to Bun 1.4.5 before installing this reconciler version. New
+   prepares require that exact version. Existing releases recorded with Bun
+   1.2.17 remain valid for current/previous release checks.
 3. Do not install the previous `computing-lab-reconcile.timer`/`.service` or
    the webhook `deploy.sh`: CI on `main` is the only automatic trigger.
 4. Run `reconcile.sh status`, then `hold` and `resume`, to validate the current

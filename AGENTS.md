@@ -2,9 +2,9 @@
 
 ## Runtime
 
-- Use Bun `>=1.2.17 <2.0.0` and `bun install --frozen-lockfile`. Any 1.x Bun works
-  locally; CI installs the exact version in `.bun-version` and nothing else pins it,
-  so a newer local Bun never blocks development.
+- Use Bun `>=1.4.5 <2.0.0` and `bun install --frozen-lockfile`. CI installs the exact
+  version in `.bun-version`; the production release builder pins Bun separately in
+  `deploy/reconcile.sh`.
 - Keep repository as one Vite package. Do not add workspace packages.
 - Run `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:run`,
   `bun run test:meta`, and `bun run build` before handoff.
@@ -61,6 +61,8 @@ Prefer explicit formulas and observable state. A scenario may be encoded in the 
 - For the Agent edit/repair loop, use `bun run check:fast` to check changed files, run the
   incremental typecheck, and execute related Vitest suites. Use `bun run test:related -- <files>`
   when only related tests are needed. Run `bun run test:meta` when changing ESLint constraints.
+- The pre-commit hook runs `bun run check:fast -- --staged` against the staged snapshot.
+  Ordinary `check:fast` checks working-tree edits and untracked files.
 - Keep the full test suite, build, and Playwright out of the edit/repair loop. Fix issues with focused feedback first; do not repeat a passing expensive check unless relevant code changed afterward.
 - After focused checks pass, run `bun run format:check`, `bun run lint`, `bun run typecheck`,
   `bun run test:run`, `bun run test:meta`, and `bun run build`. Stop on crashes or sustained hangs.

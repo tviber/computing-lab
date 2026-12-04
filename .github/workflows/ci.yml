@@ -148,12 +148,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  e2e-classroom:
-    name: e2e-classroom
+  e2e-classroom-shard:
+    name: e2e-classroom-shard
     strategy:
       fail-fast: false
       matrix:
-        shard: [1/2, 2/2]
+        shardIndex: [1, 2]
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
@@ -177,17 +177,29 @@ jobs:
       - run: bun run build:classroom
       - run: bun run bundle:check -- dist-classroom
       - run: bun run build:server
-      - run: bunx playwright test --shard=${{ matrix.shard }}
+      - run: bunx playwright test --shard=${{ matrix.shardIndex }}/2
       - name: Upload failed Playwright evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-classroom-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: playwright-classroom-shard-${{ matrix.shardIndex }}-${{ github.run_attempt }}
           path: |
             test-results/
             playwright-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  e2e-classroom:
+    name: e2e-classroom
+    if: always()
+    needs: [e2e-classroom-shard]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both classroom shards to pass
+        env:
+          SHARD_RESULT: ${{ needs.e2e-classroom-shard.result }}
+        run: test "$SHARD_RESULT" = "success"
+
   e2e-base-path:
     name: e2e-base-path
     runs-on: ubuntu-latest
