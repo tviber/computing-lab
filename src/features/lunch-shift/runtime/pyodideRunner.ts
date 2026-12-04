@@ -1,3 +1,9 @@
+/**
+ * Main-thread entry points for the lunch-shift Pyodide worker. Worker
+ * lifecycle, the two-phase timeout policy and the wire envelope live in
+ * shared/worker — this module only keeps the lab's request kinds and the
+ * payload shape of its ok responses (`{ result }`).
+ */
 import {
   createWorkerClient,
   WORKER_RUN_TIMEOUT_MS,
@@ -7,8 +13,14 @@ const client = createWorkerClient(
   () => new Worker(new URL("./pyodide.worker.ts", import.meta.url), { type: "module" }),
 );
 
+/** Spawn the worker now so the runtime download finishes before the first run. */
 export const warmPyodide = client.warm;
 
+/**
+ * Evaluate priority(urgent, wait, cook) for all 124 input combinations.
+ * Returns the raw result list — validated by the caller
+ * (checkPriorityTable).
+ */
 export async function runPriorityTable(
   code: string,
   timeoutMs = WORKER_RUN_TIMEOUT_MS,
@@ -17,18 +29,20 @@ export async function runPriorityTable(
   return payload.result;
 }
 
-export async function runCompensateTable(
-  code: string,
-  timeoutMs = WORKER_RUN_TIMEOUT_MS,
-): Promise<unknown> {
-  const payload = await client.run<{ result: unknown }>({ kind: "compensate", code }, timeoutMs);
-  return payload.result;
-}
-
+/** Evaluate all 24 assignment inputs; the domain validates the returned choices. */
 export async function runStoveTable(
   code: string,
   timeoutMs = WORKER_RUN_TIMEOUT_MS,
 ): Promise<unknown> {
   const payload = await client.run<{ result: unknown }>({ kind: "assign_stove", code }, timeoutMs);
+  return payload.result;
+}
+
+/** Call the selected Python function on the production-stage replay fixtures. */
+export async function runProductionRule(
+  kind: "pick_delivery" | "pick_delivery_pair" | "decide_prep",
+  code: string,
+): Promise<unknown> {
+  const payload = await client.run<{ result: unknown }>({ kind, code }, WORKER_RUN_TIMEOUT_MS);
   return payload.result;
 }

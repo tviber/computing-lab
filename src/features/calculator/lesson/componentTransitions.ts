@@ -120,20 +120,9 @@ export function componentizeSelectionAction(
     edgeIdPrefix: `e${sequence}-component`,
   });
   if ("error" in result) return { ...state, message: result.error };
-  const nextGraph = before.lesson
-    ? {
-        ...result.graph,
-        lesson: {
-          ...before.lesson,
-          steps: before.lesson.steps.map((step, index) =>
-            index === before.lesson?.step ? result.graph : step,
-          ),
-        },
-      }
-    : result.graph;
   return {
     ...state,
-    drafts: { ...state.drafts, [state.stageIndex]: nextGraph },
+    drafts: { ...state.drafts, [state.stageIndex]: result.graph },
     past: appendPast(state.past, {
       stageIndex: state.stageIndex,
       graph: before,
@@ -202,14 +191,7 @@ export function editCustomComponent(
       ? rewriteComponentNameReferences(portsRewritten, component.name, nextName)
       : portsRewritten;
   };
-  const updateReferences = (graph: CircuitGraph) => {
-    const updated = updatePlainGraph(graph);
-    if (!graph.lesson) return updated;
-    const steps = graph.lesson.steps.map((step) => updatePlainGraph(step));
-    const changed =
-      updated !== graph || steps.some((step, index) => step !== graph.lesson!.steps[index]);
-    return changed ? { ...updated, lesson: { ...graph.lesson, steps } } : graph;
-  };
+  const updateReferences = (graph: CircuitGraph) => updatePlainGraph(graph);
   const editedComponent = {
     ...result.component,
     name: nextName,

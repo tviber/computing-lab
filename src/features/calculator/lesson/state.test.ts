@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeLessonStep,
-  canSubmitLesson,
   createCalculatorLessonState,
   graphOf,
-  isLessonStepPassed,
   isStageUnlocked,
-  lessonStepUnlockLimit,
   scaffoldGraph,
   transitionCalculatorLesson,
   type CalculatorLessonAction,
   type CalculatorLessonState,
 } from "./state";
-import { basicGatesGraph, halfAdderGraph } from "../domain/fixtures";
+import { halfAdderGraph } from "../domain/fixtures";
 import type { CircuitGraph } from "../domain/graph";
 import { CALCULATOR_STAGES } from "../domain/stages";
 import { statusForStage } from "../../../shared/lab/saveStatus.ts";
@@ -25,137 +21,6 @@ function apply(
 }
 
 describe("calculator lesson state", () => {
-  it("keeps a draft for every page of a multi-page lesson", () => {
-    const start = createCalculatorLessonState();
-    expect(start.drafts[1].lesson?.steps).toHaveLength(4);
-    expect(activeLessonStep(start)?.id).toBe("wire");
-
-    expect(apply(start, { type: "select-lesson-step", stepIndex: 1 })).toBe(start);
-    const wired = apply(
-      start,
-      { type: "start-wire", from: { node: "in-A", port: "out" } },
-      { type: "complete-wire", to: { node: "out-Y", port: "in" } },
-      { type: "run-public-tests" },
-    );
-    expect(isLessonStepPassed(wired, 0)).toBe(true);
-    expect(lessonStepUnlockLimit(wired)).toBe(1);
-
-    const notPage = apply(wired, { type: "select-lesson-step", stepIndex: 1 });
-    expect(activeLessonStep(notPage)?.id).toBe("not");
-    expect(graphOf(notPage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
-
-    const edited = apply(notPage, { type: "add-node", kind: "not", x: 300, y: 60 });
-    expect(graphOf(edited).lesson?.steps[1].nodes.some((node) => node.kind === "not")).toBe(true);
-
-    const wirePage = apply(edited, { type: "select-lesson-step", stepIndex: 0 });
-    expect(graphOf(wirePage).nodes.map((node) => node.name)).toEqual(["A", "Y"]);
-    expect(graphOf(wirePage).lesson?.steps[1].nodes.some((node) => node.kind === "not")).toBe(true);
-
-    const backToNot = apply(wirePage, { type: "select-lesson-step", stepIndex: 1 });
-    expect(graphOf(backToNot).nodes.some((node) => node.kind === "not")).toBe(true);
-    expect(statusForStage(backToNot.saveStatusByStage, 1)).toBe("dirty");
-  });
-
-  it("requires a passing test on wire, NOT, AND, and OR before submission", () => {
-    const loaded = apply(createCalculatorLessonState(), {
-      type: "load-project",
-      currentStage: 1,
-      passedStages: [],
-      unlockedSubmodules: [],
-      drafts: { 1: basicGatesGraph() },
-    });
-    expect(lessonStepUnlockLimit(loaded)).toBe(0);
-    expect(canSubmitLesson(loaded)).toBe(false);
-
-    const wirePassed = apply(loaded, { type: "run-public-tests" });
-    expect(lessonStepUnlockLimit(wirePassed)).toBe(1);
-
-    const notPassed = apply(
-      wirePassed,
-      { type: "select-lesson-step", stepIndex: 1 },
-      { type: "run-public-tests" },
-    );
-    expect(lessonStepUnlockLimit(notPassed)).toBe(2);
-
-    const andPassed = apply(
-      notPassed,
-      { type: "select-lesson-step", stepIndex: 2 },
-      { type: "run-public-tests" },
-    );
-    expect(lessonStepUnlockLimit(andPassed)).toBe(3);
-    expect(canSubmitLesson(andPassed)).toBe(false);
-
-    const orPassed = apply(
-      andPassed,
-      { type: "select-lesson-step", stepIndex: 3 },
-      { type: "run-public-tests" },
-    );
-    expect(lessonStepUnlockLimit(orPassed)).toBe(3);
-    expect(canSubmitLesson(orPassed)).toBe(true);
-
-    const inputA = graphOf(orPassed).nodes.find(
-      (node) => node.kind === "input" && node.name === "A",
-    );
-    expect(inputA).toBeDefined();
-    const toggled = apply(orPassed, { type: "toggle-input", id: inputA!.id });
-    expect(isLessonStepPassed(toggled, 3)).toBe(true);
-
-    const edited = apply(orPassed, { type: "add-node", kind: "buffer", x: 300, y: 300 });
-    expect(isLessonStepPassed(edited, 3)).toBe(false);
-    expect(canSubmitLesson(edited)).toBe(false);
-  });
-
-  it("restores passes for pages before the saved step on reload", () => {
-    const solved = basicGatesGraph();
-    const resumed = apply(createCalculatorLessonState(), {
-      type: "load-project",
-      currentStage: 1,
-      passedStages: [],
-      unlockedSubmodules: [],
-      drafts: {
-        1: {
-          ...solved,
-          lesson: { step: 2, steps: solved.lesson?.steps ?? [] },
-        },
-      },
-    });
-
-    expect(lessonStepUnlockLimit(resumed)).toBe(2);
-    expect(isLessonStepPassed(resumed, 0)).toBe(true);
-    expect(isLessonStepPassed(resumed, 1)).toBe(true);
-    expect(isLessonStepPassed(resumed, 2)).toBe(false);
-    expect(canSubmitLesson(resumed)).toBe(false);
-  });
-
-  it("keeps a judged lesson verdict while paging through the lesson", () => {
-    const outcome = {
-      score: 12,
-      total: 12,
-      passed: true,
-      categories: {
-        basic: { passed: 2, total: 2 },
-        "and-gate": { passed: 4, total: 4 },
-        "or-gate": { passed: 4, total: 4 },
-        "not-gate": { passed: 2, total: 2 },
-      },
-      counterexample: null,
-      passedStages: [1],
-      error: null,
-      unlockedComponent: null,
-      componentsRevision: null,
-      unlockedSubmodules: null,
-    };
-    const judged = apply(createCalculatorLessonState(), {
-      type: "judge-result",
-      stageIndex: 1,
-      outcome,
-    });
-    const nextPage = apply(judged, { type: "select-lesson-step", stepIndex: 2 });
-
-    expect(nextPage.judgeOutcome).toBe(outcome);
-    expect(graphOf(nextPage).lesson?.step).toBe(2);
-  });
-
   it("scaffolds every stage with its declared contract pins", () => {
     for (const stage of CALCULATOR_STAGES) {
       const graph = scaffoldGraph(stage.index);
@@ -169,23 +34,23 @@ describe("calculator lesson state", () => {
     }
   });
 
-  it("opens the half adder and first challenges immediately while gating later stages", () => {
+  it("opens only the first stage until its wire is passed", () => {
     const state = createCalculatorLessonState();
-    for (const index of [1, 2, 9, 10]) {
-      expect(isStageUnlocked(state, index)).toBe(true);
-      expect(apply(state, { type: "select-stage", stageIndex: index }).stageIndex).toBe(index);
+    expect(isStageUnlocked(state, 1)).toBe(true);
+    for (const index of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      expect(isStageUnlocked(state, index)).toBe(false);
     }
-    for (const index of [3, 4, 5, 6]) expect(isStageUnlocked(state, index)).toBe(false);
-    expect(isStageUnlocked(state, 7)).toBe(false);
-    expect(isStageUnlocked(state, 8)).toBe(false);
-    for (const index of [11, 12]) expect(isStageUnlocked(state, index)).toBe(false);
-
+    // Selecting a gated stage is a no-op.
+    for (const index of [2, 9, 10]) {
+      expect(apply(state, { type: "select-stage", stageIndex: index }).stageIndex).toBe(1);
+    }
+    // Selecting a core stage before its predecessor is passed is a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(1);
-
+    // Selecting a locked optional stage is also a no-op.
     expect(apply(state, { type: "select-stage", stageIndex: 7 }).stageIndex).toBe(1);
   });
 
-  it("unlocks later challenges without completing basic gates", () => {
+  it("unlocks the half adder and first challenges after the first stage", () => {
     const afterWire = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 2,
@@ -202,7 +67,7 @@ describe("calculator lesson state", () => {
     const loaded = apply(createCalculatorLessonState(2), {
       type: "load-project",
       currentStage: 7,
-      passedStages: [2, 3, 4, 5, 6],
+      passedStages: [1, 2, 3, 4, 5, 6],
       unlockedSubmodules: [],
       drafts: {},
     });
@@ -396,6 +261,7 @@ describe("calculator lesson state", () => {
       graphOf(renamed).nodes.some((node) => node.kind === "component" && node.name === "PairXor"),
     ).toBe(true);
 
+    // Renaming to a name taken by another component is refused.
     const withTwo = apply(renamed, {
       type: "load-project",
       currentStage: 1,
@@ -667,13 +533,16 @@ describe("calculator lesson state", () => {
     expect(judged.message).toContain("HalfAdder");
     expect(isStageUnlocked(judged, 3)).toBe(true);
 
+    // The unlocked stage keeps its own draft, scaffolded on first visit.
     const stage3 = apply(judged, { type: "select-stage", stageIndex: 3 });
     expect(graphOf(stage3).nodes.map((n) => n.name)).toContain("Cin");
     expect(graphOf(stage3, 2).nodes.length).toBeGreaterThan(0);
   });
 
   it("adopts the judge's authoritative library snapshot instead of grafting", () => {
-
+    // A stale tab judges after another tab saved: the answer carries the
+    // server's whole library (here: the other tab's BGate + the unlock) —
+    // the local list must be REPLACED, never merged onto the stale copy.
     const bGate = { name: "BGate", graph: { nodes: [], edges: [] }, custom: true };
     const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
     const loaded = apply(createCalculatorLessonState(2), {
@@ -700,7 +569,8 @@ describe("calculator lesson state", () => {
         unlockedSubmodules: [bGate, halfAdder],
       },
     });
-
+    // BGate survives on this tab too — the next autosave carries the adopted
+    // snapshot and can never delete it.
     expect(judged.unlockedSubmodules.map((s) => s.name)).toEqual(["BGate", "HalfAdder"]);
     expect(judged.componentsRevision).toBe(2);
     expect(judged.conflictedComponents).toBeNull();
@@ -708,7 +578,10 @@ describe("calculator lesson state", () => {
   });
 
   it("stashes unsaved local components when the judge's snapshot replaces the library", () => {
-
+    // The learner had a pending custom component the judge's snapshot does
+    // not know about: adopting the server list silently would lose it. It
+    // moves to conflictedComponents — the same restorable backup a refused
+    // save produces — and the library itself still syncs to the server.
     const mine = { name: "Mine", graph: { nodes: [], edges: [] }, custom: true };
     const other = { name: "Other", graph: { nodes: [], edges: [] }, custom: true };
     const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
@@ -720,7 +593,7 @@ describe("calculator lesson state", () => {
       drafts: {},
       componentsRevision: 0,
     });
-
+    // The local edit marks the library dirty exactly like a real create.
     loaded = { ...loaded, unlockedSubmodules: [mine], componentsChanged: true };
     const judged = apply(loaded, {
       type: "judge-result",
@@ -808,7 +681,7 @@ describe("calculator lesson state", () => {
   });
 
   it("re-sorts untouched scaffold pins to the current contract order", () => {
-
+    // A draft saved when stage 7 listed Op1 above Op0.
     const staleNodes = scaffoldGraph(8).nodes.map((node) =>
       node.name === "Op0" ? { ...node, y: 454 } : node.name === "Op1" ? { ...node, y: 408 } : node,
     );
@@ -870,7 +743,7 @@ describe("calculator lesson state", () => {
     expect(
       statusForStage(apply(saving, { type: "mark-saved", stageIndex: 1 }).saveStatusByStage, 1),
     ).toBe("saved");
-
+    // A save that lands after a new edit must not claim "saved".
     const editedWhileSaving = apply(saving, { type: "add-node", kind: "and", x: 2, y: 2 });
     expect(
       statusForStage(
@@ -944,6 +817,7 @@ describe("calculator lesson state", () => {
     const undone = apply(stage2, { type: "undo" });
     expect(undone).toBe(stage2);
 
+    // Back on stage 1 the snapshot is still there and restores correctly.
     const back = apply(undone, { type: "select-stage", stageIndex: 1 });
     const restored = apply(back, { type: "undo" });
     expect(graphOf(restored, 1).nodes.some((n) => n.kind === "xor")).toBe(false);
@@ -959,7 +833,7 @@ describe("calculator lesson state", () => {
       state = apply(state, { type: "undo" });
     }
     expect(state.past).toHaveLength(0);
-
+    // The five oldest snapshots were dropped: five added nodes remain.
     expect(graphOf(state).nodes.length).toBe(scaffoldGraph(1).nodes.length + 5);
     expect(apply(state, { type: "undo" }).past).toHaveLength(0);
   });

@@ -1,6 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { LAB_IDS, labMetadata } from "../../src/shared/lab/labMetadata";
-import { basicGatesGraph } from "../../src/features/calculator/domain/fixtures";
 import { readFileSync, readdirSync } from "node:fs";
 
 async function moveSlider(slider: Locator, value: number) {
@@ -99,43 +98,13 @@ test("local statistics draft survives reload, passes and unlocks, then resets", 
   expect(requests).toEqual([]);
 });
 
-test("calculator runs and judges the four-page lesson locally", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(
-    (graph) =>
-      localStorage.setItem(
-        "computing-lab:project:v1:calculator",
-        JSON.stringify({
-          userId: "local-learner-v1",
-          labId: "calculator",
-          currentStage: 1,
-          passedStages: [],
-          drafts: { 1: graph },
-          draftRevisions: {},
-          projectGeneration: 0,
-          unlockedSubmodules: [],
-          runSummaries: {},
-          attempts: {},
-          hintLevels: {},
-        }),
-      ),
-    basicGatesGraph(),
-  );
+test("calculator runs and judges a circuit locally", async ({ page }) => {
   await page.goto("/labs/calculator");
-  await expect(page.getByRole("region", { name: "基本操作分页" })).toBeVisible();
-  await page.getByRole("button", { name: /切换 A/ }).click();
-  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
-  const runTests = page.getByRole("button", { name: "运行公开测试", exact: true });
-  const nextPage = page.getByRole("button", { name: /下一页/ });
-  for (let pageIndex = 0; pageIndex < 4; pageIndex += 1) {
-    await runTests.click();
-    if (pageIndex < 3) {
-      await expect(nextPage).toBeEnabled();
-      await nextPage.click();
-      await expect(page.getByText(`第 ${pageIndex + 2} 页 / 共 4 页`)).toBeVisible();
-    }
-  }
-  await expect(page.getByRole("button", { name: "提交", exact: true })).toBeEnabled();
+  await page
+    .getByRole("button", { name: "A 输出 out", exact: true })
+    .click({ position: { x: 13, y: 8 } });
+  await page.getByRole("button", { name: "Y 输入 in", exact: true }).click();
+  await page.getByRole("button", { name: "运行公开测试", exact: true }).click();
   await page.getByRole("button", { name: "提交", exact: true }).click();
   await expect
     .poll(() =>

@@ -1,89 +1,578 @@
-.rush-game .rush-stage-frame { position: relative; display: flex; flex: 1 1 0; min-height: 0; margin: 6px 10px 8px; overflow: hidden; border-radius: 16px }
-.rush-game .rush-stage-frame > .rush-diorama { flex: 1 1 0; width: 100%; height: 100%; min-height: 280px; margin: 0; aspect-ratio: auto }
-.rush-rulebook-button { position: absolute; z-index: 32; bottom: 10px; left: 12px; min-height: 32px; padding: 5px 11px; color: #5c3d21; background: #fff6dfeb; border: 1px solid #c99755; border-radius: 999px; box-shadow: 0 4px 12px #2d190a38; font-size: 11px; font-weight: 800; cursor: pointer; backdrop-filter: blur(6px) }
-.rush-rulebook-button:hover { background: #fffaf0; border-color: #9c6a30 }
-.rush-guide-bubble { position: absolute; z-index: 38; top: 7.5%; left: 35%; max-width: 34%; padding: 9px 13px; color: #42250f; background: #fff6cef5; border: 2px solid #f2b33d; border-radius: 999px; box-shadow:
-0 7px 20px #42220b55, 0 0 0 5px #ffd5692e; font-size: clamp(11px, 1.2vw, 16px); font-weight: 900; line-height: 1.2; pointer-events: none; animation: rush-guide-bubble 0.9s ease-in-out infinite alternate }
-.rush-guide-bubble::after { position: absolute; top: 100%; left: 24px; width: 0; height: 0; border-top: 9px solid #fff6ce; border-right: 7px solid transparent; border-left: 7px solid transparent; content: ""; filter: drop-shadow(0 2px 0 #f2b33d) }
-.rush-stage-frame.is-guide-ticket .rush-stage-ticket[data-ticket-id="1"], .rush-stage-frame.is-guide-serve .rush-stage-ticket[data-ticket-id="1"] { z-index: 2; outline: 3px solid #ffd75e; outline-offset: 3px; animation: rush-first-guide 0.85s ease-in-out infinite alternate }
-.rush-stage-frame.is-guide-serve .rush-stage-pass-hotspot, .rush-stage-frame.is-guide-serve .rush-pass-send { outline: 3px solid #ffd75e; outline-offset: 2px; animation: rush-first-guide 0.85s ease-in-out infinite alternate }
-.rush-intro-overlay { position: absolute; z-index: 60; inset: 0; display: grid; place-items: center; padding: 14px; overflow: hidden; background: radial-gradient(circle at 50% 42%, #fff3c51f, transparent 42%), #2a1a10c4; backdrop-filter: blur(3px); animation: rush-intro-fade 0.22s ease-out both }
-.rush-intro-card { width: min(680px, 100%); max-height: 100%; padding: clamp(14px, 2.2vw, 22px); overflow-y: auto; color: #432a19; background:
-linear-gradient(145deg, #fffaf0f8, #f4e4c3f5), repeating-linear-gradient(0deg, #d7b77b22 0 1px, transparent 1px 5px); border: 1px solid #c28d4a; border-radius: 18px; box-shadow:
-0 24px 70px #1d0f085e, inset 0 1px 0 #ffffffcc; scrollbar-width: thin; animation: rush-intro-card-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both }
-.rush-intro-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px }
-.rush-intro-head .eyebrow { margin: 0 0 3px; color: #9b6429; font-size: 10px }
-.rush-intro-head h3 { max-width: 48ch; margin: 0; color: #4a2b13; font-size: clamp(15px, 1.8vw, 21px); line-height: 1.35; text-wrap: balance }
-.rush-intro-passed { flex: 0 0 auto; padding: 4px 8px; color: #376337; background: #e6f2d8; border: 1px solid #9dbb78; border-radius: 999px; font-size: 10px; font-weight: 800 }
-.rush-intro-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
-.rush-intro-step { position: relative; display: grid; justify-items: start; gap: 4px; min-height: 124px; padding: 13px 14px; background: #fffdf7cc; border: 1px solid #d7b47a; border-radius: 13px; box-shadow: inset 0 1px 0 #fff }
-.rush-intro-step-icon { font-size: clamp(30px, 4.2vw, 48px); line-height: 1; filter: drop-shadow(0 4px 3px #72401433) }
-.rush-intro-step-number { position: absolute; top: 10px; right: 12px; color: #b67a2d; font-size: 18px; font-weight: 900 }
-.rush-intro-step strong { color: #4a2d16; font-size: clamp(12px, 1.2vw, 15px) }
-.rush-intro-step small { color: #7d6042; font-size: clamp(10px, 1vw, 12px); line-height: 1.45 }
-.rush-intro-tip { margin: 11px 0 8px; padding: 9px 12px; color: #8d2c1f; background: #ffe1c7; border: 1px solid #e5a46d; border-radius: 10px; font-size: clamp(12px, 1.25vw, 16px); font-weight: 900; text-align: center }
-.rush-intro-recipes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px }
-.rush-intro-recipes span { padding: 4px 8px; color: #6c4c2c; background: #fffef9; border: 1px solid #dfc59d; border-radius: 999px; font-size: 10px; font-weight: 700 }
-.rush-comic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
-.rush-comic-panel { display: grid; align-content: start; gap: 7px; min-height: 168px; padding: 12px; background: #fffdf7d9; border: 1px solid #d8b884; border-radius: 13px }
-.rush-comic-panel.is-bad { border-color: #d8997d; box-shadow: inset 0 0 26px #e9543314 }
-.rush-comic-panel.is-good { border-color: #a9bd7f; box-shadow: inset 0 0 26px #6c9b3b14 }
-.rush-comic-kicker { color: #8d5b2b; font-size: 10px; font-weight: 900; letter-spacing: 0.05em }
-.rush-comic-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
-.rush-comic-orders span, .rush-comic-move { padding: 6px 8px; color: #593619; background: #fff5df; border: 1px solid #d7ae72; border-radius: 8px; font-size: clamp(10px, 1vw, 12px); font-weight: 800; text-align: center }
-.rush-comic-stoves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
-.rush-comic-stoves span { padding: 5px; color: #fff2df; background: #b54a32; border-radius: 8px; font-size: 10px; font-weight: 850; text-align: center }
-.rush-comic-result { margin: 0; padding: 7px 8px; border-radius: 8px; font-size: clamp(10px, 1.05vw, 13px); font-weight: 850; line-height: 1.35 }
-.rush-comic-panel.is-bad .rush-comic-result { color: #8f261d; background: #ffe2d6 }
-.rush-comic-panel.is-good .rush-comic-result { color: #315c22; background: #e5f2d3 }
-.rush-comic-badge { justify-self: start; padding: 6px 8px; color: #6d3a0a; background: #ffd87a; border: 1px solid #d59b29; border-radius: 8px; font-size: clamp(10px, 1vw, 12px); font-weight: 800; text-align: center }
-.rush-comic-move { display: grid; gap: 2px }
-.rush-comic-move b { color: #a34b21; font-size: 10px }
-.rush-intro-pipeline { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 4px 0 12px; padding: 0; list-style: none }
-.rush-intro-pipeline li { position: relative; display: grid; flex: 1 1 110px; gap: 3px; min-width: 0; padding: 10px 11px; background: #fffdf7d9; border: 1px solid #d7b47a; border-radius: 10px }
-.rush-intro-pipeline li > span { color: #5a3b1f; font-size: 12px; font-weight: 850 }
-.rush-intro-pipeline li > b { width: max-content; padding: 2px 6px; color: #745d41; background: #f2e8d3; border-radius: 999px; font-size: 9px }
-.rush-intro-pipeline li.is-new { border-color: #d78d2f; background: #fff2cf; box-shadow: 0 0 16px #eaa72f33 }
-.rush-intro-pipeline li.is-new > b { color: #7b3e08; background: #ffd378 }
-.rush-intro-pipeline li.is-manual > b { color: #7e4f21; background: #ffe8c2 }
-.rush-intro-pipeline li.is-done > b { color: #456238; background: #e0ecd0 }
-.rush-intro-pipeline li > i { position: absolute; top: 50%; right: -8px; z-index: 1; color: #b48b55; font-size: 12px; font-style: normal; transform: translateY(-50%) }
-.rush-intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 13px }
-.rush-intro-actions .button { min-height: 38px }
-.rush-intro-skip { min-height: 34px; padding: 4px 8px; color: #7b5a36; background: transparent; border: 0; border-bottom: 1px dashed #a67b46; font-size: 11px; cursor: pointer }
-.rush-intro-footnote { margin: 8px 0 0; color: #856746; font-size: 10px }
-@keyframes rush-intro-fade { from { opacity: 0 }
- }
-@keyframes rush-intro-card-in { from { opacity: 0; transform: translateY(12px) scale(0.96) }
- }
-@keyframes rush-guide-bubble { to { transform: translateY(-3px) }
- }
-@keyframes rush-first-guide { to { box-shadow:
-0 0 0 6px #ffd75e38, 0 0 24px #ffc53bcc }
- }
-@container rush (inline-size < 680px) { .rush-game .rush-stage-frame { margin: 4px 8px 6px; border-radius: 12px }
-.rush-game .rush-stage-frame > .rush-diorama { min-height: 240px }
-.rush-intro-card { padding: 11px; border-radius: 13px }
-.rush-intro-head h3 { font-size: 14px }
-.rush-intro-step { min-height: 96px; padding: 9px }
-.rush-intro-step-icon { font-size: 28px }
-.rush-intro-tip { margin-block: 7px 6px; padding: 6px 8px; font-size: 11px }
-.rush-comic-panel { min-height: 132px; padding: 8px }
-.rush-guide-bubble { top: 6%; left: 42%; max-width: 42%; padding: 6px 9px; font-size: 10px }
-.rush-rulebook-button { bottom: 6px; left: 7px; min-height: 28px; padding: 3px 8px; font-size: 9px }
- }
-@media (max-width: 640px) { .rush-game .rush-stage-frame > .rush-diorama { min-height: 120px }
-.rush-intro-steps, .rush-comic { grid-template-columns: 1fr }
-.rush-intro-step { min-height: 0 }
- }
-@media (max-width: 767px) { .rush-intro-overlay { position: fixed; z-index: 90; inset: 0; padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
-max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) }
-.rush-intro-card { width: min(520px, 100%); max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); padding: 14px 14px calc(76px + env(safe-area-inset-bottom)); border-radius: 16px }
-.rush-intro-head h3 { font-size: 18px; line-height: 1.35 }
-.rush-intro-actions { position: sticky; z-index: 2; bottom: calc(-64px - env(safe-area-inset-bottom)); margin-inline: -14px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #f8ebd5e8, #f4e4c3 35%) }
-.rush-intro-actions .button, .rush-intro-skip { min-height: 48px }
- }
-@media (max-height: 760px) and (min-width: 961px) { .rush-game .rush-stage-frame > .rush-diorama { min-height: 220px }
- }
-@media (prefers-reduced-motion: reduce) { .rush-intro-overlay, .rush-intro-card, .rush-guide-bubble, .rush-stage-frame.is-guide-ticket .rush-stage-ticket[data-ticket-id="1"], .rush-stage-frame.is-guide-serve .rush-stage-ticket[data-ticket-id="1"], .rush-stage-frame.is-guide-serve .rush-stage-pass-hotspot, .rush-stage-frame.is-guide-serve .rush-pass-send { animation: none !important }
- }
+/* Stage-centred intro cards, the first-order guide, and the rule-card shortcut. */
+
+.rush-game .rush-stage-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 6px 10px 8px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.rush-game .rush-stage-frame > .rush-diorama {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  margin: 0;
+  aspect-ratio: auto;
+}
+
+.rush-rulebook-button {
+  position: absolute;
+  z-index: 32;
+  bottom: 10px;
+  left: 12px;
+  min-height: 32px;
+  padding: 5px 11px;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px var(--scrim);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.rush-rulebook-button:hover {
+  background: var(--accent-soft);
+  border-color: var(--focus);
+}
+
+.rush-guide-bubble {
+  position: absolute;
+  z-index: 38;
+  top: 7.5%;
+  left: 35%;
+  max-width: 34%;
+  padding: 9px 13px;
+  color: var(--accent-ink);
+  background: var(--hud-light-surface);
+  border: 2px solid var(--focus-ring);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  font-size: clamp(11px, 1.2vw, 16px);
+  font-weight: 900;
+  line-height: 1.2;
+  pointer-events: none;
+  animation: rush-guide-bubble 0.9s ease-in-out infinite alternate;
+}
+
+.rush-guide-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 24px;
+  width: 0;
+  height: 0;
+  border-top: 9px solid var(--focus-ring);
+  border-right: 7px solid transparent;
+  border-left: 7px solid transparent;
+  content: "";
+}
+
+.rush-stage-frame.is-guide-ticket .rush-stage-ticket[data-ticket-id="1"],
+.rush-stage-frame.is-guide-serve .rush-stage-ticket[data-ticket-id="1"] {
+  z-index: 2;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+  animation: rush-first-guide 0.85s ease-in-out infinite alternate;
+}
+
+.rush-stage-frame.is-guide-serve .rush-stage-pass-hotspot,
+.rush-stage-frame.is-guide-serve .rush-pass-send {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  animation: rush-first-guide 0.85s ease-in-out infinite alternate;
+}
+
+.rush-intro-overlay {
+  position: absolute;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  animation: rush-intro-fade 0.22s ease-out both;
+}
+
+.rush-intro-card {
+  width: min(680px, 100%);
+  max-height: 100%;
+  padding: clamp(14px, 2.2vw, 22px);
+  overflow-y: auto;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-md);
+  scrollbar-width: thin;
+  animation: rush-intro-card-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rush-intro-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.rush-intro-head .eyebrow {
+  margin: 0 0 3px;
+  color: var(--topic-systems);
+  font-size: 10px;
+}
+
+.rush-intro-head h3 {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--primary);
+  font-size: clamp(15px, 1.8vw, 21px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.rush-intro-passed {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  color: var(--success-ink);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.rush-intro-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rush-intro-step {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-height: 124px;
+  padding: 13px 14px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.rush-intro-step-icon {
+  font-size: clamp(30px, 4.2vw, 48px);
+  line-height: 1;
+  filter: drop-shadow(0 4px 3px var(--scrim));
+}
+
+.rush-intro-step-number {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: var(--accent-ink);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.rush-intro-step strong {
+  color: var(--primary);
+  font-size: clamp(12px, 1.2vw, 15px);
+}
+
+.rush-intro-step small {
+  color: var(--secondary);
+  font-size: clamp(10px, 1vw, 12px);
+  line-height: 1.45;
+}
+
+.rush-intro-tip {
+  margin: 11px 0 8px;
+  padding: 9px 12px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  font-size: clamp(12px, 1.25vw, 16px);
+  font-weight: 900;
+  text-align: center;
+}
+
+.rush-intro-recipes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rush-intro-recipes span {
+  padding: 4px 8px;
+  color: var(--secondary);
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rush-comic {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rush-comic-panel {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 168px;
+  padding: 12px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.rush-comic-panel.is-bad {
+  border-color: var(--danger-border);
+}
+
+.rush-comic-panel.is-good {
+  border-color: var(--success-border);
+}
+
+.rush-comic-kicker {
+  color: var(--secondary);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.rush-comic-orders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rush-comic-orders span,
+.rush-comic-move {
+  padding: 6px 8px;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: clamp(10px, 1vw, 12px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.rush-comic-stoves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rush-comic-stoves span {
+  padding: 5px;
+  color: var(--primary);
+  background: var(--subtle);
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 850;
+  text-align: center;
+}
+
+.rush-comic-result {
+  margin: 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: clamp(10px, 1.05vw, 13px);
+  font-weight: 850;
+  line-height: 1.35;
+}
+
+.rush-comic-panel.is-bad .rush-comic-result {
+  color: var(--danger-ink);
+  background: var(--danger-soft);
+}
+
+.rush-comic-panel.is-good .rush-comic-result {
+  color: var(--success-ink);
+  background: var(--success-soft);
+}
+
+.rush-comic-badge {
+  justify-self: start;
+  padding: 6px 8px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  font-size: clamp(10px, 1vw, 12px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.rush-comic-move {
+  display: grid;
+  gap: 2px;
+}
+
+.rush-comic-move b {
+  color: var(--accent-ink);
+  font-size: 10px;
+}
+
+.rush-intro-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.rush-intro-pipeline li {
+  position: relative;
+  display: grid;
+  flex: 1 1 110px;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 11px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.rush-intro-pipeline li > span {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.rush-intro-pipeline li > b {
+  width: max-content;
+  padding: 2px 6px;
+  color: var(--secondary);
+  background: var(--subtle);
+  border-radius: 999px;
+  font-size: 9px;
+}
+
+.rush-intro-pipeline li.is-new {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.rush-intro-pipeline li.is-new > b {
+  color: var(--surface);
+  background: var(--accent);
+}
+
+.rush-intro-pipeline li.is-manual > b {
+  color: var(--secondary);
+  background: var(--subtle);
+}
+
+.rush-intro-pipeline li.is-done > b {
+  color: var(--success-ink);
+  background: var(--success-fill);
+}
+
+.rush-intro-pipeline li > i {
+  position: absolute;
+  top: 50%;
+  right: -8px;
+  z-index: 1;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  transform: translateY(-50%);
+}
+
+.rush-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.rush-intro-actions .button {
+  min-height: 38px;
+}
+
+.rush-intro-skip {
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--secondary);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--border-strong);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.rush-intro-footnote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+@keyframes rush-intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rush-intro-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@keyframes rush-guide-bubble {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes rush-first-guide {
+  to {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+}
+
+@container rush (inline-size < 680px) {
+  .rush-game .rush-stage-frame {
+    margin: 4px 8px 6px;
+    border-radius: 12px;
+  }
+
+  .rush-game .rush-stage-frame > .rush-diorama {
+    min-height: 240px;
+  }
+
+  .rush-intro-card {
+    padding: 11px;
+    border-radius: 13px;
+  }
+
+  .rush-intro-head h3 {
+    font-size: 14px;
+  }
+
+  .rush-intro-step {
+    min-height: 96px;
+    padding: 9px;
+  }
+
+  .rush-intro-step-icon {
+    font-size: 28px;
+  }
+
+  .rush-intro-tip {
+    margin-block: 7px 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .rush-comic-panel {
+    min-height: 132px;
+    padding: 8px;
+  }
+
+  .rush-guide-bubble {
+    top: 6%;
+    left: 42%;
+    max-width: 42%;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .rush-rulebook-button {
+    bottom: 6px;
+    left: 7px;
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 640px) {
+  .rush-game .rush-stage-frame > .rush-diorama {
+    min-height: 120px;
+  }
+
+  .rush-intro-steps,
+  .rush-comic {
+    grid-template-columns: 1fr;
+  }
+
+  .rush-intro-step {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .rush-intro-overlay {
+    position: fixed;
+    z-index: 90;
+    inset: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .rush-intro-card {
+    width: min(520px, 100%);
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    padding: 14px 14px calc(76px + env(safe-area-inset-bottom));
+    border-radius: 16px;
+  }
+
+  .rush-intro-head h3 {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .rush-intro-actions {
+    position: sticky;
+    z-index: 2;
+    bottom: calc(-64px - env(safe-area-inset-bottom));
+    margin-inline: -14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-block-start: 1px solid var(--border);
+  }
+
+  .rush-intro-actions .button,
+  .rush-intro-skip {
+    min-height: 48px;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 961px) {
+  .rush-game .rush-stage-frame > .rush-diorama {
+    min-height: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rush-intro-overlay,
+  .rush-intro-card,
+  .rush-guide-bubble,
+  .rush-stage-frame.is-guide-ticket .rush-stage-ticket[data-ticket-id="1"],
+  .rush-stage-frame.is-guide-serve .rush-stage-ticket[data-ticket-id="1"],
+  .rush-stage-frame.is-guide-serve .rush-stage-pass-hotspot,
+  .rush-stage-frame.is-guide-serve .rush-pass-send {
+    animation: none !important;
+  }
+}

@@ -1,3 +1,8 @@
+/**
+ * Shared types, selectors, scaffold helpers, and undo/dirty-stage utilities
+ * for the calculator lesson state machine. Pure transitions only.
+ */
+
 import type { CaseResult } from "../domain/evaluate.ts";
 import {
   emptyGraph,
@@ -10,12 +15,7 @@ import {
   type NodeKind,
   type PortRef,
 } from "../domain/graph.ts";
-import {
-  getStage,
-  stagePrerequisites,
-  type StageDef,
-  type StageLessonStep,
-} from "../domain/stages.ts";
+import { calculatorStageUnlocked, getStage, type StageDef } from "../domain/stages.ts";
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
@@ -24,6 +24,7 @@ import {
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 
+/** First failing hidden case, echoed back by the judge for display. */
 export type Counterexample = {
   name: string;
   category: string;
@@ -49,16 +50,15 @@ export type JudgeOutcome = {
   passedStages: number[];
   error: string | null;
   unlockedComponent: string | null;
-
+  /** Library revision after the judgement's own write (null = untouched). */
   componentsRevision: number | null;
-
+  /** Authoritative library after the judgement's write, paired with componentsRevision. */
   unlockedSubmodules: ComponentDef[] | null;
 } | null;
 
 export type UndoSnapshot = {
   stageIndex: number;
   graph: CircuitGraph;
-  lessonStep?: number;
   unlockedSubmodules?: ComponentDef[];
   drafts?: Record<number, CircuitGraph>;
 };
@@ -67,38 +67,36 @@ export type ComponentCatalog = Record<string, CircuitGraph | ComponentDef>;
 
 export type CalculatorLessonState = {
   stageIndex: number;
-
+  /** Next mainline stage; optional side challenges never advance this value. */
   currentStage: number;
-
+  /** Stages fully passed, ascending, deduplicated. */
   passedStages: number[];
-
-  lessonStepPasses: Record<number, Record<string, boolean>>;
   guideAcknowledged: boolean;
   unlockedSubmodules: ComponentDef[];
-
+  /** Monotonic server revision of the component library for OCC saves. */
   componentsRevision: number;
-
+  /** Local mutation sequence of the component library. */
   componentsEditSeq: number;
-
+  /** Highest library edit sequence confirmed by an applied save. */
   componentsConfirmedSeq: number;
-
+  /** Invariant: true iff componentsEditSeq > componentsConfirmedSeq. */
   componentsChanged: boolean;
-
+  /** Restorable backup of local components replaced by a server snapshot. */
   conflictedComponents: ComponentDef[] | null;
-
+  /** Draft graph per stage index. */
   drafts: Record<number, CircuitGraph>;
-
+  /** Restorable local drafts replaced by server copies during conflict resolution. */
   conflictedLocalDrafts: Record<number, CircuitGraph>;
-
+  /** Monotonic server revision per stage for OCC saves. */
   draftRevisions: Record<number, number>;
-
+  /** Undo stack of pre-edit snapshots tagged by stage. */
   past: UndoSnapshot[];
-
+  /** Active node drag kept out of undo history until pointer release. */
   nodeMove: { stageIndex: number; nodeId: string; graph: CircuitGraph } | null;
   selectedNodeId: string | null;
   pendingWire: PendingWire;
   saveStatusByStage: SaveStatusByStage;
-
+  /** Stages with an unreconciled sync-error whose retry trigger must stay visible. */
   unresolvedSyncConflicts: SyncConflictByStage;
   runOutcome: RunOutcome;
   judgeOutcome: JudgeOutcome;
@@ -122,7 +120,6 @@ export type CalculatorLessonAction =
       draftNotice?: string;
     }
   | { type: "select-stage"; stageIndex: number; force?: boolean }
-  | { type: "select-lesson-step"; stepIndex: number; force?: boolean }
   | { type: "undo" }
   | { type: "start-node-move"; id: string }
   | { type: "finish-node-move" }
@@ -139,7 +136,7 @@ export type CalculatorLessonAction =
   | {
       type: "edit-custom-component";
       name: string;
-
+      /** New component name; omitted or equal to `name` keeps the old name. */
       newName?: string;
       inputNames: string[];
       outputNames: string[];
@@ -166,7 +163,7 @@ export type CalculatorLessonAction =
       stageIndex: number;
       revision?: number;
       componentsRevision?: number;
-
+      /** Library edit sequence carried by the confirming save request. */
       componentsSeq?: number;
     }
   | { type: "mark-save-error"; stageIndex: number }
@@ -174,7 +171,7 @@ export type CalculatorLessonAction =
   | {
       type: "resolve-save-conflict";
       stageIndex: number;
-
+      /** Server draft for the stage; absent falls back to the stage scaffold. */
       draft?: CircuitGraph;
       revision?: number;
       unlockedSubmodules?: ComponentDef[];
@@ -184,7 +181,7 @@ export type CalculatorLessonAction =
   | { type: "discard-conflict-draft"; stageIndex: number }
   | {
       type: "judge-result";
-
+      /** Stage index captured at submission dispatch time. */
       stageIndex: number;
       outcome: NonNullable<JudgeOutcome>;
     }
@@ -201,48 +198,15 @@ export function stageOf(state: CalculatorLessonState): StageDef | undefined {
   return getStage(state.stageIndex);
 }
 
-export function lessonStepIndex(state: CalculatorLessonState): number {
-  return graphOf(state).lesson?.step ?? 0;
-}
-
-export function activeLessonStep(state: CalculatorLessonState): StageLessonStep | undefined {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return undefined;
-  return steps[Math.min(Math.max(lessonStepIndex(state), 0), steps.length - 1)];
-}
-
-export function isLessonStepPassed(state: CalculatorLessonState, stepIndex: number): boolean {
-  const step = stageOf(state)?.steps?.[stepIndex];
-  return Boolean(step && state.lessonStepPasses[state.stageIndex]?.[step.id]);
-}
-
-export function lessonStepUnlockLimit(state: CalculatorLessonState): number {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return 0;
-  if (state.passedStages.includes(state.stageIndex)) return steps.length - 1;
-  const firstIncomplete = steps.findIndex((_, index) => !isLessonStepPassed(state, index));
-  return firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
-}
-
-export function canSubmitLesson(state: CalculatorLessonState): boolean {
-  const steps = stageOf(state)?.steps;
-  if (!steps?.length) return true;
-  return (
-    state.passedStages.includes(state.stageIndex) ||
-    steps.every((_, index) => isLessonStepPassed(state, index))
-  );
-}
-
 export function isStageUnlocked(state: CalculatorLessonState, stageIndex: number): boolean {
-  const stage = getStage(stageIndex);
-  if (!stage) return false;
-  return stagePrerequisites(stage).every((index) => state.passedStages.includes(index));
+  return calculatorStageUnlocked(state.passedStages, stageIndex);
 }
 
 export function componentMap(state: CalculatorLessonState): Record<string, CircuitGraph> {
   return Object.fromEntries(state.unlockedSubmodules.map((s) => [s.name, s.graph]));
 }
 
+/** Keep custom-component metadata available to the canvas for explicit port ordering. */
 export function componentCatalog(state: CalculatorLessonState): Record<string, ComponentDef> {
   return Object.fromEntries(
     state.unlockedSubmodules.map((component) => [component.name, component]),
@@ -260,18 +224,10 @@ function emptyScaffold(inputs: readonly string[], outputs: readonly string[]): C
   return { nodes, edges: [] };
 }
 
-export function scaffoldLessonStep(stageIndex: number, stepIndex: number): CircuitGraph {
-  const step = getStage(stageIndex)?.steps?.[stepIndex];
-  return step ? emptyScaffold(step.inputs, step.outputs) : emptyGraph();
-}
-
+/** A stage starts with its required pins placed at fixed contract positions. */
 export function scaffoldGraph(stageIndex: number): CircuitGraph {
   const stage = getStage(stageIndex);
   if (!stage) return emptyGraph();
-  if (stage.steps?.length) {
-    const steps = stage.steps.map((step) => emptyScaffold(step.inputs, step.outputs));
-    return { ...steps[0], lesson: { step: 0, steps } };
-  }
   return emptyScaffold(stage.inputs, stage.outputs);
 }
 
@@ -280,7 +236,6 @@ export function createCalculatorLessonState(stageIndex = 1): CalculatorLessonSta
     stageIndex,
     currentStage: stageIndex,
     passedStages: [],
-    lessonStepPasses: {},
     guideAcknowledged: false,
     unlockedSubmodules: [],
     componentsRevision: 0,
@@ -304,6 +259,10 @@ export function createCalculatorLessonState(stageIndex = 1): CalculatorLessonSta
   };
 }
 
+/**
+ * Snap contract pins to the current scaffold slot order only if every pin
+ * still sits on an original scaffold slot (no manual pin drag occurred).
+ */
 function realignScaffoldPins(graph: CircuitGraph, scaffold: CircuitGraph): CircuitGraph {
   const canonical = new Map(
     scaffold.nodes.map((node) => [`${node.kind}:${node.name ?? ""}`, node]),
@@ -348,21 +307,9 @@ function withContractPins(
   return realignScaffoldPins(merged, scaffold);
 }
 
-function withLessonScaffold(graph: CircuitGraph, stage: StageDef): CircuitGraph {
-  const steps = stage.steps ?? [];
-  const stored = graph.lesson?.steps ?? [];
-  const nextSteps = steps.map((step, index) => {
-    const source = stored[index] ?? (index === 0 && !graph.lesson ? graph : emptyGraph());
-    return withContractPins(source, step.inputs, step.outputs);
-  });
-  if (nextSteps.length === 0) return graph;
-  const active = Math.min(Math.max(graph.lesson?.step ?? 0, 0), nextSteps.length - 1);
-  return { ...nextSteps[active], lesson: { step: active, steps: nextSteps } };
-}
-
+/** Ensure the stage's required pins exist even in a restored draft. */
 export function withScaffold(graph: CircuitGraph, stageIndex: number): CircuitGraph {
   const stage = getStage(stageIndex);
-  if (stage?.steps?.length) return withLessonScaffold(graph, stage);
   if (!stage) return graph;
   return withContractPins(graph, stage.inputs, stage.outputs);
 }
@@ -372,6 +319,7 @@ function numericPortName(name: string): { prefix: string; index: number } | null
   return match ? { prefix: match[1], index: Number(match[2]) } : null;
 }
 
+/** Keep numbered component ports low-to-high while preserving named ports. */
 function orderComponentPorts(names: string[]): string[] {
   return names
     .map((name, originalIndex) => ({ name, originalIndex, numeric: numericPortName(name) }))
@@ -423,18 +371,6 @@ export function appendPast(
   return next;
 }
 
-function circuitLogicKey(graph: CircuitGraph): string {
-  const nodes = [...graph.nodes]
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map((node) => `${node.id}:${node.kind}:${node.name ?? ""}`)
-    .join("|");
-  const edges = [...graph.edges]
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map((edge) => `${edge.id}:${edge.from.node}:${edge.from.port}>${edge.to.node}:${edge.to.port}`)
-    .join("|");
-  return `${nodes}::${edges}`;
-}
-
 export function updateGraph(
   state: CalculatorLessonState,
   update: (graph: CircuitGraph) => CircuitGraph,
@@ -443,23 +379,9 @@ export function updateGraph(
   const before = graphOf(state);
   const updated = update(before);
   if (updated === before) return state;
-  const lesson = updated.lesson ?? before.lesson;
-  const next = lesson
-    ? {
-        ...updated,
-        lesson: {
-          ...lesson,
-          steps: lesson.steps.map((step, index) =>
-            index === lesson.step ? { nodes: updated.nodes, edges: updated.edges } : step,
-          ),
-        },
-      }
-    : updated;
-  const lessonStep = lesson ? getStage(state.stageIndex)?.steps?.[lesson.step] : undefined;
-  const logicChanged = circuitLogicKey(before) !== circuitLogicKey(next);
   return {
     ...state,
-    drafts: { ...state.drafts, [state.stageIndex]: next },
+    drafts: { ...state.drafts, [state.stageIndex]: updated },
     past: recordHistory
       ? appendPast(state.past, {
           stageIndex: state.stageIndex,
@@ -468,16 +390,6 @@ export function updateGraph(
         })
       : state.past,
     saveStatusByStage: markSaveStatus(state.saveStatusByStage, state.stageIndex, "dirty"),
-    lessonStepPasses:
-      lessonStep && logicChanged
-        ? {
-            ...state.lessonStepPasses,
-            [state.stageIndex]: {
-              ...state.lessonStepPasses[state.stageIndex],
-              [lessonStep.id]: false,
-            },
-          }
-        : state.lessonStepPasses,
     runOutcome: null,
     judgeOutcome: null,
   };
@@ -500,6 +412,11 @@ export function finishNodeMove(state: CalculatorLessonState): CalculatorLessonSt
   };
 }
 
+/**
+ * Mark every stage whose draft reference changed as dirty, plus `always` so
+ * cross-stage component/library mutations are persisted even when the active
+ * stage's own graph stayed unchanged.
+ */
 export function markDirtyStagesChanged(
   byStage: SaveStatusByStage,
   before: Record<number, CircuitGraph>,

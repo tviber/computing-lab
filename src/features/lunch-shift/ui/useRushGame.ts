@@ -49,13 +49,6 @@ const STAGE_COPY = {
     start: "开始晚高峰",
     paused: "店已经自己跑起来了，不用点票。用暂停和 2 倍速看哪一单出事。",
   },
-  5: {
-    eyebrow: "第 5 关 · 打烊算账",
-    title: "小满餐馆 · 给问题单补偿",
-    blurb: "晚市收摊。刚才晚送和没送到的单，现在由你来补。",
-    start: "回看晚市并算账",
-    paused: "舞台停在刚才那一轮。右边一张张处理出问题的单。",
-  },
 } as const;
 
 export type RushStageAutomation = RushAutomation & {
@@ -64,7 +57,7 @@ export type RushStageAutomation = RushAutomation & {
 };
 
 export type RushGameProps = {
-  stage: 1 | 2 | 3 | 4 | 5;
+  stage: 1 | 2 | 3 | 4;
   automation: RushStageAutomation;
   seeds?: readonly RushOrderSeed[];
   ready?: boolean;
@@ -95,7 +88,7 @@ export function useRushGame(props: RushGameProps) {
   const [note, setNote] = createSignal<string>(copy().paused);
   const [juice, setJuice] = createSignal<RushEvent[]>([]);
   const [hitstop, setHitstop] = createSignal(false);
-  const [speed, setSpeed] = createSignal<1 | 2>(1);
+  const [speed, setSpeed] = createSignal<0.5 | 1 | 2>(1);
   const [actions, setActions] = createSignal<ManualShiftAction[]>([]);
   const [completed, setCompleted] = createSignal(false);
   const [rushResult, setRushResult] = createSignal<RushReport | null>(null);
@@ -112,7 +105,7 @@ export function useRushGame(props: RushGameProps) {
   const lost = () => state().tickets.filter((ticket) => ticket.status === "lost").length;
   const phase = () => rushPhase(state().tick, state().duration);
   const ready = () => props.ready ?? true;
-  const automatic = () => props.stage === 4 || props.stage === 5;
+  const automatic = () => props.stage === 4;
   const automation = (): RushStageAutomation =>
     useBaselineDemo() && props.stage === 2
       ? { ...props.automation, kitchen: "priority", assignment: baselineStoveTable() }
@@ -252,6 +245,22 @@ export function useRushGame(props: RushGameProps) {
     );
   };
 
+  const prepareReplay = () => {
+    clearJuice();
+    setPlaying(false);
+    setStarted(false);
+    setIntroOpen(true);
+    setSelected(null);
+    setActions([]);
+    setCompleted(false);
+    setRushResult(null);
+    setState(newState());
+    setSpeed(1);
+    setUseBaselineDemo(false);
+    setGuideArmed(false);
+    setNote("新一轮已经准备好。准备好了再开门，营业时可以随时暂停。");
+  };
+
   createEffect(
     () => [playing(), speed(), automation(), props.seeds, props.stage] as const,
     ([isPlaying, currentSpeed]) => {
@@ -368,6 +377,10 @@ export function useRushGame(props: RushGameProps) {
     props.onRequestRules?.();
   };
   const handleIntroAction = (action: StageIntroAction) => {
+    if (action === "restart") {
+      prepareReplay();
+      return;
+    }
     if (action === "rules") {
       openRules();
       return;
@@ -419,7 +432,7 @@ export function useRushGame(props: RushGameProps) {
           ? "规则自动选票，你负责送餐"
           : props.stage === 4
             ? "整店自动运行 · 可暂停 · 可 2 倍速"
-            : "按真正出问题的订单算补偿";
+            : "整店自动运行 · 观察规则如何接班";
 
   return {
     copy,
@@ -433,6 +446,7 @@ export function useRushGame(props: RushGameProps) {
     hitstop,
     speed,
     setSpeed,
+    prepareReplay,
     rushResult,
     introOpen,
     sound,

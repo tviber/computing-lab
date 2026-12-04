@@ -8,6 +8,12 @@ import type {
 import type { LunchTestSummary } from "./protocol.ts";
 import { MANUAL_PASS_ON_TIME, QUEUE_PASS } from "./stages.ts";
 
+/**
+ * Lunch-shift KCs.
+ *
+ * Each stage names the judgments its judge actually measures.
+ */
+
 const LAB = "lunch-shift";
 
 type Kc = StageKnowledgeClaim["kcs"][number];
@@ -85,11 +91,31 @@ const pipelineGain: Kc = {
   summary: "判断整条流水线比默认分灶多救了几单，而不是单看某一环。",
 };
 
+const deliveryDeadline: Kc = {
+  id: `${LAB}.delivery-deadline`,
+  label: "最早截止时间优先",
+  summary: "排除来不及送到的盘子，再从候选单里选最早到期的。",
+};
+
+const deliveryBatch: Kc = {
+  id: `${LAB}.delivery-batch`,
+  label: "顺路批量送餐",
+  summary: "保住第一张急单，合并能顺路准时送达的第二盘。",
+};
+
+const prepPolicy: Kc = {
+  id: `${LAB}.prep-policy`,
+  label: "滑动窗口与保温备料",
+  summary: "用最近十单统计需求，并按保温架的有效期和容量决定是否预取。",
+};
+
 const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 1, kcs: [manualLoop, stovePacing, urgentFirst] },
   { stageIndex: 2, kcs: [stoveRouting, fastLane, routingGain] },
   { stageIndex: 3, kcs: [queueScoring, urgentJump, slackFirst] },
   { stageIndex: 4, kcs: [fullAuto, urgentCover, pipelineGain] },
+  { stageIndex: 5, kcs: [deliveryDeadline, deliveryBatch] },
+  { stageIndex: 6, kcs: [prepPolicy] },
 ];
 
 const URGENT_IDS: readonly string[] = ["K1", "K2", "K3"];
@@ -263,6 +289,13 @@ function finalPlans(summary: Extract<LunchTestSummary, { kind: "final" }>): Reco
   };
 }
 
+function casePlan(score: number, total: number): KcPlan {
+  return {
+    status: score === total ? "demonstrated" : score > 0 ? "partial" : "missing",
+    detail: `选对 ${score} / ${total} 个情境`,
+  };
+}
+
 function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
   const claim = stages.find((entry) => entry.stageIndex === stageIndex);
   if (!claim) return [];
@@ -281,6 +314,17 @@ function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
   if (summary.kind === "stove") return planFor(claim, stovePlans(summary));
   if (summary.kind === "queue") return planFor(claim, queuePlans(summary));
   if (summary.kind === "final") return planFor(claim, finalPlans(summary));
+  if (summary.kind === "delivery") {
+    return planFor(claim, {
+      [deliveryDeadline.id]: casePlan(summary.score, summary.total),
+      [deliveryBatch.id]:
+        summary.pairScore == null
+          ? { status: "missing", detail: "尚未提交双盘进阶" }
+          : casePlan(summary.pairScore, summary.pairTotal),
+    });
+  }
+  if (summary.kind === "prep")
+    return planFor(claim, { [prepPolicy.id]: casePlan(summary.score, summary.total) });
 
   return planFor(claim, {});
 }

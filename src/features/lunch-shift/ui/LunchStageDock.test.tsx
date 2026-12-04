@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { emptyLunchSummaries } from "../domain/protocol.ts";
 import type { LunchLessonState } from "../lesson/state";
 import { LUNCH_STAGES } from "../domain/stages";
 import { LunchStageDock } from "./LunchStageDock";
@@ -13,13 +14,7 @@ const STATE: LunchLessonState = {
   conflictedLocalDrafts: {},
   draftRevisions: {},
   judgeOutcome: null,
-  runSummaries: {
-    manual: null,
-    intake: null,
-    queue: null,
-    final: null,
-    compensate: null,
-  },
+  runSummaries: emptyLunchSummaries(),
   aiOrders: null,
   saveStatusByStage: {},
   unresolvedSyncConflicts: {},
@@ -31,12 +26,8 @@ it("renders the current stage brief and exposes the dock collapse action", () =>
   render(() => (
     <LunchStageDock
       attemptsOf={() => 0}
-      compensationOrders={() => []}
-      compensationReady={() => false}
-      compensateDraft={{ code: "", compensate: null }}
       dispatch={() => {}}
       finalDraft={{ assignCode: "", assignment: null, queueCode: "", priority: null }}
-      finalReplay={{ report: {} as never, state: {} as never }}
       highlighted={false}
       intakeDraft={{ code: "", assignment: null }}
       loadError={null}
@@ -46,10 +37,15 @@ it("renders the current stage brief and exposes the dock collapse action", () =>
       outcomeForStage={() => null}
       passedStages={[]}
       projectLoaded
+      production={{
+        delivery: { code: "", delivery: null, pairCode: "", pair: null },
+        prep: { code: "", prep: null },
+        deliveryMode: "single",
+        onDeliveryMode: () => {},
+      }}
       queueDraft={{ code: "", priority: null }}
       recordHint={() => {}}
       stage={LUNCH_STAGES[0]}
-      stageFiveReport={null}
       stageIndex={1}
       state={STATE}
       submitError={null}

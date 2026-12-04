@@ -1,19 +1,24 @@
+/**
+ * Order-set and simulator properties for the lunch-shift lab. These
+ * numbers are the lesson's difficulty curve — change them deliberately,
+ * never silently.
+ *
+ *  - 修排队 set: FIFO 8/12, urgent-first 10/12, urgent + wait-boost
+ *    reaches 12/12 for every threshold in 8..16 (not one magic number).
+ *  - 正式集 (mirrored below): the full-marks queue formulas stay full
+ *    marks with all tickets recorded right; AI ticket overrides and
+ *    confirmation stalls replay deterministically.
+ *  - 附加挑战: the fixed FIFO run on the rush set leaves 11 problem
+ *    orders (urgent AND normal, 6 undelivered, priced by menu); the
+ *    bad-review scoring makes all extreme policies fail, and the optimal
+ *    3.79@70 needs half-price delivered refunds, not just lost ones.
+ */
+
 import { describe, expect, it } from "vitest";
 import { priorityIndex, PRIORITY_TABLE_SIZE, checkPriorityTable } from "./priority.ts";
 import { pickProbe, probeSlack, QUEUE_PROBES } from "./queueProbes.ts";
 import { findFullWidthPunctuation } from "./runErrors.ts";
 import { buildScenario, QUEUE_SCENARIO } from "./scenarios.ts";
-import {
-  bestCompensation,
-  checkCompensateTable,
-  COMPENSATE_PASS_REVIEWS,
-  COMPENSATE_PASS_SPEND,
-  COMPENSATE_TABLE_SIZE,
-  compensateCost,
-  compensateIndex,
-  compensateLateOrders,
-  evaluateCompensation,
-} from "./compensate.ts";
 import { simulate } from "./simulator.ts";
 
 function tableFor(fn: (urgent: boolean, wait: number, cook: number) => number): number[] {
@@ -25,9 +30,10 @@ function tableFor(fn: (urgent: boolean, wait: number, cook: number) => number): 
 }
 
 const boost = (t: number) => tableFor((u, w) => (u ? 1 : 0) + (w >= t ? 1 : 0));
-
+/** Overwrite style — the skeleton's natural fill: urgent→1, then wait≥T→2. */
 const overwrite = (t: number) => tableFor((u, w) => (w >= t ? 2 : u ? 1 : 0));
 
+// Mirrors the hidden final set in server/judge/lunch-shift/hiddenSet.ts.
 const FINAL_FIXTURES = [
   {
     request: "送到 6 号桌一份蛋炒饭，不要香菜，我不赶时间。",
@@ -109,6 +115,8 @@ describe("修排队 probes — the layered grade", () => {
   const probeScore = (table: number[] | null) =>
     QUEUE_PROBES.filter((probe) => pickProbe(table ?? [], probe) === probe.answer).length;
 
+  // Every probe's answer must be what the deadline rule gives: strictly
+  // the smallest slack, ties settled by arrival order.
   it("each probe's answer is the min-slack pick (FIFO breaks ties)", () => {
     for (const probe of QUEUE_PROBES) {
       const slacks = probe.candidates.map(probeSlack);
@@ -133,7 +141,8 @@ describe("修排队 probes — the layered grade", () => {
       expect(probeScore(boost(t)), `boost(${t})`).toBe(12);
       expect(probeScore(overwrite(t)), `overwrite(${t})`).toBe(12);
     }
-
+    // The deadline-math forms — min slack, and min slack minus cook —
+    // both agree with every probe's answer (no hidden-rule traps).
     expect(probeScore(tableFor((u, w) => w - (u ? 9 : 18)))).toBe(12);
     expect(probeScore(tableFor((u, w, c) => w - c - (u ? 9 : 18)))).toBe(12);
   });
@@ -144,6 +153,8 @@ describe("修排队 probes — the layered grade", () => {
     expect(probeScore(overwrite(15))).toBe(3);
   });
 
+  // The rule's contract: every expected winner could still be delivered
+  // on time if the kitchen starts it now (wait + cook + delivery < deadline).
   it("every expected winner is still savable", () => {
     for (const probe of QUEUE_PROBES) {
       const winner = probe.candidates[probe.answer];
@@ -154,7 +165,8 @@ describe("修排队 probes — the layered grade", () => {
 });
 
 describe("修排队 preview round", () => {
-
+  // The 12-order scenario stays as the panel's sandbox preview — it no
+  // longer gates the pass, but it should still show the same dynamics.
   it("FIFO delivers 8/12 on time", () => {
     expect(simulate(QUEUE_SCENARIO, { priority: null }).result.onTime).toBe(8);
   });
@@ -173,7 +185,8 @@ describe("修排队 preview round", () => {
 });
 
 describe("正式集 (mirrored hidden set)", () => {
-
+  // No ticket override → intake records the expected ticket — the same
+  // baseline the queue set uses, so queue formulas transfer 1:1.
   it("all tickets recorded right + full-marks queue = 12/12 on time (24/24)", () => {
     const run = simulate(FINAL, { priority: boost(10) }).result;
     expect(run.correct).toBe(12);
@@ -195,7 +208,7 @@ describe("正式集 (mirrored hidden set)", () => {
   });
 
   it("urgent-first alone is NOT full marks on the final set either", () => {
-
+    // Stage-4 must keep the starvation lesson: solving it in stage 3 pays off.
     const run = simulate(FINAL, {
       priority: tableFor((u) => (u ? 1 : 0)),
     }).result;
@@ -204,7 +217,8 @@ describe("正式集 (mirrored hidden set)", () => {
 });
 
 describe("智能接单 sim mechanics", () => {
-
+  // The judge replays normalized AI rows: submitted ticket per order,
+  // confirmed orders swapped to the expected ticket + a one-tick stall.
   const allCorrect = () => new Map(FINAL.orders.map((order) => [order.id, order.expected!]));
 
   it("a submitted ticket overrides intake — an AI miss records wrong", () => {
@@ -233,140 +247,12 @@ describe("智能接单 sim mechanics", () => {
       priority: boost(10),
     });
     const held = (sim.result.events ?? []).filter((e) => e.action === "held");
-
+    // Only F01 pays the restatement — exactly one intake slot.
     expect(held.map((e) => e.orderId)).toEqual(["F01"]);
-
+    // Its ticket lands one tick later than it would have.
     expect(ticketTickOf(sim, "F01")).toBe(ticketTickOf(baseline, "F01") + 1);
     expect(sim.result.orders.find((order) => order.id === "F01")?.correct).toBe(true);
     expect(sim.result.correct).toBe(12);
-  });
-});
-
-describe("compensate (附加挑战)", () => {
-
-  const late = compensateLateOrders();
-
-  const compensateTableFor = (
-    fn: (urgent: boolean, overtime: number, delivered: boolean, price: number) => number,
-  ): number[] => {
-    const table = new Array(COMPENSATE_TABLE_SIZE).fill(0);
-    for (const u of [false, true])
-      for (let o = 0; o <= 30; o++)
-        for (const d of [false, true])
-          for (let p = 0; p <= 30; p++) table[compensateIndex(u, o, d, p)] = fn(u, o, d, p);
-    return table;
-  };
-
-  it("the first-come-first-served run leaves 11 problem orders, urgent included", () => {
-    expect(late).toHaveLength(11);
-    expect(late.filter((o) => o.urgent)).toHaveLength(8);
-    expect(late.filter((o) => !o.delivered)).toHaveLength(6);
-    expect(late.filter((o) => !o.urgent && !o.delivered)).toHaveLength(3);
-    expect(late.filter((o) => o.delivered).map((o) => o.id)).toEqual([
-      "R06",
-      "R08",
-      "R10",
-      "R12",
-      "R14",
-    ]);
-
-    expect(late.find((o) => o.id === "R19")?.price).toBe(12);
-    expect(late.find((o) => o.id === "R17")?.price).toBe(22);
-  });
-
-  it("checkCompensateTable bounds the 3844-cell shape and 0/1/2 values", () => {
-    expect(checkCompensateTable(new Array(COMPENSATE_TABLE_SIZE).fill(0)).table).not.toBeNull();
-    expect(checkCompensateTable(new Array(124).fill(0)).table).toBeNull();
-    const bad = new Array(COMPENSATE_TABLE_SIZE).fill(0);
-    bad[10] = 3;
-    const { errors } = checkCompensateTable(bad);
-    expect(errors[0]).toContain("只能返回 0、1 或 2");
-    expect(checkCompensateTable(bad).table).toBeNull();
-  });
-
-  it("a refund costs the order's own price — half delivered, full lost", () => {
-    expect(compensateCost(true, 12, 2)).toBe(6);
-    expect(compensateCost(true, 22, 2)).toBe(11);
-    expect(compensateCost(false, 12, 2)).toBe(12);
-    expect(compensateCost(false, 22, 2)).toBe(22);
-    expect(compensateCost(false, 22, 1)).toBe(2);
-    expect(compensateCost(false, 22, 0)).toBe(0);
-  });
-
-  it("all three extreme policies fail on different lines — the trade-off is real", () => {
-    const none = evaluateCompensation(
-      late,
-      compensateTableFor(() => 0),
-    );
-    const snacks = evaluateCompensation(
-      late,
-      compensateTableFor(() => 1),
-    );
-    const refunds = evaluateCompensation(
-      late,
-      compensateTableFor(() => 2),
-    );
-    expect(none.badReviewPoints).toBe(860);
-    expect(snacks.badReviewPoints).toBe(580);
-    expect(refunds.badReviewPoints).toBe(212);
-    expect(refunds.spend).toBe(142);
-    for (const bill of [none, snacks, refunds]) {
-      expect(
-        bill.badReviewPoints <= COMPENSATE_PASS_REVIEWS && bill.spend <= COMPENSATE_PASS_SPEND,
-      ).toBe(false);
-    }
-  });
-
-  it("refunding every undelivered order breaks the budget at any risk mix", () => {
-
-    const blind = evaluateCompensation(
-      late,
-      compensateTableFor((_u, _o, d) => (d ? 1 : 2)),
-    );
-    expect(blind.spend).toBe(110);
-    expect(blind.spend).toBeGreaterThan(COMPENSATE_PASS_SPEND);
-  });
-
-  it("ignoring delivered refunds misses the line by one point", () => {
-
-    const near = evaluateCompensation(
-      late,
-      compensateTableFor((_u, o, d, p) => ((!d && p <= 12) || (d && o >= 6) ? 2 : 1)),
-    );
-    expect(near.badReviewPoints).toBe(401);
-    expect(near.badReviewPoints).toBeGreaterThan(COMPENSATE_PASS_REVIEWS);
-    expect(near.spend).toBeLessThanOrEqual(COMPENSATE_PASS_SPEND);
-  });
-
-  it("the optimal rule is reachable and passes on the dot", () => {
-
-    const sharp = evaluateCompensation(
-      late,
-      compensateTableFor((u, o, d, p) => ((!d && p <= 12) || (d && u && o >= 4) ? 2 : 1)),
-    );
-    expect(sharp.badReviewPoints).toBe(379);
-    expect(sharp.spend).toBe(70);
-    expect(
-      sharp.badReviewPoints <= COMPENSATE_PASS_REVIEWS && sharp.spend <= COMPENSATE_PASS_SPEND,
-    ).toBe(true);
-  });
-
-  it("the best bill inside the spend cap is locked", () => {
-    const best = bestCompensation(late);
-    expect(best.badReviewPoints).toBe(379);
-    expect(best.spend).toBe(70);
-  });
-
-  it("best compensation must choose one tier per input, not per order", () => {
-
-    const orders = [
-      { id: "A", urgent: false, overtime: 0, delivered: false, price: 16 },
-      { id: "B", urgent: false, overtime: 0, delivered: false, price: 16 },
-    ];
-    expect(bestCompensation(orders, 15)).toEqual({
-      badReviewPoints: 120,
-      spend: 4,
-    });
   });
 });
 

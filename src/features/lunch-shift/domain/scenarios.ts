@@ -1,3 +1,7 @@
+/** Discrete queue-probe fixture for the priority reference exercise.
+ * Continuous service uses rushScenario.ts and dinnerScenario.ts.
+ */
+
 import type { Scenario, Ticket } from "./contracts.ts";
 
 const TICKS_PER_ROUND = 30;
@@ -25,6 +29,12 @@ export function buildScenario(prefix: string, fixtures: FixtureOrder[]): Scenari
   };
 }
 
+/**
+ * Stage 3 修排队 — tickets already correct; only queueing is graded.
+ * Ladder (engine.test.ts locks this): FIFO 8/12, urgent-first 11/12
+ * (Q07 starves), both scoring styles — additive urgent+1 / wait≥T+1 and
+ * overwrite urgent→1 / wait≥T→2 — reach 12/12 for every T in 8..16.
+ */
 const QUEUE_FIXTURES: FixtureOrder[] = [
   {
     request: "6号桌蛋炒饭，不要香菜，不赶时间。",
@@ -102,6 +112,10 @@ const QUEUE_FIXTURES: FixtureOrder[] = [
 
 export const QUEUE_SCENARIO = buildScenario("Q", QUEUE_FIXTURES);
 
+/**
+ * Optional 晚高峰 set for fast finishers — denser arrivals, same rules.
+ * Practiced locally, never recorded.
+ */
 const RUSH_FIXTURES: FixtureOrder[] = [
   {
     request: "1号桌鸡腿饭，不要香菜，赶时间。",
@@ -227,3 +241,4 @@ const RUSH_FIXTURES: FixtureOrder[] = [
 
 export const RUSH_SCENARIO = buildScenario("R", RUSH_FIXTURES);
 
+/** Sandbox tweaks unlocked after a practice run — free, never recorded. */

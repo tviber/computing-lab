@@ -2,6 +2,7 @@ import { priorityValue } from "./priority.ts";
 import { MANUAL_PASS_ON_TIME } from "./stages.ts";
 import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
+/** One tick is 100 ms. Mainline shifts run 40 seconds. */
 export const RUSH_DURATION = 400;
 export const MANUAL_RUSH_DURATION = 400;
 export const RUSH_TICK_MS = 100;
@@ -27,7 +28,7 @@ export type RushTicket = {
   onTime: boolean;
   deliveredAt: number | null;
   score: number;
-
+  /** Exact observed causes retained independently of the visible event tail. */
   blockedAtArrival: number | null;
   bypassedSlow: boolean;
 };
@@ -44,7 +45,9 @@ export type RushEvent = {
 };
 export type RushState = {
   tick: number;
-
+  nextTicketId: number;
+  endless?: boolean;
+  /** This round's length in ticks, so manual and automated shifts can differ. */
   duration: number;
   tickets: RushTicket[];
   mistakes: number;
@@ -125,6 +128,7 @@ export function createRushStateFromOrders(
   const safeDuration = safeNumber(duration, RUSH_DURATION, 1, MANUAL_RUSH_DURATION);
   return {
     tick: 0,
+    nextTicketId: seeds.length + 1,
     duration: safeDuration,
     mistakes: 0,
     combo: 0,
@@ -135,7 +139,45 @@ export function createRushStateFromOrders(
     tickets: seeds.map((seed, index) => makeTicket(seed, index, safeDuration)),
   };
 }
+/** Local challenges can extend the clock without changing mainline duration validation. */
+export function createExtendedRushState(duration = Number.MAX_SAFE_INTEGER): RushState {
+  return {
+    ...createRushStateFromOrders([]),
+    duration: safeNumber(duration, Number.MAX_SAFE_INTEGER, 1, Number.MAX_SAFE_INTEGER),
+    endless: true,
+  };
+}
 
+/** Append just one bounded wave; IDs never repeat after completed tickets are pruned. */
+export function appendRushOrders(state: RushState, seeds: readonly RushOrderSeed[]): RushState {
+  if (!state.endless && state.tick >= state.duration) return state;
+  const tickets = seeds.slice(0, 64).map((seed, index) => {
+    const ticket = makeTicket(seed, state.nextTicketId + index - 1, state.duration);
+    return {
+      ...ticket,
+      status: ticket.arrival <= state.tick ? ("queued" as const) : ("incoming" as const),
+    };
+  });
+  return {
+    ...state,
+    nextTicketId: state.nextTicketId + tickets.length,
+    tickets: [...state.tickets, ...tickets],
+  };
+}
+
+/** Call only after challenge statistics have consumed newly completed tickets. */
+export function trimRushHistory(state: RushState): RushState {
+  const completed = state.tickets.filter((ticket) => ["served", "lost"].includes(ticket.status));
+  const keep = new Set(completed.slice(-32).map((ticket) => ticket.id));
+  return {
+    ...state,
+    tickets: state.tickets.filter(
+      (ticket) => !["served", "lost"].includes(ticket.status) || keep.has(ticket.id),
+    ),
+    events: state.events.slice(-100),
+  };
+}
+/** A calm opening, one telegraphed double-noodle decision, then a small final wave. */
 function manualRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
@@ -267,7 +309,12 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
         };
         next = emit(next, ticket, "served", { points: earned, combo, onTime });
       }
-      if (tick === state.duration && ticket.status !== "served" && ticket.status !== "lost") {
+      if (
+        !state.endless &&
+        tick === state.duration &&
+        ticket.status !== "served" &&
+        ticket.status !== "lost"
+      ) {
         ticket = { ...ticket, status: "lost", finish: null, station: null };
         next = emit({ ...next, combo: 0 }, ticket, "lost");
       }
@@ -311,7 +358,8 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
   }
   return state;
 }
-
+/** Map real elapsed time to a 0-30 patience progress: 0 just arrived, 30 due.
+ *  The priority table still uses short/long cook buckets (1/3), not seconds. */
 export function rushPriorityValue(
   priority: readonly number[] | null | undefined,
   ticket: RushTicket,
@@ -339,7 +387,7 @@ export function automateRush(
           a.id - b.id,
       );
     const table = assignment ?? baselineStoveTable();
-
+    // A waiting slow ticket never prevents inspecting a later urgent fast ticket.
     for (const ticket of queued) {
       const aFree = !next.tickets.some((item) => item.status === "cooking" && item.station === 0);
       const bFree = !next.tickets.some((item) => item.status === "cooking" && item.station === 1);

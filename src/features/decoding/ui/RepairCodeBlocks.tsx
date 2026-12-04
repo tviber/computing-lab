@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { Hint } from "../../../shared/ui/Hint";
@@ -17,7 +16,6 @@ type CodeSegment =
   | { kind: "slot"; start: number; end: number; slot: RepairSlotDef; value: string };
 
 const AUTORUN_DELAY_MS = 180;
-
 
 function markerFor(id: RepairSlotId): { prefix: string; suffix: string } {
   switch (id) {

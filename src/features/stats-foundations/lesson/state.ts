@@ -74,9 +74,8 @@ export function draftOf<T extends StatsFoundationsDraft>(
 export function isStageUnlocked(
   state: StatsFoundationsLessonState,
   stageIndex: number,
-  freeNavigation: boolean,
+  _freeNavigation?: boolean,
 ): boolean {
-  if (freeNavigation) return true;
   return statsFoundationsStageUnlocked(stageIndex, state.passedStages);
 }
 
@@ -95,7 +94,7 @@ export function transitionStatsFoundationsLesson(
       let nextStage = clampedCurrent;
       if (!action.isReset && state.requestedStage !== null) {
         const req = clamp(state.requestedStage, 1, maxStage);
-        if (action.freeNavigation || statsFoundationsStageUnlocked(req, action.passedStages)) {
+        if (statsFoundationsStageUnlocked(req, action.passedStages)) {
           nextStage = req;
         }
       }
@@ -114,7 +113,7 @@ export function transitionStatsFoundationsLesson(
     }
     case "select-stage": {
       const target = clamp(action.stageIndex, 1, STATS_FOUNDATIONS_STAGES.length);
-      if (!action.freeNavigation && !statsFoundationsStageUnlocked(target, state.passedStages)) {
+      if (!statsFoundationsStageUnlocked(target, state.passedStages)) {
         return state;
       }
       return {

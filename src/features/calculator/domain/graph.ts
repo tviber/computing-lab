@@ -1,3 +1,13 @@
+/**
+ * Circuit graph model — the "code" of the Calculator Lab.
+ * Pure data + validation. No React, no DOM.
+ *
+ * A graph is a set of typed nodes with named ports, connected by directed edges.
+ * Primitive gates have fixed ports; `input`/`output` nodes expose the public
+ * contract of the stage (their `name` is the pin name a judge binds to).
+ * `component` nodes reference a previously unlocked black-box graph by `ref`.
+ */
+
 export type Bit = 0 | 1;
 
 export type GateKind = "and" | "or" | "xor" | "nand" | "nor" | "not" | "buffer";
@@ -9,11 +19,11 @@ export type PortRef = { node: string; port: string };
 export type CircuitNode = {
   id: string;
   kind: NodeKind;
-
+  /** Pin name for input/output nodes; component name for component nodes. */
   name?: string;
-
+  /** Manual value for input nodes and const nodes. */
   value?: Bit;
-
+  /** Whether a component instance hides every wire connected to it on the canvas. */
   collapsed?: boolean;
   x: number;
   y: number;
@@ -21,17 +31,12 @@ export type CircuitNode = {
 
 export type CircuitEdge = { id: string; from: PortRef; to: PortRef };
 
-export type LessonGraph = {
-  step: number;
-  steps: CircuitGraph[];
-};
-
 export type CircuitGraph = {
   nodes: CircuitNode[];
   edges: CircuitEdge[];
-  lesson?: LessonGraph;
 };
 
+/** A reusable black-box component, either unlocked by a stage or made by a learner. */
 export type ComponentDef = { name: string; graph: CircuitGraph; custom?: boolean };
 
 const GATE_INPUT_PORTS: Record<GateKind, string[]> = {
@@ -90,6 +95,7 @@ export function gateOutputPorts(node: CircuitNode): string[] {
   return [];
 }
 
+/** Generated nodes, wires and their derived split/pack IDs share one numeric namespace. */
 export function availableGraphSequence(graph: CircuitGraph, first: number): number {
   const used = new Set<string>();
   for (const { id } of [...graph.nodes, ...graph.edges]) {
@@ -116,9 +122,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isGraph(
-  value: unknown,
-): value is { nodes: unknown[]; edges: unknown[]; lesson?: unknown } {
+/** Only the container is checked here; individual entries remain untrusted. */
+function isGraph(value: unknown): value is { nodes: unknown[]; edges: unknown[] } {
   return isRecord(value) && Array.isArray(value.nodes) && Array.isArray(value.edges);
 }
 
@@ -126,13 +131,14 @@ function isPortRef(value: unknown): value is PortRef {
   return isRecord(value) && typeof value.node === "string" && typeof value.port === "string";
 }
 
+/** Port tables are closed for every kind except `component` (catalog-defined). */
 function portExists(node: CircuitNode | undefined, ref: PortRef, direction: "in" | "out"): boolean {
   if (!node || node.kind === "component") return Boolean(node);
   const ports = direction === "in" ? gateInputPorts(node) : gateOutputPorts(node);
   return ports.includes(ref.port);
 }
 
-function sanitizeGraphAt(value: unknown, depth: number): CircuitGraph {
+function sanitizeGraphAt(value: unknown): CircuitGraph {
   if (!isGraph(value)) return emptyGraph();
   const nodes = value.nodes.flatMap((n): CircuitNode[] => {
     if (
@@ -160,7 +166,10 @@ function sanitizeGraphAt(value: unknown, depth: number): CircuitGraph {
   });
   const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const edges: CircuitEdge[] = [];
-
+  // One driver per input port, same rule the wiring reducer enforces: when a
+  // stored or imported graph carries several edges into one `to` port, the
+  // last edge wins and the rest are dropped. Edges pointing at a node or a
+  // known-missing port are dangling and dropped too.
   const driven = new Set<string>();
   for (const raw of value.edges) {
     if (
@@ -187,31 +196,14 @@ function sanitizeGraphAt(value: unknown, depth: number): CircuitGraph {
     driven.add(toKey);
     edges.push({ id: raw.id, from: fromPort, to: toPort });
   }
-  const lesson = sanitizeLesson(value.lesson, depth);
-  return lesson ? { nodes, edges, lesson } : { nodes, edges };
-}
-
-function sanitizeLesson(value: unknown, depth: number): LessonGraph | undefined {
-  if (depth > 4 || !isRecord(value) || !Array.isArray(value.steps)) return undefined;
-  const steps = value.steps
-    .slice(0, 12)
-    .map((step) => {
-      const sanitized = sanitizeGraphAt(step, depth + 1);
-      return sanitized;
-    })
-    .filter((step) => step.nodes.length > 0 || step.edges.length > 0);
-  if (steps.length === 0) return undefined;
-  const rawStep = typeof value.step === "number" && Number.isFinite(value.step) ? value.step : 0;
-  return {
-    step: Math.min(Math.max(Math.trunc(rawStep), 0), steps.length - 1),
-    steps,
-  };
+  return { nodes, edges };
 }
 
 export function sanitizeGraph(value: unknown): CircuitGraph {
-  return sanitizeGraphAt(value, 0);
+  return sanitizeGraphAt(value);
 }
 
+/** Named pins of a graph, used as its black-box contract. */
 export function inputPinNames(graph: CircuitGraph): string[] {
   return graph.nodes
     .filter((n) => n.kind === "input")
@@ -226,6 +218,15 @@ export function outputPinNames(graph: CircuitGraph): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Structural contract check run before any truth-table judging. A graph that
+ * fails here is judged as failed without running cases — the issue strings
+ * are learner-facing diagnostics, not internals.
+ *
+ * Checks: no duplicated pin names, at most one driver per input port, every
+ * required input pin exists and feeds something, and every required output
+ * pin exists and is driven.
+ */
 export function findContractIssues(
   graph: CircuitGraph,
   requiredInputs: readonly string[],

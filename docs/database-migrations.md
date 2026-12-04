@@ -9,7 +9,7 @@ existing database may need.
 - A brand-new database starts empty (`user_version = 0`) and is created from
   `schema.sql` in one transaction.
 - This build supports in-place upgrades from every released schema version
-  **v1 through v30**.
+  **v1 through v31**.
 - A database newer than the running build is rejected before any migration
   runs. Deploy the matching API build instead of opening it with an older one.
 - Upgrades remain one `BEGIN IMMEDIATE` transaction. A failed step rolls back
@@ -22,7 +22,7 @@ and deleting a step would change the final state of a supported upgrade.
 
 **No migration may be deleted, merged, or squashed without an explicit
 maintainer decision about the oldest production database that must still
-upgrade.** The current policy keeps every v1-v30 path intact.
+upgrade.** The current policy keeps every v1-v31 path intact.
 
 ## History map
 
@@ -33,6 +33,7 @@ upgrade.** The current policy keeps every v1-v30 path intact.
 | v25-v27  | Decoding workbench rebuilds and the stage-6 BMP contract change                         |
 | v28-v29  | Logistic-regression curriculum rewrite and staged derivation Bonus                      |
 | v30      | Teaching-effectiveness fields and hint events                                           |
+| v31      | Calculator first stage reduced to a single wire lesson                                  |
 
 The reset-heavy middle range stays in source because a production database can
 still begin at any of those versions. The step comments record why each reset
@@ -127,6 +128,20 @@ The v30 step is additive. `submissions` gains `attempt_no` and `kc_evidence`;
 `hint_events` records each opened hint level separately. Existing submissions
 are backfilled with their within-stage attempt ordinal, so no project progress,
 draft, submission artefact or account record is removed.
+
+## Calculator single-wire first stage (v31)
+
+Calculator stage 1 used to hold a four-page basic-gates lesson inside one
+stage: wire, NOT, AND, and OR. The lesson is now a single wire task, so the
+stored page graphs for NOT, AND, and OR have no replacement contract.
+
+The migration keeps the wire page from each stage-1 draft when it exists and
+drops the `lesson` wrapper and the retired pages. Multi-page stage-1
+submissions are deleted because their scores and test summaries include the
+retired pages; legacy plain-wire stage-1 submissions remain valid. Passed
+stages, `current_stage`, stage-2+ drafts, hint events, and every other lab are
+unchanged. Projects whose stage-1 draft carried a lesson get one generation
+bump so an old open tab cannot restore the retired pages.
 
 ## Verification
 

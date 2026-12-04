@@ -1,3 +1,112 @@
-:root { --canvas: #f4f7fb; --surface: #ffffff; --subtle: #edf2f8; --border: #dbe3ee; --primary: #17283d; --secondary: #526579; --muted: #5f6e81; --accent: #1769d2; --on-accent: #ffffff; --accent-soft: #edf5ff; --focus: #79afea; --focus-ring: var(--accent); --topic-architecture: #1769d2; --topic-encoding: #0f766e; --topic-systems: #a1520a; --topic-ai: #5b48a2; --ink-cyan: #58b4c9; --ink-magenta: #d9789d; --ink-yellow: #edc859; --success: #17845b; --success-soft: #f0fdf4; --success-fill: #dcfce7; --success-ink: #166534; --success-border: #86efac66; --warning: #b7791f; --warning-soft: #fef3c7; --warning-border: #f0dcae; --warning-ink: #92400e; --danger: #b42318; --danger-soft: #fdf1ef; --danger-border: #f0cfcb; --danger-ink: #991b1b; --stats-correct: #16a34a; --stats-error: #ef4444; --stats-error-ink: #dc2626; --stats-warning: #f59e0b; --stats-warning-ink: #b45309; --stats-accent: #2563eb; --stats-neutral: #cbd5e1; --stats-neutral-fill: #64748b; --stats-neutral-border: #94a3b8; --stats-neutral-ink: #475569; --accent-ink: #0c4ca4; --accent-line: #b6d4f4; --border-strong: #b8c3ce; --code-surface: #f6f8fc; --code-line: #7d8da2; --code-ink: #24364a; --code-accent: #075985; --code-keyword: #7c3aed; --code-literal: #86198f; --code-string: #0f766e; --code-number: #9a3412; --code-comment: #5d6c7f; --code-variable: #24364a; --code-definition: #1d4ed8; --code-type: #0e7490; --code-operator: #334155; --code-punctuation: #475569; --code-blank-surface: #eaf2fc; --code-blank-focus: #dbeafe; --code-selection: #bfdbfe; --error-surface: #fdf1ef; --error-ink: #991b1b; --scrim: rgb(15 23 42 / 25%); --scrim-deep: rgb(0 0 0 / 60%); --marker: #fde8a8; --paper: #e8ddc7; --font-mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace; --shadow-sm: 0 4px 14px rgb(23 40 61 / 5%); --shadow-md: 0 16px 40px rgb(23 40 61 / 8%); --radius-mini: 4px; --radius-control: 8px; --radius-panel: 12px; --radius-pill: 999px; --page-max: 1368px; --page-gutter: 12px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px }
-@media (max-width: 680px) { :root { --page-gutter: 8px }
- }
+:root {
+  --canvas: #f4f7fb;
+  --surface: #ffffff;
+  --subtle: #edf2f8;
+  --border: #dbe3ee;
+  --primary: #17283d;
+  --secondary: #526579;
+  --muted: #5f6e81;
+  --accent: #1769d2;
+  --on-accent: #ffffff;
+  --accent-soft: #edf5ff;
+  --focus: #79afea;
+  --focus-ring: var(--accent);
+  --topic-architecture: #1769d2;
+  --topic-encoding: #0f766e;
+  --topic-systems: #a1520a;
+  --topic-ai: #5b48a2;
+  --ink-cyan: #58b4c9;
+  --ink-magenta: #d9789d;
+  --ink-yellow: #edc859;
+  --success: #17845b;
+  --success-soft: #f0fdf4;
+  --success-fill: #dcfce7;
+  --success-ink: #166534;
+  --success-border: #86efac66;
+  --warning: #b7791f;
+  --warning-soft: #fef3c7;
+  --warning-border: #f0dcae;
+  --warning-ink: #92400e;
+  --danger: #b42318;
+  --danger-soft: #fdf1ef;
+  --danger-border: #f0cfcb;
+  --danger-ink: #991b1b;
+  /* Statistics series retain their brighter palette independently of UI status colors. */
+  --stats-correct: #16a34a;
+  --stats-error: #ef4444;
+  --stats-error-ink: #dc2626;
+  --stats-warning: #f59e0b;
+  --stats-warning-ink: #b45309;
+  --stats-accent: #2563eb;
+  --stats-neutral: #cbd5e1;
+  --stats-neutral-fill: #64748b;
+  --stats-neutral-border: #94a3b8;
+  --stats-neutral-ink: #475569;
+  --accent-ink: #0c4ca4;
+  --accent-line: #b6d4f4;
+  --border-strong: #b8c3ce;
+  --code-surface: #f6f8fc;
+  --code-line: #7d8da2;
+  --code-ink: #24364a;
+  --code-accent: #075985;
+  --code-keyword: #7c3aed;
+  --code-literal: #86198f;
+  --code-string: #0f766e;
+  --code-number: #9a3412;
+  --code-comment: #5d6c7f;
+  --code-variable: #24364a;
+  --code-definition: #1d4ed8;
+  --code-type: #0e7490;
+  --code-operator: #334155;
+  --code-punctuation: #475569;
+  --code-blank-surface: #eaf2fc;
+  --code-blank-focus: #dbeafe;
+  --code-selection: #bfdbfe;
+  --error-surface: #fdf1ef;
+  --error-ink: #991b1b;
+  /* Text overlays on variable artwork use a separate slate palette from the light editor. */
+  --hud-surface: rgb(15 23 42 / 50%);
+  --hud-light-surface: var(--surface);
+  --hud-line: #64748b;
+  --hud-subtle: rgb(255 255 255 / 8%);
+  --hud-ink: #e2e8f0;
+  --scrim: rgb(15 23 42 / 25%);
+  --scrim-deep: rgb(0 0 0 / 60%);
+  --marker: #fde8a8;
+  --paper: #e8ddc7;
+  --font-mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --shadow-sm: 0 4px 14px rgb(23 40 61 / 5%);
+  --shadow-md: 0 16px 40px rgb(23 40 61 / 8%);
+  --radius-mini: 4px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-pill: 999px;
+  --page-max: 1368px;
+  --page-gutter: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --hud-light-surface: rgb(255 255 255 / 50%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --hud-surface: #0f172a;
+    --hud-light-surface: var(--surface);
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --page-gutter: 8px;
+  }
+}

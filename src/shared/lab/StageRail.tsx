@@ -52,8 +52,8 @@ export function StageLink(props: {
 }
 
 export function OptionalChallengeGroup(props: {
-  passedCount: number;
-  totalCount: number;
+  passedCount?: number;
+  totalCount?: number;
   open: boolean;
   note?: JSX.Element;
   class?: string;
@@ -71,9 +71,11 @@ export function OptionalChallengeGroup(props: {
       summary={
         <>
           <span>选做挑战</span>
-          <span>
-            {props.passedCount} / {props.totalCount}
-          </span>
+          <Show when={props.totalCount !== undefined}>
+            <span class="stage-branch-progress">
+              {props.passedCount} / {props.totalCount}
+            </span>
+          </Show>
         </>
       }
       summaryClass="stage-branch-summary"
@@ -92,6 +94,8 @@ export function StageRail(props: {
   passedStages: readonly number[];
   stageIndex: number;
   onSelect: (index: number) => void;
+  /** Extra challenge entries that don't count toward stage progress. */
+  optionalActivities?: JSX.Element;
 }) {
   const coreStages = createMemo(() => props.stages.filter((stage) => !stage.optional));
   const optionalStages = createMemo(() => props.stages.filter((stage) => stage.optional));
@@ -120,12 +124,12 @@ export function StageRail(props: {
             </li>
           )}
         </For>
-        <Show when={optionalStages().length > 0}>
+        <Show when={optionalStages().length > 0 || props.optionalActivities}>
           <li class="stage-branch-item">
             <OptionalChallengeGroup
               open={optionalActive()}
               passedCount={optionalPassed()}
-              totalCount={optionalStages().length}
+              totalCount={optionalStages().length || undefined}
             >
               <For each={optionalStages()}>
                 {(stage) => (
@@ -142,6 +146,7 @@ export function StageRail(props: {
                   </li>
                 )}
               </For>
+              {props.optionalActivities}
             </OptionalChallengeGroup>
           </li>
         </Show>

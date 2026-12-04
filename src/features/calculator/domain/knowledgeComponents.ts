@@ -21,24 +21,6 @@ const liveSignal: Kc = {
   summary: "接好线后能读出输出随输入实时变化，理解导线是组合通路而不是存储。",
 };
 
-const andGate: Kc = {
-  id: `${CALCULATOR}.and-gate`,
-  label: "AND 门",
-  summary: "两个输入都为 1 时输出才为 1，用 AND 表达条件同时成立。",
-};
-
-const orGate: Kc = {
-  id: `${CALCULATOR}.or-gate`,
-  label: "OR 门",
-  summary: "任意一个输入为 1 时输出就为 1，用 OR 表达至少一个条件成立。",
-};
-
-const notGate: Kc = {
-  id: `${CALCULATOR}.not-gate`,
-  label: "NOT 门",
-  summary: "把 0 翻成 1、把 1 翻成 0，用 NOT 对单个信号取反。",
-};
-
 const sumXor: Kc = {
   id: `${CALCULATOR}.sum-xor`,
   label: "异或求和",
@@ -142,7 +124,7 @@ const subBasic: Kc = {
 };
 
 const stages: readonly StageKnowledgeClaim[] = [
-  { stageIndex: 1, kcs: [directWire, liveSignal, notGate, andGate, orGate] },
+  { stageIndex: 1, kcs: [directWire, liveSignal] },
   { stageIndex: 2, kcs: [sumXor, carryAnd, halfAdderModel] },
   { stageIndex: 3, kcs: [noCarryAdd, carryIn, twoHalfAdders] },
   { stageIndex: 4, kcs: [zeroOperand, carryChain, overflowBit, multiBitAdd] },
@@ -153,9 +135,6 @@ const stages: readonly StageKnowledgeClaim[] = [
 const KC_CATEGORIES: Record<string, readonly string[]> = {
   [`${CALCULATOR}.direct-wire`]: ["basic"],
   [`${CALCULATOR}.live-signal`]: [],
-  [`${CALCULATOR}.and-gate`]: ["and-gate"],
-  [`${CALCULATOR}.or-gate`]: ["or-gate"],
-  [`${CALCULATOR}.not-gate`]: ["not-gate"],
   [`${CALCULATOR}.sum-xor`]: ["basic"],
   [`${CALCULATOR}.carry-and`]: ["basic"],
   [`${CALCULATOR}.half-adder-model`]: [],

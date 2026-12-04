@@ -81,8 +81,7 @@ export function stageOf(state: DecodingLessonState): DecodingStageDef | undefine
 
 export function isStageUnlocked(state: DecodingLessonState, stageIndex: number): boolean {
   return (
-    Boolean(getDecodingStage(stageIndex)) &&
-    (state.freeNavigation || decodingStageUnlocked(state.passedStages, stageIndex))
+    Boolean(getDecodingStage(stageIndex)) && decodingStageUnlocked(state.passedStages, stageIndex)
   );
 }
 
@@ -145,11 +144,9 @@ export function transitionDecodingLesson(
       const freeNavigation = action.freeNavigation ?? state.freeNavigation;
       const candidate = action.isReset
         ? action.currentStage
-        : freeNavigation
+        : decodingStageUnlocked(action.passedStages, action.currentStage)
           ? action.currentStage
-          : decodingStageUnlocked(action.passedStages, action.currentStage)
-            ? action.currentStage
-            : nextDecodingStage(action.passedStages);
+          : nextDecodingStage(action.passedStages);
       const stageIndex = getDecodingStage(candidate) ? candidate : DECODING_STAGES.length;
       return {
         ...state,

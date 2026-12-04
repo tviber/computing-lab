@@ -96,10 +96,7 @@ export function stageOf(state: ImageCodingLessonState) {
 }
 
 export function isStageUnlocked(state: ImageCodingLessonState, stageIndex: number): boolean {
-  return (
-    Boolean(getCodingStage(stageIndex)) &&
-    (state.freeNavigation || codingStageUnlocked(state.passedStages, stageIndex))
-  );
+  return Boolean(getCodingStage(stageIndex)) && codingStageUnlocked(state.passedStages, stageIndex);
 }
 
 export function createImageCodingLessonState(
@@ -148,23 +145,17 @@ function clampedStage(candidate: number): number {
 function stageAfterLoad(
   state: ImageCodingLessonState,
   action: { currentStage: number; passedStages: number[]; isReset?: boolean },
-  freeNavigation: boolean,
 ): number {
   if (action.isReset) return clampedStage(action.currentStage);
   if (!state.hydrated) {
     const target = action.currentStage;
     const enterable =
-      Boolean(getCodingStage(target)) &&
-      (freeNavigation || codingStageUnlocked(action.passedStages, target));
+      Boolean(getCodingStage(target)) && codingStageUnlocked(action.passedStages, target);
     return enterable ? target : 1;
   }
-  const candidate = freeNavigation
-    ? state.stageIndex !== 1 && getCodingStage(state.stageIndex)
-      ? state.stageIndex
-      : action.currentStage
-    : codingStageUnlocked(action.passedStages, state.stageIndex)
-      ? state.stageIndex
-      : action.currentStage;
+  const candidate = codingStageUnlocked(action.passedStages, state.stageIndex)
+    ? state.stageIndex
+    : action.currentStage;
   return clampedStage(candidate);
 }
 
@@ -183,7 +174,7 @@ export function transitionImageCodingLesson(
         drafts[Number(key)] = sanitizeDraft(draft);
       }
       const freeNavigation = action.freeNavigation ?? state.freeNavigation;
-      const stageIndex = stageAfterLoad(state, action, freeNavigation);
+      const stageIndex = stageAfterLoad(state, action);
       return {
         ...state,
         freeNavigation,

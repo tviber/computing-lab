@@ -18,10 +18,9 @@ import {
 } from "./state.ts";
 
 function run(actions: ImageCodingLessonAction[], freeNavigation = false): ImageCodingLessonState {
-  return actions.reduce(
-    (state, action) => transitionImageCodingLesson(state, action),
-    createImageCodingLessonState(1, freeNavigation),
-  );
+  const initial = createImageCodingLessonState(1, freeNavigation);
+  if (freeNavigation) initial.passedStages = [1, 2, 3, 4];
+  return actions.reduce((state, action) => transitionImageCodingLesson(state, action), initial);
 }
 
 const atStage = (index: number): ImageCodingLessonAction => ({
@@ -214,9 +213,9 @@ describe("project hydration", () => {
     expect(state.stageIndex).toBe(1);
   });
 
-  it("lets staff resume on a stage no student has reached", () => {
+  it("keeps staff on the first stage until its prerequisites are passed", () => {
     const state = run([loadProject(5, [])], true);
-    expect(state.stageIndex).toBe(5);
+    expect(state.stageIndex).toBe(1);
   });
 
   it("still follows the reset payload", () => {
@@ -264,9 +263,9 @@ describe("judging and navigation", () => {
     expect(transitionImageCodingLesson(state, atStage(2)).stageIndex).toBe(1);
   });
 
-  it("lets staff jump anywhere", () => {
+  it("keeps staff navigation behind the same stage prerequisites", () => {
     const state = createImageCodingLessonState(1, true);
-    expect(transitionImageCodingLesson(state, atStage(5)).stageIndex).toBe(5);
+    expect(transitionImageCodingLesson(state, atStage(5)).stageIndex).toBe(1);
   });
 });
 

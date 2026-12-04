@@ -141,9 +141,7 @@ export function StatsFoundationsLabPage() {
             passedStages={state().passedStages}
             stageIndex={stage().index}
             stages={RAIL_STAGES}
-            unlocked={(item) =>
-              projectReady() && isStageUnlocked(state(), item.index, freeNavigation())
-            }
+            unlocked={(item) => projectReady() && isStageUnlocked(state(), item.index)}
           />
         }
         resetControls={project.resetControls}

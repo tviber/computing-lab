@@ -1,3 +1,17 @@
+import { previousStages, stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
+
+/**
+ * The five stage contracts of 《极限传图》.
+ *
+ * Every stage transmits the same 16×16 border card and asks the same question —
+ * "can the receiver still tell all sixteen cards apart?" — under a different
+ * lossy step and a different hard budget. Both numbers are public and shown in
+ * the UI; only the hidden gallery seed stays on the server.
+ *
+ * Stage copy carries the classroom maths: `tests/showcase/math.e2e.ts` requires
+ * `$…$` formulas in stages 1 and 3, so those two missions keep their TeX.
+ */
+
 export type CodingMode = "sampling" | "forge" | "pick" | "free" | "budget";
 
 export type CodingStageDef = {
@@ -5,29 +19,29 @@ export type CodingStageDef = {
   id: "night-watch" | "forged-pass" | "color-territory" | "map-hacker" | "bit-budget";
   title: string;
   englishTitle: string;
-
+  /** UI role for this stage: 调整采样 / 构造通行码 / 选择墨粉 / 修正映射 / 分配预算. */
   role: string;
   mode: CodingMode;
   requiredAccuracy: 1;
-
+  /** sampling: n² ≤ cellBudget. */
   cellBudget: number | null;
-
+  /** pick: how many cartridges may be loaded. */
   tonerSlots: number | null;
-
+  /** free: the fixed (unchangeable) toner loadout. */
   fixedLoadout: number[] | null;
-
+  /** free: how many table entries may differ from the printer's default. */
   overrideBudget: number | null;
-
+  /** budget: w·h·bits ≤ bitBudget. */
   bitBudget: number | null;
-
+  /** forge: minimum edit distance from the official artwork. */
   editRequired: number | null;
   mission: string;
   description: string;
   hint: string;
   takeaway: string;
-
+  /** What the judge checks, phrased for the student. */
   judgeNote: string;
-
+  /** Panel probes — never the answer. */
   probes: readonly number[];
 };
 
@@ -159,11 +173,13 @@ export function getCodingStage(index: number): CodingStageDef | undefined {
   return IMAGE_CODING_STAGES.find((stage) => stage.index === index);
 }
 
+/** Stages unlock in order: stage 1 is open, each later stage needs the previous pass. */
 export function codingStageUnlocked(passedStages: readonly number[], index: number): boolean {
   if (!getCodingStage(index)) return false;
-  return index === 1 || passedStages.includes(index - 1);
+  return stagePrerequisitesPassed(passedStages, previousStages(index));
 }
 
+/** Next stage to work on: first unpassed index, capped past the last stage. */
 export function nextCodingStage(passedStages: readonly number[]): number {
   for (const stage of IMAGE_CODING_STAGES) {
     if (!passedStages.includes(stage.index)) return stage.index;

@@ -1,4 +1,5 @@
 import type { GateKind } from "./graph.ts";
+import { stagePrerequisitesPassed } from "../../../shared/lab/stageUnlock.ts";
 
 export type ImplicitSign =
   | { kind: "zero" }
@@ -14,19 +15,6 @@ export type BusDef = {
 };
 
 export type StageTrack = "core" | "challenge";
-
-export type StageLessonStep = {
-  id: string;
-  title: string;
-  englishTitle: string;
-  description: string;
-  hint: string;
-  takeaway: string;
-  inputs: string[];
-  outputs: string[];
-  primitives: GateKind[];
-  extraPrimitives?: GateKind[];
-};
 
 export type StageDef = {
   index: number;
@@ -47,8 +35,6 @@ export type StageDef = {
   unlocks: string | null;
   hint: string;
   takeaway: string;
-
-  steps?: StageLessonStep[];
 };
 
 const ALL_GATES: GateKind[] = ["and", "or", "xor", "not", "nand", "nor", "buffer"];
@@ -72,65 +58,17 @@ export const CALCULATOR_STAGES: StageDef[] = [
   {
     index: 1,
     id: "wire",
-    title: "认识逻辑门",
-    englishTitle: "Basic Gates",
-    description:
-      "用四页小练习认识导线和 NOT、AND、OR 三种基本逻辑门。每一页都在同一块画布上完成一个电路，四页都通过后再提交本关。",
+    title: "连接导线",
+    englishTitle: "First Wire",
+    description: "用一根导线把输入 $A$ 连到输出 $Y$：接好后，$Y$ 会实时跟着 $A$ 变。",
     track: "core",
     buses: [],
     inputs: ["A"],
     outputs: ["Y"],
     primitives: [],
     unlocks: null,
-    hint: "先在元件区把这一页需要的门拖到画布，再按提示连接输入和输出。",
-    takeaway:
-      "导线把输入直接送到输出，是数据通路的最小单元；NOT 翻转信号，AND 要求同时成立，OR 允许至少一个成立。",
-    steps: [
-      {
-        id: "wire",
-        title: "直连导线",
-        englishTitle: "Wire",
-        description: "用一根导线把输入 $A$ 连到输出 $Y$：接好后，$Y$ 会实时跟着 $A$ 变。",
-        hint: "点击 $A$ 右边的输出圆点，再点击 $Y$ 左边的输入圆点。",
-        takeaway: "导线只是把信号原样送达，不改变 $0$ 和 $1$。",
-        inputs: ["A"],
-        outputs: ["Y"],
-        primitives: [],
-      },
-      {
-        id: "not",
-        title: "NOT 门",
-        englishTitle: "NOT Gate",
-        description: "让 $Y=\\lnot A$：把 $0$ 变 $1$，把 $1$ 变 $0$。",
-        hint: "把 $A$ 接到 NOT 门的输入，再把 NOT 门的输出接到 $Y$。",
-        takeaway: "NOT 把信号取反，是后面做补码和减法时最常用的门之一。",
-        inputs: ["A"],
-        outputs: ["Y"],
-        primitives: ["not"],
-      },
-      {
-        id: "and",
-        title: "AND 门",
-        englishTitle: "AND Gate",
-        description: "让 $Y=A\\land B$：只有 $A$、$B$ 都为 $1$ 时，$Y$ 才为 $1$。",
-        hint: "从 $A$、$B$ 各拉一根线到 AND 门的两个输入，再把 AND 的输出接到 $Y$。",
-        takeaway: "AND 把“同时成立”变成电路：两个条件都为 $1$，输出才为 $1$。",
-        inputs: ["A", "B"],
-        outputs: ["Y"],
-        primitives: ["and"],
-      },
-      {
-        id: "or",
-        title: "OR 门",
-        englishTitle: "OR Gate",
-        description: "让 $Y=A\\lor B$：只要 $A$、$B$ 中有一个为 $1$，$Y$ 就为 $1$。",
-        hint: "从 $A$、$B$ 各拉一根线到 OR 门的两个输入，再把 OR 的输出接到 $Y$。",
-        takeaway: "OR 表达“至少一个成立”：任意一个输入为 $1$，输出就为 $1$。",
-        inputs: ["A", "B"],
-        outputs: ["Y"],
-        primitives: ["or"],
-      },
-    ],
+    hint: "点击 $A$ 右边的输出圆点，再点击 $Y$ 左边的输入圆点。",
+    takeaway: "导线把输入直接送到输出，是数据通路的最小单元。",
   },
   {
     index: 2,
@@ -139,7 +77,6 @@ export const CALCULATOR_STAGES: StageDef[] = [
     englishTitle: "Half Adder",
     description: "用逻辑门实现 1 位加法：输入 $A$ 和 $B$，输出和位 Sum 与进位 Carry。",
     track: "core",
-    unlockAfter: [],
     buses: [{ name: "结果（2 位）", pins: ["Carry", "Sum"], role: "output", signed: false }],
     inputs: ["A", "B"],
     outputs: ["Sum", "Carry"],
@@ -321,7 +258,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
       "四种输入里，只有 $A=0$、$B=1$ 时 $Y=1$；其他三种组合都为 $0$。把这个条件拆成可以逐段检查的小块。",
     track: "challenge",
     railAfter: 1,
-    unlockAfter: [],
+    unlockAfter: [1],
     buses: [],
     inputs: ["A", "B"],
     outputs: ["Y"],
@@ -338,7 +275,7 @@ export const CALCULATOR_STAGES: StageDef[] = [
     description: "只用 NOT、AND、OR 实现 XOR：当 $A$、$B$ 不同时输出 $Y=1$，相同时输出 $Y=0$。",
     track: "challenge",
     railAfter: 1,
-    unlockAfter: [],
+    unlockAfter: [1],
     buses: [],
     inputs: ["A", "B"],
     outputs: ["Y"],
@@ -402,9 +339,12 @@ export function challengeStages(): StageDef[] {
 export function stagePrerequisites(stage: StageDef): number[] {
   if (stage.unlockAfter !== undefined) return stage.unlockAfter;
   if (stage.track === "core") return stage.index <= 1 ? [] : [stage.index - 1];
-  return coreStages()
-    .filter((core) => core.index !== 1)
-    .map((core) => core.index);
+  return coreStages().map((core) => core.index);
+}
+
+export function calculatorStageUnlocked(passedStages: readonly number[], index: number): boolean {
+  const stage = getStage(index);
+  return Boolean(stage && stagePrerequisitesPassed(passedStages, stagePrerequisites(stage)));
 }
 
 export function calculatorStageAffectedByReset(fromStage: number, stageIndex: number): boolean {

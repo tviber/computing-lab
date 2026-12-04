@@ -226,6 +226,61 @@ describe("CircuitCanvas", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "delete-nodes", ids: ["gate"] });
   });
 
+  it.each([1, 2])("deletes %i marquee-selected nodes with the desktop button", (count) => {
+    const dispatch = vi.fn();
+    render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{
+          nodes: [
+            { id: "first", kind: "not", x: 200, y: 40 },
+            { id: "second", kind: "not", x: 200, y: 140 },
+            { id: "outside", kind: "not", x: 500, y: 40 },
+          ],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId={null}
+      />
+    ));
+
+    expect(screen.queryByRole("button", { name: "删除选中元件" })).not.toBeInTheDocument();
+    const canvas = screen.getByRole("application", { name: "电路画布" });
+    const bottom = count === 1 ? 120 : 240;
+    fireEvent.pointerDown(canvas, { clientX: 150, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 400, clientY: bottom, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 400, clientY: bottom, pointerId: 1 });
+    flush();
+
+    fireEvent.click(screen.getByRole("button", { name: "删除选中元件" }));
+    flush();
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "delete-nodes",
+      ids: count === 1 ? ["first"] : ["first", "second"],
+    });
+    expect(screen.queryByRole("button", { name: "删除选中元件" })).not.toBeInTheDocument();
+  });
+
+  it("offers the desktop delete button for a single externally selected node", () => {
+    const dispatch = vi.fn();
+    render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={dispatch}
+        graph={{ nodes: [{ id: "gate", kind: "not", x: 200, y: 40 }], edges: [] }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId="gate"
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "删除选中元件" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "delete-nodes", ids: ["gate"] });
+  });
+
   it("does not toggle an input after dragging its node", () => {
     const dispatch = vi.fn();
     const graph: CircuitGraph = {
@@ -498,6 +553,35 @@ describe("CircuitCanvas", () => {
     });
     expect(dispatch).toHaveBeenCalledWith({ type: "start-node-move", id: "gate" });
     expect(screen.getByRole("button", { name: "平移" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows selection styling only for removable nodes", () => {
+    const { container } = render(() => (
+      <CircuitCanvas
+        components={{}}
+        dispatch={vi.fn()}
+        graph={{
+          nodes: [
+            { id: "a", kind: "input", name: "A", x: 0, y: 0 },
+            { id: "b", kind: "input", name: "B", x: 0, y: 40 },
+            { id: "gate", kind: "and", x: 80, y: 20 },
+            { id: "carry", kind: "output", name: "Carry", x: 160, y: 20 },
+          ],
+          edges: [],
+        }}
+        pendingWire={null}
+        portValues={{}}
+        selectedNodeId="gate"
+      />
+    ));
+
+    expect(
+      [...container.querySelectorAll(".kind-input")].every(
+        (node) => !node.classList.contains("is-selected"),
+      ),
+    ).toBe(true);
+    expect(container.querySelector(".kind-output")).not.toHaveClass("is-selected");
+    expect(container.querySelector(".kind-and")).toHaveClass("is-selected");
   });
 
   it("switches touch pan to wire mode when an output port is tapped", () => {

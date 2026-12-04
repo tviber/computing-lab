@@ -6,6 +6,13 @@ import { newId, openMemoryDb } from "../db/client.ts";
 import { attachDb, attachSession, type AppVariables } from "../http/context.ts";
 import { LAB_IDS, type LabId } from "../../src/shared/lab/labMetadata.ts";
 import type { CalculatorProjectPayload } from "../../src/features/calculator/domain/protocol.ts";
+import {
+  DELIVERY_CASES,
+  DELIVERY_PAIR_CASES,
+  pickDelivery,
+  pickDeliveryPair,
+} from "../../src/features/lunch-shift/domain/delivery.ts";
+import { PREP_CASES, expectedPrep } from "../../src/features/lunch-shift/domain/prep.ts";
 import { calculatorRoutes } from "./calculator.ts";
 import { decodingRoutes } from "./decoding.ts";
 import { imageCodingRoutes } from "./imageCoding.ts";
@@ -167,7 +174,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       const studentCookie = cookieFor(studentId);
       const teacherCookie = cookieFor(teacherId);
       const adminCookie = cookieFor(adminId);
-      const staffFreeNavigation = !["logistic-regression", "calculator"].includes(labId);
+      const staffFreeNavigation = false;
 
       const stuProjRes = await app.fetch(
         new Request(labUrl(classId, labId, "/project"), { headers: { cookie: studentCookie } }),
@@ -434,7 +441,7 @@ describe("shared staff privilege abstraction across all registered labs", () => 
       labId: "calculator",
       fromStage: 1,
       completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      preserved: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      preserved: [],
     },
     {
       labId: "calculator",
@@ -700,10 +707,87 @@ describe("shared staff privilege abstraction across all registered labs", () => 
           }),
         )
       ).json()) as { aiOrders: unknown[] | null; staffFreeNavigation: boolean };
-      expect(staffBody.staffFreeNavigation).toBe(true);
+      expect(staffBody.staffFreeNavigation).toBe(false);
       expect(Array.isArray(staffBody.aiOrders)).toBe(true);
       expect((staffBody.aiOrders ?? []).length).toBeGreaterThan(0);
     }
+  });
+
+  it("lunch-shift persists dispatch and prep attempts and resets their dependency chain", async () => {
+    const { db, classId, studentId, app, cookieFor } = await setupEnv();
+    db.prepare(
+      `INSERT INTO student_projects (id, user_id, class_id, lab_id, current_stage, passed_stages)
+       VALUES (?, ?, ?, 'lunch-shift', 5, '[1,2,3,4]')`,
+    ).run(newId(), studentId, classId);
+    const headers = { cookie: cookieFor(studentId), "content-type": "application/json" };
+    const request = (path: string, method: string, body?: unknown) =>
+      app.request(labUrl(classId, "lunch-shift", path), {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const judge = (stageIndex: number, draft: unknown) =>
+      request("/judge", "POST", { stageIndex, expectedGeneration: 0, draft });
+    const dispatch = {
+      code: "single-code",
+      pairCode: "pair-code",
+      delivery: DELIVERY_CASES.map(({ readyOrders }) => pickDelivery(readyOrders)),
+      pair: DELIVERY_PAIR_CASES.map(({ readyOrders }) => pickDeliveryPair(readyOrders)),
+    };
+    const prep = {
+      code: "prep-code",
+      prep: PREP_CASES.map(expectedPrep),
+    };
+
+    expect((await judge(6, prep)).status).toBe(409);
+    expect((await judge(5, { ...dispatch, delivery: ["invalid-id"] })).status).toBe(400);
+    expect((await judge(5, dispatch)).status).toBe(409);
+    expect(await (await judge(5, { ...dispatch, pair: null })).json()).toMatchObject({
+      passed: true,
+      currentStage: 6,
+      passedStages: [1, 2, 3, 4, 5],
+      testSummary: { kind: "delivery", pairScore: null },
+    });
+    expect(await (await judge(5, dispatch)).json()).toMatchObject({
+      passed: true,
+      testSummary: { pairPassed: true },
+    });
+    expect(await (await judge(6, prep)).json()).toMatchObject({
+      passed: true,
+      currentStage: 7,
+      testSummary: { kind: "prep" },
+    });
+    for (const [stageIndex, draft] of [
+      [5, dispatch],
+      [6, prep],
+    ] as const) {
+      expect(
+        await (
+          await request("/draft", "PUT", {
+            stageIndex,
+            expectedRevision: 0,
+            expectedGeneration: 0,
+            draft,
+          })
+        ).json(),
+      ).toMatchObject({ applied: true });
+    }
+    expect(await (await request("/project", "GET")).json()).toMatchObject({
+      passedStages: [1, 2, 3, 4, 5, 6],
+      drafts: { 5: dispatch, 6: prep },
+      runSummaries: { delivery: { pairPassed: true }, prep: { passed: true } },
+    });
+    const reset = await request("/reset", "POST", {
+      scope: "stage",
+      stageIndex: 5,
+      expectedGeneration: 0,
+    });
+    expect(await reset.json()).toMatchObject({
+      passedStages: [1, 2, 3, 4],
+      drafts: {},
+      currentStage: 5,
+      runSummaries: { delivery: null, prep: null },
+    });
   });
 
   it("requires valid non-negative integer expectedGeneration on /draft and /judge", async () => {

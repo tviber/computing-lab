@@ -31,7 +31,10 @@ export function CircuitNodes(props: {
           const inputs = createMemo(() => portsForNode(node(), props.components, "in"));
           const outputs = createMemo(() => portsForNode(node(), props.components, "out"));
           const isSelected = createMemo(
-            () => node().id === props.selectedNodeId || props.selectedNodeIds.includes(node().id),
+            () =>
+              node().kind !== "input" &&
+              node().kind !== "output" &&
+              (node().id === props.selectedNodeId || props.selectedNodeIds.includes(node().id)),
           );
           const isCollapsed = createMemo(() => props.collapsedOf(node()));
           const pinValue = createMemo(() =>

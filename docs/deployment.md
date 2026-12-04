@@ -31,9 +31,9 @@ SQLite 账号数据相互独立。
 
 ## 校内课堂与服务端自托管（按需启用）
 
-前置条件：Node 26 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.2.17（CI 用
-`.bun-version` 固定版本；发布脚本 `deploy/reconcile.sh` 仍要求生产机恰好 1.2.17）、
-SQLite 数据目录的写权限。
+前置条件：Node 24 LTS（与 CI 一致，版本见 `.node-version`）、Bun >= 1.4.5（CI 用
+`.bun-version` 固定版本；发布脚本要求生产机 Bun 恰好 1.4.5。已有 1.2.17 元数据的
+版本仍可作为当前/上一版本验证）、SQLite 数据目录的写权限。
 
 ```sh
 bun install --frozen-lockfile
@@ -127,7 +127,7 @@ release lock, static preparation, API release, and activation in the release jou
 The receiver hands the archive to the
 root-owned joint release service. The release checks that the SHA belongs to
 `main` and advances both active versions. It stages and smoke-tests the static
-build with Bun 1.2.17, rehearses the API migration and checks live API routes,
+build with Bun 1.4.5, rehearses the API migration and checks live API routes,
 then activates the static build. The checksum covers transfer integrity; the
 restricted CI key authorizes the contents of the archive.
 

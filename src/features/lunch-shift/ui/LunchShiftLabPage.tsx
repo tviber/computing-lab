@@ -1,22 +1,29 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  lazy,
+  Loading,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
 import { labMetadata, labStageTitle } from "../../../shared/lab/labMetadata";
 import { createReducer } from "../../../shared/lab/createReducer";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { useLabRuntime } from "../../../shared/lab/runtime";
-import { StageRail } from "../../../shared/lab/StageRail";
+import { StageLink, StageRail } from "../../../shared/lab/StageRail";
 import { LabSaveIndicator, useLabSession } from "../../../shared/lab/useLabSession";
 import { AppPageLayout } from "../../../shared/layout/AppTopbar";
 import { Hint } from "../../../shared/ui/Hint";
 import { Icon } from "../../../shared/ui/Icon";
 import { MobileActionBar } from "../../../shared/ui/MobileActionBar";
-import type { CompensateLateOrder } from "../domain/compensate.ts";
-import { compensateLateOrdersFromRush } from "../domain/compensate.ts";
-import { PRIORITY_STARTER_CODE } from "../domain/priority.ts";
 import type {
+  DeliveryDraft,
+  PrepDraft,
   FullAutoDraft,
   StoveDraft,
-  CompensateDraft,
   LunchDraft,
   LunchJudgeResult,
   LunchProjectExtras,
@@ -24,10 +31,11 @@ import type {
   ManualShiftDraft,
   QueueDraft,
 } from "../domain/protocol.ts";
-import type { RushReport, RushState } from "../domain/rushGame.ts";
-import { finalRushSeeds, practiceRushSeeds, simulateRush } from "../domain/rushScenario.ts";
+import type { RushReport } from "../domain/rushGame.ts";
+import { finalRushSeeds, practiceRushSeeds } from "../domain/rushScenario.ts";
 import { baselineStoveTable, STOVE_STARTER_CODE } from "../domain/stove.ts";
 import { LUNCH_STAGES, lunchStageAffectedByReset } from "../domain/stages.ts";
+import { challengeUnlocked } from "../domain/waveGenerator.ts";
 import {
   createLunchLessonState,
   draftOf,
@@ -39,9 +47,18 @@ import {
 } from "../lesson/state.ts";
 import { LunchStageDock } from "./LunchStageDock.tsx";
 import { warmPyodide } from "../runtime/pyodideRunner.ts";
+import { PRIORITY_STARTER_CODE } from "../domain/priority.ts";
 import { RushGame, type RushStageAutomation } from "./RushGame.tsx";
+import { PressureChallenge } from "./PressureChallenge.tsx";
+import type { DeliveryMode } from "./ProductionRuleDock.tsx";
 import "./lunchShift.css";
 import "./lunchStageLayout.css";
+import "./pressureChallenge.css";
+
+const DeliveryStageScene = lazy(() => import("./DeliveryStageScene.tsx"), {
+  export: "DeliveryStageScene",
+});
+const PrepStageScene = lazy(() => import("./PrepStageScene.tsx"), { export: "PrepStageScene" });
 
 type MobilePanel = "stage" | "rules";
 
@@ -59,15 +76,15 @@ export function LunchShiftLabPage() {
   const [judgedStage, setJudgedStage] = createSignal<number | null>(null);
   const [dockCollapsed, setDockCollapsed] = createSignal(false);
   const [manualReport, setManualReport] = createSignal<RushReport | null>(null);
-  const [stageFiveOrders, setStageFiveOrders] = createSignal<CompensateLateOrder[] | null>(null);
-  const [stageFiveReport, setStageFiveReport] = createSignal<RushReport | null>(null);
   const [dockHighlight, setDockHighlight] = createSignal(false);
   const [mobilePanel, setMobilePanel] = createSignal<MobilePanel>("stage");
+  const [challengeOpen, setChallengeOpen] = createSignal(false);
+  const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("single");
   let dockHighlightTimer: number | undefined;
   onCleanup(() => window.clearTimeout(dockHighlightTimer));
 
   const stage = createMemo(() => stageOf(state()));
-  const stageIndex = () => (stage()?.index ?? 1) as 1 | 2 | 3 | 4 | 5;
+  const stageIndex = () => stage()?.index ?? 1;
 
   const session = useLabSession<
     LunchDraft,
@@ -87,6 +104,7 @@ export function LunchShiftLabPage() {
       setSubmitError(null);
       setJudgedStage(null);
       setManualReport(null);
+      setDeliveryMode("single");
     },
     toAction: (project: LunchProjectPayload, meta) => ({
       type: "load-project",
@@ -120,10 +138,9 @@ export function LunchShiftLabPage() {
         return;
       }
       setManualReport(null);
-      setStageFiveOrders(null);
-      setStageFiveReport(null);
       setSubmitError(null);
-      setMobilePanel(state().stageIndex === 5 ? "rules" : "stage");
+      setMobilePanel("stage");
+      setDeliveryMode("single");
     },
   );
 
@@ -150,7 +167,8 @@ export function LunchShiftLabPage() {
   const intakeDraft = () => draftOf(state(), 2) as StoveDraft;
   const queueDraft = () => draftOf(state(), 3) as QueueDraft;
   const finalDraft = () => draftOf(state(), 4) as FullAutoDraft;
-  const compensateDraft = () => draftOf(state(), 5) as CompensateDraft;
+  const deliveryDraft = () => draftOf(state(), 5) as DeliveryDraft;
+  const prepDraft = () => draftOf(state(), 6) as PrepDraft;
 
   const untouched = (code: string, starter: string) =>
     !code.trim() || code.trim() === starter.trim();
@@ -160,7 +178,7 @@ export function LunchShiftLabPage() {
     table !== null || untouched(code, PRIORITY_STARTER_CODE);
   const finalOrders = () => state().aiOrders ?? [];
   const stageSeeds = () =>
-    stageIndex() >= 4
+    stageIndex() === 4
       ? finalRushSeeds(finalOrders())
       : stageIndex() >= 2
         ? practiceRushSeeds()
@@ -168,7 +186,7 @@ export function LunchShiftLabPage() {
   const stageAutomation = (): RushStageAutomation => {
     if (stageIndex() === 1)
       return { intake: "auto", kitchen: "manual", delivery: "manual", priority: null };
-    const final = stageIndex() >= 4;
+    const final = stageIndex() === 4;
     return {
       intake: "auto",
       kitchen: "priority",
@@ -180,7 +198,7 @@ export function LunchShiftLabPage() {
   };
   const stageReady = () => {
     if (stageIndex() === 1) return true;
-    if (stageIndex() >= 4)
+    if (stageIndex() === 4)
       return (
         assignmentReady(finalDraft().assignCode, finalDraft().assignment) &&
         priorityReady(finalDraft().queueCode, finalDraft().priority)
@@ -220,6 +238,8 @@ export function LunchShiftLabPage() {
     if (stageIndex() === 2) return void submitJudge(2, intakeDraft());
     if (stageIndex() === 3) return void submitJudge(3, queueDraft());
     if (stageIndex() === 4) return void submitJudge(4, finalDraft());
+    if (stageIndex() === 5) return void submitJudge(5, deliveryDraft());
+    if (stageIndex() === 6) return void submitJudge(6, prepDraft());
   };
   const canSubmitCurrentStage = () => {
     if (submitting()) return false;
@@ -228,38 +248,24 @@ export function LunchShiftLabPage() {
     if (stageIndex() === 3) return queueDraft().priority !== null;
     if (stageIndex() === 4)
       return finalDraft().assignment !== null && finalDraft().priority !== null;
-    return false;
+    if (stageIndex() === 5)
+      return (
+        deliveryDraft().delivery !== null &&
+        (deliveryMode() === "single" || deliveryDraft().pair !== null)
+      );
+    return stageIndex() === 6 && prepDraft().prep !== null;
   };
 
-  const finalReplay = createMemo(() =>
-    simulateRush(finalRushSeeds(finalOrders()), finalDraft().assignment, finalDraft().priority),
-  );
-  const compensationReady = () => {
-    const status = state().saveStatusByStage[4];
-    return stageReady() && (status === undefined || status === "saved") && finalOrders().length > 0;
-  };
-  const compensationOrders = () =>
-    stageFiveOrders() ?? compensateLateOrdersFromRush(finalReplay().state);
-
-  const onRunComplete = (
-    actions: ManualShiftDraft["actions"],
-    report: RushReport,
-    finalState: RushState,
-  ) => {
+  const onRunComplete = (actions: ManualShiftDraft["actions"], report: RushReport) => {
     if (stageIndex() === 1) {
       setManualReport(report);
       dispatch({ type: "update-manual", draft: { actions } });
-      return;
-    }
-    if (stageIndex() === 5) {
-      setStageFiveReport(report);
-      setStageFiveOrders(compensateLateOrdersFromRush(finalState));
     }
   };
 
   return (
     <AppPageLayout
-      class={`lunch-lab lab-shell-fill mobile-panel-${mobilePanel()}`}
+      class={`lunch-lab lab-shell-fill mobile-panel-${mobilePanel()}${challengeOpen() ? " is-challenge-open" : ""}`}
       topbar={<LabSaveIndicator controls={session.saveIndicator} />}
       topbarProps={{ title: labStageTitle("lunch-shift", stage()?.title) }}
     >
@@ -270,6 +276,20 @@ export function LunchShiftLabPage() {
           <StageRail
             label={labMetadata["lunch-shift"].title}
             onSelect={(index) => dispatch({ type: "select-stage", stageIndex: index })}
+            optionalActivities={
+              challengeUnlocked(passedStages(), isStaff() || runtime.scopeId === "browser") ? (
+                <li>
+                  <StageLink
+                    active={challengeOpen()}
+                    onSelect={() => setChallengeOpen(true)}
+                    optional
+                    passed={false}
+                    title="压力测试 · 无尽波次"
+                    unlocked
+                  />
+                </li>
+              ) : undefined
+            }
             passedStages={passedStages()}
             stageIndex={state().stageIndex}
             stages={LUNCH_STAGES}
@@ -280,120 +300,148 @@ export function LunchShiftLabPage() {
       >
         <Show keyed when={String(project.saveGeneration)}>
           {(_) => (
-            <main
-              aria-label="设计餐馆系统实验区"
-              class={`lunch-workspace${dockCollapsed() ? " is-stage-only" : ""} mobile-panel-${mobilePanel()}`}
+            <Show
+              when={!challengeOpen()}
+              fallback={
+                <main class="lunch-challenge">
+                  <PressureChallenge
+                    assignment={finalDraft().assignment ?? intakeDraft().assignment}
+                    assignCode={finalDraft().assignCode || intakeDraft().code}
+                    priority={finalDraft().priority ?? queueDraft().priority}
+                    priorityCode={finalDraft().queueCode || queueDraft().code}
+                    onBack={() => setChallengeOpen(false)}
+                  />
+                </main>
+              }
             >
-              <nav aria-label="运行画面和规则编辑切换" class="lunch-mobile-tabs">
-                <button
-                  aria-controls="lunch-stage-panel"
-                  aria-pressed={mobilePanel() === "stage" ? "true" : "false"}
-                  onClick={() => selectMobilePanel("stage")}
-                  type="button"
+              <main
+                aria-label="设计餐馆系统实验区"
+                class={`lunch-workspace${dockCollapsed() ? " is-stage-only" : ""} mobile-panel-${mobilePanel()}`}
+              >
+                <nav aria-label="运行画面和规则编辑切换" class="lunch-mobile-tabs">
+                  <button
+                    aria-controls="lunch-stage-panel"
+                    aria-pressed={mobilePanel() === "stage" ? "true" : "false"}
+                    onClick={() => selectMobilePanel("stage")}
+                    type="button"
+                  >
+                    运行画面
+                  </button>
+                  <button
+                    aria-controls="lunch-rules-panel"
+                    aria-pressed={mobilePanel() === "rules" ? "true" : "false"}
+                    onClick={() => selectMobilePanel("rules")}
+                    type="button"
+                  >
+                    规则编辑
+                  </button>
+                </nav>
+                <section
+                  aria-label="餐馆舞台"
+                  class={`lunch-stage-shell${stageIndex() >= 5 ? " is-production" : ""}`}
+                  id="lunch-stage-panel"
                 >
-                  运行画面
-                </button>
-                <button
-                  aria-controls="lunch-rules-panel"
-                  aria-pressed={mobilePanel() === "rules" ? "true" : "false"}
-                  onClick={() => selectMobilePanel("rules")}
-                  type="button"
-                >
-                  规则编辑
-                </button>
-              </nav>
-              <section aria-label="餐馆舞台" class="lunch-stage-shell" id="lunch-stage-panel">
-                <RushGame
-                  automation={stageAutomation()}
-                  onNextStage={
-                    stageIndex() < 5
-                      ? () => dispatch({ type: "select-stage", stageIndex: stageIndex() + 1 })
-                      : undefined
-                  }
-                  onRunComplete={onRunComplete}
-                  onRequestRules={focusRules}
-                  onSubmit={stageIndex() < 5 ? submitCurrentStage : undefined}
-                  passed={passedStages().includes(stageIndex())}
-                  ready={stageReady()}
-                  seeds={stageSeeds()}
-                  stage={stageIndex()}
-                  submitting={submitting()}
-                  waitingNote={waitingNote()}
-                />
-              </section>
-
-              <LunchStageDock
-                attemptsOf={project.attemptsOf}
-                compensationOrders={compensationOrders}
-                compensationReady={compensationReady}
-                compensateDraft={compensateDraft()}
-                dispatch={dispatch}
-                finalDraft={finalDraft()}
-                finalReplay={finalReplay()}
-                highlighted={dockHighlight()}
-                intakeDraft={intakeDraft()}
-                loadError={project.loadError}
-                manualDraft={manualDraft()}
-                manualReport={manualReport()}
-                onCollapse={() => setDockCollapsed(true)}
-                outcomeForStage={outcomeForStage}
-                passedStages={passedStages()}
-                projectLoaded={project.projectLoaded}
-                queueDraft={queueDraft()}
-                recordHint={project.recordHint}
-                stage={stage()}
-                stageFiveReport={stageFiveReport()}
-                stageIndex={stageIndex()}
-                state={state()}
-                submitError={submitError()}
-                submitJudge={(index, draft) => void submitJudge(index, draft)}
-                submitting={submitting()}
-                summaryFor={summaryFor}
-              />
-
-              <Show when={dockCollapsed()}>
-                <Hint
-                  aria-label="打开右栏"
-                  class="lunch-stage-dock-reopen lab-dock-reopen"
-                  content="打开右栏"
-                  onClick={() => setDockCollapsed(false)}
-                  type="button"
-                >
-                  <Icon name="chevron-left" size={14} />
-                  <span>右栏</span>
-                </Hint>
-              </Show>
-
-              <MobileActionBar class="lunch-mobile-actions">
-                <button
-                  class="button button-secondary"
-                  onClick={() => selectMobilePanel(mobilePanel() === "stage" ? "rules" : "stage")}
-                  type="button"
-                >
-                  {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
-                </button>
-                <Button
-                  class="button button-primary"
-                  disabled={
-                    stageIndex() === 5
-                      ? submitting() ||
-                        !compensationReady() ||
-                        compensateDraft().compensate === null
-                      : !canSubmitCurrentStage()
-                  }
-                  onClick={() => {
-                    if (stageIndex() === 5) {
-                      void submitJudge(5, compensateDraft());
-                      return;
+                  <Show when={stageIndex() <= 4}>
+                    <RushGame
+                      automation={stageAutomation()}
+                      onNextStage={() =>
+                        dispatch({ type: "select-stage", stageIndex: stageIndex() + 1 })
+                      }
+                      onRunComplete={onRunComplete}
+                      onRequestRules={focusRules}
+                      onSubmit={submitCurrentStage}
+                      passed={passedStages().includes(stageIndex())}
+                      ready={stageReady()}
+                      seeds={stageSeeds()}
+                      stage={stageIndex() as 1 | 2 | 3 | 4}
+                      submitting={submitting()}
+                      waitingNote={waitingNote()}
+                    />
+                  </Show>
+                  <Loading
+                    fallback={
+                      <p class="home-loading" role="status">
+                        正在加载回放…
+                      </p>
                     }
-                    submitCurrentStage();
+                  >
+                    <Show when={stageIndex() === 5}>
+                      <DeliveryStageScene
+                        mode={deliveryMode()}
+                        delivery={deliveryDraft().delivery}
+                        pair={deliveryDraft().pair}
+                      />
+                    </Show>
+                    <Show when={stageIndex() === 6}>
+                      <PrepStageScene prep={prepDraft().prep} />
+                    </Show>
+                  </Loading>
+                </section>
+
+                <LunchStageDock
+                  attemptsOf={project.attemptsOf}
+                  dispatch={dispatch}
+                  finalDraft={finalDraft()}
+                  highlighted={dockHighlight()}
+                  intakeDraft={intakeDraft()}
+                  loadError={project.loadError}
+                  manualDraft={manualDraft()}
+                  manualReport={manualReport()}
+                  onCollapse={() => setDockCollapsed(true)}
+                  outcomeForStage={outcomeForStage}
+                  passedStages={passedStages()}
+                  projectLoaded={project.projectLoaded}
+                  production={{
+                    delivery: deliveryDraft(),
+                    prep: prepDraft(),
+                    deliveryMode: deliveryMode(),
+                    onDeliveryMode: setDeliveryMode,
                   }}
-                  type="button"
-                >
-                  {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
-                </Button>
-              </MobileActionBar>
-            </main>
+                  queueDraft={queueDraft()}
+                  recordHint={project.recordHint}
+                  stage={stage()}
+                  stageIndex={stageIndex()}
+                  state={state()}
+                  submitError={submitError()}
+                  submitJudge={(index, draft) => void submitJudge(index, draft)}
+                  submitting={submitting()}
+                  summaryFor={summaryFor}
+                />
+
+                <Show when={dockCollapsed()}>
+                  <Hint
+                    aria-label="打开右栏"
+                    class="lunch-stage-dock-reopen lab-dock-reopen"
+                    content="打开右栏"
+                    onClick={() => setDockCollapsed(false)}
+                    type="button"
+                  >
+                    <Icon name="chevron-left" size={14} />
+                    <span>右栏</span>
+                  </Hint>
+                </Show>
+
+                <MobileActionBar class="lunch-mobile-actions">
+                  <button
+                    class="button button-secondary"
+                    onClick={() => selectMobilePanel(mobilePanel() === "stage" ? "rules" : "stage")}
+                    type="button"
+                  >
+                    {mobilePanel() === "stage" ? "编辑规则" : "回到运行"}
+                  </button>
+                  <Show when={stageIndex() <= 4 || mobilePanel() === "stage"}>
+                    <Button
+                      class="button button-primary"
+                      disabled={!canSubmitCurrentStage()}
+                      onClick={submitCurrentStage}
+                      type="button"
+                    >
+                      {submitting() ? "正在提交…" : stageIndex() === 1 ? "提交本关" : "提交判题"}
+                    </Button>
+                  </Show>
+                </MobileActionBar>
+              </main>
+            </Show>
           )}
         </Show>
       </LabPageShell>

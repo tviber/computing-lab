@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { Hint } from "../../../shared/ui/Hint";
@@ -8,7 +7,6 @@ import "../../../shared/ui/pythonCode.css";
 
 const AUTORUN_DELAY_MS = 180;
 type ExtractionChannel = 0 | 1 | 2;
-
 
 type CodeSegment =
   | { kind: "code"; start: number; end: number }

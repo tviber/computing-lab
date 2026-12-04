@@ -103,6 +103,7 @@ describe("codingScenarioActions", () => {
 
   it("selects the stage, then applies the draft fields", () => {
     const state = createImageCodingLessonState(1, true);
+    state.passedStages = [1, 2, 3, 4];
     const actions = codingScenarioActions(state, {
       stageIndex: 5,
       n: 8,
@@ -119,6 +120,7 @@ describe("codingScenarioActions", () => {
 
   it("toggles cartridges only where the scenario differs", () => {
     const state = createImageCodingLessonState(1, true);
+    state.passedStages = [1, 2];
     const actions = codingScenarioActions(state, { ...parseCodingScenario({ toners: "1,6" }) });
     expect(actions.filter((action) => action.type === "toggle-toner")).toEqual([
       { type: "toggle-toner", index: 1 },
@@ -129,6 +131,7 @@ describe("codingScenarioActions", () => {
   it("empties the old loadout before filling a new one, so a full slot never blocks", () => {
 
     const state = createImageCodingLessonState(3, true);
+    state.passedStages = [1, 2];
     const primed = codingScenarioActions(state, {
       ...parseCodingScenario({}),
       stageIndex: 3,
