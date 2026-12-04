@@ -12,7 +12,7 @@ const nodeSqliteShim = fileURLToPath(new URL("./src/test/node-sqlite.ts", import
 export default defineConfig({
   plugins: [solid()],
   test: {
-    // Two projects, because the two suites need genuinely different runtimes:
+    // Three projects, because the suites need genuinely different runtimes:
     // the app suite needs jsdom, while the server suite imports `node:sqlite`
     // and a jsdom ("client") environment cannot bundle Node built-ins — Vite 8
     // fails with `Cannot bundle Node.js built-in "node:sqlite"`. Keeping one
@@ -24,6 +24,11 @@ export default defineConfig({
           name: "app",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
+          exclude: [
+            "src/features/**/domain/**/*.test.ts",
+            "src/features/**/lesson/**/*.test.ts",
+            "src/app/lint-constraints.test.ts",
+          ],
           setupFiles: "./src/test/setup.ts",
           env: { TZ: "Asia/Shanghai" },
           // Two app suites import `server/` modules that pull in `node:sqlite`.
@@ -40,7 +45,21 @@ export default defineConfig({
           // declares an explicit include, there is no default left to catch it).
           name: "node",
           environment: "node",
-          include: ["server/**/*.test.ts", "scripts/**/*.test.?(c|m)[jt]s?(x)"],
+          include: [
+            "server/**/*.test.ts",
+            "scripts/**/*.test.?(c|m)[jt]s?(x)",
+            "src/features/**/domain/**/*.test.ts",
+            "src/features/**/lesson/**/*.test.ts",
+          ],
+          env: { TZ: "Asia/Shanghai" },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "meta",
+          environment: "node",
+          include: ["src/app/lint-constraints.test.ts"],
           env: { TZ: "Asia/Shanghai" },
         },
       },

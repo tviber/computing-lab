@@ -2,7 +2,7 @@
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
-const eslint = new ESLint({ overrideConfig: { rules: { "prettier/prettier": "off" } } });
+const eslint = new ESLint();
 const domainPath = "src/features/calculator/domain/constraint-probe.ts";
 const lessonPath = "src/features/calculator/lesson/constraint-probe.ts";
 

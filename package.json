@@ -7,7 +7,7 @@
   "type": "module",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || ^26.0.0",
-    "bun": ">=1.2.17 <2.0.0"
+    "bun": ">=1.4.5 <2.0.0"
   },
   "scripts": {
     "setup": "bun install --frozen-lockfile",
@@ -23,7 +23,9 @@
     "bundle:check": "node scripts/check-bundle-budget.mjs",
     "start:server": "node dist-server/index.js",
     "test": "bun run vitest",
-    "test:run": "bun run vitest run",
+    "test:run": "bun run vitest run --project app --project node --reporter=dot --silent=passed-only",
+    "test:meta": "bun run vitest run --project meta --reporter=dot --silent=passed-only",
+    "test:related": "bun run vitest related --run --reporter=dot --silent=passed-only --bail=3 --passWithNoTests",
     "test:deploy": "bash deploy/tests/bundle.test.sh && bash deploy/tests/reconcile.test.sh && bash deploy/tests/release-contract.test.sh",
     "test:e2e": "bun run build:classroom && playwright test",
     "test:e2e:showcase": "bun run build && playwright test --config playwright.showcase.config.ts",
@@ -33,10 +35,12 @@
     "check:large-files": "node scripts/check-large-files.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "lint:commits": "commitlint --from origin/staging --to HEAD",
-    "lint": "bun run check:css && bun run eslint .",
-    "typecheck": "bun run typecheck:app && bun run typecheck:server && bun run tsc -p tsconfig.node.json --noEmit",
+    "lint": "bun run check:css && bun run eslint --cache --cache-location .eslintcache .",
+    "typecheck": "bun run --parallel typecheck:app typecheck:server typecheck:node",
     "typecheck:server": "bun run tsc -p tsconfig.server.json --noEmit",
     "typecheck:app": "bun run tsc -p tsconfig.app.json --noEmit",
+    "typecheck:node": "bun run tsc -p tsconfig.node.json --noEmit",
+    "check:fast": "node scripts/check-fast.mjs",
     "format:check": "bun run prettier --check .",
     "format": "bun run prettier --write ."
   },
@@ -69,7 +73,6 @@
     "@types/node": "22.20.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.1",
-    "eslint-plugin-prettier": "^5.5.7",
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.1",

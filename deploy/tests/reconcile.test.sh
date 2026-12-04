@@ -40,7 +40,7 @@ sha_stdin() {
 cat >"$TMP/bin/bun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == --version ]]; then echo 1.2.17; exit; fi
+if [[ "${1:-}" == --version ]]; then echo "${BUN_TEST_VERSION:-1.4.5}"; exit; fi
 if [[ "${1:-}" == install ]]; then mkdir -p node_modules; exit; fi
 if [[ "${1:-}" == run && "${2:-}" == build:classroom && "${3:-}" == --outDir && "${4:-}" == dist ]]; then
   mkdir -p dist/assets
@@ -140,9 +140,14 @@ grep -qx 'SOURCE_KIND=ssh' "$RELEASE/release.env" || fail 'release SOURCE_KIND i
 grep -qx 'SOURCE_REF=main' "$RELEASE/release.env" || fail 'release SOURCE_REF is wrong'
 grep -qx 'SOURCE_REPO=tviber/computing-lab' "$RELEASE/release.env" || fail 'release SOURCE_REPO is wrong'
 grep -qx "ARCHIVE_SHA256=$GOOD_DIGEST" "$RELEASE/release.env" || fail 'release archive digest is wrong'
-grep -qx 'BUN_VERSION=1.2.17' "$RELEASE/release.env" || fail 'release Bun version is wrong'
+grep -qx 'BUN_VERSION=1.4.5' "$RELEASE/release.env" || fail 'release Bun version is wrong'
 [[ ! -e "$TMP/host/current" ]] || fail 'prepare must not activate the release'
 pass 'prepare builds and validates a staged release without activating it'
+
+if BUN_TEST_VERSION=1.2.17 run prepare "$SHA3" "$TMP/sha3.tar.gz" "$(sha_file "$TMP/sha3.tar.gz")" >/dev/null 2>&1; then
+  fail 'prepare accepted the retired Bun version'
+fi
+pass 'prepare requires the current Bun build version'
 
 output="$(run prepare "$SHA" "$TMP/sha.tar.gz" "$GOOD_DIGEST" 2>&1)"
 grep -Fq 'already prepared' <<<"$output" || fail 'repeated prepare was not a no-op'
@@ -215,7 +220,12 @@ for line in open(path, encoding="utf-8"):
     key = line.split("=", 1)[0]
     if key in dropped:
         continue
-    lines.append(f"SOURCE_SHA={sha}\n" if key == "SOURCE_SHA" else line)
+    if key == "SOURCE_SHA":
+        lines.append(f"SOURCE_SHA={sha}\n")
+    elif key == "BUN_VERSION":
+        lines.append("BUN_VERSION=1.2.17\n")
+    else:
+        lines.append(line)
 lines.append("GITEE_REF=main\n")
 open(path, "w", encoding="utf-8").writelines(lines)
 PY

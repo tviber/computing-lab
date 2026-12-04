@@ -3,6 +3,7 @@ dist/
 dist-classroom/
 dist-server/
 coverage/
+.eslintcache
 playwright-report/
 test-results/
 bun.lockb

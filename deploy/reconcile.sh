@@ -44,6 +44,8 @@ DEPLOY_TEST_MODE="$REQUESTED_TEST_MODE"
 
 DEPLOY_ROOT="${DEPLOY_ROOT:-/srv/computing-lab}"
 BUN_BIN="${BUN_BIN:-}"
+RELEASE_BUN_VERSION='1.4.5'
+LEGACY_BUN_VERSION='1.2.17'
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 FLOCK_BIN="${FLOCK_BIN:-flock}"
 KEEP_RELEASES="${KEEP_RELEASES:-3}"
@@ -395,14 +397,14 @@ validate_release() {
   meta="$release/release.env"
   dist="$release/dist"
   [[ -f "$meta" && ! -L "$meta" && -d "$dist" && ! -L "$dist" ]] || return 1
-  "$PYTHON_BIN" - "$meta" "$sha" "$VITE_BASE_PATH" <<'PY' || return 1
+  "$PYTHON_BIN" - "$meta" "$sha" "$VITE_BASE_PATH" \
+    "$RELEASE_BUN_VERSION" "$LEGACY_BUN_VERSION" <<'PY' || return 1
 import sys
 
-path, expected_sha, expected_base = sys.argv[1:]
+path, expected_sha, expected_base, bun_version, legacy_bun_version = sys.argv[1:]
 expected = {
     "SOURCE_SHA": expected_sha,
     "VITE_BASE_PATH": expected_base,
-    "BUN_VERSION": "1.2.17",
     "SMOKE": "pass",
 }
 values = {}
@@ -416,6 +418,8 @@ for line in lines:
 for key, value in expected.items():
     if values.get(key) != value:
         raise SystemExit(1)
+if values.get("BUN_VERSION") not in {bun_version, legacy_bun_version}:
+    raise SystemExit(1)
 if values.get("SOURCE_KIND") is None:
     if values.get("GITEE_REF") != "main":
         raise SystemExit(1)
@@ -426,7 +430,7 @@ else:
         raise SystemExit(1)
     if len(values.get("ARCHIVE_SHA256", "")) != 64 or any(c not in "0123456789abcdef" for c in values["ARCHIVE_SHA256"]):
         raise SystemExit(1)
-allowed = set(expected) | {"LOCKFILE_SHA256", "DIST_MANIFEST_SHA256", "GITEE_REF"}
+allowed = set(expected) | {"BUN_VERSION", "LOCKFILE_SHA256", "DIST_MANIFEST_SHA256", "GITEE_REF"}
 allowed |= {"SOURCE_KIND", "SOURCE_REF", "ARCHIVE_SHA256", "SOURCE_REPO"}
 if set(values) - allowed:
     raise SystemExit(1)
@@ -575,7 +579,7 @@ SOURCE_REF=main
 ARCHIVE_SHA256=$ARCHIVE_SHA256
 SOURCE_REPO=tviber/computing-lab
 VITE_BASE_PATH=$VITE_BASE_PATH
-BUN_VERSION=1.2.17
+BUN_VERSION=$RELEASE_BUN_VERSION
 LOCKFILE_SHA256=$lock_digest
 DIST_MANIFEST_SHA256=$manifest
 SMOKE=pass
@@ -661,7 +665,8 @@ coordinated_release() {
         log "static release $sha is already prepared"
         return 0
       fi
-      "$BUN_BIN" --version | grep -Fxq '1.2.17' || die 'BUN_BIN version must be exactly 1.2.17'
+      "$BUN_BIN" --version | grep -Fxq "$RELEASE_BUN_VERSION" \
+        || die "BUN_BIN version must be exactly $RELEASE_BUN_VERSION"
       ARCHIVE_SHA256="$digest"
       UNPACK_DIR="$(mktemp -d "$WORK_DIR/$sha.unpack.XXXXXXXX")"
       extract_archive "$archive" "$UNPACK_DIR" "$sha"
