@@ -1,10 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 
-/**
- * Outline glyphs: `stroke: currentColor` on a 24×24 viewBox, scaled by `size`.
- * These are the general-purpose UI icons.
- */
 export type StrokeIconName =
   | "arrow-right"
   | "check"
@@ -24,14 +20,8 @@ export type StrokeIconName =
   | "warning"
   | "x";
 
-/**
- * Filled glyphs: `fill: currentColor`, no stroke. Icons that mimic real device
- * chrome live here because Apple draws status-bar symbols solid, and an outlined
- * stand-in reads as a generic UI icon instead of a phone.
- */
 export type SolidIconName = "battery" | "signal" | "wifi";
 
-/** Every icon name the shared set can render. */
 export type IconName = StrokeIconName | SolidIconName;
 
 const STROKE_PATHS: Record<StrokeIconName, () => JSX.Element> = {
@@ -106,7 +96,7 @@ const STROKE_PATHS: Record<StrokeIconName, () => JSX.Element> = {
 };
 
 const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
-  /** Four signal bars, bottom-aligned with growing height, like the iOS glyph. */
+
   signal: () => (
     <>
       <rect height="5.5" rx="1.4" width="3.8" x="1.5" y="15" />
@@ -115,12 +105,7 @@ const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
       <rect height="15.5" rx="1.4" width="3.8" x="18" y="5" />
     </>
   ),
-  /**
-   * Three concentric arcs plus the apex dot, the way iOS draws wifi. The arcs are
-   * stroked with round caps instead of being filled wedges: at status-bar size a
-   * hinting-friendly 1.9-unit stroke stays crisp where a 1-unit filled band turns
-   * into a blob.
-   */
+
   wifi: () => (
     <>
       <path
@@ -147,7 +132,7 @@ const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
       <circle cx="12" cy="17" r="1.15" />
     </>
   ),
-  /** Battery body ring + charge level + the positive nub on the right. */
+
   battery: () => (
     <>
       <rect
@@ -166,34 +151,15 @@ const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
   ),
 };
 
-/**
- * Narrows an icon name to the filled set.
- *
- * @param name Any renderable icon name.
- * @returns Whether the glyph is drawn with `fill` instead of `stroke`.
- */
 function isStroke(name: IconName): name is StrokeIconName {
   return !(name in SOLID_PATHS);
 }
 
-/**
- * Renders the glyph for one icon name with the right drawing mode baked in.
- *
- * @param name Icon to draw.
- * @returns The glyph elements, without the wrapping `<svg>`.
- */
 function renderGlyph(name: IconName): JSX.Element {
   if (isStroke(name)) return STROKE_PATHS[name]();
   return SOLID_PATHS[name]();
 }
 
-/**
- * The one icon component for the whole app.
- *
- * @param props.name Icon from the shared set.
- * @param props.size Square pixel size; defaults to 14.
- * @param props.title Accessible label. Without it the icon is `aria-hidden`.
- */
 export function Icon(props: { name: IconName; size?: number; title?: string }) {
   const size = () => props.size ?? 14;
   const solid = () => !isStroke(props.name);

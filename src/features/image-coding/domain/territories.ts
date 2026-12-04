@@ -1,28 +1,11 @@
-/**
- * Territory map: which patch of the palette plane each loaded cartridge owns.
- *
- * Every source ink belongs to the territory of its nearest loaded toner (or to
- * paper). Two inks in the same territory print identically — the printer has no
- * way to tell them apart, so any card that differs only there arrives equal.
- * The UI shades the plane with `territoryGrid` and lights up `mergedColorPairs`
- * so the failure is visible before the judge reports it.
- */
-
 import { PAPER, SOURCE_COLORS, tonerPoint, TONER_COUNT, TO_PAPER } from "./palette.ts";
 import { planeDist2 } from "./plane.ts";
 import { nnTable, type MappingTable } from "./quantize.ts";
 
-/** One patch of the plane: a toner and the source inks it prints. */
 export type Territory = { toner: number; colorIndices: number[] };
 
-/** A pair of source inks that the current table folds together. */
 export type MergedColorPair = { aIndex: number; bIndex: number; toner: number };
 
-/**
- * Groups the eight source inks by their print target. `table` may be supplied
- * for stage 4 (a hand-written mapping); otherwise the printer's nearest-toner
- * rule for `loadout` decides.
- */
 export function territories(
   loadout: readonly number[],
   table: MappingTable = nnTable(loadout),
@@ -39,7 +22,6 @@ export function territories(
     .map(([toner, colorIndices]) => ({ toner, colorIndices }));
 }
 
-/** All source-ink pairs that share a territory, plus which one they share. */
 export function mergedColorPairs(table: MappingTable): MergedColorPair[] {
   const pairs: MergedColorPair[] = [];
   for (let a = 1; a <= SOURCE_COLORS.length; a += 1) {
@@ -52,11 +34,6 @@ export function mergedColorPairs(table: MappingTable): MergedColorPair[] {
   return pairs;
 }
 
-/**
- * Nearest-toner index (0..7) or -1 for paper, sampled on a `size × size` grid
- * of the plane. Cell (x, y) stands for lightness `x * 100 / (size - 1)` and
- * saturation `y * 100 / (size - 1)`.
- */
 export function territoryGrid(loadout: readonly number[], size: number): Int8Array {
   const grid = new Int8Array(size * size);
   const cartridges = [...new Set(loadout)].filter(

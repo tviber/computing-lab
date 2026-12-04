@@ -255,7 +255,7 @@ test("teacher manages the roster of their own class from the members page", asyn
   page,
   request,
 }) => {
-  // Seed: one unattached student account that the teacher will enroll.
+
   const adminLogin = await request.post("/api/auth/login", {
     data: { studentNo: "admin", password: "admin-dev-password" },
   });
@@ -271,18 +271,15 @@ test("teacher manages the roster of their own class from the members page", asyn
   await page.getByLabel("密码").fill("teacher-dev-password");
   await page.getByRole("button", { name: "登录" }).click();
 
-  // Account menu → 班级成员 lands on the roster page of the taught class.
   await page.getByRole("button", { name: /教师/ }).click();
   await page.getByRole("menuitem", { name: "班级成员" }).click();
   await expect(page).toHaveURL(/\/classes\/[^/]+\/members$/);
   await expect(page.getByRole("heading", { name: "班级成员" })).toBeVisible();
 
-  // Enroll the unattached account by student number.
   await page.getByLabel("学生学号").fill(outsiderNo);
   await page.getByRole("button", { name: "加入班级" }).click();
   await expect(page.getByRole("row", { name: new RegExp(outsiderNo) })).toBeVisible();
 
-  // Create a fresh student account directly into the class.
   const freshmanNo = `e2e-new-${Date.now()}`;
   await page.getByLabel("学号", { exact: true }).fill(freshmanNo);
   await page.getByLabel("姓名").fill("新学生");
@@ -290,7 +287,6 @@ test("teacher manages the roster of their own class from the members page", asyn
   await page.getByRole("button", { name: "创建并入班" }).click();
   await expect(page.getByRole("row", { name: new RegExp(freshmanNo) })).toBeVisible();
 
-  // Remove the enrolled student again; the account itself survives.
   await page
     .getByRole("row", { name: new RegExp(outsiderNo) })
     .getByRole("button", { name: "移出班级" })
@@ -335,7 +331,7 @@ test("completes the first calculator stage through the real API", async ({ page,
   );
   await page.getByRole("button", { name: "登录" }).click();
   expect((await loginResponse).status()).toBe(200);
-  // The response precedes auth hydration and the login page's redirect.
+
   await expect(
     page.getByRole("heading", { name: "计算机怎么处理信息？", exact: true }),
   ).toBeVisible();

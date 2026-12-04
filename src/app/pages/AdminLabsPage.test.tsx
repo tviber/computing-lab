@@ -69,13 +69,12 @@ describe("AdminLabsPage", () => {
     expect(await screen.findByRole("heading", { name: "实验管理" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("实现ALU")).toBeInTheDocument());
     const calc = labRow("实现ALU");
-    // openClassIds null → every class box checked, nothing to save yet.
+
     await waitFor(() => expect(calc.getByRole("radio", { name: "开放" })).toBeChecked());
     expect(calc.getByRole("button", { name: "保存" })).toBeDisabled();
     expect(calc.getByRole("checkbox", { name: "二班" })).toBeChecked();
     expect(calc.getByText("全部班级")).toBeInTheDocument();
 
-    // Uncheck one class → the row becomes dirty and stores the pinned subset.
     await user.click(calc.getByRole("checkbox", { name: "二班" }));
     expect(calc.getByText("1 个班")).toBeInTheDocument();
     await user.click(calc.getByRole("button", { name: "保存" }));
@@ -101,7 +100,6 @@ describe("AdminLabsPage", () => {
     await waitFor(() => expect(decoding.getByRole("radio", { name: /隐藏/ })).toBeChecked());
     expect(decoding.queryByRole("checkbox")).not.toBeInTheDocument();
 
-    // Switch to 开放, clear every class → stores an empty scope.
     await user.click(decoding.getByRole("radio", { name: "开放" }));
     await user.click(decoding.getByRole("button", { name: "取消全部" }));
     expect(decoding.getByRole("checkbox", { name: "一班" })).not.toBeChecked();
@@ -121,7 +119,6 @@ describe("AdminLabsPage", () => {
       ),
     );
 
-    // Picking 隐藏 sends the hidden flag with the scope left as "all".
     const calc = labRow("实现ALU");
     await user.click(calc.getByRole("radio", { name: /隐藏/ }));
     await user.click(calc.getByRole("button", { name: "保存" }));

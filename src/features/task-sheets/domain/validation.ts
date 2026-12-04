@@ -1,14 +1,5 @@
-/**
- * Draft-side completeness checks for the task-sheet editor: the strictest
- * server rules mirrored client-side for inline hints, plus the save-time
- * cleanup that strips editor-only empties into a saveable schema. These take
- * structural { title, questions } inputs so they stay usable from both the
- * lesson state machine and the server boundary without importing either.
- */
-
 import { BLANK_MARKER, countPromptBlanks, type Question, type SheetSchema } from "./schema.ts";
 
-/** Client-side copy of the strictest server rules, for inline hints. */
 export function questionProblem(q: Question): string | null {
   if (q.prompt.trim() === "") return "请填写题干";
   if (q.type === "fill") {
@@ -32,16 +23,10 @@ export function questionProblem(q: Question): string | null {
   return null;
 }
 
-/** True when every question is complete enough to assign. */
 export function sheetComplete(sheet: { title: string; questions: Question[] }): boolean {
   return sheet.title.trim() !== "" && sheet.questions.every((q) => questionProblem(q) === null);
 }
 
-/**
- * Strip editor-only empties into a saveable schema. Incomplete questions are
- * kept — the server accepts partial drafts and enforces completeness when the
- * sheet is assigned; questionProblem() surfaces issues inline meanwhile.
- */
 export function cleanForSave(draft: { questions: Question[] }): SheetSchema {
   const questions: Question[] = [];
   for (const q of draft.questions) {

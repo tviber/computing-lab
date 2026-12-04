@@ -58,8 +58,7 @@ export function listStudentAssignments(db: DatabaseSync, userId: string, classId
 }
 
 export function registerStudentTaskAssignments(app: Hono<{ Variables: AppVariables }>) {
-  // Student: my response view — public (answer-free) schema plus own answers,
-  // grading (also answer-free), and review comments once available.
+
   app.get("/:id/response", (c) => {
     const auth = studentOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -90,7 +89,6 @@ export function registerStudentTaskAssignments(app: Hono<{ Variables: AppVariabl
     });
   });
 
-  // Student: autosave draft answers.
   app.put("/:id/response", async (c) => {
     const auth = studentOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -100,8 +98,7 @@ export function registerStudentTaskAssignments(app: Hono<{ Variables: AppVariabl
     const schema = assignmentSchema(row);
     const body = await readJsonObject(c);
     const answers = sanitizeAnswers(schema, body?.answers);
-    // Re-read inside the transaction: a submit may finish while the body is
-    // still being parsed, and this autosave must not reopen that response.
+
     const outcome = withTransaction(db, (): "locked" | "saved" => {
       const existing = responseOf(db, row.id, auth.user.id);
       if (existing && (existing.status === "submitted" || existing.status === "reviewed")) {
@@ -118,7 +115,6 @@ export function registerStudentTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ ok: true, savedAt: new Date().toISOString() });
   });
 
-  // Student: submit — authoritative grading happens here, never on the client.
   app.post("/:id/response/submit", (c) => {
     const auth = studentOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

@@ -79,8 +79,7 @@ describe("sanitizeGraph", () => {
         { id: "e2", from: { node: "b", port: "out" }, to: { node: "g", port: "in0" } },
       ],
     });
-    // The second edge rewires in0 from A to B — the same "last wins" semantics
-    // the wiring reducer enforces on the canvas.
+
     expect(graph.edges).toEqual([
       { id: "e2", from: { node: "b", port: "out" }, to: { node: "g", port: "in0" } },
     ]);

@@ -1,9 +1,3 @@
-/**
- * Main-thread entry points for the decoding lab's Pyodide worker. Worker
- * lifecycle, the two-phase timeout policy and the wire envelope live in
- * shared/worker — this module only keeps the lab's request fields and the
- * payload shape of its ok responses (`{ result }`).
- */
 import { createWorkerClient } from "../../../shared/worker/createWorkerClient.ts";
 
 const client = createWorkerClient(
@@ -11,13 +5,13 @@ const client = createWorkerClient(
 );
 
 export type DecodeRunOptions = {
-  /** Provided-decoder preamble injected before the student code. */
+
   preamble?: string;
-  /** Expression to evaluate instead of the default `decode(data)`. */
+
   call?: string;
-  /** Keep data assignments in code instead of injecting the stage payload. */
+
   useCodeData?: boolean;
-  /** Return captured stdout with the Python result. */
+
   captureStdout?: boolean;
   timeoutMs?: number;
 };
@@ -27,11 +21,6 @@ export type DecodeRunWithStdout = {
   stdout: string;
 };
 
-/**
- * Run `call` (default `decode(data)`) after optional preamble + student code.
- * `data` is the stage payload — a list of ints, a list of bit strings, or a
- * BMP byte array. Returns the raw Python result (validated by the caller).
- */
 export async function runDecode(
   code: string,
   data: unknown,
@@ -51,11 +40,6 @@ export async function runDecode(
   return payload.result;
 }
 
-/**
- * Run student code while also returning everything it printed. The worker
- * wraps stdout next to the raw Python result; validate that envelope here so a
- * protocol drift becomes a visible run error instead of a silent empty panel.
- */
 export async function runDecodeWithStdout(
   code: string,
   data: unknown,
@@ -83,12 +67,6 @@ export async function runDecodeWithStdout(
   return { result: (envelope as { result?: unknown }).result, stdout };
 }
 
-// ---------- provided-decoder preambles (kept identical to domain semantics) ----------
-
-/**
- * X1: the ready-made BMP decoder — same constrained profile as the domain:
- * 54-byte header, BGR triples, bottom-up rows → top-down [r,g,b] matrix.
- */
 export const BMP_HELPER = `def decode_bmp(data):
     width = data[18] + data[19] * 256 + data[20] * 65536 + data[21] * 16777216
     height = data[22] + data[23] * 256 + data[24] * 65536 + data[25] * 16777216
@@ -111,11 +89,6 @@ export const BMP_HELPER = `def decode_bmp(data):
     return pixels
 `;
 
-/**
- * Stage 6: focused integer reader for BMP header fields. Keeping this in the
- * preamble lets the slot template read little-endian values without exposing
- * `int.from_bytes(bytes(...))` noise to beginners.
- */
 export const REPAIR_HELPER = `def read_int(data, start, signed=False):
     value = (
         data[start]

@@ -2,7 +2,7 @@ export type LunchStageDef = {
   index: number;
   id: string;
   title: string;
-  /** Optional challenge stages sit outside the core path in the stage rail. */
+
   optional?: boolean;
   task: string;
   judgeNote: string;

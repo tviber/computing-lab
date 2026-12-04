@@ -21,8 +21,7 @@ describe("badge generation", () => {
   });
 
   it("never labels a card by a difference that printing erases", () => {
-    // Two cards that differ only in ivory/or paper are indistinguishable in
-    // every print, so the printable key must not be used to tell them apart.
+
     const cards = publicBadges();
     const printable = cards.map((entry) => badgePrintableKey(entry.badge));
     expect(new Set(printable).size).toBe(cards.length);
@@ -32,8 +31,7 @@ describe("badge generation", () => {
     const cards = publicBadges();
     const masks = cards.map((entry) => maskKey(badgeToMask(entry.badge)));
     expect(new Set(masks).size).toBe(cards.length);
-    // Two cards may share an 8×8 reduction — that is the whole lesson of
-    // stage 1 — so the dedupe key is the full mask, never the reduction.
+
     const reduced = cards.map((entry) => [...maskFingerprint(entry.badge)].join(""));
     expect(new Set(reduced).size).toBeLessThan(cards.length);
   });

@@ -1,13 +1,3 @@
-/**
- * The shared verdict panel.
- *
- * One shape for all five stages: pass/fail, how many cards the receiver could
- * still tell apart, the budget readout, the collisions that remain, and then the
- * evidence *for this stage's mode* — the forged code diff, the merged colour
- * pairs, or the transfer grid. Nothing here decides anything; the judge already
- * did, and the panel only renders its report.
- */
-
 import { createMemo, For, Show } from "solid-js";
 import { bitmaskFromBase64, type BitMask } from "../domain/bits.ts";
 import type { PackedBits } from "../domain/protocol.ts";

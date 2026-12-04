@@ -1,4 +1,3 @@
-/** Data-only artifacts are checked against a server-rebuilt E-01 evidence disk. */
 import type { LabProjectPayload } from "../../../shared/lab/contracts.ts";
 import type { PixelMatrix } from "./bmp.ts";
 
@@ -21,7 +20,7 @@ export type FileVerdict = {
   decoder: DecoderChoice;
   text?: string;
   pixels?: PixelMatrix;
-  /** Deterministic sample fingerprint; raw audio is never submitted. */
+
   fingerprint?: number[];
 };
 export type LabFile = { id: string; meta: string; bytes: number[] };
@@ -44,7 +43,7 @@ export type LabPayload =
 
 export type DecodingDraft = {
   code: string;
-  /** Legacy drafts can retain these fields, but neither affects passing. */
+
   fills: Record<string, string>;
   conceptAnswers: Record<string, number>;
   verdicts: (FileVerdict | null)[];

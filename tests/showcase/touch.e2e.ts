@@ -125,7 +125,7 @@ test("coarse pointer keeps deck tabs and chart epochs tappable", async ({ page }
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(await hitArea.evaluate((element) => getComputedStyle(element).strokeWidth)).toBe("44px");
-  // Tap outside the small dot but inside its enlarged touch target.
+
   await page.touchscreen.tap(box!.x + box!.width * 0.3, box!.y + box!.height * 0.3);
   await expect(page.getByRole("slider", { name: "回放轮次" })).toHaveValue("1");
 });

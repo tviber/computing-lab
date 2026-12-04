@@ -1,24 +1,13 @@
-/**
- * The priority result table — stage 3 (修排队). The student writes
- * `priority(urgent, wait, cook)`; the browser evaluates all 2×31×2 = 124
- * input combinations in Pyodide and submits the resulting value table.
- * The server then simulates queue picks by table lookup — it never runs
- * student code. Bigger value = picked first; equal values fall back to
- * first-come-first-served.
- */
-
-const PRIORITY_WAITS = 31; // wait ∈ 0..30
+const PRIORITY_WAITS = 31;
 const PRIORITY_COOKS = [1, 3] as const;
-export const PRIORITY_TABLE_SIZE = 2 * PRIORITY_WAITS * PRIORITY_COOKS.length; // 124
+export const PRIORITY_TABLE_SIZE = 2 * PRIORITY_WAITS * PRIORITY_COOKS.length;
 
-/** Canonical cell index: urgent × wait × cook, urgent outermost. */
 export function priorityIndex(urgent: boolean, wait: number, cook: number): number {
   const urgentIndex = urgent ? 1 : 0;
   const cookIndex = cook === 3 ? 1 : 0;
   return urgentIndex * PRIORITY_WAITS * PRIORITY_COOKS.length + wait * 2 + cookIndex;
 }
 
-/** Table lookup with the same clamping the UI promises (wait 0–30, cook 1|3). */
 export function priorityValue(
   table: readonly number[],
   urgent: boolean,
@@ -29,7 +18,6 @@ export function priorityValue(
   return table[priorityIndex(urgent, clampedWait, cook === 3 ? 3 : 1)];
 }
 
-/** Code snapshot bound for teacher review — same policy as other labs. */
 export const MAX_CODE_CHARS = 8000;
 
 export const PRIORITY_STARTER_CODE = `def priority(urgent, wait, cook):
@@ -48,11 +36,6 @@ export const PRIORITY_REFERENCE_CODE = `def priority(urgent, wait, cook):
     return (1 if urgent else 0) + (1 if wait >= 10 else 0)
 `;
 
-/**
- * Validate a submitted/restored priority table: exactly 124 finite numbers.
- * Anything else is rejected whole — a partial table would silently reorder
- * the queue, which is worse than an explicit error.
- */
 export function checkPriorityTable(raw: unknown): { table: number[] | null; errors: string[] } {
   if (!Array.isArray(raw) || raw.length !== PRIORITY_TABLE_SIZE) {
     return {

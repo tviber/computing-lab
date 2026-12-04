@@ -12,7 +12,7 @@ type MatrixCell = {
   passed: boolean;
   submissionId: string;
   submittedAt: string;
-  /** 1-based ordinal: a pass on attempt 4 is weaker evidence than attempt 1. */
+
   attempts: number;
 };
 
@@ -120,11 +120,6 @@ export function dashboardRoutes() {
     return c.json({ classId, className: auth.membership.className, labId, rows });
   });
 
-  /**
-   * Knowledge-component report: group the class by the concept they are stuck
-   * on, not by whether they passed. A stage pass on attempt 6 with three hints
-   * is exactly the case the matrix cannot show.
-   */
   app.get("/study", (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -187,12 +182,6 @@ export function dashboardRoutes() {
     const judgedAt = new Map<string, string>();
     for (const row of latest) judgedAt.set(`${row.userId}:${row.stageIndex}`, row.submittedAt);
 
-    /**
-     * Mastery counts distinct hint levels, not opens: re-reading one hint is not
-     * the same help-seeking as opening three. It also only counts hints opened
-     * before the submission being judged — reading them back after passing is
-     * review, and counting it would rewrite a "掌握" into a "勉强通过".
-     */
     const levelsByUserStage = new Map<string, Set<number>>();
     let hintTotal = 0;
     for (const row of hintRows) {
@@ -265,9 +254,7 @@ export function dashboardRoutes() {
         if (item.status !== "demonstrated") {
           bucket.gaps.push(entry);
         } else if (mastery === "shaky") {
-          // Passed, but only after repeated attempts or several hints: this is
-          // neither a gap nor solid mastery, so it gets its own list instead
-          // of being folded into `mastered` and disappearing.
+
           bucket.shaky.push(entry);
         } else {
           bucket.mastered += 1;

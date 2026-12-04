@@ -4,21 +4,19 @@ import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { Redirect } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { HintButton } from "../../shared/ui/Hint";
 import { mergeAdminLabCatalog, type AdminLabCatalogEntry } from "../labCatalog";
 import type { AdminClass } from "./AdminTypes";
 import "./admin.css";
 
-/** Editable per-lab visibility: hidden, or open to the checked classes. */
 type LabDraft = { hidden: boolean; checked: Set<string> };
 
 function draftOf(lab: LabVisibility, classes: AdminClass[]): LabDraft {
   const known = new Set(classes.map((c) => c.id));
   return {
     hidden: lab.hidden,
-    // null (every class) renders as all boxes checked; a stored array keeps
-    // only ids that still match a real class.
+
     checked:
       lab.openClassIds === null
         ? new Set(known)
@@ -86,7 +84,6 @@ export function AdminLabsPage() {
     };
   });
 
-  // Drafts follow the freshly loaded server rows once both sources are in.
   createEffect(
     () => [labs(), classes()] as const,
     ([currentLabs, currentClasses]) => {
@@ -114,8 +111,7 @@ export function AdminLabsPage() {
       const allChecked = draft.checked.size === currentClasses.length;
       await api.put(`/api/admin/labs/${lab.id}/visibility`, {
         hidden: draft.hidden,
-        // Every class checked stores null — "all classes" also covers
-        // classes created later; a subset stores the pinned ids.
+
         openClassIds: allChecked
           ? null
           : currentClasses.map((c) => c.id).filter((id) => draft.checked.has(id)),
@@ -139,9 +135,12 @@ export function AdminLabsPage() {
   );
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
+    <AuthGate
+      allow={() => auth.role === "admin"}
+      eyebrow="管理 / 无权访问"
+      deniedHeading="只有管理员可以打开实验管理"
+    >
+      <AppPageLayout class="admin-page">
           <main aria-labelledby="labs-page-title" class="page-content profile-main">
             <section class="profile-intro">
               <p class="eyebrow">管理 / ADMIN</p>
@@ -384,24 +383,6 @@ export function AdminLabsPage() {
             </div>
           </main>
         </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={auth.role !== "admin"}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">管理 / 无权访问</p>
-            <h1>只有管理员可以打开实验管理</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+    </AuthGate>
   );
 }

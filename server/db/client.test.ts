@@ -18,11 +18,6 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaSql = readFileSync(resolve(here, "schema.sql"), "utf8");
 
-/**
- * Rebuild a database as it looked at `version`: apply today's schema, then
- * strip every object that did not exist yet. Cheaper and more faithful than
- * hand-writing historical DDL.
- */
 function fixtureDb(version: number): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
@@ -72,7 +67,7 @@ describe("migrate", () => {
     ]) {
       expect(tableExists(db, table), table).toBe(true);
     }
-    // v2/v3 columns exist after the chain ran.
+
     expect(db.prepare("SELECT passed_stages FROM student_projects LIMIT 0")).toBeDefined();
     expect(db.prepare("SELECT role FROM users LIMIT 0")).toBeDefined();
     expect(
@@ -282,8 +277,7 @@ describe("migrate", () => {
   });
 
   it("resets cpu progress and submissions when a v9 db upgrades (issue #100)", () => {
-    // The issue-#100 re-cut reindexes every cpu stage, so old indices map to
-    // different stages — progress, drafts and submissions must not carry.
+
     const db = fixtureDb(9);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -317,7 +311,7 @@ describe("migrate", () => {
     expect(cpu.passed_stages).toBe("[]");
     expect(cpu.current_stage).toBe(1);
     expect(cpu.draft_graph).toBe("{}");
-    // Other labs' progress is untouched.
+
     expect(
       (
         db.prepare("SELECT passed_stages FROM student_projects WHERE id='p2'").get() as {
@@ -339,10 +333,7 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-5 leftovers and recomputes current_stage (v12 -> v13)", () => {
-    // Stage 5 was rescored and stage 4's rush lever removed: old stage-5
-    // submissions/drafts carry a stale model, and a student who had passed
-    // everything ends up with current_stage pointing past a stage that is
-    // no longer passed.
+
     const db = fixtureDb(12);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -376,21 +367,19 @@ describe("migrate", () => {
       draft_graph: string;
       draft_revisions: string;
     };
-    // v13 drops stage 5; v15 then drops stages 2 and 4 (both redesigned
-    // around AI intake); v16 drops stage 3 (regraded by the probe
-    // battery); v23 resets stage 1 (manual replay).
+
     expect(row.passed_stages).toBe("[]");
     expect(row.current_stage).toBe(1);
     expect(row.draft_graph).toBe("{}");
     expect(row.draft_revisions).toBe("{}");
-    // Stage-5 submissions dropped by v13; stage-4 dropped by v15.
+
     const stages = db
       .prepare(
         "SELECT stage_index FROM submissions WHERE lab_id='lunch-shift' ORDER BY stage_index",
       )
       .all() as { stage_index: number }[];
     expect(stages.map((s) => s.stage_index)).toEqual([]);
-    // Other labs are untouched.
+
     expect(
       (
         db.prepare("SELECT passed_stages FROM student_projects WHERE id='p2'").get() as {
@@ -402,9 +391,7 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-2/4 leftovers but keeps 1/3/5 (v14 -> v15)", () => {
-    // Stages 2 and 4 were redesigned around AI intake: their submissions
-    // and drafts are stale, but the training walkthrough, the queue
-    // function and the bonus challenge carry over unchanged.
+
     const db = fixtureDb(14);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -434,10 +421,9 @@ describe("migrate", () => {
       draft_graph: string;
       draft_revisions: string;
     };
-    // v15 keeps stage 3, but v16 (the probe battery rescoring) drops it
-    // as well; v24 clears all remaining restaurant passes.
+
     expect(row.passed_stages).toBe("[]");
-    // The manual-rush replay reopens stage 1.
+
     expect(row.current_stage).toBe(1);
     expect(row.draft_graph).toBe("{}");
     expect(row.draft_revisions).toBe("{}");
@@ -451,9 +437,7 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-3 leftovers when the probe battery rescoring lands (v15 -> v16)", () => {
-    // Stage 3 moved from one 12-order simulated round to 12 layered
-    // probes; a naive urgent-first table that scored 11 before scores 3
-    // now, so old passes and drafts are stale.
+
     const db = fixtureDb(15);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -485,10 +469,10 @@ describe("migrate", () => {
       draft_graph: string;
       draft_revisions: string;
     };
-    // v24 resets the remaining restaurant work for stove routing.
+
     expect(row.passed_stages).toBe("[]");
     expect(row.current_stage).toBe(1);
-    // The incompatible stage-4 draft is also removed by v24.
+
     expect(row.draft_graph).toBe("{}");
     expect(row.draft_revisions).toBe("{}");
     const stages = db
@@ -583,9 +567,7 @@ describe("migrate", () => {
   });
 
   it("retires v16 logistic regression progress, drafts, revisions, and submissions", () => {
-    // v16 stored this lab under `ml-intro` with the old stage numbering. The
-    // rename survives, but v25 resets the lab's curriculum data wholesale, so
-    // the legacy progress below must be gone by the end of the chain.
+
     const db = fixtureDb(16);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -824,9 +806,7 @@ describe("migrate", () => {
   });
 
   it("completes a database half-migrated by an older build", () => {
-    // Simulate the pre-transactional failure mode: passed_stages was added but
-    // the process died before stamping the version, so the next migrate must
-    // skip the applied ALTER instead of dying on a duplicate column.
+
     const db = fixtureDb(1);
     db.exec("ALTER TABLE student_projects ADD COLUMN passed_stages TEXT NOT NULL DEFAULT '[]'");
     db.exec("PRAGMA user_version = 1");
@@ -839,8 +819,7 @@ describe("migrate", () => {
   });
 
   it("rolls back the whole chain when a step fails", () => {
-    // student_projects missing makes the v2 ALTER fail mid-chain; the version
-    // stamp and every later step must roll back together.
+
     const db = fixtureDb(1);
     db.exec("DROP TABLE student_projects");
     try {

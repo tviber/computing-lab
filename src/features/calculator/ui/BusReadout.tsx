@@ -1,11 +1,4 @@
 import { MathFormula } from "../../../shared/ui/MathFormula";
-/**
- * Live numeric readout for the current stage's buses. Sits above the
- * circuit canvas so toggling an input pin immediately shows the whole
- * number it forms — the core "these bits ARE a number" evidence.
- * Text first; color is only a secondary cue (undriven pins get
- * is-floating and a literal "?").
- */
 
 import { createMemo, For, Show } from "solid-js";
 import { readBuses, type BusReading } from "../domain/bus";

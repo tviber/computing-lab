@@ -1,9 +1,3 @@
-/**
- * Account/class creation and CSV import panels for the admin page. Each form
- * is self-contained: it owns its field state and calls `onCreated`/`onImported`
- * so the parent refetches.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createSignal, For, Show } from "solid-js";
 import { api, describeApiError, API_ERROR_MESSAGES } from "../../shared/api/client";

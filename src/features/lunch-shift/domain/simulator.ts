@@ -1,18 +1,3 @@
-/**
- * The deterministic tick simulation. One synchronous pass over the round:
- * orders arrive, intake writes tickets, the stove cooks one at a time, the
- * runner delivers. Three knobs plug in:
- *
- *   - tickets: a map overriding what intake records per order (the AI
- *     intake's predicted/confirmed tickets). When absent the order's
- *     expected ticket is recorded as-is — 修排队 starts from 小票已录对.
- *   - confirmStalls: ids whose ticket lands one intake slot late — the
- *     再确认一次 cost on the AI stages.
- *   - priority table: at every ≥2-candidate queue decision, pick the
- *     candidate with the largest table value; equal values keep the
- *     first-come-first-served order. When absent, plain FIFO.
- */
-
 import {
   DISHES,
   NOTES,
@@ -29,19 +14,11 @@ import {
 import { priorityValue } from "./priority.ts";
 
 export type SimConfig = {
-  /** 124-cell priority table; null/absent = first-come-first-served. */
+
   priority?: readonly number[] | null;
-  /**
-   * Per-order ticket override for the AI intake stage: intake records
-   * this map's ticket instead of parsing the request (or the expected
-   * one). Orders missing from the map record nothing.
-   */
+
   tickets?: ReadonlyMap<string, Ticket | null>;
-  /**
-   * Orders whose intake stalls for one extra slot — the customer is
-   * restating (AI confirmation). The stall consumes the intake slot;
-   * the ticket lands on the next pass.
-   */
+
   confirmStalls?: ReadonlySet<string>;
 };
 
@@ -52,7 +29,7 @@ type RuntimeOrder = {
   cookStartTick: number;
   readyTick: number;
   deliveredTick: number;
-  /** The one-tick confirm stall has already been spent. */
+
   stalled: boolean;
 };
 
@@ -112,7 +89,6 @@ function removeOrder(queue: RuntimeOrder[], target: RuntimeOrder): RuntimeOrder[
   return index < 0 ? queue : [...queue.slice(0, index), ...queue.slice(index + 1)];
 }
 
-/** Replays one round; the config supplies intake tables and queue picks. */
 export function simulate(
   scenario: Scenario,
   config: SimConfig = {},
@@ -155,7 +131,7 @@ export function simulate(
     let best = withValues[0];
     if (priority !== null) {
       for (const entry of withValues) {
-        // Strictly greater wins; ties keep the earlier (FIFO) candidate.
+
         if ((entry.value ?? 0) > (best.value ?? 0)) best = entry;
       }
     }
@@ -198,17 +174,14 @@ export function simulate(
     for (let processed = 0; inbox.length > 0 && processed < intakePerTick; processed++) {
       const order = fifoQueue(inbox)[0];
       inbox = removeOrder(inbox, order);
-      // A confirmed order spends this intake slot on the customer's
-      // restatement — the ticket lands next pass.
+
       if (config.confirmStalls?.has(order.source.id) && !order.stalled) {
         order.stalled = true;
         inbox.push(order);
         events.push({ tick, stage: "intake", orderId: order.source.id, action: "held" });
         continue;
       }
-      // A ticket override decides what intake records (AI intake); a
-      // missing entry records nothing. Without overrides the stage runs
-      // 小票已录对 — the expected ticket is recorded.
+
       const output = config.tickets
         ? (config.tickets.get(order.source.id) ?? null)
         : (order.source.expected ?? null);

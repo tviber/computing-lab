@@ -1,4 +1,3 @@
-/** Interactive 2.5D restaurant stage. All game rules stay in the domain. */
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import {
@@ -39,7 +38,6 @@ function eventTextFor(pulse: RushEvent) {
   return "";
 }
 
-/** Four layered frame images keep swaps local and avoid source flicker. */
 function ActorRig(props: {
   role: DioramaRole;
   motion: ActorMotion;

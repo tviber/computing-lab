@@ -1,11 +1,3 @@
-/**
- * The badge: one 16×16 palette-index bitmap that every one of the five stages
- * compresses, forges, prints or budgets. Sharing one source asset is what makes
- * the five stages a single story instead of five unrelated puzzles.
- *
- * Cells hold palette indices: 0 = paper, 1..8 = SOURCE_COLORS[i-1].
- */
-
 import { bitmaskToBase64, type BitMask } from "./bits.ts";
 import { cellLuminance, PAPER_CELL } from "./palette.ts";
 
@@ -15,11 +7,10 @@ const BADGE_CELLS = BADGE_SIZE * BADGE_SIZE;
 export type BadgeImage = {
   width: typeof BADGE_SIZE;
   height: typeof BADGE_SIZE;
-  /** Row-major palette indices, length = BADGE_CELLS. */
+
   cells: Uint8Array;
 };
 
-/** A badge plus the identity the UI and the judge report. */
 export type BadgeEntry = {
   id: string;
   label: string;
@@ -40,7 +31,6 @@ export function setCell(badge: BadgeImage, x: number, y: number, value: number):
   badge.cells[y * badge.width + x] = value;
 }
 
-/** Fills [x0,x1) × [y0,y1) clipped to the badge. */
 export function fillRect(
   badge: BadgeImage,
   x0: number,
@@ -58,19 +48,12 @@ export function fillRect(
   }
 }
 
-/** Pixel-exact identity string: two badges are the same artwork iff keys match. */
 export function badgeSignature(badge: BadgeImage): string {
   return badge.cells.join(",");
 }
 
-/** Palette index of 素白 — the only ink that always prints as paper. */
 const ERASED_INK = 8;
 
-/**
- * Identity *after the best possible print*: ivory is folded to paper because no
- * loadout can ever keep it. Two cards with the same key are indistinguishable in
- * every print, so they must never both ship (stage 3 and 4 would be unsolvable).
- */
 export function badgePrintableKey(badge: BadgeImage): string {
   const cells: string[] = [];
   for (const cell of badge.cells) {
@@ -79,14 +62,12 @@ export function badgePrintableKey(badge: BadgeImage): string {
   return cells.join(",");
 }
 
-/** Ink mask: anything that is not paper is ink. Stages 1 and 2 signal this. */
 export function badgeToMask(badge: BadgeImage): BitMask {
   const cells = new Uint8Array(BADGE_CELLS);
   for (let i = 0; i < BADGE_CELLS; i += 1) cells[i] = badge.cells[i] === PAPER_CELL ? 0 : 1;
   return { width: BADGE_SIZE, height: BADGE_SIZE, cells };
 }
 
-/** Per-cell brightness 0..255 — the stage-5 signal's raw material. */
 export function badgeLuminance(badge: BadgeImage): Uint8Array {
   const luminance = new Uint8Array(BADGE_CELLS);
   for (let i = 0; i < BADGE_CELLS; i += 1) luminance[i] = cellLuminance(badge.cells[i]);

@@ -1,8 +1,8 @@
-import { createEffect, createMemo, createSignal, Match, Show, Switch, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
 import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { Redirect } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { AdminAccountsSection } from "./AdminAccountsSection";
 import { CreateAccountForm, ImportPanel } from "./AdminForms";
 import type { AdminClass, AdminUser } from "./AdminTypes";
@@ -104,9 +104,12 @@ export function AdminPage() {
   };
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
+    <AuthGate
+      allow={() => auth.role === "admin"}
+      eyebrow="管理 / 无权访问"
+      deniedHeading="只有管理员可以打开管理页面"
+    >
+      <AppPageLayout class="admin-page">
           <main aria-labelledby="admin-title" class="page-content profile-main">
             <section class="profile-intro">
               <p class="eyebrow">管理 / ADMIN</p>
@@ -161,24 +164,6 @@ export function AdminPage() {
             </div>
           </main>
         </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={auth.role !== "admin"}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">管理 / 无权访问</p>
-            <h1>只有管理员可以打开管理页面</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+    </AuthGate>
   );
 }

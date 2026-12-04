@@ -2,9 +2,8 @@ import { hiddenChannelIndexForSeed } from "./rng.ts";
 import { buildRepairCode, defaultRepairSlotValues } from "./repairCode.ts";
 import { buildExtractionCode } from "./extractionCode.ts";
 
-/** Six sequential actions on the same damaged evidence disk, E-01. */
 export type DecodingKind = "codes" | "bits" | "bmp" | "bmp-script" | "files" | "repair";
-/** Legacy reflection cards are accepted in old fixtures, but have no live consumer. */
+
 export type DecodingPrompt = {
   id: string;
   prompt: string;
@@ -23,7 +22,7 @@ export type DecodingStageDef = {
   mission: string;
   description?: string;
   task: string;
-  /** A visible detective clue, distinct from the opt-in hint. */
+
   clue?: string;
   hint?: string;
   judgeNote: string;

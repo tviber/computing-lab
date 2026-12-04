@@ -1,12 +1,3 @@
-/**
- * Stage 5 — the bit budget.
- *
- * Width, height and colour depth multiply into one number that must stay under
- * 256, so every knob you raise takes bits away from the other two. The receiver
- * preview is drawn at the chosen resolution and depth, in real grey levels — the
- * point of the stage is that "more pixels" and "more greys" are not the same bet.
- */
-
 import { createMemo, For, Show } from "solid-js";
 import type { BadgeEntry } from "../domain/badge.ts";
 import { publicBadges } from "../domain/fixtures.ts";
@@ -28,7 +19,6 @@ function levelGrey(level: number, levels: number): string {
   return `rgb(${value} ${value} ${value})`;
 }
 
-/** One card as the receiver would see it: w×h cells of 2^bits greys. */
 function LevelTile(props: {
   entry: BadgeEntry;
   width: number;

@@ -1,4 +1,3 @@
-/** Seeded E-01 evidence is rebuilt identically by the showcase and server. */
 import {
   BMP_EXTENDED_OFFSETS,
   decodeBmp,
@@ -31,7 +30,6 @@ export type HiddenChannel = 0 | 1 | 2;
 
 export { hiddenChannelIndexForSeed } from "./rng.ts";
 
-/** First byte is the length; following selected-channel LSB bytes hold ASCII text. */
 export function extractChannelMessage(pixels: PixelMatrix, channel: HiddenChannel = 0): string {
   const flat = pixels.flat();
   const codes: number[] = [];
@@ -64,7 +62,6 @@ const GLYPHS: Record<string, string[]> = {
 };
 const EVIDENCE_MESSAGES = ["NORTH LAB 2", "EAST LAB 4", "WEST LAB 7", "SOUTH LAB 9"] as const;
 
-/** Visible lettering and a compact byte stream share the same selected LSB plane. */
 function makeHiddenCat(
   pixels: PixelMatrix,
   message: string,

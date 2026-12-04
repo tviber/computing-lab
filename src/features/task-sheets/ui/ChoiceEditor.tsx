@@ -1,8 +1,3 @@
-/**
- * Multiple-choice question editor: single/multi toggle, option rows with
- * correct-answer marking, and score.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createMemo, For, Show } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";

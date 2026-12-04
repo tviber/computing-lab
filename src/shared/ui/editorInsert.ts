@@ -5,7 +5,6 @@ export type EditorInsertRequest = {
   nonce: number;
 };
 
-/** Queue a line insertion at the editor cursor, including repeated identical lines. */
 export function createEditorInsertion() {
   const [request, setRequest] = createSignal<EditorInsertRequest | null>(null);
   let nonce = 0;

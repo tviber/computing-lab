@@ -1,13 +1,3 @@
-/**
- * Stage 2 — the forged pass.
- *
- * The 16×16 board starts as the official artwork. Every keystroke is measured
- * twice: the 8×8 pass code it reduces to (which must stay equal) and the number
- * of pixels it moved away from the original (which must reach eight). Painting a
- * cell whose block is not already 3-to-1 flips the code, so the two meters move
- * independently and the student can see why.
- */
-
 import { createMemo, Show } from "solid-js";
 import { badgeToMask } from "../domain/badge.ts";
 import { hamming, inkCount, type BitMask } from "../domain/bits.ts";
@@ -17,12 +7,6 @@ import type { CodingStageDef } from "../domain/stages.ts";
 import { BadgeCanvas } from "./BadgeCanvas.tsx";
 import { SampleGrid } from "./SampleGrid.tsx";
 
-/**
- * How many more cells stage 2 needs before the board may be submitted.
- *
- * The submit button lives on the page, so the rule is exported from here and
- * shared: the panel shows it as a meter, the page uses it to disable the button.
- */
 export function forgeShortfall(stage: CodingStageDef, board: BitMask): number {
   const required = stage.editRequired ?? 8;
   return Math.max(0, required - hamming(board, badgeToMask(officialBadge())));
@@ -36,9 +20,9 @@ export type ForgeBoardPanelProps = {
 };
 
 export function ForgeBoardPanel(props: ForgeBoardPanelProps) {
-  /** The official 16×16 ink mask — what "没改过" means, pixel for pixel. */
+
   const officialInk = createMemo(() => badgeToMask(officialBadge()));
-  /** The official 8×8 pass code. */
+
   const officialCode = createMemo(() => officialSignature());
 
   const editDistance = createMemo(() => hamming(props.board, officialInk()));

@@ -8,17 +8,12 @@ export function roundTo(value: number, digits = 2): number {
   return Math.round(value * factor) / factor;
 }
 
-// ============================================================================
-// Stage 1: Linear Regression (Campus Milk Tea Shop: Temperature -> Cups Sold)
-// ============================================================================
-
 export type MilkTeaPoint = {
   day: number;
-  temp: number; // Celsius
-  cups: number; // Cups sold
+  temp: number;
+  cups: number;
 };
 
-/** 10 days of campus milk tea sales. True underlying trend ~ 3.2 * temp - 22 + small noise. */
 const MILK_TEA_DATA: readonly MilkTeaPoint[] = [
   { day: 1, temp: 16, cups: 28 },
   { day: 2, temp: 18, cups: 36 },
@@ -84,26 +79,21 @@ export function computeOptimalLinearFit(): { slope: number; intercept: number; m
   return { slope, intercept, mse };
 }
 
-// ============================================================================
-// Stage 2: Conditional Probability (Campus Weather Station: 100-Day Record)
-// ============================================================================
-
 export type WeatherOutcome = "tp" | "fp" | "fn" | "tn";
 
 export const WEATHER_COUNTS = {
-  tp: 24, // Forecast rain & actually rained
-  fp: 16, // Forecast rain & did NOT rain
-  fn: 6, // Forecast dry & actually rained
+  tp: 24,
+  fp: 16,
+  fn: 6,
   tn: 54, // Forecast dry & did NOT rain
 } as const;
 
 export const WEATHER_TOTAL =
-  WEATHER_COUNTS.tp + WEATHER_COUNTS.fp + WEATHER_COUNTS.fn + WEATHER_COUNTS.tn; // 100
+  WEATHER_COUNTS.tp + WEATHER_COUNTS.fp + WEATHER_COUNTS.fn + WEATHER_COUNTS.tn;
 
-/** Expected percentage answers (0-100). */
 export const WEATHER_EXPECTED = {
-  pRain: ((WEATHER_COUNTS.tp + WEATHER_COUNTS.fn) / WEATHER_TOTAL) * 100, // (24 + 6) / 100 = 30%
-  pRainGivenForecast: (WEATHER_COUNTS.tp / (WEATHER_COUNTS.tp + WEATHER_COUNTS.fp)) * 100, // 24 / (24 + 16) = 24 / 40 = 60%
+  pRain: ((WEATHER_COUNTS.tp + WEATHER_COUNTS.fn) / WEATHER_TOTAL) * 100,
+  pRainGivenForecast: (WEATHER_COUNTS.tp / (WEATHER_COUNTS.tp + WEATHER_COUNTS.fp)) * 100,
   pForecastGivenRain: (WEATHER_COUNTS.tp / (WEATHER_COUNTS.tp + WEATHER_COUNTS.fn)) * 100, // 24 / (24 + 6) = 24 / 30 = 80%
 } as const;
 
@@ -125,7 +115,6 @@ export const WEATHER_GRID_CELLS: readonly { index: number; outcome: WeatherOutco
   return cells;
 })();
 
-/** Bayes sandbox: given base rain rate, sensitivity P(F+|R+), false alarm rate P(F+|R-). */
 export function computeBayesRain(
   baseRainPct: number,
   sensitivity = WEATHER_COUNTS.tp / (WEATHER_COUNTS.tp + WEATHER_COUNTS.fn),
@@ -140,10 +129,6 @@ export function computeBayesRain(
     pForecastPct: pForecast * 100,
   };
 }
-
-// ============================================================================
-// Stage 3: Maximum Likelihood Estimation (Biased Coin: 7 Heads, 3 Tails)
-// ============================================================================
 
 export const COIN_TOSSES: readonly ("H" | "T")[] = [
   "H",
@@ -162,8 +147,8 @@ export const COIN_HEADS = 7;
 export const COIN_TAILS = 3;
 export const COIN_P_MIN = 0.05;
 export const COIN_P_MAX = 0.95;
-export const COIN_MLE_OPTIMAL = COIN_HEADS / (COIN_HEADS + COIN_TAILS); // 0.7
-export const COIN_MLE_TOLERANCE = 0.03; // [0.67, 0.73]
+export const COIN_MLE_OPTIMAL = COIN_HEADS / (COIN_HEADS + COIN_TAILS);
+export const COIN_MLE_TOLERANCE = 0.03;
 
 export function isNearCoinMLE(p: number): boolean {
   return (
@@ -198,10 +183,6 @@ export function sampleLikelihoodCurve(
   }
   return out;
 }
-
-// ============================================================================
-// Stage 4: From Line to Probability (Study Hours -> Pass Quiz: Sigmoid Bridge)
-// ============================================================================
 
 export type StudyPoint = {
   id: number;
@@ -297,7 +278,6 @@ export function evaluateSigmoidFit(rawW: number, rawB: number): SigmoidFitMetric
   };
 }
 
-/** Linear OLS on the 0/1 study data, used to show why a straight line breaks for probabilities. */
 export function linearFitOnStudyData(): { slope: number; intercept: number } {
   const n = STUDY_QUIZ_DATA.length;
   const meanX = STUDY_QUIZ_DATA.reduce((acc, p) => acc + p.hours, 0) / n;

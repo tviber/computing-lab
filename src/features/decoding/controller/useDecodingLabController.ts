@@ -184,8 +184,7 @@ export function useDecodingLabController(
     const { source } = currentEditor;
     void decodeExec.execute(async () => {
       if (currentPayload.kind === "repair") {
-        // One worker, one request: all samples use the same decoder definition.
-        // Python returns even incorrect but well-formed matrices for visual diagnosis.
+
         const { result, stdout } = await runDecodeWithStdout(
           source,
           currentPayload.samples.map((sample) => [...sample.bytes]),
@@ -203,8 +202,7 @@ export function useDecodingLabController(
         }
         return { images, stdout };
       }
-      // Project state is backed by Solid stores. Re-materialize worker input as
-      // plain structured-cloneable data before crossing the worker boundary.
+
       const workerData = JSON.parse(JSON.stringify(runData(currentPayload))) as unknown;
       const result = await runDecode(source, workerData, { preamble: BMP_HELPER });
       const text = sanitizeText(result);
@@ -290,11 +288,11 @@ export function useDecodingLabController(
     get model() {
       return model();
     },
-    /** Getter, not a snapshot: attempts change as the student submits. */
+
     get attempts() {
       return project.attemptsOf(state().stageIndex);
     },
-    /** Decoding stages carry a single hint, so the level is always 1. */
+
     onHintOpen: (level: number) => project.recordHint(state().stageIndex, level),
     actions,
     resetControls: project.resetControls,

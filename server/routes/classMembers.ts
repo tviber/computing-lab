@@ -27,15 +27,6 @@ function membershipRole(db: DatabaseSync, classId: string, userId: string): stri
   return row?.role ?? null;
 }
 
-/**
- * Per-class roster management for the class's own teachers. Every route is
- * scoped by requireMembership("teacher") — teachers only reach classes they
- * teach (admins keep teacher-equivalent access everywhere, matching the
- * dashboard and lab-switch routes).
- *
- * Only 'student' members are manageable here: co-teacher seats, account
- * deletion, and record wipes stay admin operations in /api/admin.
- */
 export function classMemberRoutes() {
   const app = new Hono<{ Variables: AppVariables }>();
 
@@ -52,9 +43,6 @@ export function classMemberRoutes() {
     });
   });
 
-  // Enroll an existing account as a student of this class, by 学号 — the
-  // roster key a teacher actually has. Staff accounts are refused: seating
-  // a teacher (or admin) in a student row is an admin decision.
   app.post("/", async (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -85,8 +73,6 @@ export function classMemberRoutes() {
     );
   });
 
-  // Create a brand-new student account and seat it in this class in one
-  // transaction — the transfer-student path, which used to require an admin.
   app.post("/students", async (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -125,7 +111,6 @@ export function classMemberRoutes() {
     return c.json({ member: { userId, studentNo, name: name.trim() } }, 201);
   });
 
-  // Rename a student member — fixes roster typos without an admin round-trip.
   app.patch("/:userId", async (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -146,8 +131,6 @@ export function classMemberRoutes() {
     return c.json({ member: { userId, name: name.trim() } });
   });
 
-  // Reset a student member's password; all of their sessions are dropped so
-  // the old password cannot keep a live session going (same rule as admin).
   app.put("/:userId/password", async (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -173,8 +156,6 @@ export function classMemberRoutes() {
     return c.json({ ok: true });
   });
 
-  // Remove a student from this class. The account, its other memberships,
-  // and its lab records all stay — only this class's seat goes away.
   app.delete("/:userId", (c) => {
     const auth = requireMembership(c, "teacher");
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

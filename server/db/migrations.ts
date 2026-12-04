@@ -1,10 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { parseJsonColumn } from "./json.ts";
 
-/** Oldest on-disk schema this build promises to upgrade in place. */
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 
-/** Bump alongside a new step in `MIGRATION_STEPS`. */
 export const SCHEMA_VERSION = 30;
 
 export interface MigrationStep {
@@ -30,15 +28,9 @@ function shiftLogisticRegressionStageMap(raw: string): string {
   return JSON.stringify(shifted);
 }
 
-/**
- * Every persisted schema change, in order. A database at version N replays
- * each step whose target is greater than N, so historical resets and payload
- * rewrites stay intact. Never delete or squash a released step without an
- * explicit production-data decision recorded in docs/database-migrations.md.
- */
 export const MIGRATION_STEPS: readonly MigrationStep[] = [
   {
-    // v1 -> v2: out-of-order stage passes replace the serial stage lock.
+
     targetVersion: 2,
     apply(db) {
       if (!hasColumn(db, "student_projects", "passed_stages")) {
@@ -47,8 +39,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v2 -> v3: account-level roles (admin / teacher / user). Existing class
-    // teachers keep their permissions via a global 'teacher' role backfill.
+
     targetVersion: 3,
     apply(db) {
       if (!hasColumn(db, "users", "role")) {
@@ -64,8 +55,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v3 -> v4: task sheets — teacher-owned worksheet templates, class-scoped
-    // assignments (schema snapshot at assign time), per-student responses.
+
     targetVersion: 4,
     apply(db) {
       db.exec(`CREATE TABLE IF NOT EXISTS task_sheets (
@@ -119,9 +109,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v4 -> v5: covering index for the dashboard's "latest submission per
-    // stage" lookup, which scans submissions filtered by
-    // (user_id, lab_id, stage_index).
+
     targetVersion: 5,
     apply(db) {
       db.exec(`CREATE INDEX IF NOT EXISTS idx_submissions_user_stage
@@ -129,8 +117,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v5 -> v6: lab_settings — per-lab admin visibility switch. A missing
-    // row means the lab is open.
+
     targetVersion: 6,
     apply(db) {
       db.exec(`CREATE TABLE IF NOT EXISTS lab_settings (
@@ -141,8 +128,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v6 -> v7: open_class_ids scopes an open lab to selected classes — NULL
-    // stays "every class" so existing open labs keep their audience.
+
     targetVersion: 7,
     apply(db) {
       if (!hasColumn(db, "lab_settings", "open_class_ids")) {
@@ -151,9 +137,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v7 -> v8: lab_class_settings — teacher-level per-class lab switch
-    // layered under the admin scope; open = 0 closes the lab for that
-    // class's students.
+
     targetVersion: 8,
     apply(db) {
       db.exec(`CREATE TABLE IF NOT EXISTS lab_class_settings (
@@ -166,8 +150,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v8 -> v9: immutable CPU guided first picks, stored before grading so
-    // refreshes and forged /judge payloads cannot replace the teacher record.
+
     targetVersion: 9,
     apply(db) {
       db.exec(`CREATE TABLE IF NOT EXISTS cpu_guided_first_answers (
@@ -181,10 +164,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v9 -> v10: the cpu lab was re-cut into the 点餐机 three-stage mainline
-    // (issue #100) — old stage indices map to different stages now, so
-    // project progress, drafts, first-pick rows and submissions all reset.
-    // The lab is default-hidden; submissions are cheap practice records.
+
     targetVersion: 10,
     apply(db) {
       db.exec(
@@ -199,7 +179,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v10 -> v11: per-stage draft revision counters for stale-write fencing.
+
     targetVersion: 11,
     apply(db) {
       if (!hasColumn(db, "student_projects", "draft_revisions")) {
@@ -210,9 +190,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v11 -> v12: the lunch-shift lab was rebuilt around word tables and a
-    // priority function (four new stage indices) — old progress, drafts and
-    // submissions map to nothing meaningful, so they reset like cpu did.
+
     targetVersion: 12,
     apply(db) {
       db.exec(
@@ -223,15 +201,11 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v12 -> v13: stage 5 (附加挑战) was rescored around expected bad
-    // reviews and stage 4's rush lever was removed — old stage-5
-    // submissions/drafts carry a stale model and drop; stages 1–4 stay.
+
     targetVersion: 13,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index=5");
-      // current_stage is recomputed like nextLunchStage: the first of
-      // 1..5 not passed, else 6 — the passed_stages subquery keeps the
-      // pre-update row value, so it filters out 5 the same way.
+
       db.exec(
         "UPDATE student_projects SET " +
           "passed_stages=(SELECT json_group_array(value) FROM json_each(passed_stages) " +
@@ -246,8 +220,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v13 -> v14: stage 5 gained a price argument (refunds now cost the
-    // order's own price) — the 124-cell tables and old scores are stale.
+
     targetVersion: 14,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index=5");
@@ -265,10 +238,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v14 -> v15: stage 2 became AI intake practice and stage 4 became
-    // the combined dinner-rush challenge — old stage-2 word-table
-    // submissions/drafts and old stage-4 verdicts map to nothing
-    // meaningful, so both slots reset while stages 1, 3, 5 survive.
+
     targetVersion: 15,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index IN (2, 4)");
@@ -286,9 +256,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v15 -> v16: stage 3's grade moved from one 12-order simulated
-    // round to the 12-probe layered battery — naive urgent-first tables
-    // that used to pass now score ~3, so stage-3 verdicts rescore.
+
     targetVersion: 16,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index = 3");
@@ -306,10 +274,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v16 -> v17: ml-intro prepended a Stage 1 intuition-strategy game and shifted
-    // the original 5 stages (tokenize..generalize) from 1..5 to 2..6. Shift existing
-    // student submissions, passed_stages, drafts, and revisions forward so prior
-    // work aligns with the 6-stage curriculum instead of colliding with Stage 1.
+
     targetVersion: 17,
     apply(db) {
       db.exec(
@@ -357,8 +322,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v17 -> v18: monotonic per-project generation counter incremented on staff reset,
-    // fencing off stale pre-reset autosaves and judge requests even when revisions start over at 0.
+
     targetVersion: 18,
     apply(db) {
       if (!hasColumn(db, "student_projects", "project_generation")) {
@@ -369,8 +333,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v18 -> v19: retire the separate evaluation stages, move the surviving
-    // submission to Stage 5/7, and fence old autosaves with a generation bump.
+
     targetVersion: 19,
     apply(db) {
       db.exec(`
@@ -417,8 +380,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v19 -> v20: rename the lab after the curriculum moved from "ML intro"
-    // to the dedicated logistic-regression unit.
+
     targetVersion: 20,
     apply(db) {
       db.exec(`
@@ -430,7 +392,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v20 -> v21: drop drafts and probe text tied to the retired evaluation stages.
+
     targetVersion: 21,
     apply(db) {
       db.exec(`
@@ -448,7 +410,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v21 -> v22: one-time acknowledgement for the calculator full-adder guide.
+
     targetVersion: 22,
     apply(db) {
       db.exec(`
@@ -459,11 +421,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v22 -> v23: lunch-shift stage 1 moved from a one-answer training draft
-    // to a replayable manual rush timeline. Old stage-1 passes, drafts and
-    // submissions no longer describe the graded experience, so that slot
-    // resets while stages 2–5 keep their work. Bumping the generation fences
-    // stale autosaves from tabs that still hold the old stage-1 form.
+
     targetVersion: 23,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id='lunch-shift' AND stage_index = 1");
@@ -485,7 +443,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v23 -> v24: scheduling and stove routing replace the old restaurant contracts.
+
     targetVersion: 24,
     apply(db) {
       db.exec(`
@@ -500,12 +458,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v24 -> v25: decoding stages 4–6 now require audio, red-channel LSBs,
-    // and three repaired images. Their old artefacts cannot be mapped. The
-    // word/sentence and 24-bit BMP contracts in stages 1–3 remain compatible
-    // (the cat glyph changed), so keep that work and remove only the retired
-    // reflection answers from its drafts.
-    // A generation bump fences autosaves and judges from the old workbench.
+
     targetVersion: 25,
     apply(db) {
       db.exec("DELETE FROM submissions WHERE lab_id = 'decoding' AND stage_index NOT IN (1, 2, 3)");
@@ -560,12 +513,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v25 -> v26: the decoding workbench rebuilt all six stage contracts.
-    // Stage 1 now uses a non-zero Caesar shift with a crib, stage 2 aligns a
-    // noisy bit stream, stage 3 uses randomized BMP header padding, stage 5
-    // hides the message in a seeded RGB channel, and stage 6 now carries the
-    // repaired images plus console diagnostics. No earlier pass or draft can
-    // be judged faithfully against the new payloads, so reset this lab only.
+
     targetVersion: 26,
     apply(db) {
       db.exec(`
@@ -581,11 +529,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v26 -> v27: stage 6 now teaches the extended BMP offset seen in stage 3
-    // instead of 4-byte stride padding. Its old passes, draft and submissions
-    // cannot be judged against the new three-cat payload; stages 1–5 and their
-    // drafts remain compatible. Bump generation only for affected projects so
-    // a stale tab cannot restore the retired decoder.
+
     targetVersion: 27,
     apply(db) {
       db.exec(`
@@ -617,11 +561,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v27 -> v28: the logistic-regression unit moved from "hand-tune the
-    // numbers" to a four-stage spam-defence line plus an optional derivation
-    // game. Old stage numbers, drafts and submissions describe a different
-    // curriculum, so this lab resets the way lunch-shift did in v24; bumping
-    // the generation fences stale autosaves from tabs holding the old forms.
+
     targetVersion: 28,
     apply(db) {
       db.exec(`
@@ -636,9 +576,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v28 -> v29: the optional derivation stage became a three-level sequence.
-    // Preserve the four-stage spam-defence progress, but discard the old
-    // one-screen derivation draft at stage 5 and fence stale autosaves from it.
+
     targetVersion: 29,
     apply(db) {
       db.exec(`
@@ -672,10 +610,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     },
   },
   {
-    // v29 -> v30: teaching-effectiveness record. Submissions gain the KC
-    // evidence the judge derived and a 1-based attempt ordinal; hint opens
-    // become events of their own so help-seeking can be counted per stage.
-    // Old rows keep attempt_no = 1 until the backfill below recounts them.
+
     targetVersion: 30,
     apply(db) {
       if (!hasColumn(db, "submissions", "attempt_no")) {

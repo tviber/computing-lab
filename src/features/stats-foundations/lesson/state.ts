@@ -1,8 +1,8 @@
 import {
+  applySaveSyncAction,
   markSaveStatus,
-  markSyncConflict,
-  statusForStage,
   type SaveStatusByStage,
+  type SaveSyncAction,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 import type { StatsFoundationsDraft, StatsFoundationsJudgeResult } from "../domain/protocol.ts";
@@ -57,12 +57,7 @@ export type StatsFoundationsLessonAction =
     }
   | { type: "select-stage"; stageIndex: number; freeNavigation?: boolean }
   | { type: "update-draft"; stageIndex: number; draft: StatsFoundationsDraft }
-  | { type: "mark-saving"; stageIndex: number }
-  | { type: "mark-saved"; stageIndex: number; revision?: number }
-  | { type: "mark-save-error"; stageIndex: number }
-  | { type: "mark-save-sync-error"; stageIndex: number }
-  | { type: "resolve-save-conflict"; stageIndex: number; draft?: unknown; revision?: number }
-  | { type: "restore-conflict-draft" | "discard-conflict-draft"; stageIndex: number }
+  | SaveSyncAction
   | { type: "judge-result"; result: StatsFoundationsJudgeResult };
 
 export function stageOf(state: StatsFoundationsLessonState): StatsFoundationsStageDef {
@@ -138,94 +133,22 @@ export function transitionStatsFoundationsLesson(
         saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
       };
     }
-    case "mark-saving": {
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saving"),
-      };
-    }
-    case "mark-saved": {
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        draftRevisions:
-          action.revision !== undefined
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-      };
-    }
-    case "mark-save-error": {
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "error"),
-      };
-    }
-    case "mark-save-sync-error": {
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "sync-error"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          true,
-        ),
-      };
-    }
-    case "resolve-save-conflict": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "dirty" && status !== "saving" && status !== "sync-error") return state;
-      return {
-        ...state,
-        conflictedLocalDrafts: {
-          ...state.conflictedLocalDrafts,
-          [action.stageIndex]: state.drafts[action.stageIndex],
-        },
-        lastJudge: state.lastJudge?.stageIndex === action.stageIndex ? null : state.lastJudge,
-        drafts: {
-          ...state.drafts,
-          [action.stageIndex]: sanitizeStatsFoundationsDraft(action.stageIndex, action.draft),
-        },
-        draftRevisions:
-          action.revision !== undefined
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-      };
-    }
+    case "mark-saving":
+    case "mark-saved":
+    case "mark-save-error":
+    case "mark-save-sync-error":
+    case "resolve-save-conflict":
     case "restore-conflict-draft":
-    case "discard-conflict-draft": {
-      const local = state.conflictedLocalDrafts[action.stageIndex];
-      if (!local) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      if (action.type === "restore-conflict-draft") {
-        return {
-          ...state,
-          conflictedLocalDrafts,
-          drafts: { ...state.drafts, [action.stageIndex]: local },
-          saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
-        };
-      }
-      return {
-        ...state,
-        conflictedLocalDrafts,
-        saveStatusByStage:
-          statusForStage(state.saveStatusByStage, action.stageIndex) === "conflict"
-            ? markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved")
-            : state.saveStatusByStage,
-      };
-    }
+    case "discard-conflict-draft":
+      return applySaveSyncAction(state, action, {
+        sanitizeDraft: sanitizeStatsFoundationsDraft,
+        strictGuards: false,
+        clearConflictOnSaved: true,
+        onConflict: (next, stageIndex) => ({
+          ...next,
+          lastJudge: next.lastJudge?.stageIndex === stageIndex ? null : next.lastJudge,
+        }),
+      });
     case "judge-result": {
       return {
         ...state,

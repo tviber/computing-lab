@@ -1,13 +1,3 @@
-/**
- * Deterministic per-user payload generation. `seed = hash(userId | labId |
- * stageIndex)` so every student decodes a different note/sentence/image —
- * answers can't be copied between seats, which is what "hidden input" means
- * for a decoding lab (the payload must be visible to be decoded).
- *
- * Self-contained copy of the mulberry32 stream used by the other labs;
- * duplicating ~15 lines keeps decoding from importing another feature's code.
- */
-
 function fnv1a(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
@@ -21,7 +11,6 @@ export function seedFor(userId: string, labId: string, stageIndex: number): numb
   return fnv1a(`${userId}|${labId}|${stageIndex}`);
 }
 
-/** Seeded R/G/B selector shared by payload generation and the stage-5 starter code. */
 export function hiddenChannelIndexForSeed(seed: number): 0 | 1 | 2 {
   const value = (seed >>> 0) % 3;
   return value === 1 ? 1 : value === 2 ? 2 : 0;

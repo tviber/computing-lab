@@ -1,15 +1,5 @@
-/**
- * Deterministic integer PRNG (mulberry32) for the image-coding lab.
- *
- * Badge generation must be reproducible bit-for-bit in the browser and in the
- * Node judge, so the feature carries its own copy: cross-feature imports are
- * forbidden by the architecture boundaries, and `Math.random` is banned in
- * domain modules. Same seed → same sequence in every engine.
- */
-
 export type Rng = () => number;
 
-/** Returns a stream of uint32 values. */
 export function makeRng(seed: number): Rng {
   let state = seed >>> 0;
   return () => {
@@ -21,12 +11,10 @@ export function makeRng(seed: number): Rng {
   };
 }
 
-/** Inclusive integer in [lo, hi]. */
 export function rngInt(rng: Rng, lo: number, hi: number): number {
   return lo + (rng() % (hi - lo + 1));
 }
 
-/** Seeded Fisher–Yates over a fresh index array. */
 export function rngShuffleIndices(rng: Rng, length: number): number[] {
   const order = Array.from({ length }, (_value, index) => index);
   for (let i = length - 1; i > 0; i -= 1) {

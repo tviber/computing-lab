@@ -27,22 +27,18 @@ export type SigmoidBridgeDraft = {
 export type StatsFoundationsDraft =
   LinearRegressionDraft | ConditionalProbDraft | LikelihoodDraft | SigmoidBridgeDraft;
 
-/**
- * Structured measurements behind a stage verdict. The judge already computes
- * these; exposing them keeps KC evidence from having to parse `detail` text.
- */
 export type StatsFoundationsMetrics = {
-  /** Stage 1: mean squared error of the fitted line. */
+
   mse?: number;
-  /** Stage 1–3: whether the concept question was the remaining blocker. */
+
   questionOk?: boolean;
-  /** Stage 2: entered percentages, `null` when the field was empty. */
+
   pRain?: number | null;
   pRainGivenForecast?: number | null;
   pForecastGivenRain?: number | null;
-  /** Stage 3: the coin probability the student settled on. */
+
   p?: number;
-  /** Stage 4: which curve the student used, and how it scored. */
+
   curveMode?: string;
   accuracy?: number;
   logLoss?: number;

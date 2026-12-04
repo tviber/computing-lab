@@ -35,7 +35,6 @@ function toSheet(row: SheetRow) {
   };
 }
 
-/** Owner-scoped access; admins may reach every sheet. */
 function canTouch(user: SessionUser, sheet: SheetRow): boolean {
   return user.role === "admin" || sheet.owner_user_id === user.id;
 }
@@ -60,7 +59,6 @@ const EMPTY_SCHEMA_JSON = JSON.stringify({ version: 1, questions: [] });
 export function taskSheetRoutes() {
   const app = new Hono<{ Variables: AppVariables }>();
 
-  // Create a sheet. Starts as an empty draft; the editor PUTs the schema.
   app.post("/", async (c) => {
     const auth = requireStaff(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -84,7 +82,6 @@ export function taskSheetRoutes() {
     return c.json({ sheet: toSheet(getSheet(c, id)! as SheetRow) }, 201);
   });
 
-  // List my sheets (admins see everyone's, marked with the owner name).
   app.get("/", (c) => {
     const auth = requireStaff(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -114,7 +111,7 @@ export function taskSheetRoutes() {
         ownerName: row.ownerName,
         assignmentCount: row.assignmentCount,
         questionCount: parseJsonColumn<SheetSchema>(row.schema_json, EMPTY_SCHEMA).questions.length,
-        // Listing stays light: no question payload needed.
+
         schema: undefined,
       })),
     });
@@ -128,8 +125,6 @@ export function taskSheetRoutes() {
     return c.json({ sheet: toSheet(row) });
   });
 
-  // Update title/description/schema/status. Whole-document save — the editor
-  // debounces and PUTs the full schema like the lab draft endpoint.
   app.patch("/:id", async (c) => {
     const auth = requireStaff(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -152,8 +147,7 @@ export function taskSheetRoutes() {
       description = patch.description;
     }
     if (patch.schema !== undefined) {
-      // Drafts may hold incomplete questions (empty accept lists, unmarked
-      // correct options); completeness is enforced again at assign time.
+
       const validated = validateSheetSchema(patch.schema, { partial: true });
       if (!validated.ok) return jsonError(c, 400, validated.error);
       schemaJson = JSON.stringify(validated.schema);
@@ -174,8 +168,6 @@ export function taskSheetRoutes() {
     return c.json({ sheet: toSheet(getSheet(c, row.id)! as SheetRow) });
   });
 
-  // Clone a sheet into the caller's own library — the future sharing path:
-  // teachers share by letting colleagues clone, ownership stays per-account.
   app.post("/:id/clone", (c) => {
     const auth = requireStaff(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -190,8 +182,6 @@ export function taskSheetRoutes() {
     return c.json({ sheet: toSheet(getSheet(c, id)! as SheetRow) }, 201);
   });
 
-  // Delete the template. Assignments keep their snapshots (sheet_id SET NULL),
-  // so this never corrupts already-collected work.
   app.delete("/:id", (c) => {
     const auth = requireStaff(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

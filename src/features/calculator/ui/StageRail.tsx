@@ -16,7 +16,7 @@ type StageRailProps = {
   stageIndex: number;
   passedStages: number[];
   unlockedSubmodules: ComponentDef[];
-  /** Staff free navigation: unlock optional challenges regardless of passed prerequisites. */
+
   freeNavigation?: boolean;
   onSelectStage: (stageIndex: number) => void;
   onPlaceComponent: (name: string) => void;

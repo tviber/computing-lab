@@ -2,10 +2,8 @@ import type { JSX } from "@solidjs/web";
 import { createContext, createEffect, createSignal, untrack, useContext } from "solid-js";
 import { api, ApiError } from "../api/client";
 
-/** Account-level role: admin ⊃ teacher ⊃ user. */
 export type AccountRole = "admin" | "teacher" | "user";
 
-/** Per-class membership role, assigned by an admin when provisioning accounts. */
 export type Membership = { classId: string; className: string; role: "student" | "teacher" };
 
 export type AuthUser = { id: string; studentNo: string; name: string; role: AccountRole };
@@ -20,9 +18,9 @@ export type AuthState =
 export type AuthContextValue = {
   readonly status: AuthState["status"];
   readonly session: AuthSession | null;
-  /** Primary class for the classroom flow (first membership). */
+
   readonly primaryMembership: Membership | null;
-  /** The signed-in account's global role. */
+
   readonly role: AccountRole | null;
   login: (input: { studentNo: string; password: string }) => Promise<void>;
   changePassword: (input: { currentPassword: string; newPassword: string }) => Promise<void>;
@@ -44,7 +42,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider(props: {
   children?: JSX.Element;
-  /** Tests inject a resolved state to skip the network round trip. */
+
   initialState?: AuthState;
 }) {
   const [state, setState] = createSignal<AuthState>(
@@ -60,9 +58,7 @@ export function AuthProvider(props: {
       if (!disposed) setState({ status: "authenticated", session });
     } catch (error) {
       if (disposed) return;
-      // A 401 is definitive "not signed in". Anything else (offline, proxy
-      // restart, 5xx) is transient: keep the current state and back off,
-      // so a blip never bounces a signed-in learner to the login page.
+
       if (error instanceof ApiError && error.status === 401) {
         setState({ status: "anonymous", session: null });
         return;

@@ -8,15 +8,6 @@ import type {
 import type { LunchTestSummary } from "./protocol.ts";
 import { MANUAL_PASS_ON_TIME, QUEUE_PASS } from "./stages.ts";
 
-/**
- * Lunch-shift KCs.
- *
- * Stages 1–4 are the core path; stage 5 (compensation) is the optional
- * challenge and is deliberately left out. Each stage names the two or three
- * judgments its judge actually measures: manual pacing, stove routing, queue
- * ordering, and the full automatic pipeline.
- */
-
 const LAB = "lunch-shift";
 
 type Kc = StageKnowledgeClaim["kcs"][number];

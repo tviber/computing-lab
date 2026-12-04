@@ -42,10 +42,7 @@ function bitSolution(payload: LabPayload, text: string): BitSolution {
 }
 
 async function slider(control: Locator, value: number) {
-  // The shared slider keeps the native range input as its accessible control,
-  // but it is visually absorbed into the custom thumb. Filling the range is the
-  // reliable way to exercise the same input/change path without clicking an
-  // invisible, pointer-events:none element.
+
   await control.fill(String(value), { force: true });
   await expect(control).toHaveValue(String(value));
 }
@@ -53,7 +50,7 @@ async function slider(control: Locator, value: number) {
 async function start(page: Page) {
   const intro = page.getByRole("dialog");
   await expect(intro).toHaveAttribute("open", "");
-  // A stage-local intro leaves the shared topbar available.
+
   await expect(page.getByRole("link", { name: "返回首页" })).toBeVisible();
   await intro.getByRole("button", { name: "开始破译" }).click();
   await expect(intro).toHaveCount(0);
@@ -152,7 +149,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.screenshot({ path: shot("intro") });
   await start(page);
 
-  // 1. The crib is visible; the default zero shift displays ciphertext.
   const rail = page.getByRole("complementary", { name: "关卡进度" });
   await expect(rail).toContainText("还原字符编码");
   await expect(rail.getByRole("button")).toHaveCount(6);
@@ -188,7 +184,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await expect(page.getByRole("slider", { name: "字符偏移" })).toHaveValue(String(shift));
   await submitAndContinue(page, 1);
 
-  // 2. Noise bits + random bit order require finding width, offset and order.
   const stage2 = fixture(2);
   if (!("text" in stage2.expected)) throw new Error("missing stage-2 fixture");
   const bits = bitSolution(stage2.payload, stage2.expected.text);
@@ -206,7 +201,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   );
   await submitAndContinue(page, 2);
 
-  // 3. The BMP starts from neutral controls and a non-54 pixel offset.
   const stage3 = fixture(3);
   if (stage3.payload.kind !== "bmp") throw new Error("missing stage-3 fixture");
   const pixelOffset = readBmpPixelOffset(stage3.payload.bytes);
@@ -244,7 +238,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await submitAndContinue(page, 3);
 
-  // 4. Fingerprint first, then power the chosen decoder and compare its real product.
   const stage4 = fixture(4);
   if (stage4.payload.kind !== "files" || !("verdicts" in stage4.expected))
     throw new Error("missing files fixture");
@@ -283,8 +276,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   }
   await submitAndContinue(page, 4);
 
-  // 5. Scan all three channels, find the glyph, then fill the channel slot in
-  // generated Python. Changing the chip auto-runs the real decoder.
   const stage5 = fixture(5);
   if (!("text" in stage5.expected)) throw new Error("missing stage-5 fixture");
   const hiddenChannel = hiddenChannelIndexForSeed(stageSeed(5));
@@ -339,8 +330,6 @@ test("E-01 rebuilds the six forensic puzzles and keeps the repaired evidence", a
   await expect(tools).toHaveCount(0);
   await submitAndContinue(page, 5);
 
-  // 6. Three stage-3 conventions become click-only code chips. Each correct
-  // chip repairs exactly one cat and auto-runs the shared decoder.
   const stage6 = fixture(6);
   if (stage6.payload.kind !== "repair") throw new Error("missing repair fixture");
   const tools6 = page.getByRole("complementary", { name: "取证工具抽屉" });

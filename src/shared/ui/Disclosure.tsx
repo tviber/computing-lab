@@ -9,7 +9,7 @@ export type DisclosureProps = {
   class?: string;
   summaryClass?: string;
   panelClass?: string;
-  /** Controlled open state. Leave undefined to let the disclosure manage itself. */
+
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -17,14 +17,10 @@ export type DisclosureProps = {
   disabled?: boolean;
   chevronSize?: number;
   chevronColor?: string;
-  /** Where the expanded panel sits relative to the trigger. Defaults to below. */
+
   expandDirection?: DisclosureChevronDirection;
 };
 
-/**
- * One disclosure for the whole site: the ui-sdk collapsible behavior plus the
- * shared chevron direction, so summary rows look and behave the same everywhere.
- */
 export function Disclosure(props: DisclosureProps) {
   const [innerOpen, setInnerOpen] = createSignal(
     untrack(() => props.open ?? props.defaultOpen ?? false),

@@ -127,7 +127,6 @@ describe("login rate limiting", () => {
       expect(fail.status).toBe(401);
     }
 
-    // A successful login before hitting the limit resets the counter.
     await login(app);
 
     for (let i = 0; i < 10; i += 1) {
@@ -227,7 +226,6 @@ describe("password change session revocation and rate limiting", () => {
       expect(throttled.status).toBe(429);
       expect(await throttled.json()).toEqual({ error: "too-many-attempts" });
 
-      // Advance past the 15-minute window: attempts recover.
       vi.advanceTimersByTime(15 * 60 * 1000 + 1);
 
       const recovered = await app.fetch(

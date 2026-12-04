@@ -1,29 +1,11 @@
-/**
- * Stage-5 附加挑战: compensate(urgent, overtime, delivered, price) picks a
- * compensation tier for each problem order from ONE fixed run — the
- * 20-order rush set replayed first-come-first-served, which leaves 11
- * orders late or undelivered (urgent and normal alike, so every argument
- * matters). The browser evaluates the function over all 2×31×2×31 inputs →
- * a 3844-cell table (0/1/2); the server replays it.
- *
- * Scoring is grounded in the bad-review table shown on the panel — the
- * restaurant's historical rates per situation. Expected bad reviews are
- * a deterministic sum (no randomness). The twist: a refund costs the
- * order's own price (delivered orders refund half, undelivered refund
- * full), so "who deserves a refund" is a yuan-per-risk-cut question, not
- * a risk ranking — passing needs BOTH expected reviews ≤ 4.0 and spend
- * ≤ 70 元, and the optimum (≈3.79 @ 70) needs refunding delivered urgent
- * orders too, not just the undelivered pile.
- */
-
 import type { CompensateOrderRow } from "./protocol.ts";
 import { rushDeadline, type RushState } from "./rushGame.ts";
 import { RUSH_SCENARIO } from "./scenarios.ts";
 import { simulate } from "./simulator.ts";
 
-const COMPENSATE_OVERTIMES = 31; // overtime ∈ 0..30, clamped like wait
-const COMPENSATE_PRICES = 31; // price ∈ 0..30 元, clamped
-export const COMPENSATE_TABLE_SIZE = 2 * COMPENSATE_OVERTIMES * 2 * COMPENSATE_PRICES; // 3844
+const COMPENSATE_OVERTIMES = 31;
+const COMPENSATE_PRICES = 31;
+export const COMPENSATE_TABLE_SIZE = 2 * COMPENSATE_OVERTIMES * 2 * COMPENSATE_PRICES;
 
 export function compensateIndex(
   urgent: boolean,
@@ -70,31 +52,21 @@ export function checkCompensateTable(raw: unknown): {
   return { table: errors.length ? null : table, errors };
 }
 
-/** How much overtime (拍 beyond the deadline) one order carries. */
 function overtimeOf(wait: number, urgent: boolean): number {
   return Math.max(0, wait - (urgent ? 9 : 18) + 1);
 }
 
-/**
- * The restaurant's menu — a refund hands back the order's own price, so
- * the dish decides how expensive mercy is. 蛋炒饭 is cheap to refund,
- * 牛肉面 is not.
- */
 export const MENU_PRICES: Record<string, number> = {
   蛋炒饭: 12,
   鸡腿饭: 16,
   牛肉面: 22,
 };
-/** Item not on the menu — should never fire on the fixed set. */
+
 const FALLBACK_PRICE = 16;
 
-/** Compensation choices: 0 不补偿 / 1 送小食（2 元）/ 2 退款 — and a refund
- *  is the order's own price: half back for a late delivery, full back
- *  when nothing arrived. */
 export const COMPENSATE_CHOICES = ["不补偿", "送小食", "退款"] as const;
 export const COMPENSATE_SNACK_COST = 2;
 
-/** Yuan spent on one compensated order under the given choice. */
 export function compensateCost(delivered: boolean, price: number, choice: number): number {
   if (choice === 1) return COMPENSATE_SNACK_COST;
   if (choice === 2) return delivered ? Math.ceil(price / 2) : price;
@@ -110,12 +82,6 @@ export const REVIEW_RISK_TIERS: { key: CompensateTier; label: string }[] = [
   { key: "lost", label: "没送到" },
 ];
 
-/**
- * The restaurant's historical bad-review rates (percent) — shown verbatim
- * on the panel so students score by looking, not by reverse-engineering.
- * Each tier stores [不补偿, 送小食, 退款] for 普通 and 加急 orders:
- * a rushed customer left waiting forgives less at every step.
- */
 export const REVIEW_RISK: Record<
   CompensateTier,
   { normal: readonly [number, number, number]; urgent: readonly [number, number, number] }
@@ -126,9 +92,8 @@ export const REVIEW_RISK: Record<
   lost: { normal: [85, 60, 22], urgent: [95, 78, 32] },
 };
 
-/** Pass needs BOTH numbers under the line — that's what makes it a trade-off. */
-export const COMPENSATE_PASS_REVIEWS = 400; // 预计差评 ≤ 4.00 单
-export const COMPENSATE_PASS_SPEND = 70; // 补偿总花费 ≤ 70 元
+export const COMPENSATE_PASS_REVIEWS = 400;
+export const COMPENSATE_PASS_SPEND = 70;
 
 function tierOf(overtime: number, delivered: boolean): CompensateTier {
   if (!delivered) return "lost";
@@ -137,7 +102,6 @@ function tierOf(overtime: number, delivered: boolean): CompensateTier {
   return "worst";
 }
 
-/** Bad-review probability (percent) for one compensated order. */
 export function reviewRisk(
   urgent: boolean,
   overtime: number,
@@ -148,7 +112,6 @@ export function reviewRisk(
   return row[choice] ?? row[0];
 }
 
-/** One problem order reduced to the arguments compensate() receives. */
 export type CompensateLateOrder = {
   id: string;
   urgent: boolean;
@@ -159,10 +122,6 @@ export type CompensateLateOrder = {
 
 let cachedLate: CompensateLateOrder[] | null = null;
 
-/**
- * The bill everyone pays: the same first-come-first-served replay of the
- * 晚高峰 set the judge uses — the queue is done, only compensation is left.
- */
 export function compensateLateOrders(): CompensateLateOrder[] {
   if (cachedLate === null) {
     const run = simulate(RUSH_SCENARIO, { priority: null }).result;
@@ -182,11 +141,6 @@ export function compensateLateOrders(): CompensateLateOrder[] {
   return cachedLate;
 }
 
-/**
- * The stage-5 hand-off: turn the just-finished dinner rush into the same
- * argument rows `compensate()` receives. Late delivered orders carry their
- * real overtime; orders that never left the pass are marked undelivered.
- */
 export function compensateLateOrdersFromRush(state: RushState): CompensateLateOrder[] {
   return state.tickets.flatMap((ticket) => {
     const delivered = ticket.status === "served";
@@ -210,12 +164,11 @@ export function compensateLateOrdersFromRush(state: RushState): CompensateLateOr
 
 export type CompensateBill = {
   orders: CompensateOrderRow[];
-  /** Expected bad reviews ×100 — the sum of per-order percents. */
+
   badReviewPoints: number;
   spend: number;
 };
 
-/** Apply the table to every problem order; reviews add up deterministically. */
 export function evaluateCompensation(
   orders: readonly CompensateLateOrder[],
   table: readonly number[],
@@ -235,13 +188,6 @@ export function evaluateCompensation(
   return { orders: rows, badReviewPoints, spend };
 }
 
-/**
- * The best reachable bill inside the spend cap — a small knapsack over
- * per-order choices, so the panel can show the gap without any sampling.
- * Orders sharing one (urgent, overtime, delivered, price) input must take
- * the same choice — a student's function can't tell them apart — so the
- * DP runs over input groups, or it would show a bill no function can reach.
- */
 export function bestCompensation(
   orders: readonly CompensateLateOrder[],
   maxSpend = COMPENSATE_PASS_SPEND,

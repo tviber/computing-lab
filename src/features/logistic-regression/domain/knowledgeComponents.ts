@@ -6,15 +6,6 @@ import type {
   StageKnowledgeClaim,
 } from "../../../shared/lab/knowledge.ts";
 
-/**
- * Logistic regression KCs.
- *
- * Every stage's judge already emits `testSummary.parts`, so each KC points at
- * the part ids that actually demonstrate it and `evidenceFor` just delegates to
- * the shared derivation. Stage 1 maps both ad rewrites to one KC because a
- * single variant part proves both bypass and remaining advert flavour.
- */
-
 const LAB = "logistic-regression";
 
 type Kc = StageKnowledgeClaim["kcs"][number];

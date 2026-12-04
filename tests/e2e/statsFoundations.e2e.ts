@@ -8,9 +8,7 @@ async function moveSlider(slider: Locator, value: number) {
     const current = await slider.inputValue();
     if (Math.abs(Number(current) - value) <= step / 2) break;
     await slider.press(value > Number(current) ? "ArrowRight" : "ArrowLeft");
-    // The slider is a controlled input: a render carrying an older draft can
-    // land after the key and undo it. Wait briefly for the key to land; if it
-    // was dropped, retry from the value that is actually on screen.
+
     const changed = await expect(slider)
       .not.toHaveValue(current, { timeout: 250 })
       .then(() => true)
@@ -94,7 +92,7 @@ test("a student resumes a saved fit and completes all four statistics stages", a
   await moveSlider(page.getByRole("slider", { name: /截距 b/ }), -22);
   await page.getByRole("button", { name: /正误差和负误差/ }).click();
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
-  // This tab still holds revision zero. Its edit must survive the refused write.
+
   const otherSlope = otherTab.getByRole("slider", { name: /斜率 w/ });
   await moveSlider(otherSlope, 2.9);
   await expect(otherTab.getByText("已载入最新进度", { exact: false })).toBeVisible();

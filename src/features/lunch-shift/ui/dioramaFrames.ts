@@ -1,10 +1,3 @@
-/**
- * Frame map for the restaurant diorama. The generated 512px transparent
- * sheets are intentionally kept as small individual frames: swapping a
- * frame is cheap, every state uses the same anchor, and a future
- * high-resolution pass only needs to replace files here.
- */
-
 const ASSET_BASE = `${import.meta.env.BASE_URL}assets/lunch-shift/diorama`;
 
 export type DioramaRole = "clerk" | "chef" | "runner" | "customer" | "wok";
@@ -33,10 +26,6 @@ export const DIORAMA_FRAMES: Record<DioramaRole, readonly string[]> = {
 export type ActorMotion =
   "idle" | "working" | "cooking" | "burst" | "running" | "waiting" | "worried" | "happy" | "upset";
 
-/**
- * Deterministic frame timeline. All timers in the stage come from the
- * domain tick, so pausing the simulation also freezes every actor.
- */
 export function actorFrame(
   role: DioramaRole,
   motion: ActorMotion,

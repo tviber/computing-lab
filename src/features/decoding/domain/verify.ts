@@ -1,9 +1,3 @@
-/**
- * Submission artifact checks — pure functions shared by the server judge and
- * the unit tests. Each check reports the first place the artifact diverges
- * from the reference decode without leaking the expected answer.
- */
-
 import type { PixelMatrix } from "./bmp.ts";
 import type { FileVerdict, PartVerdict } from "./protocol.ts";
 import type { DecodingStageDef } from "./stages.ts";
@@ -13,8 +7,6 @@ export type Expected =
   | { pixels: PixelMatrix }
   | { verdicts: FileVerdict[] }
   | { images: PixelMatrix[] };
-
-// ---------- artifact sanitization (bounded, typed) ----------
 
 export function sanitizeText(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -84,8 +76,6 @@ export function sanitizeVerdicts(raw: unknown): FileVerdict[] | null {
   return out;
 }
 
-// ---------- comparisons ----------
-
 function textDetail(actual: string, expected: string): string {
   if (actual.length !== expected.length) {
     return `长度不符：提交了 ${actual.length} 个字符，应有 ${expected.length} 个`;
@@ -101,23 +91,17 @@ function pixelsEqual(a: PixelMatrix, b: PixelMatrix): boolean {
   return a.every((row, y) => row.every((px, x) => px.every((v, c) => v === b[y][x][c])));
 }
 
-/** R↔B channel swap — reading bytes as R,G,B instead of B,G,R. */
 const swapChannels = (p: PixelMatrix): PixelMatrix =>
   p.map((row) => row.map(([r, g, b]) => [b, g, r] as (typeof row)[number]));
-/** Bottom-up still stored as top-down — the missing pixels.reverse(). */
+
 const flipRows = (p: PixelMatrix): PixelMatrix => [...p].reverse();
-/** Row/column transpose — i = (x * height + y) instead of (y * width + x). */
+
 const transpose = (p: PixelMatrix): PixelMatrix => p[0].map((_, x) => p.map((row) => row[x]));
 
-/**
- * Name the common decoder bug that produced this matrix before falling back
- * to the first-mismatch position — "how it's wrong" beats "where it's wrong".
- */
 function pixelsDetail(
   actual: PixelMatrix,
   expected: PixelMatrix,
-  /** Storage convention worth naming when the image flips — top-down files
-   * have no such convention to point at. */
+
   flipHint = "核对像素行的排列顺序",
 ): string {
   if (actual.length !== expected.length || actual[0]?.length !== expected[0]?.length) {
@@ -155,7 +139,6 @@ function checkPixels(actual: PixelMatrix, expected: PixelMatrix, flipHint?: stri
   return { id: "pixels", label: "像素矩阵", ok: detail === "", detail: detail || null };
 }
 
-/** Classify the pixels that were actually returned, including combined mistakes. */
 function repairPixelsDetail(actual: PixelMatrix, expected: PixelMatrix): string {
   if (pixelsEqual(actual, expected)) return "";
   const plainDetail = pixelsDetail(actual, expected);
@@ -176,11 +159,6 @@ function repairPixelsDetail(actual: PixelMatrix, expected: PixelMatrix): string 
   return `${plainDetail}。${offsetHint}`;
 }
 
-/**
- * Verify a submission artifact against the reference answer generated with
- * the payload. Returns one verdict per checked part; a stage passes when
- * every part is ok.
- */
 export function verifyArtifact(
   stage: DecodingStageDef,
   artifact: unknown,

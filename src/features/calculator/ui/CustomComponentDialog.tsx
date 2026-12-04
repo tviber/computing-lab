@@ -66,7 +66,6 @@ function suggestedPortName(label: string, fallback: string): string {
   return isValidComponentIdentifier(candidate) ? candidate : fallback;
 }
 
-/** Reinsert the dragged port at an index captured by the drop indicator. */
 function reorderPorts(ports: PortDraft[], draggedKey: string, insertIndex: number): PortDraft[] {
   const fromIndex = ports.findIndex((port) => port.key === draggedKey);
   if (fromIndex < 0) return ports;
@@ -168,11 +167,6 @@ export function CustomComponentDialog(props: CustomComponentDialogProps) {
     setDraggedPort({ kind, key });
   };
 
-  /**
-   * One dragover listener per list: the insertion index comes from comparing
-   * the pointer against each row's midpoint, so hovering gaps still resolves
-   * to the nearest slot and the indicator can render between rows.
-   */
   const onListDragOver = (event: DragEvent, kind: PortKind, count: number) => {
     if (draggedPort()?.kind !== kind) return;
     event.preventDefault();

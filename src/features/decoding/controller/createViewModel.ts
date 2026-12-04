@@ -1,4 +1,3 @@
-/** Shared derivation for the live workbench and deterministic preview scenes. */
 import { statusForStage, syncConflictForStage } from "../../../shared/lab/saveStatus.ts";
 import { decodeBmp, pixelDiffCount } from "../domain/bmp.ts";
 import { bitPlanePixels, decodeManual, normalizeControls } from "../domain/forensics.ts";

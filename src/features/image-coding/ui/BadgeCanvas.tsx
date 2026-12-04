@@ -1,12 +1,3 @@
-/**
- * The coloured 16×16 border card, in either of the lab's two colour spaces.
- *
- * `source` paints palette indices with the eight source colours (what the
- * original artwork looks like). `toner` first quantises through a mapping table,
- * so the same component shows what the receiver's printer would actually put on
- * paper — this is how stages 3 and 4 make a lost colour difference visible.
- */
-
 import { createMemo, For } from "solid-js";
 import { getCell, type BadgeImage } from "../domain/badge.ts";
 import { sourceCellCss, tonerCellCss } from "../domain/palette.ts";
@@ -14,9 +5,9 @@ import { quantizeBadge, type MappingTable } from "../domain/quantize.ts";
 
 export type BadgeCanvasProps = {
   badge: BadgeImage;
-  /** Pixel colour space: original artwork, or printed through `table`. */
+
   mode: "source" | "toner";
-  /** Required in `toner` mode: the effective source→toner table. */
+
   table?: MappingTable | null;
   cellSize?: number;
   ariaLabel?: string;

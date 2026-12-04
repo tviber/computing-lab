@@ -223,7 +223,7 @@ export function LabPageShell(props: LabPageShellProps) {
       return;
     }
     setRailCollapsed(!open);
-    if (narrow()) return; // Only desktop interactions change the saved desktop preference.
+    if (narrow()) return;
     try {
       localStorage.setItem(storageKey(props.labId), open ? "0" : "1");
     } catch {
@@ -260,8 +260,7 @@ export function LabPageShell(props: LabPageShellProps) {
       wasCollapsed = isCollapsed;
       if (!isNarrow) return;
       if (isCollapsed) {
-        // Restore focus only when the learner closes the drawer, not on the
-        // initial narrow mount where the rail starts collapsed.
+
         if (previous === false) railToggleButton?.focus({ preventScroll: true });
         return;
       }

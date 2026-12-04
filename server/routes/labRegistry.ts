@@ -8,10 +8,6 @@ import { lunchShiftRoutes } from "./lunchShift.ts";
 import { logisticRegressionRoutes } from "./logisticRegression.ts";
 import { statsFoundationsRoutes } from "./statsFoundations.ts";
 
-/**
- * Every `LabId` in `labMetadata` must mount an API route factory here;
- * `server/index.ts` mounts them uniformly under `/api/classes/:classId/labs/<id>`.
- */
 export const LAB_ROUTES: Record<LabId, () => Hono<{ Variables: AppVariables }>> = {
   calculator: calculatorRoutes,
   decoding: decodingRoutes,

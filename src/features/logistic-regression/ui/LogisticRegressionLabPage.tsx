@@ -62,17 +62,6 @@ function readDockWidth(): number {
   return 400;
 }
 
-/**
- * Widest the dock may get before the stage column drops below its own floor.
- *
- * `lrStageLayout.css` enforces that floor in the grid, so this is not what keeps
- * the phone readable — it keeps the *stored* width equal to the *rendered* one,
- * so the drag handle never detaches from the dock edge and a drag that hits the
- * limit simply stops instead of being silently overridden by the grid.
- *
- * The floor and the gap are read back from the stylesheet so the two cannot
- * drift apart.
- */
 function dockWidthLimit(resizer: Element | null): number {
   const workspace = resizer?.closest(".lr-workspace");
   if (!(workspace instanceof HTMLElement)) return DOCK_MAX;
@@ -241,16 +230,6 @@ export function LogisticRegressionLabPage() {
     </>
   );
 
-  /**
-   * Progressive disclosure, same rule as `StageBrief`: the first hint is always
-   * readable, every further hint waits for one more failed submission. Reporting
-   * opens through `onOpenChange` is what feeds the teacher dashboard's
-   * help-seeking counts.
-   *
-   * After the stage is passed the hints stay readable for review but are no
-   * longer recorded: reading them back is not help-seeking, and counting it
-   * would turn a "掌握" into a "勉强通过" after the fact.
-   */
   const visibleHints = () => {
     const all = stage()?.hints ?? [];
     if (activePassed()) return all;

@@ -1,4 +1,3 @@
-/** JSON artefacts shared by the browser stage and authoritative judge. */
 import type { LabProjectPayload } from "../../../shared/lab/contracts.ts";
 import type { RunSummary } from "./contracts.ts";
 import type { RushReport } from "./rushGame.ts";
@@ -72,7 +71,7 @@ export type LunchJudgeResult = {
   currentStage: number;
   passedStages: number[];
   unlockedComponent: null;
-  /** Historical wire key; contains deterministic dinner order wording. */
+
   aiOrders: { id: string; request: string }[] | null;
 };
 export type LunchProjectExtras = {

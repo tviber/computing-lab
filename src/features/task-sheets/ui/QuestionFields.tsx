@@ -1,11 +1,3 @@
-/**
- * Read-only/writeable rendering of the three question types. Shared by the
- * student fill page (editable) and the teacher review drawer (read-only with
- * grading overlays). Never renders answer keys — it receives publicSchema
- * questions from the student path, and the teacher path hides correctOptionIds
- * behind an explicit `showAnswers` flag.
- */
-
 import { createMemo, For, Show } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";
 import type { AnswerValue } from "../domain/grade";

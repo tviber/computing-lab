@@ -1,10 +1,6 @@
 export type LatestRequestResult<T> =
   { status: "applied"; value: T } | { status: "stale" } | { status: "error"; error: unknown };
 
-/**
- * Accepts only the newest request. Starting a request invalidates every older
- * one; cancel() invalidates the current request when a panel closes.
- */
 export function createLatestRequest() {
   let generation = 0;
 

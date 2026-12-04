@@ -20,10 +20,10 @@ export type ConceptWrongPick = { promptId: string; option: number } | null;
 
 export type ConceptChecklistProps = {
   prompts: readonly ConceptChecklistPrompt[];
-  /** Prompt ids already answered correctly. */
+
   answered: ReadonlySet<string>;
   onAnswer: (promptId: string, optionIndex: number, correct: boolean) => void;
-  /** Optional externally tracked wrong pick, for labs that preview it. */
+
   wrongPick?: ConceptWrongPick;
   onWrongPickChange?: (pick: ConceptWrongPick) => void;
   title?: string;
@@ -31,11 +31,6 @@ export type ConceptChecklistProps = {
   renderText?: (text: string) => JSX.Element;
 };
 
-/**
- * The one concept-check widget for every lab. A wrong pick is marked and its
- * reason is shown immediately; the next unanswered prompt asks, later ones
- * stay dimmed; a correct answer pins its reveal.
- */
 export function ConceptChecklist(props: ConceptChecklistProps) {
   const [localWrongPick, setLocalWrongPick] = createSignal<ConceptWrongPick>(null);
   const wrongPick = () => (props.wrongPick !== undefined ? props.wrongPick : localWrongPick());

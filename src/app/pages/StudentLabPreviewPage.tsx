@@ -1,10 +1,3 @@
-/**
- * Admin-only student preview: replay one student's calculator lab exactly as
- * they see it — drafts, unlocked components, stage progress. All interaction
- * is local to this page (no autosave, no judge), so a refresh always
- * restores the student's real state.
- */
-
 import { useParams, useSearchParams } from "@solidjs/router";
 import {
   createEffect,
@@ -155,9 +148,6 @@ export function StudentLabPreviewPage() {
 
   const stage = createMemo(() => getStage(state().stageIndex));
 
-  // One-shot load: drafts + progress + submission index, plus the requested
-  // submission snapshot when the URL names one (dashboard cell clicks land
-  // straight on the judged snapshot).
   const loadKey = createMemo(() =>
     auth.status === "authenticated" && auth.role === "admin" && params.userId ? params.userId : "",
   );
@@ -200,9 +190,7 @@ export function StudentLabPreviewPage() {
           drafts,
           stageIndex: initialStage,
         });
-        // A submission snapshot must open even when its stage sits off the
-        // student's current unlock path (progress can be reset while
-        // submissions remain).
+
         if (detail) {
           dispatch({
             type: "select-stage",
@@ -222,8 +210,6 @@ export function StudentLabPreviewPage() {
     };
   });
 
-  // Leaving the inspected stage reverts to the live draft automatically —
-  // a snapshot belongs to one stage only.
   createEffect(
     () => [inspect()?.submission.stageIndex, state().stageIndex] as const,
     ([inspectStage, currentStage]) => {
@@ -233,7 +219,6 @@ export function StudentLabPreviewPage() {
     },
   );
 
-  // Keep ?stage= / ?submission= in step so refresh reopens the same view.
   const urlSyncKey = createMemo(() => {
     if (!projectLoaded() || !params.classId || !params.userId) return "";
     const currentStage = state().stageIndex;

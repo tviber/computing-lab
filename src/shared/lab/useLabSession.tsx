@@ -13,12 +13,6 @@ import {
 } from "./saveStatus";
 import type { LabProjectPayload } from "./contracts";
 
-/**
- * The slice of lesson state every lab page already keeps: the current stage,
- * per-stage drafts and revisions, plus the autosave/sync bookkeeping. Pages
- * still own their domain state; this only lets the shared session wiring read
- * the fields it needs without knowing the lesson's action union.
- */
 export type LabSessionState<TDraft> = {
   stageIndex: number;
   drafts: Record<number, TDraft>;
@@ -28,11 +22,6 @@ export type LabSessionState<TDraft> = {
   conflictedLocalDrafts: Partial<Record<number, TDraft>>;
 };
 
-/**
- * The save/sync actions every lab reducer must understand. Pages pass their
- * own dispatch here so the hook's default actions are checked against each
- * lesson's action union instead of being asserted into it.
- */
 export type LabSessionAction<TDraft> =
   | { type: "mark-saving"; stageIndex: number }
   | {
@@ -54,7 +43,7 @@ export type LabSessionAction<TDraft> =
   | { type: "discard-conflict-draft"; stageIndex: number };
 
 export type LabSessionAutosaveOptions<TDraft, TState extends LabSessionState<TDraft>> = {
-  /** Override which project state allows autosave (defaults to projectLoaded). */
+
   ready?: (project: { projectLoaded: boolean; loadError: string | null }) => boolean;
   bodyFor?: (stageIndex: number, draft: TDraft) => Record<string, unknown>;
   holdSend?: (stageIndex: number, draft: TDraft) => boolean;
@@ -74,18 +63,18 @@ export type LabSessionOptions<TDraft, TExtras, TAction, TState extends LabSessio
   toAction: UseLabProjectOptions<TDraft, TExtras, TAction>["toAction"];
   onResetSuccess?: () => void;
   stageAffectedByReset?: UseLabProjectOptions<TDraft, TExtras, TAction>["stageAffectedByReset"];
-  /** Whether the page still holds a recoverable local copy for the current stage. */
+
   hasConflictBackup?: (state: TState) => boolean;
   autosave?: LabSessionAutosaveOptions<TDraft, TState>;
   actions?: {
-    /** Pages with extra save payloads (component libraries) map their own action. */
+
     saved?: (
       stageIndex: number,
       revision?: number,
       componentsRevision?: number,
       componentsSeq?: number,
     ) => TAction;
-    /** Pages that restore more than a draft map their own conflict action. */
+
     resolvedConflict?: (
       stageIndex: number,
       project: LabProjectPayload<TDraft> & TExtras,
@@ -101,7 +90,6 @@ export type LabSaveIndicatorControls = {
   onDiscardLocal: () => (() => void) | undefined;
 };
 
-/** The shared topbar save control, driven by a session's accessors. */
 export function LabSaveIndicator(props: { controls: LabSaveIndicatorControls }) {
   return (
     <SaveIndicator
@@ -114,11 +102,6 @@ export function LabSaveIndicator(props: { controls: LabSaveIndicatorControls }) 
   );
 }
 
-/**
- * Wires the repeated lab plumbing — project load/judge/reset, conflict
- * reconciliation, per-stage autosave, and the save indicator — around a
- * page's reducer state. Domain lesson logic stays in the feature.
- */
 export function useLabSession<TDraft, TExtras, TAction, TState extends LabSessionState<TDraft>>(
   getOptions: () => LabSessionOptions<TDraft, TExtras, TAction, TState>,
 ) {

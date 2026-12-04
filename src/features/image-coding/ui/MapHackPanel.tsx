@@ -1,12 +1,3 @@
-/**
- * Stage 4 — the map hacker.
- *
- * The cartridges are welded: black, indigo, cyan, green. The only freedom left is
- * the mapping table itself, and four edits of it. Picking a source ink selects it;
- * picking a cartridge reassigns it. The quota bar refuses the fifth change in the
- * reducer, so the panel only has to show how many are left.
- */
-
 import { createMemo, For, Show } from "solid-js";
 import { SOURCE_COLORS, TO_PAPER, tonerColor } from "../domain/palette.ts";
 import { publicBadges } from "../domain/fixtures.ts";
@@ -18,7 +9,7 @@ import type { CodingStageDef } from "../domain/stages.ts";
 
 export type MapHackPanelProps = {
   stage: CodingStageDef;
-  /** Hand-written table, or null while the printer default is in force. */
+
   table: number[] | null;
   onAssign: (sourceIndex: number, target: number) => void;
 };
@@ -36,7 +27,7 @@ export function MapHackPanel(props: MapHackPanelProps) {
   const report = createMemo(() =>
     judgeGallery(gallery, (entry) => signatureKey(tonerSignature(entry.badge, effective()))),
   );
-  /** Merged inks only cost colour contrast; shape can still separate the cards. */
+
   const shapesHold = () => report().identified === report().total;
 
   const label = (target: number) => (target === TO_PAPER ? "纸白" : tonerColor(target).name);
@@ -77,8 +68,7 @@ export function MapHackPanel(props: MapHackPanelProps) {
         <tbody>
           <For each={SOURCE_COLORS}>
             {(color, index) => {
-              // The reducer's table is 0-based: slot `index()` is this row's ink.
-              // `current` reads the same slot, so the label and the write agree.
+
               const sourceIndex = () => index();
               const current = () => effective()[index()] ?? TO_PAPER;
               const isOverridden = () => current() !== defaults()[index()];

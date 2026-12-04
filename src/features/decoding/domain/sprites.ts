@@ -1,16 +1,9 @@
-/**
- * The fixed 8×8 cat used by every BMP stage. A hand-drawn 1-bit glyph colored
- * by a seeded palette keeps the BMP simple while making channel-order and
- * row-order bugs visible at a glance.
- */
-
 import type { Pixel, PixelMatrix } from "./bmp.ts";
 
 export const SPRITE_SIZE = 8;
 
 type Palette = { bg: Pixel; ink: Pixel };
 
-/** One recognizable shape gives the decode a concrete goal. */
 const CAT_GLYPH: readonly string[] = [
   "..#..#..",
   ".##..##.",

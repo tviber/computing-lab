@@ -1,20 +1,3 @@
-/**
- * Pyodide module worker for the lunch-shift lab — runs student Python only
- * in the browser; the server never sees or executes it.
- *
- *   kind "priority": run the priority code, then evaluate
- *                    priority(urgent, wait, cook) for every one of the
- *                    2×31×2 = 124 input combinations → a flat value table.
- *   kind "compensate": same pattern for compensate(urgent, overtime,
- *                    delivered, price) — urgent × overtime(0–30) ×
- *                    delivered × price(0–30).
- *   kind "assign_stove": 24 combinations of urgency, cook time and free stoves.
- *
- * Each run gets a fresh globals dict so runs can't leak state.
- */
-
-/// <reference lib="webworker" />
-
 import type { PyodideInterface } from "pyodide";
 import { installPyodideWorker } from "../../../shared/worker/workerProtocol.ts";
 import { assertPyCallable } from "../../../shared/lab/pyProxy.ts";
@@ -51,8 +34,7 @@ async function runRequest(pyodide: PyodideInterface, request: RunRequest): Promi
       const result = out.toJs() as unknown;
       if (request.kind === "assign_stove") return { result };
       if (Array.isArray(result)) {
-        // None → name the exact case instead of a table-index error later;
-        // True/False are perfectly good answers → 1/0.
+
         const name = request.kind;
         return {
           result: result.map((value, index) => {

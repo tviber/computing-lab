@@ -6,11 +6,6 @@ export type AppLinkProps = Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>, "hr
   href: string;
 };
 
-/**
- * Router-aware anchor that resolves app-relative paths against the active
- * router basepath and degrades safely in isolated tests rendered outside a
- * router.
- */
 export function AppLink(props: AppLinkProps) {
   const inRouter = useInRouter();
   const resolvedHref = inRouter ? useHref(() => props.href) : () => props.href;

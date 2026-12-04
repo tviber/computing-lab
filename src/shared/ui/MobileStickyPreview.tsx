@@ -2,9 +2,9 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 
 export type MobileStickyPreviewProps = {
-  /** Short label in the sticky header. */
+
   label?: string;
-  /** Always-visible key readout shown above the expandable body. */
+
   summary?: JSX.Element;
   children: JSX.Element;
   collapsible?: boolean;
@@ -13,11 +13,6 @@ export type MobileStickyPreviewProps = {
   contentClass?: string;
 };
 
-/**
- * Keeps a live result beside the controls that change it on narrow screens.
- * Desktop keeps the normal document flow; below 768px the preview becomes a
- * single sticky block so the learner never has to scroll away from feedback.
- */
 export function MobileStickyPreview(props: MobileStickyPreviewProps) {
   const [userExpanded, setUserExpanded] = createSignal<boolean | null>(null);
   const expanded = () => userExpanded() ?? props.defaultExpanded ?? false;

@@ -38,7 +38,6 @@ function setup(passedStages: number[] = []) {
   return { db, project: project as ProjectRow<DecodingDraft>, userId };
 }
 
-/** The concept answers the client would have collected (all correct). */
 function conceptAnswersFor(stageIndex: number): Record<string, number> {
   const stage = getDecodingStage(stageIndex)!;
   return Object.fromEntries(
@@ -49,19 +48,18 @@ function conceptAnswersFor(stageIndex: number): Record<string, number> {
   );
 }
 
-/** Rebuild the reference artifact exactly as a correct student decoder would. */
 function correctArtifact(userId: string, stageIndex: number): unknown {
   const stage = getDecodingStage(stageIndex)!;
   const { expected } = generatePayload(stage, seedFor(userId, "decoding", stageIndex));
   switch (stage.kind) {
     case "bmp":
-      return expected; // { pixels }
+      return expected;
     case "files":
-      return expected; // { verdicts }
+      return expected;
     case "repair":
-      return expected; // { images }
+      return expected;
     default:
-      return expected; // { text }
+      return expected;
   }
 }
 
@@ -113,9 +111,9 @@ describe("decoding judge", () => {
     expect(result.passed).toBe(true);
     const promptPart = result.parts.find((p) => p.id.startsWith("prompt-"));
     expect(promptPart).toBeUndefined();
-    // The artifact still got verified, so debugging info is not withheld.
+
     expect(result.parts.find((p) => p.id === "text")?.ok).toBe(true);
-    // Legacy concept answers no longer enter the adjudicated snapshot.
+
     const row = db
       .prepare("SELECT snapshot_graph FROM submissions WHERE project_id = ?")
       .get(project.id) as { snapshot_graph: string };

@@ -2,7 +2,6 @@ import { priorityValue } from "./priority.ts";
 import { MANUAL_PASS_ON_TIME } from "./stages.ts";
 import { baselineStoveTable, stoveValue, type StoveChoice } from "./stove.ts";
 
-/** One tick is 100 ms. Every shift runs 40 seconds. */
 export const RUSH_DURATION = 400;
 export const MANUAL_RUSH_DURATION = 400;
 export const RUSH_TICK_MS = 100;
@@ -28,7 +27,7 @@ export type RushTicket = {
   onTime: boolean;
   deliveredAt: number | null;
   score: number;
-  /** Exact observed causes retained independently of the visible event tail. */
+
   blockedAtArrival: number | null;
   bypassedSlow: boolean;
 };
@@ -45,7 +44,7 @@ export type RushEvent = {
 };
 export type RushState = {
   tick: number;
-  /** This round's length in ticks, so manual and automated shifts can differ. */
+
   duration: number;
   tickets: RushTicket[];
   mistakes: number;
@@ -136,7 +135,7 @@ export function createRushStateFromOrders(
     tickets: seeds.map((seed, index) => makeTicket(seed, index, safeDuration)),
   };
 }
-/** A calm opening, one telegraphed double-noodle decision, then a small final wave. */
+
 function manualRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
@@ -312,8 +311,7 @@ export function advanceRush(state: RushState, action: RushAction): RushState {
   }
   return state;
 }
-/** Map real elapsed time to a 0-30 patience progress: 0 just arrived, 30 due.
- *  The priority table still uses short/long cook buckets (1/3), not seconds. */
+
 export function rushPriorityValue(
   priority: readonly number[] | null | undefined,
   ticket: RushTicket,
@@ -341,7 +339,7 @@ export function automateRush(
           a.id - b.id,
       );
     const table = assignment ?? baselineStoveTable();
-    // A waiting slow ticket never prevents inspecting a later urgent fast ticket.
+
     for (const ticket of queued) {
       const aFree = !next.tickets.some((item) => item.status === "cooking" && item.station === 0);
       const bFree = !next.tickets.some((item) => item.status === "cooking" && item.station === 1);

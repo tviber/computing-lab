@@ -36,11 +36,11 @@ export function useLabProject<TDraft, TExtras, TAction>(
   ) => Promise<JudgeSubmissionResult<TOutcome>>;
   invalidateJudge: () => void;
   readonly submittingJudge: boolean;
-  /** Submissions already made on a stage (1-based count, 0 before the first). */
+
   readonly attemptsOf: (stageIndex: number) => number;
-  /** Hint disclosures already opened on a stage. */
+
   readonly hintsOf: (stageIndex: number) => number;
-  /** Record one hint open for the study record; failures stay silent. */
+
   recordHint: (stageIndex: number, level: number) => void;
   resetProject: (scope: LabResetScope) => Promise<boolean>;
   readonly resetting: boolean;
@@ -61,11 +61,6 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const [attemptsByStage, setAttemptsByStage] = createSignal<Record<number, number>>({});
   const [hintsByStage, setHintsByStage] = createSignal<Record<number, number>>({});
 
-  /**
-   * Hint levels opened from this client, per stage. The optimistic count has to
-   * come from the levels, not from the highest level: a student who skips hint 1
-   * and opens hint 2 has asked for one hint, not two.
-   */
   let openedLevels = new Map<number, Set<number>>();
 
   let requestSeq = 0;
@@ -118,8 +113,7 @@ export function useLabProject<TDraft, TExtras, TAction>(
         opts.dispatch(opts.toAction(project, { isReset: false }));
         setAttemptsByStage(project.attemptsByStage ?? {});
         setHintsByStage(project.hintsByStage ?? {});
-        // The server's counts are authoritative; forget what this tab had
-        // opened so the next optimistic bump starts from the right set.
+
         openedLevels = new Map();
         setProjectLoaded(true);
       })
@@ -227,9 +221,7 @@ export function useLabProject<TDraft, TExtras, TAction>(
       setSaveGeneration((g) => g + 1);
       const currentOpts = latestOptions();
       currentOpts.dispatch(currentOpts.toAction(fresh, { isReset: true }));
-      // A reset deletes the stage's submissions and hint events, so the
-      // counters have to come back from the payload instead of staying at
-      // "shaky forever" for a student who just started the stage over.
+
       setAttemptsByStage(fresh.attemptsByStage ?? {});
       setHintsByStage(fresh.hintsByStage ?? {});
       openedLevels = new Map();
@@ -308,10 +300,6 @@ export function useLabProject<TDraft, TExtras, TAction>(
   const attemptsOf = (stageIndex: number) => attemptsByStage()[stageIndex] ?? 0;
   const hintsOf = (stageIndex: number) => hintsByStage()[stageIndex] ?? 0;
 
-  /**
-   * Optimistic hint counter + a fire-and-forget write. A lost hint event is
-   * acceptable noise; blocking a disclosure on the network is not.
-   */
   const recordHint = (stageIndex: number, level: number) => {
     const opts = latestOptions();
     if (!opts.scopeId || !opts.ready) return;
@@ -319,26 +307,23 @@ export function useLabProject<TDraft, TExtras, TAction>(
     const ctx = contextSeq;
     const levels = openedLevels.get(stageIndex) ?? new Set<number>();
     openedLevels.set(stageIndex, levels);
-    // Re-reading the same hint is one hint asked for, and nothing to send.
+
     if (levels.has(level)) return;
     levels.add(level);
     setHintsByStage((current) => ({
       ...current,
-      // Local knowledge can undercount hints opened on another device, so this
-      // is a floor; the server's answer below replaces it exactly.
+
       [stageIndex]: Math.max(current[stageIndex] ?? 0, levels.size),
     }));
     const pending = transport.hint?.(opts.scopeId, opts.labId, { stageIndex, level });
     if (!pending) return;
     void pending
       .then((result) => {
-        // A different lab or scope means this answer describes state that is no
-        // longer on screen.
+
         if (contextSeq !== ctx || resettingRef) return;
         const hintsOpened = (result as { hintsOpened?: unknown } | null)?.hintsOpened;
         if (typeof hintsOpened !== "number") return;
-        // Trust the server: it owns the distinct-level count, and `Math.max`
-        // here would pin an optimistic 2 in place even after it says 1.
+
         setHintsByStage((current) => ({ ...current, [stageIndex]: hintsOpened }));
       })
       .catch(() => undefined);

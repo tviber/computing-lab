@@ -4,7 +4,6 @@ import type { AppVariables } from "./context.ts";
 
 export const STUDENT_NO = /^[A-Za-z0-9_-]{2,32}$/;
 
-/** CSV/表格里常见的中文写法也接受。 */
 const ROLE_ALIASES: Record<string, AccountRole> = {
   admin: "admin",
   管理员: "admin",
@@ -21,10 +20,6 @@ export function normalizeRole(raw: string | undefined): AccountRole | null {
   return ROLE_ALIASES[raw.trim()] ?? null;
 }
 
-/**
- * Preserve the existing routes' object check, including arrays. Field validators
- * decide the error code so extraction does not change legacy invalid-input responses.
- */
 export async function readJsonObject(
   c: Context<{ Variables: AppVariables }>,
 ): Promise<JsonRecord | null> {
@@ -53,7 +48,6 @@ export function readBoolean(record: JsonRecord, key: string): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
 
-/** Validate an optional nullable string array (`undefined | null | string[]`). */
 export function readOptionalNullableStringArray(
   record: JsonRecord,
   key: string,

@@ -13,7 +13,6 @@ import { createSignal, merge, omit, onCleanup, Show } from "solid-js";
 export type HintSide = "top" | "right" | "bottom" | "left";
 export type HintAlign = "start" | "center" | "end";
 
-/** The payload shared by grouped hints: one tooltip follows many triggers. */
 export type HintPayload = {
   title?: JSX.Element;
   body?: JSX.Element;
@@ -88,12 +87,12 @@ type TriggerAttributes = Omit<
 >;
 
 export type HintProps = TriggerAttributes & {
-  /** The tooltip copy. Keep it short; inline formatting is fine, controls are not. */
+
   content: JSX.Element;
   children?: JSX.Element;
-  /** Renders the trigger yourself, like when wrapping another button component. */
+
   render?: TriggerRender;
-  /** The trigger element when `render` is not used. Defaults to `button`. */
+
   as?: TriggerElement;
   class?: string;
   contentClass?: string;
@@ -102,14 +101,14 @@ export type HintProps = TriggerAttributes & {
   sideOffset?: number;
   delay?: number;
   closeDelay?: number;
-  /** Lets touch users open the tip with a tap. Use it for explanatory text. */
+
   toggleable?: boolean;
-  /** Where the floating layer mounts. Defaults to `document.body`. */
+
   container?: Element | DocumentFragment | null;
 };
 
 export type HintButtonProps = Omit<Parameters<typeof Button>[0], "render"> & {
-  /** The tooltip copy for this button. */
+
   hint: JSX.Element;
   hintSide?: HintSide;
   hintAlign?: HintAlign;
@@ -169,7 +168,6 @@ function TooltipSurface(props: {
   );
 }
 
-/** A low-latency tooltip for a single trigger. */
 export function Hint(props: HintProps) {
   const controller = createTooltipController();
   let contentElement: HTMLElement | null = null;
@@ -229,7 +227,6 @@ export function Hint(props: HintProps) {
   );
 }
 
-/** A tooltip attached to an existing `@ui-sdk/solid/button`. */
 export function HintButton(props: HintButtonProps) {
   const rest = omit(props, "hint", "hintSide", "hintAlign", "hintDelay", "hintContentClass");
 
@@ -246,7 +243,6 @@ export function HintButton(props: HintButtonProps) {
   );
 }
 
-/** Connects one trigger to a shared hint layer. */
 export function HintTrigger(props: HintTriggerProps) {
   const trigger = omit(
     props,
@@ -277,7 +273,6 @@ export function HintTrigger(props: HintTriggerProps) {
   );
 }
 
-/** One tooltip shared by many `HintTrigger`s, so dense grids stay cheap. */
 export function HintLayer(props: HintLayerProps) {
   const [payload, setPayload] = createSignal<HintPayload | undefined>();
   let contentElement: HTMLElement | null = null;

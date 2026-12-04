@@ -1,9 +1,3 @@
-/**
- * Reference circuit fixtures. These are correct solutions used by tests
- * (and by nothing in the shipped UI) to prove the evaluator and the judge
- * agree with the arithmetic they are supposed to teach.
- */
-
 import type { CircuitEdge, CircuitGraph, CircuitNode, GateKind } from "./graph.ts";
 
 let seq = 0;
@@ -17,15 +11,11 @@ type Builder = {
   output: (name: string, from: string, x?: number, y?: number) => void;
   constant: (value: 0 | 1) => string;
   gate: (kind: GateKind, ins: string[], x?: number, y?: number) => string;
-  /** Instantiate an unlocked component; returns a port accessor. */
+
   component: (name: string, ins: Record<string, string>) => (port: string) => string;
   graph: () => CircuitGraph;
 };
 
-/**
- * Wire builder. A "wire handle" is the string `nodeId#port` produced by any
- * output; passing it to another node's input list creates the edge.
- */
 export function build(fn: (b: Builder) => void): CircuitGraph {
   const nodes: CircuitNode[] = [];
   const edges: CircuitEdge[] = [];
@@ -72,7 +62,6 @@ export function build(fn: (b: Builder) => void): CircuitGraph {
   return builder.graph();
 }
 
-/** Stage 1: a bare wire, A straight into Y. */
 export function wireGraph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -80,7 +69,6 @@ export function wireGraph(): CircuitGraph {
   });
 }
 
-/** Stage 1 reference: every page of the basic-gates lesson solved. */
 export function basicGatesGraph(): CircuitGraph {
   const wire = wireGraph();
   const not = build((b) => {
@@ -100,7 +88,6 @@ export function basicGatesGraph(): CircuitGraph {
   return { ...wire, lesson: { step: 0, steps: [wire, not, and, or] } };
 }
 
-/** Stage 10 challenge: XOR built from NOT, AND, and OR. */
 export function xorFromGatesGraph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -111,7 +98,6 @@ export function xorFromGatesGraph(): CircuitGraph {
   });
 }
 
-/** Optional side challenge: Y is 1 only when A=0 and B=1. */
 export function secondTickGraph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -120,7 +106,6 @@ export function secondTickGraph(): CircuitGraph {
   });
 }
 
-/** Optional side challenge: odd parity of three inputs. */
 export function odd3Graph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -130,7 +115,6 @@ export function odd3Graph(): CircuitGraph {
   });
 }
 
-/** Optional side challenge: at least two of three inputs are 1. */
 export function majority3Graph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -152,7 +136,6 @@ export function halfAdderGraph(): CircuitGraph {
   });
 }
 
-/** Full adder from two half adders (uses the unlocked HalfAdder component). */
 export function fullAdderGraph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -165,7 +148,6 @@ export function fullAdderGraph(): CircuitGraph {
   });
 }
 
-/** Full adder built from primitives only (no components). */
 export function fullAdderPrimitiveGraph(): CircuitGraph {
   return build((b) => {
     const a = b.input("A");
@@ -230,17 +212,14 @@ export function sub4Graph(): CircuitGraph {
   });
 }
 
-/** 4×4 shift-and-add multiplier producing an 8-bit product. */
 export function mul4Graph(): CircuitGraph {
   return build((b) => {
     const a = [0, 1, 2, 3].map((i) => b.input(`A${i}`));
     const bb = [0, 1, 2, 3].map((i) => b.input(`B${i}`));
     const zero = b.constant(0);
 
-    // Partial products: pp[j][i] = A[i] AND B[j], contributing to weight i+j.
     const pp = bb.map((bit) => a.map((abit) => b.gate("and", [abit, bit])));
 
-    // accumulator[weight] holds the running sum bits.
     const acc: string[] = [pp[0][0], pp[0][1], pp[0][2], pp[0][3], zero, zero, zero, zero];
 
     for (let j = 1; j < 4; j += 1) {
@@ -256,7 +235,6 @@ export function mul4Graph(): CircuitGraph {
   });
 }
 
-/** Stage 8: op-selected calculator over 4-bit operands. */
 export function calculatorGraph(): CircuitGraph {
   return build((b) => {
     const a = [0, 1, 2, 3].map((i) => b.input(`A${i}`));
@@ -298,9 +276,9 @@ export function calculatorGraph(): CircuitGraph {
     const notOp1 = b.gate("not", [op1]);
     const notOp0 = b.gate("not", [op0]);
     const sel = [
-      b.gate("and", [notOp1, notOp0]), // 00 add
-      b.gate("and", [notOp1, op0]), // 01 sub
-      b.gate("and", [op1, notOp0]), // 10 mul
+      b.gate("and", [notOp1, notOp0]),
+      b.gate("and", [notOp1, op0]),
+      b.gate("and", [op1, notOp0]),
       b.gate("and", [op1, op0]), // 11 xor
     ];
 
@@ -314,7 +292,6 @@ export function calculatorGraph(): CircuitGraph {
   });
 }
 
-/** Reference solutions keyed by stage index. */
 export function referenceSolutions(): Record<number, CircuitGraph> {
   return {
     1: basicGatesGraph(),

@@ -1,9 +1,3 @@
-/**
- * In-memory sliding-window limiter. State lives in the owning route factory,
- * so each app instance (and each test) gets a fresh counter. Good enough to
- * blunt credential stuffing on a single-process server — it is not a
- * distributed limiter.
- */
 export class SlidingWindowLimiter {
   private readonly hits = new Map<string, number[]>();
   private readonly max: number;
@@ -15,7 +9,6 @@ export class SlidingWindowLimiter {
     this.windowMs = windowMs;
   }
 
-  /** Number of keys currently retained in the map (intended for tests). */
   get size(): number {
     return this.hits.size;
   }
@@ -51,7 +44,6 @@ export class SlidingWindowLimiter {
     return list;
   }
 
-  /** True once `max` hits within the window have already been recorded. */
   exceeded(key: string): boolean {
     const now = Date.now();
     this.sweepIfDue(now);

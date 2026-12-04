@@ -86,7 +86,7 @@ describe("logistic-regression judge", () => {
     expect("error" in untouched).toBe(false);
     if ("error" in untouched) return;
     expect(untouched.passed).toBe(false);
-    expect(untouched.testSummary.parts.filter((part) => part.ok)).toHaveLength(1); // only "不重样"
+    expect(untouched.testSummary.parts.filter((part) => part.ok)).toHaveLength(1);
 
     const ok = judgeLogisticRegressionSubmission(db, project, 1, { variants: GOOD_VARIANTS });
     expect("error" in ok).toBe(false);

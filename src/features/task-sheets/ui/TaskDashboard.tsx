@@ -1,10 +1,3 @@
-/**
- * Task-mode dashboard: per-question stats strip and the student × status table.
- * The assignment itself is selected in the page's controls row (it is the
- * second-level option of the 分类 → 任务单 drill-down); the review drawer lives
- * in TaskReviewDrawer.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { api, describeApiError } from "../../../shared/api/client";

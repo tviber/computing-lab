@@ -50,11 +50,11 @@ export type LocalProject = JudgeProject & {
   draftRevisions: Record<string, number>;
   projectGeneration: number;
   runSummaries: Record<string, unknown>;
-  /** Submissions per stage; the value is the 1-based attempt ordinal. */
+
   attempts?: Record<number, number>;
-  /** Distinct hint levels opened per stage (legacy projects store a count). */
+
   hintLevels?: Record<number, number[]>;
-  /** @deprecated count-only field from before hint levels were tracked. */
+
   hintsOpened?: Record<number, number>;
   trainedSettings?: TrainingSettings;
   fullAdderGuideAcknowledged?: boolean;
@@ -75,21 +75,21 @@ export type LocalSpec = {
   next: (passed: number[]) => number;
   affected?: (from: number, stage: number) => boolean;
   extras?: (project: LocalProject) => Record<string, unknown>;
-  /** Extra runSummaries keys mirrored alongside `s<stage>` on judge and cleared on reset. */
+
   summaryKeys?: Readonly<Partial<Record<number, string>>>;
-  /** Optional load-time project reconciliation; returns notices if the project was mutated. */
+
   onLoad?: (project: LocalProject) => string[] | void;
-  /** Versioned reconciliation before any operation, including stale writes from old tabs. */
+
   migrate?: (project: LocalProject) => string[] | void;
-  /** Additional OCC check evaluated before committing a draft save. */
+
   hasSaveConflict?: (project: LocalProject, body: Record<string, unknown>) => boolean;
-  /** Additional state updates applied atomically during a save. */
+
   onSave?: (project: LocalProject, stage: number, body: Record<string, unknown>) => void;
-  /** Extra revision metadata merged into save responses. */
+
   saveMetadata?: (project: LocalProject, applied: boolean) => Record<string, unknown>;
-  /** Additional state cleanup during stage/lab reset; may return user-facing notices. */
+
   onReset?: (project: LocalProject, affected: (stage: number) => boolean) => string[] | void;
-  /** Marks a lab-owned onboarding guide as acknowledged. */
+
   onAcknowledgeGuide?: (project: LocalProject) => void;
 };
 
@@ -202,8 +202,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   "image-coding": {
     stages: IMAGE_CODING_STAGES,
     sanitize: (_stage, body) => sanitizeCoding(body.draft),
-    // The browser demo grades against the public eight only; the server adds the
-    // hidden eight, so a showcase pass is necessary but not sufficient.
+
     evaluate: (project, stage, body) =>
       verdict(evaluateImageCodingSubmission(project, stage, body, publicBadges())),
     next: nextCodingStage,
@@ -211,7 +210,7 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   "lunch-shift": {
     stages: LUNCH_STAGES,
     onLoad: (project) => {
-      // Versioned independently from storage so even pass-only legacy progress is reset.
+
       if (project.lunchRulesVersion === 1) return;
       project.lunchRulesVersion = 1;
       const queue = project.drafts["3"];

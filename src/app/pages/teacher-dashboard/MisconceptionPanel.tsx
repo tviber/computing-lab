@@ -14,17 +14,6 @@ const MASTERY_LABELS: Record<string, string> = {
   unknown: "无记录",
 };
 
-/**
- * The panel the completion matrix cannot replace: who is stuck on the same
- * concept, and who passed without really having it. Rows are ordered by how
- * many students share the problem, so a teacher reads the class-level
- * misconception first and the names second.
- *
- * `gaps` (did not demonstrate) and `shaky` (demonstrated only after repeated
- * attempts or several hints) are rendered as two labelled groups. Folding
- * `shaky` into `mastered` was the bug that made this panel's 「勉强通过」 styling
- * unreachable.
- */
 export function MisconceptionPanel(props: { study: StudyPayload | null }) {
   const rows = () => (props.study?.kcs ?? []).filter(needsAttention).slice(0, 8);
 

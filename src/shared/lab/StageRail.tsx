@@ -4,28 +4,22 @@ import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
 
-/**
- * The stage shape every lab rail renders — a 1-based index, an id, and the
- * two titles. Locking rules stay with the lab: the caller decides `unlocked`
- * per stage while passed/active state comes from the shared progress schema.
- */
 export type StageRailItem = {
   index: number;
   id: string;
   title: string;
-  /** Optional second line — omitted entirely when absent. */
+
   englishTitle?: string;
   optional?: boolean;
 };
 
-/** One stage row: titles on the left, pass/unlock mark on the right. */
 export function StageLink(props: {
   title: JSX.Element;
   subtitle?: JSX.Element;
   active: boolean;
   passed: boolean;
   unlocked: boolean;
-  /** Optional side stages render dashed and indented. */
+
   optional?: boolean;
   onSelect: () => void;
 }) {
@@ -57,10 +51,6 @@ export function StageLink(props: {
   );
 }
 
-/**
- * Shared collapsible group for optional challenge stages across labs.
- * Every group renders the same 「选做挑战」 summary.
- */
 export function OptionalChallengeGroup(props: {
   passedCount: number;
   totalCount: number;
@@ -94,14 +84,8 @@ export function OptionalChallengeGroup(props: {
   );
 }
 
-/**
- * The plain linear stage rail shared by the data labs — a labeled aside
- * listing every core stage, with any optional challenges grouped under a
- * shared collapsible 「选做挑战」 disclosure. Labs with anchored branches or
- * shelves compose `StageLink` and `OptionalChallengeGroup` directly instead.
- */
 export function StageRail(props: {
-  /** Eyebrow label over the list, e.g. 「空间采样」. */
+
   label: string;
   stages: StageRailItem[];
   unlocked: (stage: StageRailItem) => boolean;

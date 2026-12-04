@@ -17,7 +17,6 @@ import {
   type ImageCodingLessonState,
 } from "./state.ts";
 
-/** Runs a list of actions from a fresh state, optionally free-navigating. */
 function run(actions: ImageCodingLessonAction[], freeNavigation = false): ImageCodingLessonState {
   return actions.reduce(
     (state, action) => transitionImageCodingLesson(state, action),
@@ -115,7 +114,7 @@ describe("stage 4 override quota", () => {
   const defaults = nnTable(loadout);
 
   it("allows the first four edits and refuses the fifth", () => {
-    // Four edits, each moving a different source ink to paper.
+
     let state = run([atStage(4)], true);
     for (const sourceIndex of [1, 2, 3, 4]) {
       state = transitionImageCodingLesson(state, {
@@ -157,15 +156,14 @@ describe("stage 4 row alignment", () => {
 
   it("writes the slot the panel drew, for all eight rows", () => {
     for (let sourceIndex = 0; sourceIndex < 8; sourceIndex += 1) {
-      // Every ink except 素白 already prints on a cartridge, so paper is a change
-      // for those seven; 素白 defaults to paper, so black is its change.
+
       const target = defaults[sourceIndex] === TO_PAPER ? 0 : TO_PAPER;
       const state = run([atStage(4), { type: "assign-override", sourceIndex, target }], true);
       const table = draftOf(state).table;
       expect(table, `row ${sourceIndex}`).not.toBeNull();
       expect(table![sourceIndex], `row ${sourceIndex}`).toBe(target);
       expect(table![sourceIndex]).not.toBe(defaults[sourceIndex]);
-      // Nothing else moved: a one-off write, never a shifted one.
+
       expect(table!.filter((_, slot) => slot !== sourceIndex)).toEqual(
         defaults.filter((_, slot) => slot !== sourceIndex),
       );
@@ -197,7 +195,7 @@ describe("project hydration", () => {
   });
 
   it("lands on the server's current stage on the first load", () => {
-    // A refresh without `?stage=` must resume stage 2, not snap back to stage 1.
+
     const state = run([loadProject(2, [1])]);
     expect(state.stageIndex).toBe(2);
     expect(state.hydrated).toBe(true);

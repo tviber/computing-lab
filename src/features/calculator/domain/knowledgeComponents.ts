@@ -5,18 +5,6 @@ import type {
   StageKnowledgeClaim,
 } from "../../../shared/lab/knowledge.ts";
 
-/**
- * Calculator ("实现ALU") KCs.
- *
- * The judge reports `testSummary.categories` instead of `parts`: every hidden
- * case is bucketed by a category string the server test set assigns. Each KC
- * therefore names the categories it is responsible for, and a category is
- * shared by several KCs when the same cases exercise several ideas at once
- * (e.g. a half adder's truth table grades sum and carry together).
- *
- * Stages 7–8 are challenge tracks, so they are deliberately left out.
- */
-
 const CALCULATOR = "calculator";
 
 type Kc = StageKnowledgeClaim["kcs"][number];
@@ -162,7 +150,6 @@ const stages: readonly StageKnowledgeClaim[] = [
   { stageIndex: 6, kcs: [borrowHandle, subZero, subMax, subBasic] },
 ];
 
-/** `testSummary.categories` keys each KC is graded on; empty means verdict-only. */
 const KC_CATEGORIES: Record<string, readonly string[]> = {
   [`${CALCULATOR}.direct-wire`]: ["basic"],
   [`${CALCULATOR}.live-signal`]: [],

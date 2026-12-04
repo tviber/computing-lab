@@ -4,7 +4,6 @@ import { newId } from "../db/client.ts";
 export const SESSION_COOKIE = "lab_session";
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** Account-level role: admin ⊃ teacher ⊃ user. */
 export type AccountRole = "admin" | "teacher" | "user";
 
 export type SessionUser = {
@@ -40,7 +39,6 @@ export function destroySession(db: DatabaseSync, sessionId: string): void {
   db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
 }
 
-/** Revoke every session belonging to `userId` except `keepSessionId`. */
 export function destroyOtherSessions(
   db: DatabaseSync,
   userId: string,
@@ -52,11 +50,6 @@ export function destroyOtherSessions(
   );
 }
 
-/**
- * Delete session rows past their expiry. `findSessionUser` already ignores
- * them; this just keeps the table bounded. Called once at boot and then on a
- * daily timer by the server entrypoint.
- */
 export function sweepExpiredSessions(db: DatabaseSync): number {
   return Number(
     db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString()).changes,

@@ -27,22 +27,10 @@ function mePayload(db: Parameters<typeof membershipsOf>[0], user: SessionUser) {
   };
 }
 
-/**
- * X-Forwarded-* headers are only honored when the deployment declares a
- * trusted proxy (`LAB_TRUST_PROXY=1`, e.g. the Caddy site in deploy/). Direct
- * clients could otherwise spoof them: X-Forwarded-For would let an attacker
- * rotate login-limiter keys to bypass throttling, and X-Forwarded-Proto would
- * let them influence the session cookie's Secure flag.
- */
 function trustProxy(): boolean {
   return process.env.LAB_TRUST_PROXY === "1";
 }
 
-/**
- * Whether this request reached us over HTTPS — directly or through the
- * trusted reverse proxy (`X-Forwarded-Proto`). `LAB_SECURE_COOKIES=1` forces
- * the flag for deployments that terminate TLS further upstream.
- */
 function secureRequest(c: Context<{ Variables: AppVariables }>): boolean {
   if (process.env.LAB_SECURE_COOKIES === "1") return true;
   if (new URL(c.req.url).protocol === "https:") return true;
@@ -57,16 +45,16 @@ function clientIp(c: Context<{ Variables: AppVariables }>): string {
   try {
     return getConnInfo(c).remote.address || "local";
   } catch {
-    // app.request() test contexts carry no socket bindings
+
     return "local";
   }
 }
 
 export function authRoutes() {
   const app = new Hono<{ Variables: AppVariables }>();
-  // 10 failed attempts per 5 minutes per (ip, account) — in-memory only.
+
   const loginLimiter = new SlidingWindowLimiter(10, 5 * 60 * 1000);
-  // 5 failed current-password attempts per 15 minutes per (ip, user.id).
+
   const changePasswordLimiter = new SlidingWindowLimiter(5, 15 * 60 * 1000);
 
   app.post("/login", async (c) => {

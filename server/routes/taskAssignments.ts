@@ -17,8 +17,6 @@ export function taskAssignmentRoutes() {
   registerTeacherTaskAssignments(app);
   registerStudentTaskAssignments(app);
 
-  // List assignments. Teachers get submission stats; students get their own
-  // status and never see archived ones.
   app.get("/", (c) => {
     const auth = requireMembership(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

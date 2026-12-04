@@ -1,14 +1,3 @@
-/**
- * 解码侦探 lab page: raw data on the left, the student's decoder in the
- * middle, the decoded artifact on the right — the lab's whole claim is that
- * "数据 + 约定 = 信息", so every stage ends with a visible artifact.
- *
- * The student only ever submits data (the decoded artifact + their code
- * snapshot for the teacher); the server re-derives the per-user payload and
- * checks the artifact against a reference decode. Student Python runs only
- * in the browser's Pyodide worker.
- */
-
 import { useSearchParams } from "@solidjs/router";
 import { LabPageShell } from "../../../shared/lab/LabPageShell";
 import { SaveIndicator } from "../../../shared/lab/SaveIndicator";

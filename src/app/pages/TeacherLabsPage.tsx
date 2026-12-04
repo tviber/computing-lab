@@ -3,7 +3,7 @@ import { api, describeApiError } from "../../shared/api/client";
 import { isStaffRole, useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility, type TeacherLabView } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { Redirect } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { Hint } from "../../shared/ui/Hint";
 import { mergeTeacherLabCatalog, type TeacherLabCatalogEntry } from "../labCatalog";
 import "./admin.css";
@@ -15,7 +15,6 @@ type TeacherLabPayload = {
 
 type TeacherLabData = Omit<TeacherLabPayload, "labs"> & { labs: TeacherLabCatalogEntry[] };
 
-/** Busy flag per (lab, class) checkbox while a toggle is in flight. */
 function gateKey(labId: string, classId: string) {
   return `${labId}:${classId}`;
 }
@@ -101,9 +100,12 @@ export function TeacherLabsPage() {
   const labsById = createMemo(() => new Map((data()?.labs ?? []).map((lab) => [lab.id, lab])));
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
+    <AuthGate
+      allow={isStaff}
+      eyebrow="管理 / 无权访问"
+      deniedHeading="只有教师可以打开实验管理"
+    >
+      <AppPageLayout class="admin-page">
           <main aria-labelledby="labs-page-title" class="page-content profile-main">
             <section class="profile-intro">
               <p class="eyebrow">管理 / 实验</p>
@@ -242,24 +244,6 @@ export function TeacherLabsPage() {
             </div>
           </main>
         </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={!isStaff()}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">管理 / 无权访问</p>
-            <h1>只有教师可以打开实验管理</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+    </AuthGate>
   );
 }

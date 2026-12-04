@@ -11,11 +11,6 @@ type LessonStepPagerProps = {
   onSelect: (stepIndex: number) => void;
 };
 
-/**
- * Page switcher for a multi-page lesson that still occupies one rail stage.
- * The prev/next buttons are the primary control; the numbered track gives a
- * quick overview, and later pages unlock as each page's tests pass.
- */
 export function LessonStepPager(props: LessonStepPagerProps) {
   const lastIndex = () => props.steps.length - 1;
 

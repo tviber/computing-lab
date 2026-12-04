@@ -257,7 +257,6 @@ describe("useLabProject", () => {
     await settle();
     expect(result.hintsOf(2)).toBe(0);
 
-    // The student ignores hint 1 and opens hint 2: one hint asked for, not two.
     result.recordHint(2, 2);
     flush();
     expect(result.hintsOf(2)).toBe(1);
@@ -271,8 +270,7 @@ describe("useLabProject", () => {
       }),
     );
     await settle();
-    // The server's distinct count wins; Math.max would have pinned the
-    // optimistic 2 in place.
+
     expect(result.hintsOf(2)).toBe(1);
   });
 
@@ -322,7 +320,7 @@ describe("useLabProject", () => {
       }),
     );
     await settle();
-    // The old scope's answer must not leak into the new class's counters.
+
     expect(result.hintsOf(2)).toBe(0);
   });
 

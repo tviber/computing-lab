@@ -1,16 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-/**
- * 《极限传图》 — the two stages a student meets first, driven through the real
- * classroom API: an admin opens the lab, a staged student plays.
- *
- * Stage 1 is checked end to end because its answer is a single number the test
- * can type; stage 2 is checked for its *feedback loop* (paint a cell, watch the
- * difference meter and the 8×8 code react) rather than for a pass, because the
- * forged board is student artwork and its exact shape is not the contract.
- */
-
 const CORRECT_SIDE = 10;
 
 async function enterLesson(page: Page, request: APIRequestContext, asStudent: boolean) {
@@ -71,7 +61,6 @@ for (const { width, asStudent } of [
     await enterLesson(page, request, asStudent);
     const labUrl = page.url().replace(/\?.*$/, "");
 
-    // ---- stage 1: the coarse grid collides, the finer one does not ----
     const side = page.getByRole("spinbutton", { name: "正方形边长 n" });
     await expect(side).toBeVisible();
     await side.fill("4");
@@ -99,12 +88,10 @@ for (const { width, asStudent } of [
     await expect(verdict).toContainText("接收端认出");
     await verdict.screenshot({ path: testInfo.outputPath("stage-1-pass.png") });
 
-    // ---- refresh without ?stage= must resume the server's stage, not stage 1 ----
     await page.goto(labUrl);
     await expect(page.getByRole("grid", { name: "16×16 卡片图画板" })).toBeVisible();
     await expect(page.locator(".coding-panel.night-watch")).toHaveCount(0);
 
-    // ---- stage 2: painting moves the artwork, not (necessarily) the code ----
     await page.goto(`${labUrl}?stage=2`);
     const board = page.getByRole("grid", { name: "16×16 卡片图画板" });
     await expect(board).toBeVisible();
@@ -113,7 +100,6 @@ for (const { width, asStudent } of [
     const shortfall = page.locator(".coding-panel.forge-board .coding-note.is-bad");
     await expect(meters).toContainText("与原图差异：0");
 
-    // The guard: untouched artwork cannot be handed in, and the button says why.
     await expect(submit).toBeDisabled();
     await expect(shortfall).toContainText("还差 8 格才能上交");
 
@@ -140,7 +126,6 @@ for (const { width, asStudent } of [
       .locator(".coding-panel.forge-board")
       .screenshot({ path: testInfo.outputPath("stage-2-board.png") });
 
-    // ---- stage 4 (staff only): the row you click is the row that is rewritten ----
     if (!asStudent) {
       await page.goto(`${labUrl}?stage=4`);
       const table = page.locator(".coding-panel.map-hacker .coding-table");
@@ -151,7 +136,6 @@ for (const { width, asStudent } of [
 
       await rowOf("靛青").getByRole("button", { name: "黑", exact: true }).click();
 
-      // Only 靛青 moves: a 1-based index would have rewritten 玄墨 instead.
       await expect(printCell("靛青")).toHaveText("✎ 黑");
       await expect(printCell("玄墨")).toHaveText("黑");
       await expect(printCell("竹青")).toHaveText("青");
@@ -160,26 +144,22 @@ for (const { width, asStudent } of [
         .locator(".coding-panel.map-hacker")
         .screenshot({ path: testInfo.outputPath("stage-4-table.png") });
 
-      // ---- stage 3: merged inks stay amber while the cards still separate ----
       await page.goto(`${labUrl}?stage=3`);
       const territory = page.locator(".coding-panel.color-territory");
       await expect(territory).toBeVisible();
       const toner = (name: string) => territory.getByRole("button", { name, exact: true });
 
-      // [black, blue, cyan, red] merges a pair but every card keeps its shape.
       for (const name of ["黑", "靛蓝", "青", "红"]) await toner(name).click();
       await expect(territory.locator(".coding-merged")).toContainText("被合并的颜色对");
       await expect(territory.locator(".coding-merged")).toContainText("形状仍可区分");
       await expect(territory.locator(".coding-merged.has-merge")).toHaveCount(1);
       await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(0);
 
-      // Swapping 青 for 洋红 is the magenta trap: a real collision turns the lamp red.
       await toner("青").click();
       await toner("洋红").click();
       await expect(territory.locator(".coding-merged")).toContainText("接收端已经分不清");
       await expect(territory.locator(".coding-merged.is-collision")).toHaveCount(1);
 
-      // Put the working set back and hand it in.
       await toner("洋红").click();
       await toner("青").click();
       await page.getByRole("button", { name: "提交判定" }).click();
@@ -187,7 +167,6 @@ for (const { width, asStudent } of [
       await expect(verdict.getByRole("heading", { name: "通过", exact: true })).toBeVisible();
       await territory.screenshot({ path: testInfo.outputPath("stage-3-territory.png") });
 
-      // ---- stage 5: the budget bar gates the transfer ----
       await page.goto(`${labUrl}?stage=5`);
       const budgetPanel = page.locator(".coding-panel.bit-budget");
       await expect(budgetPanel).toBeVisible();
@@ -199,8 +178,6 @@ for (const { width, asStudent } of [
       await expect(budgetPanel.locator(".coding-budget")).toContainText("192");
       await expect(budgetPanel.locator(".coding-budget")).toContainText("还剩 64");
 
-      // Over budget needs the sliders: 16×16×3 = 768 > 256. The panel warns and
-      // the judge refuses — the bar is the lesson, not a disabled button.
       await widthSlider.fill("16");
       await heightSlider.fill("16");
       await expect(budgetPanel.locator(".coding-note.is-bad")).toContainText("超预算了");
@@ -220,9 +197,7 @@ for (const { width, asStudent } of [
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
     ).toBe(true);
-    // A student may only touch their own project: autosaved drafts and the
-    // judge they explicitly submit. Anything else (other labs, admin, reset)
-    // would mean the page is writing where it has no business writing.
+
     if (asStudent) {
       const ownProjectWrite = /\/(draft|judge)$/;
       expect(labWrites.filter((entry) => !ownProjectWrite.test(entry))).toEqual([]);

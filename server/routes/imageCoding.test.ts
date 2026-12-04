@@ -31,8 +31,7 @@ async function setup() {
     studentId,
     "student",
   );
-  // A teacher may jump to any stage, which is how the locked-stage bodies below
-  // get far enough to be validated.
+
   const teacherId = newId();
   db.prepare(
     "INSERT INTO users (id, student_no, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
@@ -152,7 +151,6 @@ describe("image-coding routes", () => {
     expect(eightAndAHalf.status).toBe(400);
     expect(await eightAndAHalf.json()).toMatchObject({ error: "invalid-side" });
 
-    // Stage 5 is locked for a student, so a teacher submits it.
     const transfer = await staffJudge({ stageIndex: 5, width: 8.5, height: 8, bits: 2 });
     expect(transfer.status).toBe(400);
     expect(await transfer.json()).toMatchObject({ error: "invalid-transfer" });

@@ -179,9 +179,9 @@ describe("calculator lesson state", () => {
     expect(isStageUnlocked(state, 7)).toBe(false);
     expect(isStageUnlocked(state, 8)).toBe(false);
     for (const index of [11, 12]) expect(isStageUnlocked(state, index)).toBe(false);
-    // Selecting a core stage before its predecessor is passed is a no-op.
+
     expect(apply(state, { type: "select-stage", stageIndex: 4 }).stageIndex).toBe(1);
-    // Selecting a locked optional stage is also a no-op.
+
     expect(apply(state, { type: "select-stage", stageIndex: 7 }).stageIndex).toBe(1);
   });
 
@@ -396,7 +396,6 @@ describe("calculator lesson state", () => {
       graphOf(renamed).nodes.some((node) => node.kind === "component" && node.name === "PairXor"),
     ).toBe(true);
 
-    // Renaming to a name taken by another component is refused.
     const withTwo = apply(renamed, {
       type: "load-project",
       currentStage: 1,
@@ -668,16 +667,13 @@ describe("calculator lesson state", () => {
     expect(judged.message).toContain("HalfAdder");
     expect(isStageUnlocked(judged, 3)).toBe(true);
 
-    // The unlocked stage keeps its own draft, scaffolded on first visit.
     const stage3 = apply(judged, { type: "select-stage", stageIndex: 3 });
     expect(graphOf(stage3).nodes.map((n) => n.name)).toContain("Cin");
     expect(graphOf(stage3, 2).nodes.length).toBeGreaterThan(0);
   });
 
   it("adopts the judge's authoritative library snapshot instead of grafting", () => {
-    // A stale tab judges after another tab saved: the answer carries the
-    // server's whole library (here: the other tab's BGate + the unlock) —
-    // the local list must be REPLACED, never merged onto the stale copy.
+
     const bGate = { name: "BGate", graph: { nodes: [], edges: [] }, custom: true };
     const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
     const loaded = apply(createCalculatorLessonState(2), {
@@ -704,8 +700,7 @@ describe("calculator lesson state", () => {
         unlockedSubmodules: [bGate, halfAdder],
       },
     });
-    // BGate survives on this tab too — the next autosave carries the adopted
-    // snapshot and can never delete it.
+
     expect(judged.unlockedSubmodules.map((s) => s.name)).toEqual(["BGate", "HalfAdder"]);
     expect(judged.componentsRevision).toBe(2);
     expect(judged.conflictedComponents).toBeNull();
@@ -713,10 +708,7 @@ describe("calculator lesson state", () => {
   });
 
   it("stashes unsaved local components when the judge's snapshot replaces the library", () => {
-    // The learner had a pending custom component the judge's snapshot does
-    // not know about: adopting the server list silently would lose it. It
-    // moves to conflictedComponents — the same restorable backup a refused
-    // save produces — and the library itself still syncs to the server.
+
     const mine = { name: "Mine", graph: { nodes: [], edges: [] }, custom: true };
     const other = { name: "Other", graph: { nodes: [], edges: [] }, custom: true };
     const halfAdder = { name: "HalfAdder", graph: halfAdderGraph() };
@@ -728,7 +720,7 @@ describe("calculator lesson state", () => {
       drafts: {},
       componentsRevision: 0,
     });
-    // The local edit marks the library dirty exactly like a real create.
+
     loaded = { ...loaded, unlockedSubmodules: [mine], componentsChanged: true };
     const judged = apply(loaded, {
       type: "judge-result",
@@ -816,7 +808,7 @@ describe("calculator lesson state", () => {
   });
 
   it("re-sorts untouched scaffold pins to the current contract order", () => {
-    // A draft saved when stage 7 listed Op1 above Op0.
+
     const staleNodes = scaffoldGraph(8).nodes.map((node) =>
       node.name === "Op0" ? { ...node, y: 454 } : node.name === "Op1" ? { ...node, y: 408 } : node,
     );
@@ -878,7 +870,7 @@ describe("calculator lesson state", () => {
     expect(
       statusForStage(apply(saving, { type: "mark-saved", stageIndex: 1 }).saveStatusByStage, 1),
     ).toBe("saved");
-    // A save that lands after a new edit must not claim "saved".
+
     const editedWhileSaving = apply(saving, { type: "add-node", kind: "and", x: 2, y: 2 });
     expect(
       statusForStage(
@@ -952,7 +944,6 @@ describe("calculator lesson state", () => {
     const undone = apply(stage2, { type: "undo" });
     expect(undone).toBe(stage2);
 
-    // Back on stage 1 the snapshot is still there and restores correctly.
     const back = apply(undone, { type: "select-stage", stageIndex: 1 });
     const restored = apply(back, { type: "undo" });
     expect(graphOf(restored, 1).nodes.some((n) => n.kind === "xor")).toBe(false);
@@ -968,7 +959,7 @@ describe("calculator lesson state", () => {
       state = apply(state, { type: "undo" });
     }
     expect(state.past).toHaveLength(0);
-    // The five oldest snapshots were dropped: five added nodes remain.
+
     expect(graphOf(state).nodes.length).toBe(scaffoldGraph(1).nodes.length + 5);
     expect(apply(state, { type: "undo" }).past).toHaveLength(0);
   });

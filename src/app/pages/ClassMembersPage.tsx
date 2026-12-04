@@ -13,7 +13,8 @@ import {
 import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { AppLink, Redirect } from "../../shared/ui/AppLink";
+import { AppLink } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { HintButton } from "../../shared/ui/Hint";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import "./admin.css";
@@ -195,9 +196,12 @@ export function ClassMembersPage() {
   const teachers = createMemo(() => current()?.teachers ?? []);
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
+    <AuthGate
+      allow={canManage}
+      eyebrow="班级管理 / 无权访问"
+      deniedHeading="只有任课教师或管理员可以管理班级成员"
+    >
+      <AppPageLayout class="admin-page">
           <main aria-labelledby="members-page-title" class="page-content profile-main">
             <section class="profile-intro">
               <p class="eyebrow">
@@ -557,24 +561,6 @@ export function ClassMembersPage() {
             </Show>
           </main>
         </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={!canManage()}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">班级管理 / 无权访问</p>
-            <h1>只有任课教师或管理员可以管理班级成员</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+    </AuthGate>
   );
 }

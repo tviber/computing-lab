@@ -1,12 +1,3 @@
-/**
- * 《极限传图》 server judge.
- *
- * Wraps the shared lesson judge with the two things only the server may do: it
- * supplies the public-plus-hidden gallery, and it persists the submission row and
- * the stage advance inside one transaction. Every signal is recomputed here from
- * the gallery — the client never sends a verdict, only parameters.
- */
-
 import type { DatabaseSync } from "node:sqlite";
 import {
   getCodingStage,
@@ -25,7 +16,6 @@ import {
 import { judgeEvidence } from "../../knowledge.ts";
 import { judgeGallery } from "./hiddenSet.ts";
 
-/** The body keys each stage reads; stored as the submission snapshot. */
 function snapshotOf(stageIndex: number, body: Record<string, unknown>): Record<string, unknown> {
   switch (stageIndex) {
     case 1:
@@ -43,7 +33,6 @@ function snapshotOf(stageIndex: number, body: Record<string, unknown>): Record<s
   }
 }
 
-/** A compact, JSON-safe summary for the submission row. */
 function summaryOf(result: ImageCodingJudgeResult): Record<string, unknown> {
   return {
     kind: result.kind,
@@ -68,14 +57,6 @@ function summaryOf(result: ImageCodingJudgeResult): Record<string, unknown> {
   };
 }
 
-/**
- * Judges one submission against the sixteen-card gallery.
- *
- * Returns a `LabJudgeError` for malformed or locked submissions and a full result
- * otherwise. A pass advances the project one stage; the submission row and the
- * progress update commit together, so a crash can never award progress without a
- * record of the work that earned it.
- */
 export function judgeImageCoding(
   db: DatabaseSync,
   project: ProjectRow<StageDraft>,

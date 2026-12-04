@@ -29,10 +29,6 @@ import {
 import type { CircuitGraph } from "../../src/features/calculator/domain/graph.ts";
 import { evaluateCalculatorSubmission } from "../../src/features/calculator/lesson/judge.ts";
 
-/**
- * The reference solutions are correct by construction; every hidden vector
- * must accept them. A failure here means the judge (not the student) is wrong.
- */
 describe("hidden tests accept the reference solutions", () => {
   const halfAdder = halfAdderGraph();
   const fullAdder = fullAdderGraph();
@@ -41,7 +37,6 @@ describe("hidden tests accept the reference solutions", () => {
   const sub4 = sub4Graph();
   const mul4 = mul4Graph();
 
-  // Components accumulate exactly like the unlock progression does.
   const afterStage2 = { HalfAdder: halfAdder };
   const afterStage3 = { ...afterStage2, FullAdder: fullAdder };
   const afterStage4 = { ...afterStage3, Add4: add4 };
@@ -78,13 +73,12 @@ describe("hidden tests accept the reference solutions", () => {
       ).toEqual([]);
       expect(score).toBe(total);
     },
-    // Stages 7-8 now enumerate every operand pair (256 and 1024 cases); leave
-    // headroom for slow CI runners even though component evaluation is memoized.
+
     120_000,
   );
 
   it("rejects a wrong half adder and classifies the failures", () => {
-    // Carry wired to OR instead of AND: correct only when at most one input is 1.
+
     const broken: CircuitGraph = {
       nodes: [
         { id: "a", kind: "input", name: "A", value: 0, x: 0, y: 0 },
@@ -118,7 +112,7 @@ describe("hidden tests accept the reference solutions", () => {
       edges: [],
     };
     const { results } = runCases(dangling, hiddenTestsFor(2), {});
-    // 0+0 happens to expect Sum=0/Carry=0, but null must not equal 0.
+
     expect(results.every((r) => !r.passed)).toBe(true);
   });
 
@@ -279,7 +273,6 @@ describe("judge persistence and unlocking", () => {
       "HalfAdder",
     ]);
 
-    // The unlocked component is usable by the next stage.
     const stage2 = judgeSubmission(db, reloaded, 3, fullAdderGraph());
     if ("error" in stage2) throw new Error(stage2.error);
     expect(stage2.passed).toBe(true);
@@ -328,9 +321,7 @@ describe("judge persistence and unlocking", () => {
     const outcome = judgeSubmission(db, afterWire, 2, graph, [custom]);
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(true);
-    // The submitted component list is an evaluation view only: the library
-    // write keeps just the server copy plus the judge's own unlock grant —
-    // PackedHalfAdder persists through the draft OCC save path, not judge.
+
     const reloaded = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(
       (reloaded.unlockedSubmodules as ComponentDef[]).map((component) => component.name),
@@ -347,16 +338,13 @@ describe("judge persistence and unlocking", () => {
       basicGatesGraph(),
     );
     if ("error" in first) throw new Error(first.error);
-    // Tab A's project view — read before tab B created anything.
+
     const staleProject = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    // Tab B creates a component and autosaves it through the OCC path —
-    // the library's revision moves to 1.
+
     const fresh = { name: "FreshGate", graph: { nodes: [], edges: [] }, custom: true };
     const saved = saveDraft(db, staleProject, 1, { nodes: [], edges: [] }, [fresh], 0, 0);
     expect(saved).toMatchObject({ applied: true, componentsRevision: 1 });
 
-    // Tab A judges stage 2 with its stale (empty) component list — a
-    // FAILING judgement must not write that list back over B's save.
     const failing = judgeSubmission(db, staleProject, 2, wireGraph(), []);
     if ("error" in failing) throw new Error(failing.error);
     expect(failing.passed).toBe(false);
@@ -367,8 +355,6 @@ describe("judge persistence and unlocking", () => {
     ).toEqual(["FreshGate"]);
     expect(reloaded.draftRevisions.components).toBe(1);
 
-    // Even a PASSING judgement only adds the stage's own unlock to the
-    // server copy — B's component survives alongside it.
     const passing = judgeSubmission(db, staleProject, 2, halfAdderGraph(), []);
     if ("error" in passing) throw new Error(passing.error);
     expect(passing.passed).toBe(true);
@@ -379,10 +365,6 @@ describe("judge persistence and unlocking", () => {
     ).toEqual(["FreshGate", "HalfAdder"]);
     expect(reloaded.draftRevisions.components).toBe(2);
 
-    // The judgement answers its library write with the full authoritative
-    // snapshot, not just a revision number: tab A adopts it wholesale, so
-    // its own next save carries BOTH B's component and the unlock under the
-    // claimed revision — FreshGate must still be there afterwards.
     expect(passing.componentsRevision).toBe(2);
     expect(passing.unlockedSubmodules?.map((component) => component.name)).toEqual([
       "FreshGate",
@@ -390,8 +372,7 @@ describe("judge persistence and unlocking", () => {
     ]);
     const aGate = { name: "AGate", graph: { nodes: [], edges: [] }, custom: true };
     const adopted = passing.unlockedSubmodules ?? [];
-    // Each PUT loads its own project row — the request-time read is what
-    // the merge classifies against, never a tab's stale snapshot.
+
     const requestProject = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     const accepted = saveDraft(
       db,
@@ -419,8 +400,7 @@ describe("judge persistence and unlocking", () => {
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    // Fully wired but wrong: Carry is OR instead of AND, so exactly one
-    // hidden case fails — a genuine partial pass, not a structural fail.
+
     const wrongCarry: CircuitGraph = {
       nodes: [
         { id: "a", kind: "input", name: "A", value: 0, x: 0, y: 0 },
@@ -446,7 +426,7 @@ describe("judge persistence and unlocking", () => {
     expect(outcome.passedStages).toEqual([1]);
     expect(outcome.unlockedComponent).toBeNull();
     expect(Object.keys(outcome.testSummary.categories).length).toBeGreaterThan(0);
-    // A failed run exposes the first failing case as a minimal counterexample.
+
     const counterexample = outcome.testSummary.counterexample;
     expect(counterexample).not.toBeNull();
     expect(counterexample!.actual).not.toEqual(counterexample!.expected);
@@ -561,8 +541,7 @@ describe("judge persistence and unlocking", () => {
     );
     if ("error" in first) throw new Error(first.error);
     const project = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
-    // Two wires into Sum's `in` port plus a missing B pin: the bug from issue
-    // #44 — this graph must fail before any truth-table case runs.
+
     const bad: CircuitGraph = {
       nodes: [
         { id: "a", kind: "input", name: "A", value: 0, x: 0, y: 0 },
@@ -577,9 +556,7 @@ describe("judge persistence and unlocking", () => {
     if ("error" in outcome) throw new Error(outcome.error);
     expect(outcome.passed).toBe(false);
     expect(outcome.score).toBe(0);
-    // sanitizeGraph dedupes the double-driven port first, so the readable
-    // diagnostics cover the pins it could not repair: a missing B and a
-    // missing Carry.
+
     expect(outcome.testSummary.error).toContain("结构问题");
     expect(outcome.testSummary.error).toContain("缺少输入引脚 B");
     expect(outcome.testSummary.error).toContain("缺少输出引脚 Carry");
@@ -614,8 +591,6 @@ describe("judge persistence and unlocking", () => {
       (withCustom.unlockedSubmodules as ComponentDef[]).map((component) => component.name),
     ).toEqual(["TemporaryBlock"]);
 
-    // Library writes are compare-and-swapped like stage drafts: the second
-    // call supersedes at the revision the first write was assigned.
     saveDraft(db, withCustom, 1, { nodes: [], edges: [] }, [], 1, 1);
     const reloaded = getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator");
     expect(reloaded.unlockedSubmodules).toEqual([]);

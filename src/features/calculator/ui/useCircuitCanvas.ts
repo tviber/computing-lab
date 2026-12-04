@@ -204,9 +204,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     setSelectedEdgeId(null);
     const point = toCanvas(event);
 
-    // In pan mode a finger owns native scrolling. Keep tap-to-select, but do
-    // not begin a drag for an unselected node; once selected, the same finger
-    // can drag it without leaving pan mode.
     if (compact() && mode() === "pan" && event.pointerType === "touch") {
       const alreadySelected =
         selectedNodeIds().includes(node.id) || options.selectedNodeId === node.id;
@@ -225,8 +222,7 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
       startX: point.x,
       startY: point.y,
       moved: false,
-      // Capturing on pointerdown would retarget the follow-up click away from
-      // the pin hit rect, so capture only once the drag actually starts.
+
       capture: event.currentTarget as Element,
     };
     setSelectedNodeIds([node.id]);
@@ -242,9 +238,6 @@ export function useCircuitCanvas(options: CircuitCanvasProps) {
     suppressClick = false;
     if ((event.target as Element).closest(".wire-hit, .wire")) return;
 
-    // Pan mode: one finger drags the canvas horizontally while vertical
-    // gestures keep scrolling the page. Pinch remains a separate two-finger
-    // gesture handled by the touch listeners on the wrapper.
     if (compact() && mode() === "pan" && event.pointerType === "touch") {
       const wrapper = wrapperRef;
       if (!wrapper || !claimPointer(event)) return;

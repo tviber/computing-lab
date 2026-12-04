@@ -1,5 +1,3 @@
-/** Stage 5 compensates the actual late or lost orders from the saved dinner run. */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { Disclosure } from "../../../shared/ui/Disclosure";
@@ -37,7 +35,6 @@ const COMPENSATE_STARTER = `def compensate(urgent, overtime, delivered, price):
     return 0
 `;
 
-/** The same fixed run everyone pays for — mirrors the judge. */
 const lateOrders = compensateLateOrders();
 
 const RISK_ROWS = REVIEW_RISK_TIERS.flatMap((tier) =>

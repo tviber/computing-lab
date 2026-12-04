@@ -47,7 +47,7 @@ export type StageDef = {
   unlocks: string | null;
   hint: string;
   takeaway: string;
-  /** Multi-page lessons stay one rail stage; each step gets its own draft. */
+
   steps?: StageLessonStep[];
 };
 

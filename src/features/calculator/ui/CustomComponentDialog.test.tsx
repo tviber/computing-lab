@@ -57,8 +57,7 @@ describe("CustomComponentDialog editing", () => {
     const secondRow = screen.getByLabelText("拖动入口 2").parentElement as HTMLElement;
     fireEvent.dragStart(screen.getByLabelText("拖动入口 1"), { dataTransfer });
     flush();
-    // jsdom reports zero-size rects; a clientY above the rows resolves to
-    // "before the first row", below resolves to "after the last row".
+
     fireEvent(secondRow, new MouseEvent("dragover", { bubbles: true, clientY: -10 }));
     flush();
     expect(firstRow.className).toContain("drop-before");

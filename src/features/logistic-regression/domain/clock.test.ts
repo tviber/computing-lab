@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { formatClockTime, msUntilNextMinute, type ClockReading } from "./clock.ts";
 
-/** A `ClockReading` stub that only exposes the two fields the formatter reads. */
 function reading(hours: number, minutes: number): ClockReading {
   return { getHours: () => hours, getMinutes: () => minutes };
 }

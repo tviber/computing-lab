@@ -14,10 +14,7 @@ function CellView(props: {
   openTitle?: string;
   opensDialog?: boolean;
 }) {
-  /**
-   * A pass on attempt 4 is weaker evidence than a pass on attempt 1, so the
-   * ordinal is shown next to the mark instead of staying in the payload only.
-   */
+
   const attempts = () => props.cell?.attempts ?? 1;
   const attemptNote = () => (attempts() > 1 ? `第 ${attempts()} 次提交` : undefined);
 

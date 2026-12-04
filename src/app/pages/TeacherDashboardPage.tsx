@@ -1,5 +1,6 @@
 import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/router";
-import { createEffect, createMemo, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, Show } from "solid-js";
+import { AuthGate } from "./AuthGate";
 import { TaskDashboard } from "../../features/task-sheets/ui/TaskDashboard";
 import { isStaffRole, useAuth } from "../../shared/auth";
 import { useLabCatalog } from "../../shared/lab/labs";
@@ -113,9 +114,14 @@ export function TeacherDashboardPage() {
   };
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout>
+    <AuthGate
+      allow={() => Boolean(auth.role && isStaffRole(auth.role))}
+      redirectAnonymous={false}
+      deniedClass="dashboard-page"
+      eyebrow="看板 / 无权访问"
+      deniedHeading="只有教师或管理员可以查看班级看板"
+    >
+      <AppPageLayout>
           <main aria-label="学生进度矩阵" class="page-content">
             <div class="dashboard-heading">
               <div class="dashboard-heading-copy">
@@ -190,21 +196,6 @@ export function TeacherDashboardPage() {
             open={data.detailOpen()}
           />
         </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous" || (auth.role && !isStaffRole(auth.role))}>
-        <AppPageLayout class="dashboard-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">看板 / 无权访问</p>
-            <h1>只有教师或管理员可以查看班级看板</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+    </AuthGate>
   );
 }

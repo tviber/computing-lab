@@ -427,9 +427,7 @@ export function DecodingWorkspace(props: DecodingWorkspaceProps) {
                 onClick={() => {
                   const next = !hintOpen();
                   setHintOpen(next);
-                  // One hint per stage, so the level is always 1. Recording on
-                  // open (not on render) is what makes the count a help-seeking
-                  // signal rather than a hint-existence signal.
+
                   if (next) props.onHintOpen?.(1);
                 }}
                 type="button"

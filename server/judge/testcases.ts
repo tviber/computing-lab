@@ -1,11 +1,3 @@
-/**
- * Hidden test vectors for the Calculator Lab judge.
- *
- * SERVER-ONLY — never import from src/ client bundles. These deliberately
- * cover zeros, boundary overflow, and carry-chain propagation that public
- * debug cases do not.
- */
-
 import { intToPins, type JudgeCase } from "../../src/features/calculator/domain/evaluate.ts";
 import type { Bit } from "../../src/features/calculator/domain/graph.ts";
 
@@ -120,7 +112,7 @@ function add4(a: number, b: number, name: string, category: string): JudgeCase {
 }
 
 function add4Cases(): JudgeCase[] {
-  // The whole 4-bit input space is only 16×16 — enumerate it, Cout included.
+
   const cases: JudgeCase[] = [];
   for (let a = 0; a < 16; a += 1)
     for (let b = 0; b < 16; b += 1) {
@@ -208,7 +200,7 @@ function calc(a: number, b: number, op: number, name: string, category: string):
 
 function calculatorCases(): JudgeCase[] {
   const ops = ["add", "sub", "mul", "xor"] as const;
-  // 4 ops × 16 × 16 = 1024 exhaustive (a,b,op) combinations.
+
   const cases: JudgeCase[] = [];
   for (let op = 0; op < 4; op += 1)
     for (let a = 0; a < 16; a += 1)

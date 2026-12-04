@@ -1,9 +1,3 @@
-/**
- * File fingerprints are deliberately qualitative: length, visible-character
- * share, repeated RGB triples and smooth 8-bit PCM motion. Students read these
- * as evidence, never as a hash or a checksum they must compute.
- */
-
 import type { DecoderChoice } from "./protocol.ts";
 
 export type FingerprintProbe = "ascii" | "rgb" | "wave";
@@ -73,11 +67,6 @@ export function fileFingerprint(bytes: readonly number[]): FileFingerprint {
   };
 }
 
-/**
- * E-01's three files have stable, deliberately different shapes: a short
- * printable sentence, a short repeated-palette image, and 32k smooth samples.
- * Classification stays a read of those shapes, not a hidden answer key.
- */
 export function classifyFileBytes(bytes: readonly number[]): DecoderChoice {
   const fingerprint = fileFingerprint(bytes);
   if (bytes.length <= 512 && fingerprint.printableRatio >= 0.92 && fingerprint.spaceRatio > 0) {

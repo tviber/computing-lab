@@ -261,11 +261,9 @@ describe("assignments and student flow", () => {
     const { app, teacherId, teacher2Id, classId, otherClassId, cookieFor, db } = ctx;
     const { sheetId, assignmentId } = await assignAndGet(ctx);
 
-    // Non-owner teacher in the same class cannot assign someone else's sheet.
     const denied = await ctx.assign(teacher2Id, otherClassId, sheetId);
     expect(denied.status).toBe(404);
 
-    // Edit the template afterwards: the assignment keeps the old snapshot.
     await app.fetch(
       new Request(sheetsUrl(`/${sheetId}`), {
         method: "PATCH",
@@ -300,7 +298,7 @@ describe("assignments and student flow", () => {
     for (const blank of fill.blanks as Record<string, unknown>[]) {
       expect(blank).not.toHaveProperty("accept");
     }
-    // Option text is visible; correctness markers and accepted answers are not.
+
     const serialized = JSON.stringify(body.schema);
     expect(serialized).not.toContain("correctOptionIds");
     expect(serialized).not.toContain("把连续取值映射到有限离散值");
@@ -341,8 +339,7 @@ describe("assignments and student flow", () => {
       autoTotal: number;
       grading: Record<string, { score: number }>;
     };
-    // Fill: both blanks correct (８ normalizes to 8) → 4; choice: 2/3 hit, no
-    // wrong → partialCredit gives 4 * 2/3 ≈ 2.67.
+
     expect(result.autoTotal).toBe(8);
     expect(result.autoScore).toBeCloseTo(4 + 8 / 3, 2);
     expect(result.grading.q1.score).toBe(4);
@@ -384,7 +381,6 @@ describe("assignments and student flow", () => {
       new Request(`${url}/submit`, { method: "POST", headers: { cookie: cookieFor(studentId) } }),
     );
 
-    // Any teacher of the class can review — not only the assigner.
     const list = await app.fetch(
       new Request(assignUrl(classId, `/${assignmentId}/responses`), {
         headers: { cookie: cookieFor(teacher2Id) },
@@ -405,7 +401,7 @@ describe("assignments and student flow", () => {
     const detailBody = (await detail.json()) as {
       schema: { questions: Record<string, unknown>[] };
     };
-    // Teacher view keeps the grading data.
+
     expect(JSON.stringify(detailBody.schema)).toContain("correctOptionIds");
 
     const review = await app.fetch(
@@ -423,7 +419,6 @@ describe("assignments and student flow", () => {
     expect(reviewResult.finalScore).toBeCloseTo(4 + 4 + 10, 2);
     expect(reviewResult.finalTotal).toBe(20);
 
-    // Return for rework, then student can edit and resubmit.
     const returned = await app.fetch(
       new Request(assignUrl(classId, `/${assignmentId}/responses/${row.responseId}/return`), {
         method: "POST",

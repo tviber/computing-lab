@@ -1,11 +1,3 @@
-/**
- * Student-facing error translation for the lunch-shift Pyodide runs:
- * raw Python/worker messages mapped to the check that fixes them, plus a
- * pre-run scan for full-width punctuation in real code (string literals
- * and comments are skipped — Chinese words inside string literals are
- * legal).
- */
-
 export function friendlyRunError(raw: string): string {
   const syntax = /SyntaxError:.*line (\d+)/.exec(raw);
   if (syntax) return `第 ${syntax[1]} 行附近有语法错误。看看括号、引号、冒号有没有漏。（${raw}）`;
@@ -20,11 +12,6 @@ const FULL_WIDTH = new Set(["“", "”", "‘", "’", "：", "，"]);
 
 export type PunctuationHit = { line: number; ch: string };
 
-/**
- * Find full-width punctuation outside string literals and comments. A tiny
- * lexer is enough: track quote state (including triple quotes), backslash
- * escapes and `#` comments; everything else is real code.
- */
 export function findFullWidthPunctuation(code: string): PunctuationHit[] {
   const hits: PunctuationHit[] = [];
   let line = 1;
@@ -62,7 +49,7 @@ export function findFullWidthPunctuation(code: string): PunctuationHit[] {
         if (code[i] === "\n") {
           line++;
           i++;
-          if (quote.length === 1) break; // unterminated single-quoted string
+          if (quote.length === 1) break;
           continue;
         }
         i++;
@@ -75,7 +62,6 @@ export function findFullWidthPunctuation(code: string): PunctuationHit[] {
   return hits;
 }
 
-/** One student-readable sentence for the punctuation hits, or null. */
 export function describeFullWidthPunctuation(code: string): string | null {
   const hits = findFullWidthPunctuation(code);
   if (hits.length === 0) return null;

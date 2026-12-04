@@ -38,11 +38,8 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("img", { name: "BMP 实时解码图像" })).toBeVisible();
     await reader.screenshot({ path: testInfo.outputPath("byte-reader.png") });
 
-    // Stage 1 evidence: a colliding pair, the box where the two originals differ,
-    // and the receiver's grid that no longer tells them apart.
     await page.goto(`${labs}/image-coding?stage=1`);
-    // The stage rail is an overlay drawer on narrow screens, so reset lives
-    // one tap away instead of always occupying the workbench.
+
     if (width < 1024) {
       await page.locator(".lab-rail-toggle").click();
     }
@@ -62,13 +59,10 @@ for (const width of [1440, 390]) {
     await expect(page.locator(".sampling-result figcaption")).toContainText("接收端所见 4×4");
     await detail.screenshot({ path: testInfo.outputPath("sample-cell.png") });
 
-    // Stage 2 evidence: the 8×8 pass code, the difference counter, and the
-    // painted board that produced both.
     await page.goto(`${labs}/image-coding?stage=2`);
     const board = page.getByRole("grid", { name: "16×16 卡片图画板" });
     await expect(board).toBeVisible();
-    // `exact` keeps the figcaption apart from the stage note that quotes the
-    // same phrase inside "过关条件：…官方 8×8…".
+
     await expect(page.getByText("官方 8×8 通行码", { exact: true })).toBeVisible();
     await expect(page.getByText("你的 8×8 通行码", { exact: true })).toBeVisible();
     const cells = board.getByRole("gridcell");

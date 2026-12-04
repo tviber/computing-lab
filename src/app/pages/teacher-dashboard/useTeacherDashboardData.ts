@@ -43,10 +43,6 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
     }
   };
 
-  /**
-   * KC/misconception report. A failed load clears the panel instead of leaving
-   * the previous lab's rows under the current matrix.
-   */
   const loadStudy = async () => {
     const classId = untrack(options.classId);
     const labId = untrack(options.labId);
@@ -98,8 +94,7 @@ export function useTeacherDashboardData(options: TeacherDashboardDataOptions) {
       void loadAssignments();
     } else {
       assignmentsRequest.cancel();
-      // Drop the old lab's report first: the fetch below is async and the
-      // panel must never show one lab's rows under another lab's matrix.
+
       studyRequest.cancel();
       setStudy(null);
       void loadMatrix();
