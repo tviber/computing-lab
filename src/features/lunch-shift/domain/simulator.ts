@@ -2,7 +2,6 @@ import {
   DISHES,
   NOTES,
   TABLES,
-  type Candidate,
   type OrderResult,
   type QueuePick,
   type Scenario,
@@ -22,48 +21,21 @@ export type SimConfig = {
 };
 
 type RuntimeOrder = {
+  rank: number;
   source: ScenarioOrder;
   ticket: Ticket | null;
   receivedTick: number;
   cookStartTick: number;
   readyTick: number;
   deliveredTick: number;
-
   stalled: boolean;
 };
 
 type CookingSlot = { order: RuntimeOrder; doneTick: number };
 
-function fifoQueue(queue: RuntimeOrder[]): RuntimeOrder[] {
-  return queue
-    .slice()
-    .sort(
-      (a, b) =>
-        a.source.arrivalTick - b.source.arrivalTick || a.source.id.localeCompare(b.source.id),
-    );
-}
-
-function deadlineFor(order: ScenarioOrder, scenario: Scenario): number {
-  const ratio = order.expected?.urgent ? 0.3 : 0.6;
-  return Math.trunc(scenario.totalTicks * ratio);
-}
-
-function candidateFor(order: RuntimeOrder, tick: number, scenario: Scenario): Candidate {
-  const ticket = order.ticket ?? { item: "", note: "", table: "", urgent: false };
-  return {
-    id: order.source.id,
-    item: ticket.item,
-    note: ticket.note,
-    table: ticket.table,
-    urgent: ticket.urgent,
-    request: order.source.request,
-    arrivalTick: order.source.arrivalTick,
-    readyTick: order.readyTick === 0 ? null : order.readyTick,
-    waitTicks: Math.max(0, tick - order.source.arrivalTick),
-    cookTicks: order.source.cookTicks,
-    deadline: deadlineFor(order.source, scenario),
-  };
-}
+const DISH_SET = new Set<string>(DISHES);
+const NOTE_SET = new Set<string>(NOTES);
+const TABLE_SET = new Set<string>(TABLES);
 
 function maxInt(a: number, b: number): number {
   return a > b ? a : b;
@@ -74,18 +46,18 @@ function isRecordableTicket(value: unknown): value is Ticket {
   const ticket = value as Record<string, unknown>;
   return (
     typeof ticket.item === "string" &&
-    (DISHES as readonly string[]).includes(ticket.item) &&
+    DISH_SET.has(ticket.item) &&
     typeof ticket.note === "string" &&
-    (NOTES as readonly string[]).includes(ticket.note) &&
+    NOTE_SET.has(ticket.note) &&
     typeof ticket.table === "string" &&
-    (TABLES as readonly string[]).includes(ticket.table) &&
+    TABLE_SET.has(ticket.table) &&
     typeof ticket.urgent === "boolean"
   );
 }
 
-function removeOrder(queue: RuntimeOrder[], target: RuntimeOrder): RuntimeOrder[] {
-  const index = queue.indexOf(target);
-  return index < 0 ? queue : [...queue.slice(0, index), ...queue.slice(index + 1)];
+function sortByRankInPlace(queue: RuntimeOrder[]): void {
+  if (queue.length < 2) return;
+  queue.sort((a, b) => a.rank - b.rank);
 }
 
 export function simulate(
@@ -95,58 +67,72 @@ export function simulate(
   intakePerTick = 1,
 ): SimulationRun {
   const priority = config.priority ?? null;
-  const runtime = scenario.orders
+  const sortedSources = scenario.orders
     .slice()
-    .sort((a, b) => a.arrivalTick - b.arrivalTick || a.id.localeCompare(b.id))
-    .map<RuntimeOrder>((source) => ({
-      source,
+    .sort((a, b) => a.arrivalTick - b.arrivalTick || a.id.localeCompare(b.id));
+  const runtime = new Array<RuntimeOrder>(sortedSources.length);
+  for (let i = 0; i < sortedSources.length; i += 1) {
+    runtime[i] = {
+      rank: i,
+      source: sortedSources[i],
       ticket: null,
       receivedTick: 0,
       cookStartTick: 0,
       readyTick: 0,
       deliveredTick: 0,
       stalled: false,
-    }));
-  let inbox: RuntimeOrder[] = [];
-  let kitchen: RuntimeOrder[] = [];
-  let ready: RuntimeOrder[] = [];
+    };
+  }
+
+  const inbox: RuntimeOrder[] = [];
+  const kitchen: RuntimeOrder[] = [];
+  const ready: RuntimeOrder[] = [];
   let cooking: CookingSlot[] = [];
   const events: SimulationEvent[] = [];
   const picks: QueuePick[] = [];
   let nextArrival = 0;
   let runnerAvailableTick = 0;
 
-  const choose = (queue: RuntimeOrder[], stage: "kitchen" | "delivery", tick: number) => {
-    const ordered = fifoQueue(queue);
-    if (ordered.length < 2) return ordered[0];
-    const candidates = ordered.map((order) => candidateFor(order, tick, scenario));
-    const withValues = candidates.map((candidate) => ({
-      candidate,
-      value:
-        priority === null
-          ? null
-          : priorityValue(priority, candidate.urgent, candidate.waitTicks, candidate.cookTicks),
-    }));
-    let best = withValues[0];
-    if (priority !== null) {
-      for (const entry of withValues) {
-        if ((entry.value ?? 0) > (best.value ?? 0)) best = entry;
+  const chooseAndRemove = (
+    queue: RuntimeOrder[],
+    stage: "kitchen" | "delivery",
+    tick: number,
+  ): RuntimeOrder => {
+    if (queue.length === 1) return queue.pop()!;
+    sortByRankInPlace(queue);
+    let bestIdx = 0;
+    let bestVal = -Infinity;
+    const pickCandidates = new Array<QueuePick["candidates"][number]>(queue.length);
+    for (let i = 0; i < queue.length; i += 1) {
+      const order = queue[i];
+      const urgent = order.ticket?.urgent ?? false;
+      const waitTicks = maxInt(0, tick - order.source.arrivalTick);
+      const cookTicks = order.source.cookTicks;
+      const val = priority === null ? null : priorityValue(priority, urgent, waitTicks, cookTicks);
+      pickCandidates[i] = {
+        id: order.source.id,
+        urgent,
+        waitTicks,
+        cookTicks,
+        value: val,
+      };
+      if (priority !== null) {
+        const numericVal = val ?? 0;
+        if (i === 0 || numericVal > bestVal) {
+          bestVal = numericVal;
+          bestIdx = i;
+        }
       }
     }
+    const chosen = queue[bestIdx];
     picks.push({
       tick,
       stage,
-      picked: best.candidate.id,
-      candidates: withValues.map((entry) => ({
-        id: entry.candidate.id,
-        urgent: entry.candidate.urgent,
-        waitTicks: entry.candidate.waitTicks,
-        cookTicks: entry.candidate.cookTicks,
-        value: entry.value,
-      })),
+      picked: chosen.source.id,
+      candidates: pickCandidates,
     });
-    const match = ordered.find((order) => order.source.id === best.candidate.id);
-    return match ?? ordered[0];
+    queue.splice(bestIdx, 1);
+    return chosen;
   };
 
   for (let tick = 1; tick <= scenario.totalTicks; tick++) {
@@ -157,21 +143,28 @@ export function simulate(
       nextArrival++;
     }
 
-    const finished: CookingSlot[] = [];
-    for (const slot of cooking) {
-      if (slot.doneTick <= tick) {
-        slot.order.readyTick = tick;
-        ready.push(slot.order);
-        events.push({ tick, stage: "kitchen", orderId: slot.order.source.id, action: "ready" });
-      } else {
-        finished.push(slot);
+    if (cooking.length > 0) {
+      const stillCooking: CookingSlot[] = [];
+      for (let i = 0; i < cooking.length; i += 1) {
+        const slot = cooking[i];
+        if (slot.doneTick <= tick) {
+          slot.order.readyTick = tick;
+          ready.push(slot.order);
+          events.push({ tick, stage: "kitchen", orderId: slot.order.source.id, action: "ready" });
+        } else {
+          stillCooking.push(slot);
+        }
       }
+      cooking = stillCooking;
     }
-    cooking = finished;
 
     for (let processed = 0; inbox.length > 0 && processed < intakePerTick; processed++) {
-      const order = fifoQueue(inbox)[0];
-      inbox = removeOrder(inbox, order);
+      let minIdx = 0;
+      for (let i = 1; i < inbox.length; i += 1) {
+        if (inbox[i].rank < inbox[minIdx].rank) minIdx = i;
+      }
+      const order = inbox[minIdx];
+      inbox.splice(minIdx, 1);
 
       if (config.confirmStalls?.has(order.source.id) && !order.stalled) {
         order.stalled = true;
@@ -190,8 +183,7 @@ export function simulate(
     }
 
     while (cooking.length < stoves && kitchen.length > 0) {
-      const order = choose(kitchen, "kitchen", tick);
-      kitchen = removeOrder(kitchen, order);
+      const order = chooseAndRemove(kitchen, "kitchen", tick);
       order.cookStartTick = tick;
       const cookTicks = maxInt(1, order.source.cookTicks);
       cooking.push({ order, doneTick: tick + cookTicks });
@@ -199,20 +191,21 @@ export function simulate(
     }
 
     if (ready.length > 0 && tick >= runnerAvailableTick) {
-      const order = choose(ready, "delivery", tick);
-      ready = removeOrder(ready, order);
+      const order = chooseAndRemove(ready, "delivery", tick);
       order.deliveredTick = tick;
       runnerAvailableTick = tick + maxInt(1, scenario.deliveryTicks);
       events.push({ tick, stage: "delivery", orderId: order.source.id, action: "send" });
     }
   }
 
-  const hasExpected = runtime.every((order) => order.source.expected != null);
-  const orders: OrderResult[] = [];
+  let hasExpected = true;
+  const orders = new Array<OrderResult>(runtime.length);
   let deliveredCount = 0;
   let onTimeCount = 0;
   let correctCount = 0;
-  for (const order of runtime) {
+  for (let i = 0; i < runtime.length; i += 1) {
+    const order = runtime[i];
+    if (order.source.expected == null) hasExpected = false;
     const delivered = order.deliveredTick !== 0;
     const wait = delivered
       ? maxInt(0, order.deliveredTick - order.source.arrivalTick)
@@ -228,7 +221,7 @@ export function simulate(
     const urgent = order.source.expected?.urgent ?? false;
     const waitTarget = Math.max(1, scenario.totalTicks * (urgent ? 0.3 : 0.6));
     const onTime = delivered && wait < waitTarget;
-    orders.push({
+    orders[i] = {
       id: order.source.id,
       request: order.source.request,
       correct,
@@ -240,7 +233,7 @@ export function simulate(
       table: order.ticket?.table ?? "",
       urgent: order.ticket?.urgent ?? false,
       expected: order.source.expected,
-    });
+    };
     if (delivered) deliveredCount++;
     if (onTime) onTimeCount++;
     if (correct === true) correctCount++;

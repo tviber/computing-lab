@@ -1,17 +1,38 @@
 import { badgeToMask, type BadgeEntry } from "./badge.ts";
 import { downsampleMask } from "./downsample.ts";
-import { hamming, type BitMask } from "./bits.ts";
+import { type BitMask } from "./bits.ts";
 import { TONER_COUNT } from "./palette.ts";
 import { countOverrides, nnTable, sanitizeTable, usedToners } from "./quantize.ts";
 import { judgeGallery } from "./recognize.ts";
 import { budgetSignature, maskSignatureAt, signatureKey, tonerSignature } from "./signature.ts";
 
+function allUniqueSignatures(
+  entries: readonly BadgeEntry[],
+  signatureOf: (entry: BadgeEntry) => string,
+): boolean {
+  const seen = new Set<string>();
+  for (let i = 0; i < entries.length; i += 1) {
+    const key = signatureOf(entries[i]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
 export function minimalPassingSide(entries: readonly BadgeEntry[], maxSide = 16): number | null {
+  const masks = entries.map((entry) => badgeToMask(entry.badge));
   for (let n = 2; n <= maxSide; n += 1) {
-    const report = judgeGallery(entries, (entry) =>
-      signatureKey(maskSignatureAt(badgeToMask(entry.badge), n)),
-    );
-    if (report.identified === report.total) return n;
+    const seen = new Set<string>();
+    let ok = true;
+    for (let i = 0; i < masks.length; i += 1) {
+      const key = maskSignatureAt(masks[i], n).bits;
+      if (seen.has(key)) {
+        ok = false;
+        break;
+      }
+      seen.add(key);
+    }
+    if (ok) return n;
   }
   return null;
 }
@@ -26,8 +47,7 @@ export function collidingPairsAt(entries: readonly BadgeEntry[], n: number): num
 export function loadoutPasses(entries: readonly BadgeEntry[], toners: readonly number[]): boolean {
   const table = nnTable(toners);
   if (usedToners(table).length > toners.length) return false;
-  const report = judgeGallery(entries, (entry) => signatureKey(tonerSignature(entry.badge, table)));
-  return report.identified === report.total;
+  return allUniqueSignatures(entries, (entry) => tonerSignature(entry.badge, table).cells);
 }
 
 function subsetsOfSize(size: number): number[][] {
@@ -61,8 +81,7 @@ export function hasPassingLoadout(entries: readonly BadgeEntry[], slots = 4): bo
 }
 
 export function tablePasses(entries: readonly BadgeEntry[], table: readonly number[]): boolean {
-  const report = judgeGallery(entries, (entry) => signatureKey(tonerSignature(entry.badge, table)));
-  return report.identified === report.total;
+  return allUniqueSignatures(entries, (entry) => tonerSignature(entry.badge, table).cells);
 }
 
 export function minimalOverrides(
@@ -116,10 +135,10 @@ export function passingTable(
 export type Transfer = { width: number; height: number; bits: 1 | 2 | 3 };
 
 export function transferPasses(entries: readonly BadgeEntry[], transfer: Transfer): boolean {
-  const report = judgeGallery(entries, (entry) =>
-    signatureKey(budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits)),
+  return allUniqueSignatures(
+    entries,
+    (entry) => budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits).levels,
   );
-  return report.identified === report.total;
 }
 
 export function legalTransfers(limit = 256): Transfer[] {
@@ -149,17 +168,56 @@ export function passingTransfer(entries: readonly BadgeEntry[], limit = 256): Tr
 
 export function forgePlan(official: BitMask, required = 8): { x: number; y: number }[] {
   const target = downsampleMask(official, 8, 8);
-  const board = { width: official.width, height: official.height, cells: official.cells.slice() };
+  const srcW = official.width;
+  const srcH = official.height;
+  const board = official.cells.slice();
+  // Precompute per-cell ink counts for the 8x8 downsampled grid
+  const xBounds = new Int32Array(9);
+  for (let cx = 0; cx <= 8; cx += 1) xBounds[cx] = Math.floor((cx * srcW) / 8);
+  const yBounds = new Int32Array(9);
+  for (let cy = 0; cy <= 8; cy += 1) yBounds[cy] = Math.floor((cy * srcH) / 8);
+  const cellOn = new Int32Array(64);
+  const cellTotal = new Int32Array(64);
+  const colToCx = new Int32Array(srcW);
+  const rowToCy = new Int32Array(srcH);
+  for (let cx = 0; cx < 8; cx += 1) {
+    for (let x = xBounds[cx]; x < xBounds[cx + 1]; x += 1) colToCx[x] = cx;
+  }
+  for (let cy = 0; cy < 8; cy += 1) {
+    for (let y = yBounds[cy]; y < yBounds[cy + 1]; y += 1) rowToCy[y] = cy;
+  }
+  for (let cy = 0; cy < 8; cy += 1) {
+    for (let cx = 0; cx < 8; cx += 1) {
+      let on = 0;
+      const y0 = yBounds[cy];
+      const y1 = yBounds[cy + 1];
+      const x0 = xBounds[cx];
+      const x1 = xBounds[cx + 1];
+      for (let y = y0; y < y1; y += 1) {
+        const row = y * srcW;
+        for (let x = x0; x < x1; x += 1) {
+          if (board[row + x]) on += 1;
+        }
+      }
+      cellOn[cy * 8 + cx] = on;
+      cellTotal[cy * 8 + cx] = Math.max(1, (y1 - y0) * (x1 - x0));
+    }
+  }
+
   const plan: { x: number; y: number }[] = [];
-  for (let y = 0; y < board.height && plan.length < required; y += 1) {
-    for (let x = 0; x < board.width && plan.length < required; x += 1) {
-      const index = y * board.width + x;
-      board.cells[index] = board.cells[index] ? 0 : 1;
-      const reduced = downsampleMask(board, 8, 8);
-      if (hamming(reduced, target) === 0) {
+  for (let y = 0; y < srcH && plan.length < required; y += 1) {
+    const cy = rowToCy[y];
+    const row = y * srcW;
+    for (let x = 0; x < srcW && plan.length < required; x += 1) {
+      const idx = row + x;
+      const cIdx = cy * 8 + colToCx[x];
+      const wasOn = board[idx] !== 0;
+      const nextOn = cellOn[cIdx] + (wasOn ? -1 : 1);
+      const nextBit = 2 * nextOn >= cellTotal[cIdx] ? 1 : 0;
+      if (nextBit === target.cells[cIdx]) {
+        board[idx] = wasOn ? 0 : 1;
+        cellOn[cIdx] = nextOn;
         plan.push({ x, y });
-      } else {
-        board.cells[index] = board.cells[index] ? 0 : 1;
       }
     }
   }

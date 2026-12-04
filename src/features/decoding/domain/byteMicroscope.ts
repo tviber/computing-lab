@@ -1,10 +1,4 @@
-import {
-  BMP_FIELD_OFFSETS,
-  BMP_PROFILE,
-  decodeBmp,
-  readBmpPixelOffset,
-  type PixelMatrix,
-} from "./bmp.ts";
+import { BMP_FIELD_OFFSETS, BMP_PROFILE, readBmpPixelOffset, type PixelMatrix } from "./bmp.ts";
 import type { DecodingControls, LabPayload } from "./protocol.ts";
 
 export type LittleEndianStep = Readonly<{
@@ -79,6 +73,15 @@ export type LsbByteReadout = Readonly<{
 const clampByte = (value: number | undefined): number =>
   Number.isFinite(value) ? Math.min(255, Math.max(0, Math.round(value!))) : 0;
 
+function readU32LE(bytes: readonly number[], offset: number): number {
+  return (
+    clampByte(bytes[offset]) +
+    clampByte(bytes[offset + 1]) * 256 +
+    clampByte(bytes[offset + 2]) * 65536 +
+    clampByte(bytes[offset + 3]) * 16777216
+  );
+}
+
 function asciiChar(code: number): string {
   return code >= 32 && code <= 126 ? String.fromCharCode(code) : "·";
 }
@@ -88,12 +91,18 @@ export function isPrintableAscii(code: number): boolean {
 }
 
 export function readLittleEndian32(bytes: readonly number[], offset: number): LittleEndianReadout {
-  const raw = Array.from({ length: 4 }, (_, index) => clampByte(bytes[offset + index]));
-  const steps = raw.map((byte, index) => {
-    const multiplier = 2 ** (8 * index);
-    return { byte, multiplier, product: byte * multiplier };
-  });
-  const unsigned = steps.reduce((sum, step) => sum + step.product, 0);
+  const b0 = clampByte(bytes[offset]);
+  const b1 = clampByte(bytes[offset + 1]);
+  const b2 = clampByte(bytes[offset + 2]);
+  const b3 = clampByte(bytes[offset + 3]);
+  const raw = [b0, b1, b2, b3];
+  const steps: LittleEndianStep[] = [
+    { byte: b0, multiplier: 1, product: b0 },
+    { byte: b1, multiplier: 256, product: b1 * 256 },
+    { byte: b2, multiplier: 65536, product: b2 * 65536 },
+    { byte: b3, multiplier: 16777216, product: b3 * 16777216 },
+  ];
+  const unsigned = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216;
   const signed = unsigned > 0x7fffffff ? unsigned - 0x100000000 : unsigned;
   return {
     offset,
@@ -135,11 +144,11 @@ export function bmpPixelByteOffsets(
   bytes: readonly number[],
   pixelIndex: number,
 ): readonly [number, number, number] | null {
-  const header = readBmpHeader(bytes);
-  const width = header.width.unsigned;
-  const signedHeight = header.height.signed;
+  const width = readU32LE(bytes, BMP_FIELD_OFFSETS.width);
+  const rawH = readU32LE(bytes, BMP_FIELD_OFFSETS.height);
+  const signedHeight = rawH > 0x7fffffff ? rawH - 0x100000000 : rawH;
   const height = Math.abs(signedHeight);
-  const start = header.pixelStart;
+  const start = readBmpPixelOffset(bytes);
   if (width < 1 || height < 1 || pixelIndex < 0 || pixelIndex >= width * height) return null;
   const x = pixelIndex % width;
   const y = Math.floor(pixelIndex / width);
@@ -153,28 +162,35 @@ export function bmpPixelGroups(
   startPixel: number,
   count = 8,
 ): PixelByteGroup[] {
-  const matrix = decodeBmp(bytes);
-  const width = matrix[0]?.length ?? 0;
-  const total = matrix.length * width;
+  if (bytes.length < 26 || bytes[0] !== 66 || bytes[1] !== 77) return [];
+  const width = readU32LE(bytes, BMP_FIELD_OFFSETS.width);
+  const rawH = readU32LE(bytes, BMP_FIELD_OFFSETS.height);
+  const signedHeight = rawH > 0x7fffffff ? rawH - 0x100000000 : rawH;
+  const height = Math.abs(signedHeight);
+  if (width < 1 || height < 1) return [];
+
+  const start = readBmpPixelOffset(bytes);
+  const stride = bmpStride(width);
+  const total = width * height;
   const groups: PixelByteGroup[] = [];
+
   for (let step = 0; step < count; step += 1) {
     const pixelIndex = startPixel + step;
     if (pixelIndex < 0 || pixelIndex >= total) continue;
-    const offsets = bmpPixelByteOffsets(bytes, pixelIndex);
-    const rgb = matrix[Math.floor(pixelIndex / width)]?.[pixelIndex % width] ?? [0, 0, 0];
-    if (!offsets) continue;
-    const stored = [
-      clampByte(bytes[offsets[0]]),
-      clampByte(bytes[offsets[1]]),
-      clampByte(bytes[offsets[2]]),
-    ] as const;
+    const x = pixelIndex % width;
+    const y = Math.floor(pixelIndex / width);
+    const storedRow = signedHeight > 0 ? height - 1 - y : y;
+    const base = start + storedRow * stride + x * BMP_PROFILE.bytesPerPixel;
+    const b = clampByte(bytes[base]);
+    const g = clampByte(bytes[base + 1]);
+    const r = clampByte(bytes[base + 2]);
     groups.push({
       pixelIndex,
-      x: pixelIndex % width,
-      y: Math.floor(pixelIndex / width),
-      stored,
-      offsets,
-      rgb,
+      x,
+      y,
+      stored: [b, g, r],
+      offsets: [base, base + 1, base + 2],
+      rgb: [r, g, b],
     });
   }
   return groups;
@@ -185,12 +201,24 @@ export function lsbByteForPixels(
   startPixel: number,
   channel: 0 | 1 | 2,
 ): LsbByteReadout {
-  const flat = pixels.flat();
-  const bits = Array.from({ length: 8 }, (_, step) => flat[startPixel + step]?.[channel] & 1);
-  const value = bits.reduce((sum, bit) => sum * 2 + (bit || 0), 0);
+  const height = pixels.length;
+  const width = pixels[0]?.length ?? 0;
+  const bits = new Array<number>(8);
+  let value = 0;
+  let bitString = "";
+  for (let step = 0; step < 8; step += 1) {
+    const idx = startPixel + step;
+    const row = width > 0 ? Math.floor(idx / width) : -1;
+    const col = width > 0 ? idx - row * width : -1;
+    const px = row >= 0 && row < height ? pixels[row]?.[col] : undefined;
+    const bit = (px?.[channel] ?? 0) & 1;
+    bits[step] = bit;
+    value = value * 2 + bit;
+    bitString += String(bit);
+  }
   return {
     bits,
-    bitString: bits.map((bit) => (bit === undefined ? "·" : String(bit))).join(""),
+    bitString,
     value,
     char: asciiChar(value),
     printable: isPrintableAscii(value),
@@ -198,21 +226,30 @@ export function lsbByteForPixels(
 }
 
 export function hiddenTextAtChannel(pixels: PixelMatrix, channel: 0 | 1 | 2): string | null {
-  const flat = pixels.flat();
-  const groupCount = Math.floor(flat.length / 8);
+  const height = pixels.length;
+  const width = pixels[0]?.length ?? 0;
+  if (height === 0 || width === 0) return null;
+  const totalPixels = height * width;
+  const groupCount = Math.floor(totalPixels / 8);
   const readGroup = (group: number): number => {
     let value = 0;
     const start = group * 8;
     for (let bit = 0; bit < 8; bit += 1) {
-      value = value * 2 + (flat[start + bit][channel] & 1);
+      const idx = start + bit;
+      const row = Math.floor(idx / width);
+      const col = idx - row * width;
+      value = value * 2 + (pixels[row][col][channel] & 1);
     }
     return value;
   };
   const length = groupCount > 0 ? readGroup(0) : 0;
   if (length < 6 || length > 100 || length >= groupCount) return null;
-  const codes = Array.from({ length }, (_, index) => readGroup(index + 1));
-  if (!codes.every(isPrintableAscii)) return null;
-  const text = codes.map((code) => String.fromCharCode(code)).join("");
+  let text = "";
+  for (let index = 0; index < length; index += 1) {
+    const code = readGroup(index + 1);
+    if (!isPrintableAscii(code)) return null;
+    text += String.fromCharCode(code);
+  }
   return /^[A-Z0-9 ]+$/.test(text) && text.includes(" ") ? text : null;
 }
 
@@ -222,9 +259,12 @@ export function codeByteRows(
   limit = 8,
 ): CodeByteRow[] {
   const shift = controls.shift + (controls.table === "shifted" ? 1 : 0);
-  return codes.slice(0, Math.max(0, limit)).map((raw, index) => {
+  const count = Math.min(codes.length, Math.max(0, limit));
+  const rows = new Array<CodeByteRow>(count);
+  for (let index = 0; index < count; index += 1) {
+    const raw = codes[index];
     const shifted = raw + shift;
-    return {
+    rows[index] = {
       index,
       raw,
       shifted,
@@ -232,7 +272,8 @@ export function codeByteRows(
       printable: isPrintableAscii(shifted),
       space: shifted === 32,
     };
-  });
+  }
+  return rows;
 }
 
 export function bitStreamView(
@@ -277,7 +318,7 @@ export function bmpHeaderRanges(bytes: readonly number[]): {
   label: string;
   tone: "magic" | "offset" | "width" | "height" | "pixels";
 }[] {
-  const header = readBmpHeader(bytes);
+  const pixelStart = readBmpPixelOffset(bytes);
   const ranges: {
     start: number;
     end: number;
@@ -289,9 +330,9 @@ export function bmpHeaderRanges(bytes: readonly number[]): {
     { start: 18, end: 22, label: "宽度 Width", tone: "width" },
     { start: 22, end: 26, label: "有符号高度 Height", tone: "height" },
   ];
-  if (header.pixelStart >= 0 && header.pixelStart < bytes.length) {
+  if (pixelStart >= 0 && pixelStart < bytes.length) {
     ranges.push({
-      start: header.pixelStart,
+      start: pixelStart,
       end: bytes.length,
       label: "像素数据 B,G,R",
       tone: "pixels",

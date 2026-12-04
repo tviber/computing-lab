@@ -27,10 +27,9 @@ import {
   tonerSignature,
 } from "../domain/signature.ts";
 import {
-  confusionPairs,
   encodeEvidence,
   encodePrintedEvidence,
-  judgeGallery,
+  judgeAndCollisions,
   type GalleryEntry,
 } from "../domain/recognize.ts";
 import { mergedColorPairs, territories } from "../domain/territories.ts";
@@ -93,8 +92,7 @@ function stageOne(
   if (n === null) return { error: "invalid-side", status: 400 };
   const signatureOf = (entry: GalleryEntry) =>
     signatureKey(maskSignatureAt(badgeToMask(entry.badge), n));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -182,8 +180,7 @@ function stageThree(
   const table = nnTable(toners);
   const used = usedToners(table);
   const signatureOf = (entry: GalleryEntry) => signatureKey(tonerSignature(entry.badge, table));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -238,8 +235,7 @@ function stageFour(
   const defaultTable = nnTable(loadout);
   const overrides = countOverrides(table, defaultTable);
   const signatureOf = (entry: GalleryEntry) => signatureKey(tonerSignature(entry.badge, table));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -287,10 +283,16 @@ function stageFive(
   const transfer = sanitizeTransfer(body?.width, body?.height, body?.bits);
   if (!transfer) return { error: "invalid-transfer", status: 400 };
   const levels = levelCount(transfer.bits);
-  const signatureOf = (entry: GalleryEntry) =>
-    signatureKey(budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const sigById = new Map<string, ReturnType<typeof budgetSignature>>();
+  const signatureOf = (entry: GalleryEntry) => {
+    let sig = sigById.get(entry.id);
+    if (!sig) {
+      sig = budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits);
+      sigById.set(entry.id, sig);
+    }
+    return signatureKey(sig);
+  };
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -311,11 +313,14 @@ function stageFive(
 
   const grids: Record<string, PackedBits> = {};
   const threshold = Math.ceil(levels / 2);
+  const cellCount = transfer.width * transfer.height;
   for (const entry of gallery) {
-    const signature = budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits);
-    const cells = new Uint8Array(transfer.width * transfer.height);
-    for (let i = 0; i < cells.length; i += 1) {
-      const level = parseInt(signature.levels[i] ?? "0", 36);
+    const signature = sigById.get(entry.id)!;
+    const cells = new Uint8Array(cellCount);
+    const lv = signature.levels;
+    for (let i = 0; i < cellCount; i += 1) {
+      const code = lv.charCodeAt(i);
+      const level = code >= 48 && code <= 57 ? code - 48 : code - 87;
       cells[i] = level >= threshold ? 1 : 0;
     }
     grids[entry.id] = {
@@ -328,7 +333,7 @@ function stageFive(
     width: transfer.width,
     height: transfer.height,
     bits: transfer.bits,
-    cells: transfer.width * transfer.height,
+    cells: cellCount,
     levels,
     used,
     limit,

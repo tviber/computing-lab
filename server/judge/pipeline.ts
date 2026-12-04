@@ -3,7 +3,7 @@ export { gateStage } from "../../src/shared/lab/judging.ts";
 export type { ReconcileDrafts } from "../../src/shared/lab/judging.ts";
 import type { KcEvidence } from "../../src/shared/lab/knowledge.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { newId, parseJsonColumn, withTransaction } from "../db/client.ts";
+import { newId, parseJsonColumn, prepareCached, withTransaction } from "../db/client.ts";
 
 export type LabJudgeError = { error: string; status: number };
 
@@ -28,6 +28,32 @@ export type DraftSaveResult = {
 };
 
 const COMPONENTS_REVISION_KEY = "components";
+
+const SELECT_PROJECT_BY_USER_LAB_SQL =
+  "SELECT * FROM student_projects WHERE user_id = ? AND lab_id = ?";
+const INSERT_PROJECT_SQL =
+  "INSERT OR IGNORE INTO student_projects (id, user_id, class_id, lab_id) VALUES (?, ?, ?, ?)";
+const SELECT_DRAFT_STATE_SQL =
+  "SELECT draft_graph, draft_revisions, project_generation FROM student_projects WHERE id = ?";
+const UPDATE_DRAFT_ONLY_SQL =
+  "UPDATE student_projects SET draft_graph = ?, draft_revisions = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?";
+const UPDATE_DRAFT_WITH_LIBRARY_SQL =
+  "UPDATE student_projects SET draft_graph = ?, draft_revisions = ?, unlocked_submodules = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?";
+const SELECT_DRAFT_REVISIONS_SQL = "SELECT draft_revisions FROM student_projects WHERE id = ?";
+const UPDATE_DRAFT_REVISIONS_SQL = "UPDATE student_projects SET draft_revisions = ? WHERE id = ?";
+const COUNT_STAGE_SUBMISSIONS_SQL =
+  "SELECT COUNT(*) AS count FROM submissions WHERE project_id = ? AND stage_index = ?";
+const INSERT_SUBMISSION_SQL = `INSERT INTO submissions
+       (id, project_id, user_id, lab_id, stage_index, snapshot_graph, score, total, passed,
+        test_summary, attempt_no, kc_evidence)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+const ADVANCE_STAGE_SQL = `UPDATE student_projects
+       SET current_stage = ?, passed_stages = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       WHERE id = ?`;
+const ADVANCE_STAGE_WITH_LIB_SQL = `UPDATE student_projects
+     SET current_stage = ?, passed_stages = ?, unlocked_submodules = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+     WHERE id = ?`;
+const SELECT_PROJECT_BY_ID_SQL = "SELECT * FROM student_projects WHERE id = ?";
 
 type RawProject = {
   id: string;
@@ -62,12 +88,12 @@ function toProject<TDraft>(row: RawProject): ProjectRow<TDraft> {
 function toDraftRevisions(
   raw: Record<string, number | { revision?: unknown }>,
 ): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(raw).flatMap(([key, value]) => {
-      const revision = typeof value === "number" ? value : Number(value?.revision);
-      return Number.isFinite(revision) ? [[key, revision]] : [];
-    }),
-  );
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const revision = typeof value === "number" ? value : Number(value?.revision);
+    if (Number.isFinite(revision)) out[key] = revision;
+  }
+  return out;
 }
 
 export function getOrCreateProject<TDraft = unknown>(
@@ -76,12 +102,12 @@ export function getOrCreateProject<TDraft = unknown>(
   classId: string,
   labId: string,
 ): ProjectRow<TDraft> {
-  db.prepare(
-    "INSERT OR IGNORE INTO student_projects (id, user_id, class_id, lab_id) VALUES (?, ?, ?, ?)",
-  ).run(newId(), userId, classId, labId);
-  const row = db
-    .prepare("SELECT * FROM student_projects WHERE user_id = ? AND lab_id = ?")
-    .get(userId, labId) as RawProject;
+  const selectStmt = prepareCached(db, SELECT_PROJECT_BY_USER_LAB_SQL);
+  let row = selectStmt.get(userId, labId) as RawProject | undefined;
+  if (!row) {
+    prepareCached(db, INSERT_PROJECT_SQL).run(newId(), userId, classId, labId);
+    row = selectStmt.get(userId, labId) as RawProject;
+  }
   return toProject<TDraft>(row);
 }
 
@@ -100,11 +126,7 @@ export function saveStageDraft<TDraft>(
   const key = String(stageIndex);
   const expected = extras?.expectedRevision;
   return withTransaction(db, () => {
-    const row = db
-      .prepare(
-        "SELECT draft_graph, draft_revisions, project_generation FROM student_projects WHERE id = ?",
-      )
-      .get(project.id) as
+    const row = prepareCached(db, SELECT_DRAFT_STATE_SQL).get(project.id) as
       { draft_graph: string; draft_revisions: string; project_generation: number } | undefined;
     const storedGeneration = row?.project_generation ?? 0;
     const revisions = toDraftRevisions(
@@ -151,16 +173,16 @@ export function saveStageDraft<TDraft>(
     };
     revisions[key] = revision;
     if (!carriesLibrary) {
-      db.prepare(
-        "UPDATE student_projects SET draft_graph = ?, draft_revisions = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
-      ).run(JSON.stringify(drafts), JSON.stringify(revisions), project.id);
+      prepareCached(db, UPDATE_DRAFT_ONLY_SQL).run(
+        JSON.stringify(drafts),
+        JSON.stringify(revisions),
+        project.id,
+      );
       return { applied: true, revision, projectGeneration: storedGeneration };
     }
     const componentsRevision = storedComponents + 1;
     revisions[COMPONENTS_REVISION_KEY] = componentsRevision;
-    db.prepare(
-      "UPDATE student_projects SET draft_graph = ?, draft_revisions = ?, unlocked_submodules = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
-    ).run(
+    prepareCached(db, UPDATE_DRAFT_WITH_LIBRARY_SQL).run(
       JSON.stringify(drafts),
       JSON.stringify(revisions),
       JSON.stringify(extras.unlockedSubmodules),
@@ -171,18 +193,14 @@ export function saveStageDraft<TDraft>(
 }
 
 export function bumpComponentsRevision(db: DatabaseSync, projectId: string): number {
-  const row = db
-    .prepare("SELECT draft_revisions FROM student_projects WHERE id = ?")
-    .get(projectId) as { draft_revisions: string } | undefined;
+  const row = prepareCached(db, SELECT_DRAFT_REVISIONS_SQL).get(projectId) as
+    { draft_revisions: string } | undefined;
   const revisions = toDraftRevisions(
     parseJsonColumn<Record<string, number | { revision?: unknown }>>(row?.draft_revisions, {}),
   );
   const next = (revisions[COMPONENTS_REVISION_KEY] ?? 0) + 1;
   revisions[COMPONENTS_REVISION_KEY] = next;
-  db.prepare("UPDATE student_projects SET draft_revisions = ? WHERE id = ?").run(
-    JSON.stringify(revisions),
-    projectId,
-  );
+  prepareCached(db, UPDATE_DRAFT_REVISIONS_SQL).run(JSON.stringify(revisions), projectId);
   return next;
 }
 
@@ -203,16 +221,12 @@ export function insertSubmission(
   },
 ): string {
   const submissionId = newId();
-  const previous = db
-    .prepare("SELECT COUNT(*) AS count FROM submissions WHERE project_id = ? AND stage_index = ?")
-    .get(entry.projectId, entry.stageIndex) as { count: number } | undefined;
+  const previous = prepareCached(db, COUNT_STAGE_SUBMISSIONS_SQL).get(
+    entry.projectId,
+    entry.stageIndex,
+  ) as { count: number } | undefined;
   const attemptNo = (previous?.count ?? 0) + 1;
-  db.prepare(
-    `INSERT INTO submissions
-       (id, project_id, user_id, lab_id, stage_index, snapshot_graph, score, total, passed,
-        test_summary, attempt_no, kc_evidence)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
+  prepareCached(db, INSERT_SUBMISSION_SQL).run(
     submissionId,
     entry.projectId,
     entry.userId,
@@ -239,18 +253,14 @@ export function advanceStage<TDraft>(
   const passedStages = [...new Set([...project.passedStages, stageIndex])].sort((a, b) => a - b);
   const currentStage = nextStage(passedStages);
   if (extras?.unlockedSubmodules === undefined) {
-    db.prepare(
-      `UPDATE student_projects
-       SET current_stage = ?, passed_stages = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-       WHERE id = ?`,
-    ).run(currentStage, JSON.stringify(passedStages), project.id);
+    prepareCached(db, ADVANCE_STAGE_SQL).run(
+      currentStage,
+      JSON.stringify(passedStages),
+      project.id,
+    );
     return { currentStage, passedStages };
   }
-  db.prepare(
-    `UPDATE student_projects
-     SET current_stage = ?, passed_stages = ?, unlocked_submodules = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-     WHERE id = ?`,
-  ).run(
+  prepareCached(db, ADVANCE_STAGE_WITH_LIB_SQL).run(
     currentStage,
     JSON.stringify(passedStages),
     JSON.stringify(extras.unlockedSubmodules),
@@ -280,17 +290,25 @@ export function loadRepairedProject<TDraft>(
   load: () => ProjectRow<TDraft>,
   reconcile: ReconcileDrafts<TDraft>,
 ) {
+  // Fast read-only path: avoid acquiring a write lock when no repair is needed
+  const stored = load();
+  const initial = repairedProject(stored, reconcile, stored.unlockedSubmodules);
+  if (!initial.changed) {
+    return { project: initial.project, notices: initial.notices };
+  }
   return withTransaction(db, () => {
-    const stored = load();
+    const fresh = load();
     const { project, changed, notices } = repairedProject(
-      stored,
+      fresh,
       reconcile,
-      stored.unlockedSubmodules,
+      fresh.unlockedSubmodules,
     );
     if (changed) {
-      db.prepare(
-        `UPDATE student_projects SET draft_graph = ?, draft_revisions = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
-      ).run(JSON.stringify(project.drafts), JSON.stringify(project.draftRevisions), project.id);
+      prepareCached(db, UPDATE_DRAFT_ONLY_SQL).run(
+        JSON.stringify(project.drafts),
+        JSON.stringify(project.draftRevisions),
+        project.id,
+      );
     }
     return { project, notices };
   });
@@ -306,7 +324,7 @@ export function resetLabProject<TDraft = unknown>(
 ): ProjectRow<TDraft> & { draftNotices: string[] } {
   return withTransaction(db, () => {
     const project = toProject<TDraft>(
-      db.prepare("SELECT * FROM student_projects WHERE id = ?").get(projectId) as RawProject,
+      prepareCached(db, SELECT_PROJECT_BY_ID_SQL).get(projectId) as RawProject,
     );
     const preserved = new Set(preservedStages);
     const preservesStage = (stage: number) => preserved.has(stage);

@@ -103,27 +103,40 @@ export function bitPlanePixels(
 export const AUDIO_SAMPLE_RATE = 8000;
 
 export function audioSamples(bytes: readonly number[]): number[] {
-  return bytes
-    .slice(0, AUDIO_SAMPLE_RATE * 4)
-    .map((byte) => (integer(byte, 128, 0, 255) - 128) / 512);
+  const len = Math.min(bytes.length, AUDIO_SAMPLE_RATE * 4);
+  const out = new Array<number>(len);
+  for (let i = 0; i < len; i += 1) {
+    const raw = bytes[i];
+    const b = Number.isFinite(raw) ? Math.min(255, Math.max(0, Math.round(raw))) : 128;
+    out[i] = (b - 128) / 512;
+  }
+  return out;
 }
 export function audioFingerprint(bytes: readonly number[]): number[] {
   let hash = 2166136261;
-  for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+  for (let i = 0; i < bytes.length; i += 1) hash = Math.imul(hash ^ bytes[i], 16777619) >>> 0;
   return [bytes.length, hash];
 }
 
 export function melodyBytes(notes: readonly number[]): number[] {
-  return notes.flatMap((note) => {
-    const period = Math.max(4, Math.round(AUDIO_SAMPLE_RATE / note));
-    return Array.from({ length: AUDIO_SAMPLE_RATE }, (_, i) => {
-      if (i >= AUDIO_SAMPLE_RATE - 200) return 128;
-      const phase = (i % period) / period;
+  const noteCount = notes.length;
+  const out = new Array<number>(noteCount * AUDIO_SAMPLE_RATE);
+  const tailStart = AUDIO_SAMPLE_RATE - 200;
+  for (let n = 0; n < noteCount; n += 1) {
+    const period = Math.max(4, Math.round(AUDIO_SAMPLE_RATE / notes[n]));
+    const invPeriod = 1 / period;
+    const base = n * AUDIO_SAMPLE_RATE;
+    for (let i = 0; i < tailStart; i += 1) {
+      const phase = (i % period) * invPeriod;
       const triangle = 1 - 4 * Math.abs(phase - 0.5);
-      const envelope = Math.min(160, i, AUDIO_SAMPLE_RATE - i);
-      return 128 + Math.trunc((triangle * 72 * envelope) / 160);
-    });
-  });
+      const env = i < 160 ? i : AUDIO_SAMPLE_RATE - i < 160 ? AUDIO_SAMPLE_RATE - i : 160;
+      out[base + i] = 128 + Math.trunc((triangle * 72 * env) / 160);
+    }
+    for (let i = tailStart; i < AUDIO_SAMPLE_RATE; i += 1) {
+      out[base + i] = 128;
+    }
+  }
+  return out;
 }
 export function decodeFile(bytes: readonly number[], decoder: DecoderChoice): FileVerdict {
   if (decoder === "audio") return { decoder, fingerprint: audioFingerprint(bytes) };

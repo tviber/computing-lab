@@ -30,12 +30,49 @@ export type MessageInspection = {
   pred: 0 | 1;
 };
 
-const CJK_RE = /[\u4e00-\u9fff]/;
-const ASCII_WORD_RE = /^[a-zA-Z0-9]+/;
-const SPACE_RE = /^\s+/;
+const CJK_START = 0x4e00;
+const CJK_END = 0x9fff;
+const CJK_SPAN = CJK_END - CJK_START + 1;
 
-const LEXICON_SET = new Set<string>(CN_LEXICON);
-const MAX_LEXICON_LEN = CN_LEXICON.reduce((m, w) => (w.length > m ? w.length : m), 1);
+let lexiconSetCache: Set<string> | null = null;
+let firstCharMaxLenTable: Uint8Array | null = null;
+
+function ensureLexicon(): { set: Set<string>; maxLenTable: Uint8Array } {
+  if (!lexiconSetCache || !firstCharMaxLenTable) {
+    const set = new Set<string>();
+    const table = new Uint8Array(CJK_SPAN);
+    for (let i = 0; i < CN_LEXICON.length; i += 1) {
+      const w = CN_LEXICON[i];
+      set.add(w);
+      const len = w.length;
+      if (len >= 2) {
+        const ch = w.charCodeAt(0) - CJK_START;
+        if (ch >= 0 && ch < CJK_SPAN && len > table[ch]) table[ch] = len;
+      }
+    }
+    lexiconSetCache = set;
+    firstCharMaxLenTable = table;
+  }
+  return { set: lexiconSetCache, maxLenTable: firstCharMaxLenTable };
+}
+
+function isAsciiWordCode(c: number): boolean {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+
+function isWhitespaceCode(c: number): boolean {
+  return (
+    c === 32 ||
+    c === 9 ||
+    c === 10 ||
+    c === 13 ||
+    c === 12 ||
+    c === 11 ||
+    c === 160 ||
+    c === 0x3000 ||
+    c === 0xfeff
+  );
+}
 
 function stableSigmoid(z: number): number {
   if (z >= 35) return 1;
@@ -44,33 +81,41 @@ function stableSigmoid(z: number): number {
 }
 
 function segmentPiecewise(text: string): { raw: string; isWord: boolean }[] {
+  const { set, maxLenTable } = ensureLexicon();
   const out: { raw: string; isWord: boolean }[] = [];
+  const n = text.length;
   let i = 0;
-  while (i < text.length) {
-    const rest = text.slice(i);
-    const spaceMatch = SPACE_RE.exec(rest);
-    if (spaceMatch) {
-      i += spaceMatch[0].length;
+  while (i < n) {
+    const c = text.charCodeAt(i);
+    if (isWhitespaceCode(c)) {
+      i += 1;
+      while (i < n && isWhitespaceCode(text.charCodeAt(i))) i += 1;
       continue;
     }
-    const asciiMatch = ASCII_WORD_RE.exec(rest);
-    if (asciiMatch) {
-      out.push({ raw: asciiMatch[0], isWord: true });
-      i += asciiMatch[0].length;
+    if (isAsciiWordCode(c)) {
+      const start = i;
+      i += 1;
+      while (i < n && isAsciiWordCode(text.charCodeAt(i))) i += 1;
+      out.push({ raw: text.slice(start, i), isWord: true });
       continue;
     }
-    if (CJK_RE.test(text[i])) {
-      let matched = text[i];
-      const upper = Math.min(MAX_LEXICON_LEN, text.length - i);
-      for (let len = upper; len >= 2; len--) {
-        const cand = text.slice(i, i + len);
-        if (LEXICON_SET.has(cand)) {
-          matched = cand;
-          break;
+    if (c >= CJK_START && c <= CJK_END) {
+      const maxLen = maxLenTable[c - CJK_START];
+      if (maxLen > 0) {
+        const upper = maxLen < n - i ? maxLen : n - i;
+        let matchedLen = 1;
+        for (let len = upper; len >= 2; len -= 1) {
+          if (set.has(text.slice(i, i + len))) {
+            matchedLen = len;
+            break;
+          }
         }
+        out.push({ raw: text.slice(i, i + matchedLen), isWord: true });
+        i += matchedLen;
+      } else {
+        out.push({ raw: text[i], isWord: true });
+        i += 1;
       }
-      out.push({ raw: matched, isWord: true });
-      i += matched.length;
       continue;
     }
     out.push({ raw: text[i], isWord: false });
@@ -80,10 +125,46 @@ function segmentPiecewise(text: string): { raw: string; isWord: boolean }[] {
 }
 
 export function tokenizeWords(text: string): string[] {
-  const segments = segmentPiecewise(text.trim());
+  const { set, maxLenTable } = ensureLexicon();
   const words: string[] = [];
-  for (const seg of segments) {
-    if (seg.isWord) words.push(seg.raw);
+  const n = text.length;
+  let i = 0;
+  while (i < n) {
+    const c = text.charCodeAt(i);
+    if (isWhitespaceCode(c)) {
+      i += 1;
+      while (i < n && isWhitespaceCode(text.charCodeAt(i))) i += 1;
+      continue;
+    }
+    if (isAsciiWordCode(c)) {
+      const start = i;
+      i += 1;
+      while (i < n && isAsciiWordCode(text.charCodeAt(i))) i += 1;
+      words.push(text.slice(start, i));
+      continue;
+    }
+    if (c >= CJK_START && c <= CJK_END) {
+      const maxLen = maxLenTable[c - CJK_START];
+      if (maxLen > 0) {
+        const upper = maxLen < n - i ? maxLen : n - i;
+        let matchedLen = 1;
+        for (let len = upper; len >= 2; len -= 1) {
+          const cand = text.slice(i, i + len);
+          if (set.has(cand)) {
+            words.push(cand);
+            matchedLen = len;
+            break;
+          }
+        }
+        if (matchedLen === 1) words.push(text[i]);
+        i += matchedLen;
+      } else {
+        words.push(text[i]);
+        i += 1;
+      }
+      continue;
+    }
+    i += 1;
   }
   return words;
 }
