@@ -231,7 +231,6 @@ function stageFour(
   const rawTable = (raw as { table?: unknown } | null)?.table;
   const table = sanitizeTable(rawTable, loadout);
   if (!table) {
-
     return sanitizeTable(rawTable) === null
       ? { error: "invalid-table", status: 400 }
       : { error: "toner-not-loaded", status: 400 };

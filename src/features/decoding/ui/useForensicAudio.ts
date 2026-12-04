@@ -44,7 +44,6 @@ export function useForensicAudio(props: ForensicAudioOptions) {
       setAudioError("声音未能启动，再点一次播放；也可按波形与采样指纹鉴定。");
     };
     try {
-
       const context = new AudioContext();
       audioContext = context;
       const values = audioSamples(bytes);

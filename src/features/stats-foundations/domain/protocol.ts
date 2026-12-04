@@ -28,7 +28,6 @@ export type StatsFoundationsDraft =
   LinearRegressionDraft | ConditionalProbDraft | LikelihoodDraft | SigmoidBridgeDraft;
 
 export type StatsFoundationsMetrics = {
-
   mse?: number;
 
   questionOk?: boolean;

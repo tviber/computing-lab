@@ -420,7 +420,6 @@ describe("stage 5 knobs: every move re-reads the budget", () => {
 
 describe("stage 2 submission payload", () => {
   it("round-trips the same 16×16 mask the panel draws", () => {
-
     const mask = badgeToMask(officialBadge());
     const decoded = bitmaskFromBase64(16, 16, bitmaskToBase64(mask))!;
     expect(Array.from(decoded.cells)).toEqual(Array.from(mask.cells));

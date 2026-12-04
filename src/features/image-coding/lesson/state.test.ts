@@ -113,7 +113,6 @@ describe("stage 4 override quota", () => {
   const defaults = nnTable(loadout);
 
   it("allows the first four edits and refuses the fifth", () => {
-
     let state = run([atStage(4)], true);
     for (const sourceIndex of [1, 2, 3, 4]) {
       state = transitionImageCodingLesson(state, {
@@ -155,7 +154,6 @@ describe("stage 4 row alignment", () => {
 
   it("writes the slot the panel drew, for all eight rows", () => {
     for (let sourceIndex = 0; sourceIndex < 8; sourceIndex += 1) {
-
       const target = defaults[sourceIndex] === TO_PAPER ? 0 : TO_PAPER;
       const state = run([atStage(4), { type: "assign-override", sourceIndex, target }], true);
       const table = draftOf(state).table;
@@ -194,7 +192,6 @@ describe("project hydration", () => {
   });
 
   it("lands on the server's current stage on the first load", () => {
-
     const state = run([loadProject(2, [1])]);
     expect(state.stageIndex).toBe(2);
     expect(state.hydrated).toBe(true);

@@ -277,7 +277,6 @@ describe("migrate", () => {
   });
 
   it("resets cpu progress and submissions when a v9 db upgrades (issue #100)", () => {
-
     const db = fixtureDb(9);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -333,7 +332,6 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-5 leftovers and recomputes current_stage (v12 -> v13)", () => {
-
     const db = fixtureDb(12);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -391,7 +389,6 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-2/4 leftovers but keeps 1/3/5 (v14 -> v15)", () => {
-
     const db = fixtureDb(14);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -437,7 +434,6 @@ describe("migrate", () => {
   });
 
   it("drops lunch-shift stage-3 leftovers when the probe battery rescoring lands (v15 -> v16)", () => {
-
     const db = fixtureDb(15);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -663,7 +659,6 @@ describe("migrate", () => {
   });
 
   it("retires v16 logistic regression progress, drafts, revisions, and submissions", () => {
-
     const db = fixtureDb(16);
     db.prepare("INSERT INTO classes (id, name, invite_code) VALUES ('c1', 'class', 'inv')").run();
     db.prepare(
@@ -902,7 +897,6 @@ describe("migrate", () => {
   });
 
   it("completes a database half-migrated by an older build", () => {
-
     const db = fixtureDb(1);
     db.exec("ALTER TABLE student_projects ADD COLUMN passed_stages TEXT NOT NULL DEFAULT '[]'");
     db.exec("PRAGMA user_version = 1");
@@ -915,7 +909,6 @@ describe("migrate", () => {
   });
 
   it("rolls back the whole chain when a step fails", () => {
-
     const db = fixtureDb(1);
     db.exec("DROP TABLE student_projects");
     try {

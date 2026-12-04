@@ -290,12 +290,10 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
     );
 
     if (width <= 767) {
-
       await expect(page.locator(".lr-phone-status")).toBeHidden();
       await expect(page.locator(".lr-phone-island")).toBeHidden();
       expect(phoneBox!.height, `phone collapsed at ${width}px`).toBeGreaterThan(200);
     } else {
-
       const bar = await page.evaluate(() => {
         const rect = (selector: string) =>
           document.querySelector(selector)!.getBoundingClientRect();

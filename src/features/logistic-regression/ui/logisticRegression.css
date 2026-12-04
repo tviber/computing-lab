@@ -1,130 +1,675 @@
-.logistic-regression-panel, .logistic-regression-probe-card { border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0 }
-.logistic-regression-panel-head, .logistic-regression-chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) }
-.logistic-regression-panel-head h3, .logistic-regression-chart-head h4 { margin: 0; font-size: 15px; font-weight: 650 }
-.logistic-regression-subhead { margin: 0; font-size: 13px; font-weight: 600; color: var(--primary) }
-.logistic-regression-field-label { font-size: 13px; font-weight: 600; color: var(--secondary) }
-.logistic-regression-muted-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted) }
-.logistic-regression-data-guide { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--subtle); color: var(--secondary); font-size: 12px; line-height: 1.55 }
-.logistic-regression-mono { font-family: var(--font-mono) }
-.logistic-regression-badge-neutral, .logistic-regression-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--subtle); color: var(--secondary); font-size: 12px; font-weight: 600; padding: 2px 8px }
-.logistic-regression-pill.is-success, .logistic-regression-pill.is-regime-steady { background: var(--success-soft); border-color: var(--success-border); color: var(--success) }
-.logistic-regression-pill.is-warn, .logistic-regression-pill.is-regime-slow { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 35%, transparent); color: var(--warning) }
-.logistic-regression-pill.is-danger, .logistic-regression-pill.is-regime-volatile { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger) }
-.logistic-regression-preset-row { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; border: 0; background: transparent }
-.logistic-regression-chip-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--primary); font-size: 13px; padding: 6px 10px; cursor: pointer }
-.logistic-regression-chip-btn small { font-size: 11px; color: var(--muted) }
-.logistic-regression-chip-btn:hover { border-color: var(--accent) }
-.logistic-regression-chip-btn[data-checked] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600 }
-.logistic-regression-chip-btn[data-checked] small { color: var(--accent) }
-.logistic-regression-note-box { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: var(--radius-control); font-size: 13px; color: var(--primary) }
-.logistic-regression-token-strip { display: flex; flex-wrap: wrap; gap: 6px }
-.logistic-regression-tok { display: inline-flex; max-width: 100%; min-width: 0; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--subtle) }
-.logistic-regression-tok-text { font-family: var(--font-mono); font-size: 13px; font-weight: 600; overflow-wrap: anywhere }
-.logistic-regression-tok-tag { font-size: 10px; color: var(--muted) }
-.logistic-regression-tok.is-kept { background: var(--accent-soft); border-color: var(--accent-line) }
-.logistic-regression-tok.is-kept .logistic-regression-tok-text, .logistic-regression-tok.is-kept .logistic-regression-tok-tag { color: var(--accent) }
-.logistic-regression-tok.is-duplicate { background: var(--subtle); border-style: dashed }
-.logistic-regression-tok.is-oov { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 40%, transparent) }
-.logistic-regression-tok.is-oov .logistic-regression-tok-text, .logistic-regression-tok.is-oov .logistic-regression-tok-tag { color: var(--warning) }
-.logistic-regression-tok.is-filtered { opacity: 0.65 }
-.is-pos { color: var(--danger) }
-.is-neg { color: var(--success) }
-.is-zero { color: var(--muted) }
-.is-ok { color: var(--success) }
-.is-bad { color: var(--danger) }
-.logistic-regression-probe-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-2) }
-.logistic-regression-probe-text { margin: 4px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere }
-.logistic-regression-probe-head > div { min-width: 0 }
-.logistic-regression-probe-badges { display: flex; flex-wrap: wrap; gap: 6px }
-.logistic-regression-probe-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--space-4); align-items: start }
-.logistic-regression-waterfall-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px }
-.logistic-regression-waterfall-row { display: grid; grid-template-columns: 92px 1fr 56px 56px; align-items: center; gap: 8px; font-size: 12px }
-.logistic-regression-waterfall-word { overflow-wrap: anywhere }
-.logistic-regression-waterfall-bar-wrap { height: 8px; border-radius: 4px; background: var(--subtle); overflow: hidden }
-.logistic-regression-waterfall-bar { display: block; height: 100%; border-radius: 4px }
-.logistic-regression-waterfall-bar.is-pos { background: var(--danger) }
-.logistic-regression-waterfall-bar.is-neg { background: var(--success) }
-.logistic-regression-waterfall-bar.is-zero { background: var(--border) }
-.logistic-regression-waterfall-val, .logistic-regression-waterfall-sum { text-align: right; font-size: 12px }
-.logistic-regression-waterfall-sum { color: var(--muted) }
-.logistic-regression-svg-chart { width: 100%; height: auto; display: block }
-.logistic-regression-epoch-point[role="button"] { cursor: pointer }
-.logistic-regression-epoch-point:focus-visible { outline: 1px solid var(--focus); outline-offset: 3px }
-@media (pointer: coarse) { .logistic-regression-epoch-hit-area { stroke-width: 44px }
- }
-@media (prefers-reduced-motion: no-preference) { .logistic-regression-epoch-cursor { transition: transform 160ms ease-out }
- }
-.logistic-regression-segmented { font-size: 12px }
-.logistic-regression-inline-slider { font-size: 13px; flex: 1; min-width: 240px }
-.logistic-regression-micro-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: var(--space-2) }
-.logistic-regression-stat-box { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--subtle); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px }
-.logistic-regression-stat-box > span { font-size: 11px; color: var(--muted) }
-.logistic-regression-stat-box strong { font-size: 14px }
-.logistic-regression-stat-box small { font-size: 11px; color: var(--secondary) }
-.logistic-regression-stat-box.is-ok { background: var(--success-soft); border-color: var(--success-border) }
-.logistic-regression-stat-box.is-warn { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 35%, transparent) }
-.logistic-regression-charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--space-3) }
-.logistic-regression-chart-box { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); padding: var(--space-2) var(--space-3) }
-.logistic-regression-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted) }
-.logistic-regression-leg-item { display: inline-flex; align-items: center; gap: 5px }
-.logistic-regression-leg-swatch { display: inline-block; width: 12px; height: 3px; border-radius: 2px }
-.logistic-regression-leg-swatch.is-train { background: var(--accent) }
-.logistic-regression-leg-swatch.is-val { background: var(--success) }
-.logistic-regression-leg-swatch.is-bgd { background: var(--warning) }
-.logistic-regression-spectrum-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) }
-.logistic-regression-col-title { margin: 0 0 8px; font-size: 12px; font-weight: 700 }
-.logistic-regression-col-title.is-danger { color: var(--danger) }
-.logistic-regression-col-title.is-success { color: var(--success) }
-.logistic-regression-weight-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px }
-.logistic-regression-weight-btn { width: 100%; display: grid; grid-template-columns: 68px 1fr 52px; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--subtle); padding: 4px 8px; font-size: 12px; cursor: pointer; text-align: left }
-.logistic-regression-weight-btn:hover, .logistic-regression-weight-btn.is-selected { border-color: var(--accent); background: var(--accent-soft) }
-.logistic-regression-weight-word { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.logistic-regression-weight-bar-track { height: 7px; background: var(--surface); border-radius: 4px; overflow: hidden }
-.logistic-regression-weight-bar { display: block; height: 100%; border-radius: 4px }
-.logistic-regression-weight-bar.is-pos { background: var(--danger) }
-.logistic-regression-weight-bar.is-neg { background: var(--success) }
-.logistic-regression-weight-num { text-align: right; font-weight: 600 }
-.logistic-regression-word-examples { border-top: 1px solid var(--border); padding-top: var(--space-2) }
-.logistic-regression-word-examples ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
-.logistic-regression-word-examples li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--secondary) }
-.logistic-regression-experiment-comparison { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2) }
-.logistic-regression-experiment-comparison h3 { margin: 0; font-size: 15px }
-.logistic-regression-comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px }
-.logistic-regression-comparison-table caption { text-align: left; margin-bottom: 6px; color: var(--secondary) }
-.logistic-regression-comparison-table th, .logistic-regression-comparison-table td { border: 1px solid var(--border); padding: 8px; text-align: left; overflow-wrap: anywhere }
-.logistic-regression-comparison-table thead { background: var(--subtle) }
-.logistic-regression-verdict { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2) }
-.logistic-regression-verdict.is-pass { background: var(--success-soft); border-color: var(--success-border) }
-.logistic-regression-verdict.is-fail { background: var(--danger-soft); border-color: var(--danger-border) }
-.logistic-regression-verdict-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) }
-.logistic-regression-verdict-title { display: inline-flex; align-items: center; gap: 6px; font-size: 15px }
-.logistic-regression-verdict-detail { margin: 0; font-size: 13px }
-.logistic-regression-verdict-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
-.logistic-regression-verdict-parts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; padding: 6px 10px; border-radius: var(--radius-control); background: var(--surface); border: 1px solid var(--border) }
-.logistic-regression-part-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600 }
-.logistic-regression-verdict-parts li.is-ok .logistic-regression-part-label { color: var(--success) }
-.logistic-regression-verdict-parts li.is-bad .logistic-regression-part-label { color: var(--danger) }
-.logistic-regression-part-detail { color: var(--muted) }
-.logistic-regression-sigmoid-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--subtle); margin-bottom: 10px }
-.logistic-regression-sigmoid-box p { margin: 0 }
-.logistic-regression-leg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle }
-.logistic-regression-leg-dot.is-msg { background: var(--accent) }
-.logistic-regression-slice-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) }
-.logistic-regression-slice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) }
-.logistic-regression-slice-eta-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) }
-.logistic-regression-chip-sm { font-size: 12px; padding: 4px 8px }
-.logistic-regression-slice-sub { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px }
-.logistic-regression-leg-swatch.is-tangent { background: var(--warning) }
-.logistic-regression-slice-svg { cursor: crosshair; touch-action: none; user-select: none }
-.logistic-regression-slice-svg.is-dragging { cursor: grabbing }
-.logistic-regression-slice-handle { cursor: grab }
-.logistic-regression-slice-handle:focus-visible { stroke: var(--accent-ink); stroke-width: 3 }
-.logistic-regression-slice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) }
-.logistic-regression-slice-insight { border-color: var(--warning-border); background: var(--warning-soft); color: var(--warning-ink) }
-.logistic-regression-slice-trail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) }
-.logistic-regression-trail-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
-.logistic-regression-trail-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--subtle); font-size: 11.5px; color: var(--primary) }
-.logistic-regression-trail-chip small { color: var(--muted) }
-@media (max-width: 960px) { .logistic-regression-probe-grid, .logistic-regression-spectrum-cols { grid-template-columns: 1fr }
- }
-.logistic-regression-leg-swatch.is-reference { background: repeating-linear-gradient(90deg, var(--success) 0 5px, transparent 5px 8px) }
+.logistic-regression-panel,
+.logistic-regression-probe-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.logistic-regression-panel-head,
+.logistic-regression-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.logistic-regression-panel-head h3,
+.logistic-regression-chart-head h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.logistic-regression-subhead {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.logistic-regression-field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.logistic-regression-muted-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.logistic-regression-data-guide {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.logistic-regression-mono {
+  font-family: var(--font-mono);
+}
+.logistic-regression-badge-neutral,
+.logistic-regression-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.logistic-regression-pill.is-success,
+.logistic-regression-pill.is-regime-steady {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.logistic-regression-pill.is-warn,
+.logistic-regression-pill.is-regime-slow {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: var(--warning);
+}
+.logistic-regression-pill.is-danger,
+.logistic-regression-pill.is-regime-volatile {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.logistic-regression-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.logistic-regression-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 13px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.logistic-regression-chip-btn small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.logistic-regression-chip-btn:hover {
+  border-color: var(--accent);
+}
+.logistic-regression-chip-btn[data-checked] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.logistic-regression-chip-btn[data-checked] small {
+  color: var(--accent);
+}
+.logistic-regression-note-box {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  color: var(--primary);
+}
+.logistic-regression-token-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.logistic-regression-tok {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--subtle);
+}
+.logistic-regression-tok-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.logistic-regression-tok-tag {
+  font-size: 10px;
+  color: var(--muted);
+}
+.logistic-regression-tok.is-kept {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.logistic-regression-tok.is-kept .logistic-regression-tok-text,
+.logistic-regression-tok.is-kept .logistic-regression-tok-tag {
+  color: var(--accent);
+}
+.logistic-regression-tok.is-duplicate {
+  background: var(--subtle);
+  border-style: dashed;
+}
+.logistic-regression-tok.is-oov {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+.logistic-regression-tok.is-oov .logistic-regression-tok-text,
+.logistic-regression-tok.is-oov .logistic-regression-tok-tag {
+  color: var(--warning);
+}
+.logistic-regression-tok.is-filtered {
+  opacity: 0.65;
+}
+.is-pos {
+  color: var(--danger);
+}
+.is-neg {
+  color: var(--success);
+}
+.is-zero {
+  color: var(--muted);
+}
+.is-ok {
+  color: var(--success);
+}
+.is-bad {
+  color: var(--danger);
+}
+.logistic-regression-probe-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.logistic-regression-probe-text {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.logistic-regression-probe-head > div {
+  min-width: 0;
+}
+.logistic-regression-probe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.logistic-regression-probe-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+.logistic-regression-waterfall-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.logistic-regression-waterfall-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 56px 56px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.logistic-regression-waterfall-word {
+  overflow-wrap: anywhere;
+}
+.logistic-regression-waterfall-bar-wrap {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--subtle);
+  overflow: hidden;
+}
+.logistic-regression-waterfall-bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.logistic-regression-waterfall-bar.is-pos {
+  background: var(--danger);
+}
+.logistic-regression-waterfall-bar.is-neg {
+  background: var(--success);
+}
+.logistic-regression-waterfall-bar.is-zero {
+  background: var(--border);
+}
+.logistic-regression-waterfall-val,
+.logistic-regression-waterfall-sum {
+  text-align: right;
+  font-size: 12px;
+}
+.logistic-regression-waterfall-sum {
+  color: var(--muted);
+}
+.logistic-regression-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.logistic-regression-epoch-point[role="button"] {
+  cursor: pointer;
+}
+.logistic-regression-epoch-point:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .logistic-regression-epoch-hit-area {
+    stroke-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logistic-regression-epoch-cursor {
+    transition: transform 160ms ease-out;
+  }
+}
+.logistic-regression-segmented {
+  font-size: 12px;
+}
+.logistic-regression-inline-slider {
+  font-size: 13px;
+  flex: 1;
+  min-width: 240px;
+}
+.logistic-regression-micro-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-2);
+}
+.logistic-regression-stat-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.logistic-regression-stat-box > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.logistic-regression-stat-box strong {
+  font-size: 14px;
+}
+.logistic-regression-stat-box small {
+  font-size: 11px;
+  color: var(--secondary);
+}
+.logistic-regression-stat-box.is-ok {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+.logistic-regression-stat-box.is-warn {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+.logistic-regression-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: var(--space-3);
+}
+.logistic-regression-chart-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  padding: var(--space-2) var(--space-3);
+}
+.logistic-regression-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.logistic-regression-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.logistic-regression-leg-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+.logistic-regression-leg-swatch.is-train {
+  background: var(--accent);
+}
+.logistic-regression-leg-swatch.is-val {
+  background: var(--success);
+}
+.logistic-regression-leg-swatch.is-bgd {
+  background: var(--warning);
+}
+.logistic-regression-spectrum-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.logistic-regression-col-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.logistic-regression-col-title.is-danger {
+  color: var(--danger);
+}
+.logistic-regression-col-title.is-success {
+  color: var(--success);
+}
+.logistic-regression-weight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.logistic-regression-weight-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 68px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.logistic-regression-weight-btn:hover,
+.logistic-regression-weight-btn.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.logistic-regression-weight-word {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logistic-regression-weight-bar-track {
+  height: 7px;
+  background: var(--surface);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.logistic-regression-weight-bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.logistic-regression-weight-bar.is-pos {
+  background: var(--danger);
+}
+.logistic-regression-weight-bar.is-neg {
+  background: var(--success);
+}
+.logistic-regression-weight-num {
+  text-align: right;
+  font-weight: 600;
+}
+.logistic-regression-word-examples {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.logistic-regression-word-examples ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.logistic-regression-word-examples li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.logistic-regression-experiment-comparison {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.logistic-regression-experiment-comparison h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.logistic-regression-comparison-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.logistic-regression-comparison-table caption {
+  text-align: left;
+  margin-bottom: 6px;
+  color: var(--secondary);
+}
+.logistic-regression-comparison-table th,
+.logistic-regression-comparison-table td {
+  border: 1px solid var(--border);
+  padding: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.logistic-regression-comparison-table thead {
+  background: var(--subtle);
+}
+.logistic-regression-verdict {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.logistic-regression-verdict.is-pass {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+.logistic-regression-verdict.is-fail {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+.logistic-regression-verdict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.logistic-regression-verdict-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.logistic-regression-verdict-detail {
+  margin: 0;
+  font-size: 13px;
+}
+.logistic-regression-verdict-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.logistic-regression-verdict-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.logistic-regression-part-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.logistic-regression-verdict-parts li.is-ok .logistic-regression-part-label {
+  color: var(--success);
+}
+.logistic-regression-verdict-parts li.is-bad .logistic-regression-part-label {
+  color: var(--danger);
+}
+.logistic-regression-part-detail {
+  color: var(--muted);
+}
+.logistic-regression-sigmoid-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  margin-bottom: 10px;
+}
+.logistic-regression-sigmoid-box p {
+  margin: 0;
+}
+.logistic-regression-leg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.logistic-regression-leg-dot.is-msg {
+  background: var(--accent);
+}
+.logistic-regression-slice-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.logistic-regression-slice-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.logistic-regression-slice-eta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.logistic-regression-chip-sm {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.logistic-regression-slice-sub {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.logistic-regression-leg-swatch.is-tangent {
+  background: var(--warning);
+}
+.logistic-regression-slice-svg {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.logistic-regression-slice-svg.is-dragging {
+  cursor: grabbing;
+}
+.logistic-regression-slice-handle {
+  cursor: grab;
+}
+.logistic-regression-slice-handle:focus-visible {
+  stroke: var(--accent-ink);
+  stroke-width: 3;
+}
+.logistic-regression-slice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.logistic-regression-slice-insight {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.logistic-regression-slice-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.logistic-regression-trail-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.logistic-regression-trail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  font-size: 11.5px;
+  color: var(--primary);
+}
+.logistic-regression-trail-chip small {
+  color: var(--muted);
+}
+@media (max-width: 960px) {
+  .logistic-regression-probe-grid,
+  .logistic-regression-spectrum-cols {
+    grid-template-columns: 1fr;
+  }
+}
+.logistic-regression-leg-swatch.is-reference {
+  background: repeating-linear-gradient(90deg, var(--success) 0 5px, transparent 5px 8px);
+}

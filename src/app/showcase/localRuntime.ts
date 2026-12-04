@@ -19,10 +19,8 @@ function read(storage: Storage, labId: LabId): LocalProject {
         value.draftRevisions &&
         Number.isInteger(value.projectGeneration)
       ) {
-
         value.attempts ??= {};
         if (!value.hintLevels) {
-
           value.hintLevels = {};
           for (const [stage, count] of Object.entries(value.hintsOpened ?? {})) {
             const opened = Number(count);

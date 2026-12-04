@@ -1,5 +1,4 @@
 export type PlaneColor = {
-
   id: string;
 
   name: string;

@@ -28,7 +28,6 @@ import {
 } from "../../../shared/lab/saveStatus.ts";
 
 export type StageDraft = {
-
   n: number | null;
 
   board: string;

@@ -17,7 +17,6 @@ export type DecodeExecutionOptions = {
 };
 
 export function useDecodeExecution<T>(getOptions: () => DecodeExecutionOptions): {
-
   readonly running: boolean;
 
   readonly result: T | null;
@@ -71,7 +70,6 @@ export function useDecodeExecution<T>(getOptions: () => DecodeExecutionOptions):
   };
 
   const clear = () => {
-
     ticketSeq += 1;
     setEnvelope(null);
     setRunning(false);

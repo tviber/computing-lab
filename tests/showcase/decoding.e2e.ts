@@ -42,7 +42,6 @@ function bitSolution(payload: LabPayload, text: string): BitSolution {
 }
 
 async function slider(control: Locator, value: number) {
-
   await control.fill(String(value), { force: true });
   await expect(control).toHaveValue(String(value));
 }

@@ -1,27 +1,154 @@
-.lunch-note { color: var(--secondary); font-size: 13px }
-.lunch-feedback { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--subtle); color: var(--secondary); font-size: 13px }
-.lunch-feedback.success { background: var(--success-soft); border-left-color: var(--success) }
-.lunch-reference { margin: var(--space-2) 0; font-size: 13px; color: var(--secondary) }
-.lunch-reference .disclosure-trigger { cursor: pointer; color: var(--accent) }
-.lunch-result { padding: 0; border: 0; background: transparent }
-.lunch-stat-row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0 }
-.lunch-stat-row > span { display: flex; flex-direction: column; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--subtle); font-size: 12px; color: var(--secondary) }
-.lunch-stat-row b { font-size: 16px; color: var(--primary) }
-.lunch-table-wrap { overflow-x: auto; margin-top: var(--space-2) }
-.lunch-orders-table { width: 100%; border-collapse: collapse; font-size: 13px }
-.lunch-orders-table th, .lunch-orders-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top }
-.lunch-editor { margin: var(--space-2) 0 var(--space-3) }
-ul.lunch-order-fix { margin: var(--space-1) 0 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); border: 1px solid var(--danger-border); background: var(--danger-soft); border-radius: var(--radius-control); list-style: disc }
-.lunch-params { margin: var(--space-2) 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); background: var(--subtle); border-radius: var(--radius-control); font-size: 13px; line-height: 1.7 }
-.lunch-params ul { margin: var(--space-1) 0 0; padding-left: var(--space-5) }
-.lunch-params code { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-mini); padding: 0 4px }
-.lunch-tryout { margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--accent-line); border-radius: var(--radius-panel); background: var(--accent-soft) }
-.lunch-tryout h2 { margin: var(--space-1) 0 var(--space-2) }
-.lunch-tryout-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--space-3); margin: var(--space-3) 0 }
-.lunch-tryout-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.lunch-tryout-head { display: flex; flex-direction: column; gap: 2px }
-.lunch-tryout-head span { color: var(--secondary); font-size: 12px }
-.lunch-tryout-choices { display: flex; flex-wrap: wrap; gap: 6px }
-.lunch-tryout-choice[data-checked] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink) }
-.lunch-tryout-line { margin: 0; color: var(--secondary); font-size: 12px }
-.lunch-tryout-delta { margin: 0; color: var(--accent); font-size: 12px; font-weight: 600 }
+.lunch-note {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.lunch-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.lunch-feedback.success {
+  background: var(--success-soft);
+  border-left-color: var(--success);
+}
+.lunch-reference {
+  margin: var(--space-2) 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.lunch-reference .disclosure-trigger {
+  cursor: pointer;
+  color: var(--accent);
+}
+.lunch-result {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.lunch-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.lunch-stat-row > span {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.lunch-stat-row b {
+  font-size: 16px;
+  color: var(--primary);
+}
+.lunch-table-wrap {
+  overflow-x: auto;
+  margin-top: var(--space-2);
+}
+.lunch-orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.lunch-orders-table th,
+.lunch-orders-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.lunch-editor {
+  margin: var(--space-2) 0 var(--space-3);
+}
+ul.lunch-order-fix {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  border-radius: var(--radius-control);
+  list-style: disc;
+}
+.lunch-params {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.lunch-params ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+.lunch-params code {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-mini);
+  padding: 0 4px;
+}
+.lunch-tryout {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-panel);
+  background: var(--accent-soft);
+}
+.lunch-tryout h2 {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.lunch-tryout-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.lunch-tryout-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.lunch-tryout-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lunch-tryout-head span {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.lunch-tryout-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lunch-tryout-choice[data-checked] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.lunch-tryout-line {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.lunch-tryout-delta {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}

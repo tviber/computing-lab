@@ -87,7 +87,6 @@ type TriggerAttributes = Omit<
 >;
 
 export type HintProps = TriggerAttributes & {
-
   content: JSX.Element;
   children?: JSX.Element;
 
@@ -108,7 +107,6 @@ export type HintProps = TriggerAttributes & {
 };
 
 export type HintButtonProps = Omit<Parameters<typeof Button>[0], "render"> & {
-
   hint: JSX.Element;
   hintSide?: HintSide;
   hintAlign?: HintAlign;

@@ -59,7 +59,6 @@ describe("readBus", () => {
   });
 
   it("reads the implied sign bit as a virtual -16 MSB", () => {
-
     const lowBits: BusDef = {
       name: "R",
       pins: ["R3", "R2", "R1", "R0"],
@@ -98,7 +97,6 @@ describe("readBus", () => {
   });
 
   it("derives a borrow-style implied sign from comparing two inputs", () => {
-
     const lowBits: BusDef = {
       name: "R",
       pins: ["R3", "R2", "R1", "R0"],

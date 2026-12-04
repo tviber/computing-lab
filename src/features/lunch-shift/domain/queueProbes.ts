@@ -20,7 +20,6 @@ export function probeSlack(candidate: ProbeCandidate): number {
 }
 
 export const QUEUE_PROBES: QueueProbe[] = [
-
   {
     id: "K1",
     title: "普通单等了 3 拍，加急单刚到",

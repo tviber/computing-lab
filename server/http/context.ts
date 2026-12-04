@@ -32,7 +32,6 @@ export function attachSession() {
 }
 
 export function membershipsOf(db: DatabaseSync, user: SessionUser): Membership[] {
-
   if (user.role === "admin") {
     return db
       .prepare(

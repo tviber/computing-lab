@@ -319,7 +319,6 @@ export function useLabProject<TDraft, TExtras, TAction>(
     if (!pending) return;
     void pending
       .then((result) => {
-
         if (contextSeq !== ctx || resettingRef) return;
         const hintsOpened = (result as { hintsOpened?: unknown } | null)?.hintsOpened;
         if (typeof hintsOpened !== "number") return;

@@ -3,7 +3,6 @@ export type KcStatus = "demonstrated" | "partial" | "missing";
 export type MasteryVerdict = "secure" | "shaky" | "gap" | "unknown";
 
 export type KnowledgeComponent = {
-
   id: string;
 
   label: string;
@@ -98,7 +97,6 @@ export function evidenceFromParts(claim: StageKnowledgeClaim, judgment: JudgeVie
 }
 
 export type AttemptSignals = {
-
   attempts: number;
 
   hintsOpened: number;

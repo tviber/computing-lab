@@ -49,7 +49,6 @@ describe("parseCodingScenario", () => {
   });
 
   it("treats empty query params as absent, not as side 2", () => {
-
     expect(parseCodingScenario({ n: "", w: "", h: "", bits: "", stage: "" })).toEqual({
       stageIndex: null,
       n: null,
@@ -129,7 +128,6 @@ describe("codingScenarioActions", () => {
   });
 
   it("empties the old loadout before filling a new one, so a full slot never blocks", () => {
-
     const state = createImageCodingLessonState(3, true);
     state.passedStages = [1, 2];
     const primed = codingScenarioActions(state, {
@@ -154,7 +152,6 @@ describe("codingScenarioActions", () => {
   });
 
   it("replays a mapping table through the reducer without exceeding the quota", () => {
-
     const defaults = nnTable([0, 1, 2, 3]);
     const replay = (table: number[]) =>
       codingScenarioActions(createImageCodingLessonState(4, true), {

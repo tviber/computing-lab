@@ -5,7 +5,6 @@ const client = createWorkerClient(
 );
 
 export type DecodeRunOptions = {
-
   preamble?: string;
 
   call?: string;

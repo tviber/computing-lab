@@ -23,7 +23,6 @@ export type RedTeamDraft = {
 };
 
 export type LikelihoodDraft = {
-
   yCase: 0 | 1;
   single: string | null;
   product: string | null;

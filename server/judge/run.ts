@@ -91,7 +91,6 @@ export function judgeSubmission(
     });
 
     if (passed) {
-
       let library: ComponentDef[] | undefined;
       if (stage.unlocks) {
         unlockedComponent = stage.unlocks;

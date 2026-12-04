@@ -14,7 +14,6 @@ function CellView(props: {
   openTitle?: string;
   opensDialog?: boolean;
 }) {
-
   const attempts = () => props.cell?.attempts ?? 1;
   const attemptNote = () => (attempts() > 1 ? `第 ${attempts()} 次提交` : undefined);
 

@@ -1,5 +1,4 @@
 export type ClockReading = {
-
   getHours(): number;
 
   getMinutes(): number;

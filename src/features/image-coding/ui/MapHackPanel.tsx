@@ -68,7 +68,6 @@ export function MapHackPanel(props: MapHackPanelProps) {
         <tbody>
           <For each={SOURCE_COLORS}>
             {(color, index) => {
-
               const sourceIndex = () => index();
               const current = () => effective()[index()] ?? TO_PAPER;
               const isOverridden = () => current() !== defaults()[index()];

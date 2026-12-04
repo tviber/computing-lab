@@ -96,7 +96,6 @@ const STROKE_PATHS: Record<StrokeIconName, () => JSX.Element> = {
 };
 
 const SOLID_PATHS: Record<SolidIconName, () => JSX.Element> = {
-
   signal: () => (
     <>
       <rect height="5.5" rx="1.4" width="3.8" x="1.5" y="15" />

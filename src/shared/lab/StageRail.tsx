@@ -87,7 +87,6 @@ export function OptionalChallengeGroup(props: {
 }
 
 export function StageRail(props: {
-
   label: string;
   stages: StageRailItem[];
   unlocked: (stage: StageRailItem) => boolean;

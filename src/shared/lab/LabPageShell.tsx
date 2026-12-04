@@ -260,7 +260,6 @@ export function LabPageShell(props: LabPageShellProps) {
       wasCollapsed = isCollapsed;
       if (!isNarrow) return;
       if (isCollapsed) {
-
         if (previous === false) railToggleButton?.focus({ preventScroll: true });
         return;
       }

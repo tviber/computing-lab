@@ -102,7 +102,6 @@ function add4(a: number, b: number, name: string, category: string): JudgeCase {
 }
 
 function add4Cases(): JudgeCase[] {
-
   const cases: JudgeCase[] = [];
   for (let a = 0; a < 16; a += 1)
     for (let b = 0; b < 16; b += 1) {

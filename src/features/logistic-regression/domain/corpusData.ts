@@ -1399,7 +1399,8 @@ export const TRAIN_ROWS: readonly string[] = `0	微软给别人做嫁衣：推�
 0	切尔西赛事预告：15/16赛季英超第1轮
 0	丁克森崔天琪中国好声音`.split("\n");
 
-export const VAL_ROWS: readonly string[] = `1	xx的IPAD迷你平板盒一个，三八节当天全场x.x折。世纪金花珠江店U/TI（锦官会斜对面）全体员工欢迎您到店选购。xxx- TEL
+export const VAL_ROWS: readonly string[] =
+  `1	xx的IPAD迷你平板盒一个，三八节当天全场x.x折。世纪金花珠江店U/TI（锦官会斜对面）全体员工欢迎您到店选购。xxx- TEL
 0	感谢您在抖音上的积极参与，我们会定期举办各种活动，敬请关注我们的官方通知，祝您有一个愉快的体验！
 0	妈妈带的蜂蜜和旁边CJ领的差别也太大了吧
 0	我看江苏整个七月份都没有好天气了

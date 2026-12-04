@@ -48,7 +48,6 @@ export function listTeacherAssignments(db: DatabaseSync, classId: string) {
 }
 
 export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariables }>) {
-
   app.post("/", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

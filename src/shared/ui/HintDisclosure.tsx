@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web";
 import { Disclosure } from "./Disclosure";
 
 type HintDisclosureProps = {
-
   children?: JSX.Element;
 
   onOpenChange?: (open: boolean) => void;

@@ -53,7 +53,6 @@ describe("knowledge components", () => {
   });
 
   it("marks mixed parts as partial", () => {
-
     const claim: StageKnowledgeClaim = {
       stageIndex: 3,
       kcs: [

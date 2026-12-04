@@ -16,7 +16,6 @@ export function parseCloze(code: string): ClozePart[] {
 }
 
 export function hasCloze(code: string): boolean {
-
   return /__\(\d+\)__/.test(code);
 }
 

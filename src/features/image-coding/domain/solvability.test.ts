@@ -95,7 +95,6 @@ describe("stage 5 solvability", () => {
   });
 
   it("does not let the most expensive legal transfer be free either", () => {
-
     expect(transferPasses(CARDS, { width: 16, height: 16, bits: 1 })).toBe(false);
   });
 });

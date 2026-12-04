@@ -210,7 +210,6 @@ export const localSpecs: Record<LabId, LocalSpec> = {
   "lunch-shift": {
     stages: LUNCH_STAGES,
     onLoad: (project) => {
-
       if (project.lunchRulesVersion === 1) return;
       project.lunchRulesVersion = 1;
       const queue = project.drafts["3"];

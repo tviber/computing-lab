@@ -100,150 +100,146 @@ export function TeacherLabsPage() {
   const labsById = createMemo(() => new Map((data()?.labs ?? []).map((lab) => [lab.id, lab])));
 
   return (
-    <AuthGate
-      allow={isStaff}
-      eyebrow="管理 / 无权访问"
-      deniedHeading="只有教师可以打开实验管理"
-    >
+    <AuthGate allow={isStaff} eyebrow="管理 / 无权访问" deniedHeading="只有教师可以打开实验管理">
       <AppPageLayout class="admin-page">
-          <main aria-labelledby="labs-page-title" class="page-content profile-main">
-            <section class="profile-intro">
-              <p class="eyebrow">管理 / 实验</p>
-              <h1 id="labs-page-title">实验管理</h1>
-              <p>选择每个实验是否对你任课的班级开放。</p>
-            </section>
-            <Show when={error()}>
-              {(msg) => (
-                <p class="auth-error" role="alert">
-                  {msg()}
-                </p>
-              )}
-            </Show>
-            <Show when={catalogWarning()}>
-              {(msg) => (
-                <p class="auth-error" role="status">
-                  {msg()}
-                </p>
-              )}
-            </Show>
+        <main aria-labelledby="labs-page-title" class="page-content profile-main">
+          <section class="profile-intro">
+            <p class="eyebrow">管理 / 实验</p>
+            <h1 id="labs-page-title">实验管理</h1>
+            <p>选择每个实验是否对你任课的班级开放。</p>
+          </section>
+          <Show when={error()}>
+            {(msg) => (
+              <p class="auth-error" role="alert">
+                {msg()}
+              </p>
+            )}
+          </Show>
+          <Show when={catalogWarning()}>
+            {(msg) => (
+              <p class="auth-error" role="status">
+                {msg()}
+              </p>
+            )}
+          </Show>
 
-            <div class="admin-grid admin-grid-single">
-              <section aria-labelledby="labs-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">LABS</p>
-                  <h2 id="labs-title">班级开放开关</h2>
-                </div>
-                <p class="admin-labs-hint">
-                  隐藏和班级范围由管理员决定；你只能关掉或放开自己任课的班级，学生立即受影响。
-                </p>
-                <div
-                  aria-label="实验列表"
-                  class="admin-account-table-scroll"
-                  role="region"
-                  tabindex={0}
-                >
-                  <table class="admin-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">实验</th>
-                        <th scope="col">关卡数</th>
-                        <th scope="col">状态</th>
-                        <th scope="col">我的班级</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={labIds()}>
-                        {(labId) => {
-                          const lab = () => labsById().get(labId)!;
-                          const openCount = () => lab().classes.filter((gate) => gate.open).length;
-                          const gateClassIds = createMemo(() =>
-                            lab().classes.map((gate) => gate.classId),
-                          );
-                          const gatesByClassId = createMemo(
-                            () => new Map(lab().classes.map((gate) => [gate.classId, gate])),
-                          );
-                          return (
-                            <tr>
-                              <td>
-                                {LAB_TITLES[labId] ?? labId}
-                                <span class="admin-lab-id">{labId}</span>
-                              </td>
-                              <td>{lab().stageCount}</td>
-                              <td>
-                                <span class="admin-lab-state">
-                                  {lab().serverRegistered
-                                    ? `${openCount()} 个班开放`
-                                    : "待服务器同步"}
-                                </span>
-                              </td>
-                              <td class="admin-lab-config">
-                                <Show
-                                  fallback={<span>服务器尚未注册此实验，暂不能修改开放设置。</span>}
-                                  when={lab().serverRegistered}
-                                >
-                                  <div class="admin-lab-classes">
-                                    <For each={gateClassIds()}>
-                                      {(gateClassId) => {
-                                        const gate = () => gatesByClassId().get(gateClassId)!;
-                                        return (
-                                          <Hint
-                                            as="span"
-                                            class="ui-hint-anchor"
-                                            content={
-                                              gate().adminAllowed
-                                                ? "本班已由管理员开放，勾选后学生即可进入"
-                                                : "管理员未勾选这个班，勾选即对本班学生开放"
-                                            }
-                                            tabindex={-1}
-                                          >
-                                            <label class="admin-lab-class">
-                                              <input
-                                                checked={gate().teacherOpen}
-                                                disabled={busy().has(gateKey(labId, gateClassId))}
-                                                onChange={(event) => {
-                                                  const currentOpen = gate().teacherOpen;
-                                                  event.currentTarget.checked = currentOpen;
-                                                  void toggle(lab(), gateClassId, !currentOpen);
-                                                }}
-                                                type="checkbox"
-                                              />
-                                              {classNames().get(gateClassId) ?? gateClassId}
-                                            </label>
-                                          </Hint>
-                                        );
-                                      }}
-                                    </For>
-                                    <Show when={lab().classes.length === 0}>
-                                      <span class="admin-lab-class-empty">
-                                        你还没有任课的班级，请管理员把你加入班级。
-                                      </span>
-                                    </Show>
-                                  </div>
-                                </Show>
-                              </td>
-                            </tr>
-                          );
-                        }}
-                      </For>
-                      <Switch>
-                        <Match when={data() === null}>
+          <div class="admin-grid admin-grid-single">
+            <section aria-labelledby="labs-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">LABS</p>
+                <h2 id="labs-title">班级开放开关</h2>
+              </div>
+              <p class="admin-labs-hint">
+                隐藏和班级范围由管理员决定；你只能关掉或放开自己任课的班级，学生立即受影响。
+              </p>
+              <div
+                aria-label="实验列表"
+                class="admin-account-table-scroll"
+                role="region"
+                tabindex={0}
+              >
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">实验</th>
+                      <th scope="col">关卡数</th>
+                      <th scope="col">状态</th>
+                      <th scope="col">我的班级</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={labIds()}>
+                      {(labId) => {
+                        const lab = () => labsById().get(labId)!;
+                        const openCount = () => lab().classes.filter((gate) => gate.open).length;
+                        const gateClassIds = createMemo(() =>
+                          lab().classes.map((gate) => gate.classId),
+                        );
+                        const gatesByClassId = createMemo(
+                          () => new Map(lab().classes.map((gate) => [gate.classId, gate])),
+                        );
+                        return (
                           <tr>
-                            <td colspan={4}>正在加载实验…</td>
+                            <td>
+                              {LAB_TITLES[labId] ?? labId}
+                              <span class="admin-lab-id">{labId}</span>
+                            </td>
+                            <td>{lab().stageCount}</td>
+                            <td>
+                              <span class="admin-lab-state">
+                                {lab().serverRegistered
+                                  ? `${openCount()} 个班开放`
+                                  : "待服务器同步"}
+                              </span>
+                            </td>
+                            <td class="admin-lab-config">
+                              <Show
+                                fallback={<span>服务器尚未注册此实验，暂不能修改开放设置。</span>}
+                                when={lab().serverRegistered}
+                              >
+                                <div class="admin-lab-classes">
+                                  <For each={gateClassIds()}>
+                                    {(gateClassId) => {
+                                      const gate = () => gatesByClassId().get(gateClassId)!;
+                                      return (
+                                        <Hint
+                                          as="span"
+                                          class="ui-hint-anchor"
+                                          content={
+                                            gate().adminAllowed
+                                              ? "本班已由管理员开放，勾选后学生即可进入"
+                                              : "管理员未勾选这个班，勾选即对本班学生开放"
+                                          }
+                                          tabindex={-1}
+                                        >
+                                          <label class="admin-lab-class">
+                                            <input
+                                              checked={gate().teacherOpen}
+                                              disabled={busy().has(gateKey(labId, gateClassId))}
+                                              onChange={(event) => {
+                                                const currentOpen = gate().teacherOpen;
+                                                event.currentTarget.checked = currentOpen;
+                                                void toggle(lab(), gateClassId, !currentOpen);
+                                              }}
+                                              type="checkbox"
+                                            />
+                                            {classNames().get(gateClassId) ?? gateClassId}
+                                          </label>
+                                        </Hint>
+                                      );
+                                    }}
+                                  </For>
+                                  <Show when={lab().classes.length === 0}>
+                                    <span class="admin-lab-class-empty">
+                                      你还没有任课的班级，请管理员把你加入班级。
+                                    </span>
+                                  </Show>
+                                </div>
+                              </Show>
+                            </td>
                           </tr>
-                        </Match>
-                        <Match when={data()?.labs.length === 0}>
-                          <tr>
-                            <td colspan={4}>还没有实验。</td>
-                          </tr>
-                        </Match>
-                      </Switch>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-          </main>
-        </AppPageLayout>
+                        );
+                      }}
+                    </For>
+                    <Switch>
+                      <Match when={data() === null}>
+                        <tr>
+                          <td colspan={4}>正在加载实验…</td>
+                        </tr>
+                      </Match>
+                      <Match when={data()?.labs.length === 0}>
+                        <tr>
+                          <td colspan={4}>还没有实验。</td>
+                        </tr>
+                      </Match>
+                    </Switch>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </main>
+      </AppPageLayout>
     </AuthGate>
   );
 }

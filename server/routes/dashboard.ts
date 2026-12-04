@@ -254,7 +254,6 @@ export function dashboardRoutes() {
         if (item.status !== "demonstrated") {
           bucket.gaps.push(entry);
         } else if (mastery === "shaky") {
-
           bucket.shaky.push(entry);
         } else {
           bucket.mastered += 1;

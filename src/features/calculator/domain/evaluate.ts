@@ -17,7 +17,6 @@ export type EvalError =
   | { kind: "depth"; detail: string };
 
 export type EvalResult = {
-
   outputs: Record<string, Bit | null>;
 
   pins: Record<string, Bit | null>;

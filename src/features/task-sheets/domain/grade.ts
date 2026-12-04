@@ -21,7 +21,6 @@ export type QuestionGrading =
   | { type: "short"; score: number | null; max: number; text: string };
 
 export type AutoGradeResult = {
-
   autoScore: number;
 
   autoTotal: number;
@@ -101,7 +100,6 @@ function gradeChoice(q: Extract<Question, { type: "choice" }>, raw: AnswerValue 
   if (exact) {
     score = q.score;
   } else if (q.multiple && q.partialCredit && correctSet.size > 0) {
-
     score = round2(Math.max(0, ((hit - wrong) / correctSet.size) * q.score));
   }
   return {

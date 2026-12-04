@@ -202,207 +202,309 @@ export function ClassMembersPage() {
       deniedHeading="只有任课教师或管理员可以管理班级成员"
     >
       <AppPageLayout class="admin-page">
-          <main aria-labelledby="members-page-title" class="page-content profile-main">
-            <section class="profile-intro">
-              <p class="eyebrow">
-                班级管理 /{" "}
-                {teachable().find((m) => m.classId === classId())?.className ??
-                  current()?.className ??
-                  ""}
+        <main aria-labelledby="members-page-title" class="page-content profile-main">
+          <section class="profile-intro">
+            <p class="eyebrow">
+              班级管理 /{" "}
+              {teachable().find((m) => m.classId === classId())?.className ??
+                current()?.className ??
+                ""}
+            </p>
+            <h1 id="members-page-title">班级成员</h1>
+            <p>
+              管理本班学生：加入或新建学生账号、改名、重置密码、移出班级。
+              {teachers().length > 0
+                ? `任课教师：${teachers()
+                    .map((t) => t.name)
+                    .join("、")}。`
+                : ""}
+            </p>
+            <div class="dashboard-controls">
+              <Show when={teachable().length > 1}>
+                <label class="field-select" for="members-class-select">
+                  <span>班级</span>
+                  <select
+                    aria-label="选择班级"
+                    id="members-class-select"
+                    onChange={(event) => selectClass(event.currentTarget.value)}
+                    value={classId() ?? ""}
+                  >
+                    <For each={teachable()}>
+                      {(membership) => (
+                        <option value={membership.classId}>{membership.className}</option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+              </Show>
+              <Show when={classId()}>
+                {(cid) => (
+                  <AppLink
+                    class="button button-ghost admin-inline-button"
+                    href={`/classes/${cid()}/dashboard`}
+                  >
+                    返回看板
+                  </AppLink>
+                )}
+              </Show>
+            </div>
+          </section>
+
+          <Show when={error() && error()!.classId === classId() ? error()!.text : null}>
+            {(msg) => (
+              <p class="auth-error" role="alert">
+                {msg()}
               </p>
-              <h1 id="members-page-title">班级成员</h1>
-              <p>
-                管理本班学生：加入或新建学生账号、改名、重置密码、移出班级。
-                {teachers().length > 0
-                  ? `任课教师：${teachers()
-                      .map((t) => t.name)
-                      .join("、")}。`
-                  : ""}
+            )}
+          </Show>
+          <Show when={notice() && notice()!.classId === classId() ? notice()!.text : null}>
+            {(msg) => (
+              <p class="profile-success" role="status">
+                {msg()}
               </p>
-              <div class="dashboard-controls">
-                <Show when={teachable().length > 1}>
-                  <label class="field-select" for="members-class-select">
-                    <span>班级</span>
-                    <select
-                      aria-label="选择班级"
-                      id="members-class-select"
-                      onChange={(event) => selectClass(event.currentTarget.value)}
-                      value={classId() ?? ""}
-                    >
-                      <For each={teachable()}>
-                        {(membership) => (
-                          <option value={membership.classId}>{membership.className}</option>
-                        )}
-                      </For>
-                    </select>
-                  </label>
-                </Show>
-                <Show when={classId()}>
-                  {(cid) => (
-                    <AppLink
-                      class="button button-ghost admin-inline-button"
-                      href={`/classes/${cid()}/dashboard`}
-                    >
-                      返回看板
-                    </AppLink>
-                  )}
-                </Show>
+            )}
+          </Show>
+
+          <div class="admin-grid">
+            <section aria-labelledby="add-student-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">ENROLL</p>
+                <h2 id="add-student-title">加入已有学生</h2>
               </div>
+              <form class="profile-form" onSubmit={submitAddExisting}>
+                <label>
+                  学生学号
+                  <input
+                    autocomplete="off"
+                    name="studentNo"
+                    onInput={(e) => setAddStudentNo(e.currentTarget.value)}
+                    placeholder="已有账号的学号"
+                    required
+                    value={addStudentNo()}
+                  />
+                </label>
+                <Button
+                  class="button button-primary"
+                  disabled={busy() || addStudentNo().trim() === ""}
+                  type="submit"
+                >
+                  加入班级
+                </Button>
+              </form>
             </section>
 
-            <Show when={error() && error()!.classId === classId() ? error()!.text : null}>
-              {(msg) => (
-                <p class="auth-error" role="alert">
-                  {msg()}
-                </p>
-              )}
-            </Show>
-            <Show when={notice() && notice()!.classId === classId() ? notice()!.text : null}>
-              {(msg) => (
-                <p class="profile-success" role="status">
-                  {msg()}
-                </p>
-              )}
-            </Show>
-
-            <div class="admin-grid">
-              <section aria-labelledby="add-student-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">ENROLL</p>
-                  <h2 id="add-student-title">加入已有学生</h2>
-                </div>
-                <form class="profile-form" onSubmit={submitAddExisting}>
-                  <label>
-                    学生学号
-                    <input
-                      autocomplete="off"
-                      name="studentNo"
-                      onInput={(e) => setAddStudentNo(e.currentTarget.value)}
-                      placeholder="已有账号的学号"
-                      required
-                      value={addStudentNo()}
-                    />
-                  </label>
-                  <Button
-                    class="button button-primary"
-                    disabled={busy() || addStudentNo().trim() === ""}
-                    type="submit"
-                  >
-                    加入班级
-                  </Button>
-                </form>
-              </section>
-
-              <section aria-labelledby="create-student-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">CREATE</p>
-                  <h2 id="create-student-title">新建学生账号</h2>
-                </div>
-                <form class="profile-form" onSubmit={submitCreate}>
-                  <label>
-                    学号
-                    <input
-                      autocomplete="off"
-                      name="newStudentNo"
-                      onInput={(e) => setNewStudentNo(e.currentTarget.value)}
-                      required
-                      value={newStudentNo()}
-                    />
-                  </label>
-                  <label>
-                    姓名
-                    <input
-                      autocomplete="off"
-                      name="newName"
-                      onInput={(e) => setNewName(e.currentTarget.value)}
-                      required
-                      value={newName()}
-                    />
-                  </label>
-                  <label>
-                    初始密码
-                    <input
-                      autocomplete="off"
-                      name="newPassword"
-                      onInput={(e) => setNewPassword(e.currentTarget.value)}
-                      placeholder={`至少 ${MIN_STUDENT_PASSWORD} 位`}
-                      required
-                      value={newPassword()}
-                    />
-                  </label>
-                  <Button
-                    class="button button-primary"
-                    disabled={
-                      busy() ||
-                      newStudentNo().trim() === "" ||
-                      newName().trim() === "" ||
-                      newPassword().length < MIN_STUDENT_PASSWORD
-                    }
-                    type="submit"
-                  >
-                    创建并入班
-                  </Button>
-                </form>
-              </section>
-
-              <section aria-labelledby="students-title" class="profile-card admin-users-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">STUDENTS</p>
-                  <h2 id="students-title">本班学生（{students().length}）</h2>
-                </div>
-                <div
-                  aria-label="本班学生列表"
-                  class="admin-account-table-scroll"
-                  role="region"
-                  tabindex={0}
+            <section aria-labelledby="create-student-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">CREATE</p>
+                <h2 id="create-student-title">新建学生账号</h2>
+              </div>
+              <form class="profile-form" onSubmit={submitCreate}>
+                <label>
+                  学号
+                  <input
+                    autocomplete="off"
+                    name="newStudentNo"
+                    onInput={(e) => setNewStudentNo(e.currentTarget.value)}
+                    required
+                    value={newStudentNo()}
+                  />
+                </label>
+                <label>
+                  姓名
+                  <input
+                    autocomplete="off"
+                    name="newName"
+                    onInput={(e) => setNewName(e.currentTarget.value)}
+                    required
+                    value={newName()}
+                  />
+                </label>
+                <label>
+                  初始密码
+                  <input
+                    autocomplete="off"
+                    name="newPassword"
+                    onInput={(e) => setNewPassword(e.currentTarget.value)}
+                    placeholder={`至少 ${MIN_STUDENT_PASSWORD} 位`}
+                    required
+                    value={newPassword()}
+                  />
+                </label>
+                <Button
+                  class="button button-primary"
+                  disabled={
+                    busy() ||
+                    newStudentNo().trim() === "" ||
+                    newName().trim() === "" ||
+                    newPassword().length < MIN_STUDENT_PASSWORD
+                  }
+                  type="submit"
                 >
-                  <table class="admin-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">学号</th>
-                        <th scope="col">姓名</th>
-                        <th scope="col">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={students()} keyed={(item) => item.userId}>
-                        {(member) => (
-                          <tr>
-                            <td>{member().studentNo}</td>
-                            <td>
-                              <Show
-                                fallback={member().name}
-                                when={renameTarget() === member().userId}
+                  创建并入班
+                </Button>
+              </form>
+            </section>
+
+            <section aria-labelledby="students-title" class="profile-card admin-users-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">STUDENTS</p>
+                <h2 id="students-title">本班学生（{students().length}）</h2>
+              </div>
+              <div
+                aria-label="本班学生列表"
+                class="admin-account-table-scroll"
+                role="region"
+                tabindex={0}
+              >
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">学号</th>
+                      <th scope="col">姓名</th>
+                      <th scope="col">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={students()} keyed={(item) => item.userId}>
+                      {(member) => (
+                        <tr>
+                          <td>{member().studentNo}</td>
+                          <td>
+                            <Show
+                              fallback={member().name}
+                              when={renameTarget() === member().userId}
+                            >
+                              <form
+                                class="admin-reset-form"
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  if (!busy() && renameValue().trim() !== "")
+                                    submitRename(member());
+                                }}
                               >
+                                <input
+                                  aria-label={`${member().name} 的新姓名`}
+                                  class="admin-reset-input"
+                                  disabled={busy()}
+                                  onInput={(e) => setRenameValue(e.currentTarget.value)}
+                                  onKeyDown={(event) => {
+                                    if (
+                                      event.key === "Escape" &&
+                                      !event.isComposing &&
+                                      event.keyCode !== 229
+                                    ) {
+                                      setRenameTarget(null);
+                                      setRenameValue("");
+                                    }
+                                  }}
+                                  placeholder="新姓名"
+                                  value={renameValue()}
+                                />
+                                <Button
+                                  class="button button-ghost admin-inline-button"
+                                  disabled={busy() || renameValue().trim() === ""}
+                                  type="submit"
+                                >
+                                  确定
+                                </Button>
+                                <Button
+                                  class="button button-ghost admin-inline-button"
+                                  disabled={busy()}
+                                  onClick={() => {
+                                    setRenameTarget(null);
+                                    setRenameValue("");
+                                  }}
+                                  type="button"
+                                >
+                                  取消
+                                </Button>
+                              </form>
+                            </Show>
+                          </td>
+                          <td>
+                            <Switch
+                              fallback={
+                                <span class="admin-actions">
+                                  <HintButton
+                                    class="button button-ghost admin-inline-button"
+                                    disabled={busy()}
+                                    hint="修改该学生的姓名"
+                                    onClick={() => {
+                                      setRenameTarget(member().userId);
+                                      setRenameValue(member().name);
+                                      setResetTarget(null);
+                                    }}
+                                    type="button"
+                                  >
+                                    改名
+                                  </HintButton>
+                                  <HintButton
+                                    class="button button-ghost admin-inline-button"
+                                    disabled={busy()}
+                                    hint="重置该学生的密码，其登录会话将失效"
+                                    onClick={() => {
+                                      setResetTarget(member().userId);
+                                      setResetPassword("");
+                                      setRenameTarget(null);
+                                    }}
+                                    type="button"
+                                  >
+                                    重置密码
+                                  </HintButton>
+                                  <HintButton
+                                    class="button button-ghost admin-inline-button admin-danger"
+                                    disabled={busy()}
+                                    hint="把该学生移出本班（账号保留）"
+                                    onClick={() =>
+                                      setRemoveTarget({
+                                        label: `学生「${member().name}（${member().studentNo}）」`,
+                                        description:
+                                          "移出后他将看不到本班的实验和任务单；账号、其他班级和做题记录都保留。",
+                                        userId: member().userId,
+                                      })
+                                    }
+                                    type="button"
+                                  >
+                                    移出班级
+                                  </HintButton>
+                                </span>
+                              }
+                            >
+                              <Match when={resetTarget() === member().userId}>
                                 <form
                                   class="admin-reset-form"
                                   onSubmit={(event) => {
                                     event.preventDefault();
-                                    if (!busy() && renameValue().trim() !== "")
-                                      submitRename(member());
+                                    if (!busy() && resetPassword().length >= MIN_STUDENT_PASSWORD) {
+                                      submitReset(member());
+                                    }
                                   }}
                                 >
                                   <input
-                                    aria-label={`${member().name} 的新姓名`}
+                                    aria-label={`${member().name} 的新密码`}
+                                    autocomplete="new-password"
                                     class="admin-reset-input"
                                     disabled={busy()}
-                                    onInput={(e) => setRenameValue(e.currentTarget.value)}
+                                    onInput={(e) => setResetPassword(e.currentTarget.value)}
                                     onKeyDown={(event) => {
                                       if (
                                         event.key === "Escape" &&
                                         !event.isComposing &&
                                         event.keyCode !== 229
                                       ) {
-                                        setRenameTarget(null);
-                                        setRenameValue("");
+                                        setResetTarget(null);
+                                        setResetPassword("");
                                       }
                                     }}
-                                    placeholder="新姓名"
-                                    value={renameValue()}
+                                    placeholder={`新密码（至少 ${MIN_STUDENT_PASSWORD} 位）`}
+                                    type="password"
+                                    value={resetPassword()}
                                   />
                                   <Button
                                     class="button button-ghost admin-inline-button"
-                                    disabled={busy() || renameValue().trim() === ""}
+                                    disabled={
+                                      busy() || resetPassword().length < MIN_STUDENT_PASSWORD
+                                    }
                                     type="submit"
                                   >
                                     确定
@@ -411,156 +513,51 @@ export function ClassMembersPage() {
                                     class="button button-ghost admin-inline-button"
                                     disabled={busy()}
                                     onClick={() => {
-                                      setRenameTarget(null);
-                                      setRenameValue("");
+                                      setResetTarget(null);
+                                      setResetPassword("");
                                     }}
                                     type="button"
                                   >
                                     取消
                                   </Button>
                                 </form>
-                              </Show>
-                            </td>
-                            <td>
-                              <Switch
-                                fallback={
-                                  <span class="admin-actions">
-                                    <HintButton
-                                      class="button button-ghost admin-inline-button"
-                                      disabled={busy()}
-                                      hint="修改该学生的姓名"
-                                      onClick={() => {
-                                        setRenameTarget(member().userId);
-                                        setRenameValue(member().name);
-                                        setResetTarget(null);
-                                      }}
-                                      type="button"
-                                    >
-                                      改名
-                                    </HintButton>
-                                    <HintButton
-                                      class="button button-ghost admin-inline-button"
-                                      disabled={busy()}
-                                      hint="重置该学生的密码，其登录会话将失效"
-                                      onClick={() => {
-                                        setResetTarget(member().userId);
-                                        setResetPassword("");
-                                        setRenameTarget(null);
-                                      }}
-                                      type="button"
-                                    >
-                                      重置密码
-                                    </HintButton>
-                                    <HintButton
-                                      class="button button-ghost admin-inline-button admin-danger"
-                                      disabled={busy()}
-                                      hint="把该学生移出本班（账号保留）"
-                                      onClick={() =>
-                                        setRemoveTarget({
-                                          label: `学生「${member().name}（${member().studentNo}）」`,
-                                          description:
-                                            "移出后他将看不到本班的实验和任务单；账号、其他班级和做题记录都保留。",
-                                          userId: member().userId,
-                                        })
-                                      }
-                                      type="button"
-                                    >
-                                      移出班级
-                                    </HintButton>
-                                  </span>
-                                }
-                              >
-                                <Match when={resetTarget() === member().userId}>
-                                  <form
-                                    class="admin-reset-form"
-                                    onSubmit={(event) => {
-                                      event.preventDefault();
-                                      if (
-                                        !busy() &&
-                                        resetPassword().length >= MIN_STUDENT_PASSWORD
-                                      ) {
-                                        submitReset(member());
-                                      }
-                                    }}
-                                  >
-                                    <input
-                                      aria-label={`${member().name} 的新密码`}
-                                      autocomplete="new-password"
-                                      class="admin-reset-input"
-                                      disabled={busy()}
-                                      onInput={(e) => setResetPassword(e.currentTarget.value)}
-                                      onKeyDown={(event) => {
-                                        if (
-                                          event.key === "Escape" &&
-                                          !event.isComposing &&
-                                          event.keyCode !== 229
-                                        ) {
-                                          setResetTarget(null);
-                                          setResetPassword("");
-                                        }
-                                      }}
-                                      placeholder={`新密码（至少 ${MIN_STUDENT_PASSWORD} 位）`}
-                                      type="password"
-                                      value={resetPassword()}
-                                    />
-                                    <Button
-                                      class="button button-ghost admin-inline-button"
-                                      disabled={
-                                        busy() || resetPassword().length < MIN_STUDENT_PASSWORD
-                                      }
-                                      type="submit"
-                                    >
-                                      确定
-                                    </Button>
-                                    <Button
-                                      class="button button-ghost admin-inline-button"
-                                      disabled={busy()}
-                                      onClick={() => {
-                                        setResetTarget(null);
-                                        setResetPassword("");
-                                      }}
-                                      type="button"
-                                    >
-                                      取消
-                                    </Button>
-                                  </form>
-                                </Match>
-                                <Match when={renameTarget() === member().userId}>{null}</Match>
-                              </Switch>
-                            </td>
-                          </tr>
-                        )}
-                      </For>
-                      <Show when={current() !== null && students().length === 0}>
-                        <tr>
-                          <td colspan={3}>还没有学生加入这个班级。</td>
+                              </Match>
+                              <Match when={renameTarget() === member().userId}>{null}</Match>
+                            </Switch>
+                          </td>
                         </tr>
-                      </Show>
-                      <Show when={current() === null}>
-                        <tr>
-                          <td colspan={3}>正在加载名单…</td>
-                        </tr>
-                      </Show>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
+                      )}
+                    </For>
+                    <Show when={current() !== null && students().length === 0}>
+                      <tr>
+                        <td colspan={3}>还没有学生加入这个班级。</td>
+                      </tr>
+                    </Show>
+                    <Show when={current() === null}>
+                      <tr>
+                        <td colspan={3}>正在加载名单…</td>
+                      </tr>
+                    </Show>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
 
-            <Show when={removeTarget()}>
-              {(target) => (
-                <AdminConfirmDialog
-                  confirmLabel="确认移出"
-                  description={target().description}
-                  onCancel={() => setRemoveTarget(null)}
-                  onConfirm={confirmRemove}
-                  pendingLabel="处理中…"
-                  title={`确定把${target().label}移出班级？`}
-                />
-              )}
-            </Show>
-          </main>
-        </AppPageLayout>
+          <Show when={removeTarget()}>
+            {(target) => (
+              <AdminConfirmDialog
+                confirmLabel="确认移出"
+                description={target().description}
+                onCancel={() => setRemoveTarget(null)}
+                onConfirm={confirmRemove}
+                pendingLabel="处理中…"
+                title={`确定把${target().label}移出班级？`}
+              />
+            )}
+          </Show>
+        </main>
+      </AppPageLayout>
     </AuthGate>
   );
 }

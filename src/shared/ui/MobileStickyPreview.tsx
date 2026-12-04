@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 
 export type MobileStickyPreviewProps = {
-
   label?: string;
 
   summary?: JSX.Element;

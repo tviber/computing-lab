@@ -45,7 +45,6 @@ function clientIp(c: Context<{ Variables: AppVariables }>): string {
   try {
     return getConnInfo(c).remote.address || "local";
   } catch {
-
     return "local";
   }
 }

@@ -43,7 +43,6 @@ export type LabSessionAction<TDraft> =
   | { type: "discard-conflict-draft"; stageIndex: number };
 
 export type LabSessionAutosaveOptions<TDraft, TState extends LabSessionState<TDraft>> = {
-
   ready?: (project: { projectLoaded: boolean; loadError: string | null }) => boolean;
   bodyFor?: (stageIndex: number, draft: TDraft) => Record<string, unknown>;
   holdSend?: (stageIndex: number, draft: TDraft) => boolean;
@@ -67,7 +66,6 @@ export type LabSessionOptions<TDraft, TExtras, TAction, TState extends LabSessio
   hasConflictBackup?: (state: TState) => boolean;
   autosave?: LabSessionAutosaveOptions<TDraft, TState>;
   actions?: {
-
     saved?: (
       stageIndex: number,
       revision?: number,

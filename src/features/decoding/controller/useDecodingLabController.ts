@@ -184,7 +184,6 @@ export function useDecodingLabController(
     const { source } = currentEditor;
     void decodeExec.execute(async () => {
       if (currentPayload.kind === "repair") {
-
         const { result, stdout } = await runDecodeWithStdout(
           source,
           currentPayload.samples.map((sample) => [...sample.bytes]),

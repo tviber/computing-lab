@@ -10,7 +10,6 @@ function watchErrors(page: Page) {
 }
 
 async function openStage(page: Page, labId: string, stage: number) {
-
   await page.goto("/");
   await page.evaluate(
     ({ labId, stage }) => {
@@ -122,7 +121,6 @@ test("other formula-heavy labs preserve data and render their teaching math", as
           stage === 5 ? 1 : 0,
         );
         if (stage === 5) {
-
           await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(9);
         }
         if (stage === 7) {

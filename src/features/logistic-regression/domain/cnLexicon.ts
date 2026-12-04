@@ -2033,5 +2033,8 @@ const RAW_CN_LEXICON = `一:一 下 下子 世 丝 个 个个 个月 中 串 举
 export const CN_LEXICON: readonly string[] = RAW_CN_LEXICON.split("\n").flatMap((line) => {
   const sep = line.indexOf(":");
   const head = line.slice(0, sep);
-  return line.slice(sep + 1).split(" ").map((tail) => head + tail);
+  return line
+    .slice(sep + 1)
+    .split(" ")
+    .map((tail) => head + tail);
 });

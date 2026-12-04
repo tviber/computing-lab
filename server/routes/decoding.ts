@@ -12,7 +12,6 @@ import { saveStageDraft } from "../judge/pipeline.ts";
 import { labRoutes } from "./labRoutes.ts";
 
 export function decodingRoutes() {
-
   const judgeLimiter = new SlidingWindowLimiter(12, 10 * 60 * 1000);
   return labRoutes<DecodingDraft, DecodingJudgeResult>({
     labId: "decoding",

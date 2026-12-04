@@ -21,7 +21,6 @@ describe("badge generation", () => {
   });
 
   it("never labels a card by a difference that printing erases", () => {
-
     const cards = publicBadges();
     const printable = cards.map((entry) => badgePrintableKey(entry.badge));
     expect(new Set(printable).size).toBe(cards.length);

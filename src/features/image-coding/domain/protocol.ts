@@ -23,7 +23,6 @@ export type CollisionEvidence = {
 };
 
 export type ForgeReport = {
-
   officialSignature: PackedBits;
 
   submittedSignature: PackedBits;

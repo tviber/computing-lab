@@ -147,7 +147,6 @@ export function taskSheetRoutes() {
       description = patch.description;
     }
     if (patch.schema !== undefined) {
-
       const validated = validateSheetSchema(patch.schema, { partial: true });
       if (!validated.ok) return jsonError(c, 400, validated.error);
       schemaJson = JSON.stringify(validated.schema);

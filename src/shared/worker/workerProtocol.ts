@@ -15,7 +15,6 @@ export type WorkerResponse<TPayload extends object = Record<string, unknown>> =
 export function installPyodideWorker<TRequest extends WorkerRequestBase>(
   runRequest: (pyodide: PyodideInterface, request: TRequest) => Promise<object>,
 ): void {
-
   getPyodide().catch(() => undefined);
   self.onmessage = (event: MessageEvent<TRequest>) => {
     const request = event.data;

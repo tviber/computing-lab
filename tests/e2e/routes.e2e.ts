@@ -255,7 +255,6 @@ test("teacher manages the roster of their own class from the members page", asyn
   page,
   request,
 }) => {
-
   const adminLogin = await request.post("/api/auth/login", {
     data: { studentNo: "admin", password: "admin-dev-password" },
   });

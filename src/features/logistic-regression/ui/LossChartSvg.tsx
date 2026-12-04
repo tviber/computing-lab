@@ -125,7 +125,6 @@ export function LossChartSvg(props: {
     let epoch = fallbackEpoch;
     const matrix = event.detail > 0 ? point.ownerSVGElement?.getScreenCTM() : undefined;
     if (matrix) {
-
       const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       let nearest = Infinity;
       for (const h of props.history) {

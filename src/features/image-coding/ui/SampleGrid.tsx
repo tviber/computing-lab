@@ -137,7 +137,6 @@ export function SampleGrid(props: SampleGridProps) {
                 aria-pressed={item.ink ? "true" : "false"}
                 class={`sample-cell${item.ink ? " is-ink" : ""}${item.marked ? " is-marked" : ""}`}
                 onClick={(event) => {
-
                   if (event.detail !== 0) return;
                   props.onCell?.(item.x, item.y);
                 }}

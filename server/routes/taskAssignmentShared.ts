@@ -76,7 +76,6 @@ export function responseOf(db: DatabaseSync, assignmentId: string, userId: strin
 }
 
 export function getOrCreateResponse(db: DatabaseSync, assignmentId: string, userId: string) {
-
   db.prepare(
     "INSERT OR IGNORE INTO task_responses (id, assignment_id, user_id) VALUES (?, ?, ?)",
   ).run(newId(), assignmentId, userId);

@@ -23,7 +23,6 @@ function parseNumberList(raw: unknown): number[] | null {
 
 export function parseCodingScenario(search: Record<string, unknown>): CodingScenario {
   const integer = (value: unknown): number | null => {
-
     if (value === null || (typeof value === "string" && value.trim() === "")) return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? Math.round(parsed) : null;
@@ -81,7 +80,6 @@ export function codingScenarioActions(
     });
   }
   if (scenario.toners) {
-
     for (let index = 0; index < 8; index += 1) {
       const wanted = scenario.toners.includes(index);
       const loaded = draft.toners.includes(index);

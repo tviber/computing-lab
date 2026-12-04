@@ -22,7 +22,6 @@ type Pending = {
 };
 
 export type WorkerClient = {
-
   run: <TPayload extends object = Record<string, unknown>>(
     message: Record<string, unknown>,
     timeoutMs?: number,
@@ -34,7 +33,6 @@ export type WorkerClient = {
 };
 
 export type WorkerClientOptions = {
-
   idleTimeoutMs?: number;
 
   hiddenIdleTimeoutMs?: number;

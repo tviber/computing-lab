@@ -20,7 +20,6 @@ export type ForgeBoardPanelProps = {
 };
 
 export function ForgeBoardPanel(props: ForgeBoardPanelProps) {
-
   const officialInk = createMemo(() => badgeToMask(officialBadge()));
 
   const officialCode = createMemo(() => officialSignature());

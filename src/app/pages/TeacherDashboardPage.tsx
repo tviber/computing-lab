@@ -122,80 +122,80 @@ export function TeacherDashboardPage() {
       deniedHeading="只有教师或管理员可以查看班级看板"
     >
       <AppPageLayout>
-          <main aria-label="学生进度矩阵" class="page-content">
-            <div class="dashboard-heading">
-              <div class="dashboard-heading-copy">
-                <p class="eyebrow">班级看板</p>
-                <h1>{kind() === "task" ? "任务单提交" : "学生进度"}</h1>
-                <p>
-                  {kind() === "task"
-                    ? "查看每次任务单布置的提交与批改。"
-                    : "按关卡查看当前班级每位学生的最新提交结果。"}
-                </p>
-              </div>
+        <main aria-label="学生进度矩阵" class="page-content">
+          <div class="dashboard-heading">
+            <div class="dashboard-heading-copy">
+              <p class="eyebrow">班级看板</p>
+              <h1>{kind() === "task" ? "任务单提交" : "学生进度"}</h1>
+              <p>
+                {kind() === "task"
+                  ? "查看每次任务单布置的提交与批改。"
+                  : "按关卡查看当前班级每位学生的最新提交结果。"}
+              </p>
             </div>
-            <DashboardControls
-              assignment={assignment()}
-              assignments={data.assignments()}
-              classId={classId()}
-              kind={kind()}
-              lab={lab()}
-              labOptions={labOptions()}
-              memberships={auth.session?.memberships ?? []}
-              onSelectAssignment={selectAssignment}
-              onSelectClass={selectClass}
-              onSelectKind={selectKind}
-              onSelectLab={selectLab}
-            />
-            <Show when={data.error()}>
-              {(message) => (
-                <p class="test-error" role="alert">
-                  {message()}
-                </p>
-              )}
-            </Show>
-            <Show when={data.notice()}>
-              {(message) => (
-                <p class="dashboard-note" role="status">
-                  {message()}
-                </p>
-              )}
-            </Show>
-
-            <Show
-              fallback={
-                <>
-                  <ProgressMatrix
-                    isAdmin={isAdmin()}
-                    lab={lab()}
-                    onClearRecords={data.clearRecords}
-                    onOpenDetail={data.openDetail}
-                    onOpenPreview={openPreview}
-                    payload={payload()}
-                  />
-                  <MisconceptionPanel study={data.study()} />
-                </>
-              }
-              when={kind() === "task" && classId()}
-            >
-              {(cid) => (
-                <TaskDashboard
-                  assignment={assignment()}
-                  classId={cid()}
-                  onAssignmentsChanged={() => void data.loadAssignments()}
-                />
-              )}
-            </Show>
-          </main>
-
-          <SubmissionDetailDrawer
-            detail={data.detail()}
-            detailError={data.detailError()}
+          </div>
+          <DashboardControls
+            assignment={assignment()}
+            assignments={data.assignments()}
+            classId={classId()}
+            kind={kind()}
             lab={lab()}
-            onOpenChange={data.closeDetail}
-            open={data.detailOpen()}
+            labOptions={labOptions()}
+            memberships={auth.session?.memberships ?? []}
+            onSelectAssignment={selectAssignment}
+            onSelectClass={selectClass}
+            onSelectKind={selectKind}
+            onSelectLab={selectLab}
           />
-        </AppPageLayout>
+          <Show when={data.error()}>
+            {(message) => (
+              <p class="test-error" role="alert">
+                {message()}
+              </p>
+            )}
+          </Show>
+          <Show when={data.notice()}>
+            {(message) => (
+              <p class="dashboard-note" role="status">
+                {message()}
+              </p>
+            )}
+          </Show>
+
+          <Show
+            fallback={
+              <>
+                <ProgressMatrix
+                  isAdmin={isAdmin()}
+                  lab={lab()}
+                  onClearRecords={data.clearRecords}
+                  onOpenDetail={data.openDetail}
+                  onOpenPreview={openPreview}
+                  payload={payload()}
+                />
+                <MisconceptionPanel study={data.study()} />
+              </>
+            }
+            when={kind() === "task" && classId()}
+          >
+            {(cid) => (
+              <TaskDashboard
+                assignment={assignment()}
+                classId={cid()}
+                onAssignmentsChanged={() => void data.loadAssignments()}
+              />
+            )}
+          </Show>
+        </main>
+
+        <SubmissionDetailDrawer
+          detail={data.detail()}
+          detailError={data.detailError()}
+          lab={lab()}
+          onOpenChange={data.closeDetail}
+          open={data.detailOpen()}
+        />
+      </AppPageLayout>
     </AuthGate>
   );
 }

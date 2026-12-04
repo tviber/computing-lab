@@ -14,7 +14,6 @@ export type QuizChoiceOption<T extends string> = {
 };
 
 export type QuizChoiceGroupProps<T extends string> = {
-
   label: string;
 
   eyebrow?: JSX.Element;

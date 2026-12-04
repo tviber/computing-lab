@@ -56,100 +56,98 @@ export function AdminClassesPage() {
       deniedHeading="只有管理员可以打开班级管理"
     >
       <AppPageLayout class="admin-page">
-          <main aria-labelledby="classes-page-title" class="page-content profile-main">
-            <section class="profile-intro">
-              <p class="eyebrow">管理 / ADMIN</p>
-              <h1 id="classes-page-title">班级管理</h1>
-              <p>创建班级、管理邀请码和查看成员数。</p>
-            </section>
+        <main aria-labelledby="classes-page-title" class="page-content profile-main">
+          <section class="profile-intro">
+            <p class="eyebrow">管理 / ADMIN</p>
+            <h1 id="classes-page-title">班级管理</h1>
+            <p>创建班级、管理邀请码和查看成员数。</p>
+          </section>
 
-            <Show when={error()}>
-              {(msg) => (
-                <p class="auth-error" role="alert">
-                  {msg()}
-                </p>
-              )}
-            </Show>
+          <Show when={error()}>
+            {(msg) => (
+              <p class="auth-error" role="alert">
+                {msg()}
+              </p>
+            )}
+          </Show>
 
-            <div class="admin-grid admin-grid-single">
-              <section aria-labelledby="classes-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">CLASSES</p>
-                  <h2 id="classes-title">班级列表</h2>
-                </div>
-                <CreateClassForm onCreated={reload} />
-                <div
-                  aria-label="班级列表"
-                  class="admin-account-table-scroll"
-                  role="region"
-                  tabindex={0}
-                >
-                  <table class="admin-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">班级</th>
-                        <th scope="col">邀请码</th>
-                        <th scope="col">成员数</th>
-                        <th scope="col">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={classes()} keyed={(item) => item.id}>
-                        {(klass) => (
-                          <tr>
-                            <td>{klass().name}</td>
-                            <td>
-                              <code>{klass().inviteCode}</code>
-                            </td>
-                            <td>{klass().memberCount}</td>
-                            <td>
-                              <HintButton
-                                class="button button-ghost admin-inline-button"
-                                disabled={klass().memberCount > 0}
-                                focusableWhenDisabled
-                                hint={
-                                  klass().memberCount > 0 ? "先移除全部成员才能删除" : "删除班级"
-                                }
-                                onClick={() =>
-                                  setDeleteTarget({
-                                    label: `班级「${klass().name}」`,
-                                    description: "删除后，这个班级和邀请码将不再可用。",
-                                    endpoint: `/api/admin/classes/${klass().id}`,
-                                  })
-                                }
-                                type="button"
-                              >
-                                删除
-                              </HintButton>
-                            </td>
-                          </tr>
-                        )}
-                      </For>
-                      <Show when={classes().length === 0}>
+          <div class="admin-grid admin-grid-single">
+            <section aria-labelledby="classes-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">CLASSES</p>
+                <h2 id="classes-title">班级列表</h2>
+              </div>
+              <CreateClassForm onCreated={reload} />
+              <div
+                aria-label="班级列表"
+                class="admin-account-table-scroll"
+                role="region"
+                tabindex={0}
+              >
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">班级</th>
+                      <th scope="col">邀请码</th>
+                      <th scope="col">成员数</th>
+                      <th scope="col">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={classes()} keyed={(item) => item.id}>
+                      {(klass) => (
                         <tr>
-                          <td colspan={4}>还没有班级。</td>
+                          <td>{klass().name}</td>
+                          <td>
+                            <code>{klass().inviteCode}</code>
+                          </td>
+                          <td>{klass().memberCount}</td>
+                          <td>
+                            <HintButton
+                              class="button button-ghost admin-inline-button"
+                              disabled={klass().memberCount > 0}
+                              focusableWhenDisabled
+                              hint={klass().memberCount > 0 ? "先移除全部成员才能删除" : "删除班级"}
+                              onClick={() =>
+                                setDeleteTarget({
+                                  label: `班级「${klass().name}」`,
+                                  description: "删除后，这个班级和邀请码将不再可用。",
+                                  endpoint: `/api/admin/classes/${klass().id}`,
+                                })
+                              }
+                              type="button"
+                            >
+                              删除
+                            </HintButton>
+                          </td>
                         </tr>
-                      </Show>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
+                      )}
+                    </For>
+                    <Show when={classes().length === 0}>
+                      <tr>
+                        <td colspan={4}>还没有班级。</td>
+                      </tr>
+                    </Show>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
 
-            <Show when={deleteTarget()}>
-              {(target) => (
-                <AdminConfirmDialog
-                  confirmLabel="确认删除"
-                  description={target().description}
-                  onCancel={() => setDeleteTarget(null)}
-                  onConfirm={confirmDelete}
-                  pendingLabel="删除中…"
-                  title={`确定删除${target().label}？`}
-                />
-              )}
-            </Show>
-          </main>
-        </AppPageLayout>
+          <Show when={deleteTarget()}>
+            {(target) => (
+              <AdminConfirmDialog
+                confirmLabel="确认删除"
+                description={target().description}
+                onCancel={() => setDeleteTarget(null)}
+                onConfirm={confirmDelete}
+                pendingLabel="删除中…"
+                title={`确定删除${target().label}？`}
+              />
+            )}
+          </Show>
+        </main>
+      </AppPageLayout>
     </AuthGate>
   );
 }

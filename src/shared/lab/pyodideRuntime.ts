@@ -49,7 +49,6 @@ export function getPyodide(): Promise<PyodideInterface> {
         const attempt = loadFrom(base);
         void attempt.catch(() => undefined);
         try {
-
           return await (index === bases.length - 1
             ? attempt
             : withTimeout(attempt, CDN_TIMEOUT_MS));
@@ -60,7 +59,6 @@ export function getPyodide(): Promise<PyodideInterface> {
       throw lastError instanceof Error ? lastError : new Error(String(lastError));
     })();
     pyodideReady.catch(() => {
-
       pyodideReady = null;
     });
   }

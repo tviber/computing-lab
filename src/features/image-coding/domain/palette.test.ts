@@ -95,7 +95,6 @@ describe("nearest-toner table", () => {
 });
 
 describe("the magenta trap", () => {
-
   const withMagenta = [0, 1, 2, 7];
   const withoutMagenta = [0, 1, 2, 6];
 

@@ -86,7 +86,6 @@ describe("bit masks", () => {
 
 describe("downsample block majority", () => {
   it("sends 1 only when at least half the block is ink", () => {
-
     const tie = checkerboard2();
     expect(downsampleMask(tie, 1, 1).cells[0]).toBe(1);
   });

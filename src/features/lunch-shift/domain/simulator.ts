@@ -14,7 +14,6 @@ import {
 import { priorityValue } from "./priority.ts";
 
 export type SimConfig = {
-
   priority?: readonly number[] | null;
 
   tickets?: ReadonlyMap<string, Ticket | null>;
@@ -131,7 +130,6 @@ export function simulate(
     let best = withValues[0];
     if (priority !== null) {
       for (const entry of withValues) {
-
         if ((entry.value ?? 0) > (best.value ?? 0)) best = entry;
       }
     }

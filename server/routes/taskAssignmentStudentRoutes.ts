@@ -58,7 +58,6 @@ export function listStudentAssignments(db: DatabaseSync, userId: string, classId
 }
 
 export function registerStudentTaskAssignments(app: Hono<{ Variables: AppVariables }>) {
-
   app.get("/:id/response", (c) => {
     const auth = studentOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

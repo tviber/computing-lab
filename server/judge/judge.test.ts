@@ -76,7 +76,6 @@ describe("hidden tests accept the reference solutions", () => {
   );
 
   it("rejects a wrong half adder and classifies the failures", () => {
-
     const broken: CircuitGraph = {
       nodes: [
         { id: "a", kind: "input", name: "A", value: 0, x: 0, y: 0 },

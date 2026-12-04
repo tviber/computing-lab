@@ -11,7 +11,6 @@ function bitText(card: Element) {
 
 describe("BusReadout", () => {
   it("renders each bus as an MSB-first number with a decimal reading", () => {
-
     const stage = getStage(5)!;
     render(() => (
       <BusReadout pins={{ A3: 0, A2: 1, A1: 0, A0: 1, R3: 1, R2: 0, R1: 1, R0: 0 }} stage={stage} />

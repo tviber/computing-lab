@@ -1,111 +1,635 @@
-.ts-editor { display: grid; gap: 18px }
-.ts-meta { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.ts-field { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600 }
-.ts-field input, .ts-field textarea, .ts-blank-row > input, .ts-option-text, .ts-answer-blank input, .ts-answer-text, .ts-num input { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--primary); font-size: 13px }
-.ts-field textarea, .ts-answer-text, .ts-prompt textarea { resize: vertical; line-height: 1.6 }
-.ts-field input:focus, .ts-field textarea:focus, .ts-blank-row > input:focus, .ts-option-text:focus, .ts-answer-blank input:focus, .ts-answer-text:focus { border-color: var(--focus) }
-.ts-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border: 1px dashed var(--border); border-radius: var(--radius-panel); background: var(--subtle) }
-.ts-palette-btn { min-height: 34px; padding: 6px 14px }
-.ts-flow { display: grid; gap: 14px }
-.ts-empty { padding: 32px; border: 1px dashed var(--border); border-radius: var(--radius-panel); color: var(--muted); font-size: 13px; text-align: center }
-.ts-card { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.ts-card.has-problem { border-color: var(--danger-border) }
-.ts-card-head { display: flex; align-items: center; gap: 12px }
-.ts-card-index { color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700 }
-.ts-badge { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--subtle); color: var(--secondary); font-size: 11px; font-weight: 650 }
-.ts-check { display: inline-flex; align-items: center; gap: 5px; color: var(--secondary); cursor: pointer; font-size: 12px }
-.ts-check [data-slot="checkbox"] { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--border-strong); border-radius: var(--radius-mini); background: var(--surface) }
-.ts-check [aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: var(--surface) }
-.ts-check [data-slot="checkbox-indicator"] { display: flex }
-@media (pointer: coarse) { .ts-check { min-height: 44px }
- }
-.ts-card-actions { display: inline-flex; gap: 4px; margin-left: auto }
-.ts-editor .icon-button, .ts-preview .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--secondary); cursor: pointer }
-.ts-editor .icon-button:hover:not(:disabled), .ts-preview .icon-button:hover:not(:disabled) { border-color: var(--focus); color: var(--primary) }
-.ts-editor .icon-button:disabled, .ts-preview .icon-button:disabled { opacity: 0.4; cursor: not-allowed }
-.ts-editor .icon-button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger) }
-.ts-prompt textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--primary); font-size: 14px }
-.ts-q-body { display: grid; gap: 10px; padding-left: 12px; border-left: 2px solid var(--subtle) }
-.ts-hint { color: var(--muted); font-size: 11px; line-height: 1.5 }
-.ts-hint.ts-wrong { color: var(--danger) }
-.ts-blank-row, .ts-option-row, .ts-row { display: flex; align-items: center; gap: 8px }
-.ts-blank-row > input { flex: 1; min-width: 0 }
-.ts-blank-label { flex-shrink: 0; width: 34px; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700 }
-.ts-option-row input[type="checkbox"], .ts-option-row input[type="radio"] { flex-shrink: 0 }
-.ts-option-text { flex: 1; min-width: 0 }
-.ts-add-inline { justify-self: start; min-height: 30px; padding: 4px 8px; font-size: 12px }
-.ts-num { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 600 }
-.ts-num input { width: 76px }
-.ts-problem { color: var(--danger); font-size: 12px }
-.ts-answer-list { display: grid; gap: 14px }
-.ts-answer-card { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.ts-answer-head { display: flex; align-items: baseline; gap: 10px }
-.ts-answer-prompt { flex: 1; color: var(--primary); font-size: 14px; line-height: 1.6 }
-.ts-required { color: var(--danger) }
-.ts-answer-max { flex-shrink: 0; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px }
-.ts-answer-score { flex-shrink: 0; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--subtle); color: var(--secondary); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700 }
-.ts-answer-score.is-full { background: var(--success-soft); color: var(--success) }
-.ts-answer-blanks, .ts-answer-options { display: grid; gap: 8px }
-.ts-answer-blank { display: flex; align-items: center; gap: 8px }
-.ts-answer-blank > span:first-child { flex-shrink: 0; width: 34px; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700 }
-.ts-answer-blank input { flex: 1; min-width: 0 }
-.ts-answer-blank.is-right input { border-color: var(--success-border); background: var(--success-soft) }
-.ts-answer-blank.is-wrong input { border-color: var(--danger-border); background: var(--danger-soft) }
-.ts-blank-mark { display: inline-flex; flex-shrink: 0 }
-.ts-blank-mark.is-right { color: var(--success) }
-.ts-blank-mark.is-wrong { color: var(--danger) }
-.ts-answer-option { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); cursor: pointer; font-size: 13px }
-.ts-answer-option:hover { border-color: var(--focus) }
-.ts-answer-option.is-selected { border-color: var(--accent); background: var(--subtle) }
-.ts-answer-text { width: 100% }
-.ts-sheet-grid { display: grid; gap: 12px }
-.ts-sheet-card { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.ts-sheet-card h3 { font-size: 15px; font-weight: 650 }
-.ts-sheet-meta { grid-column: 1; color: var(--muted); font-size: 12px }
-.ts-sheet-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end }
-.ts-sheet-actions .button { min-height: 34px; padding: 6px 12px; font-size: 12px }
-.ts-status-pill { padding: 2px 8px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 650 }
-.ts-status-pill.is-draft { background: var(--subtle); color: var(--secondary) }
-.ts-status-pill.is-published { background: var(--success-soft); color: var(--success) }
-.ts-review-q { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control) }
-.ts-review-q-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px }
-.ts-review-q-head .ts-answer-max { margin-left: auto }
-.ts-review-score { display: flex; align-items: center; gap: 8px }
-.ts-review-score input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 13px }
-.ts-review-score span { color: var(--muted); font-size: 11px }
-.ts-stat-strip { display: grid; gap: 10px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface) }
-.ts-stat-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 12px }
-.ts-stat-row .q-label { color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700 }
-.ts-stat-pct { color: var(--primary); font-weight: 700 }
-.ts-stat-detail { color: var(--secondary); font-size: 11px }
-.dashboard-subbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin-bottom: 14px }
-.dashboard-submeta { color: var(--secondary); font-size: 12px }
-.ts-review-answers { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 12px }
-.ts-review-answers .is-right { color: var(--success); font-weight: 600 }
-.ts-review-answers .is-wrong { color: var(--danger) }
-.ts-review-answers .is-picked { font-weight: 600 }
-.ts-pick-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 1.5px solid var(--muted); border-radius: var(--radius-pill); vertical-align: 0 }
-.ts-pick-dot.is-picked { border-color: var(--accent); background: var(--accent) }
-.ts-review-short { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--subtle); font-size: 12px; line-height: 1.6; white-space: pre-wrap }
-.ts-editor-status { align-items: center; display: flex; gap: 14px }
-.ts-review-comment { resize: vertical; background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--muted); font-size: 13px; margin: 10px 0 0; padding: 8px 10px }
-.ts-actions { display: flex; gap: 12px; margin-top: 20px }
-.ts-cloze { font-size: 15px; line-height: 2.2; margin: 10px 0 4px }
-.ts-cloze-slot { align-items: center; display: inline-flex; gap: 3px; margin: 0 2px }
-.ts-blank-inline { border: none; border-bottom: 2px solid var(--accent); border-radius: 0; font-size: 14px; min-width: 72px; padding: 2px 6px; text-align: center; width: auto }
-.ts-blank-inline.is-right { border-bottom-color: var(--success); color: var(--success) }
-.ts-blank-inline.is-wrong { border-bottom-color: var(--danger); color: var(--danger) }
-.ts-cloze-fill { border-bottom: 2px solid var(--accent); font-weight: 600; margin: 0 2px; padding: 0 6px }
-.ts-cloze-fill.is-right { border-bottom-color: var(--success); color: var(--success) }
-.ts-cloze-fill.is-wrong { border-bottom-color: var(--danger); color: var(--danger) }
-.ts-preview-scrim { align-items: flex-start; background: color-mix(in srgb, var(--primary) 32%, transparent); display: flex; inset: 0; justify-content: center; overflow-y: auto; position: fixed }
-.ts-preview { background: var(--surface); border-radius: var(--radius-panel); box-shadow: var(--shadow-md); margin: 48px 16px; max-width: 720px; padding: 24px; position: relative; width: 100% }
-.ts-preview-head { display: flex; gap: 12px; justify-content: space-between }
-.ts-preview-head h2 { font-size: 20px; font-weight: 650; margin-top: 4px }
-.ts-preview-desc { color: var(--secondary); font-size: 13px; margin-top: 6px }
-.ts-preview-close { flex: none }
-.ts-preview-note { background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--secondary); font-size: 13px; margin: 14px 0; padding: 10px 12px }
-[data-slot="drawer-backdrop"].ts-review-drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--primary) 32%, transparent) }
-[data-slot="drawer-viewport"]:has(> .ts-review-drawer) { position: fixed; inset: 0; z-index: 61; display: flex; justify-content: flex-end; pointer-events: none }
-.ts-review-drawer { pointer-events: auto }
-.ts-review-actions { display: flex; gap: 10px }
+.ts-editor {
+  display: grid;
+  gap: 18px;
+}
+.ts-meta {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ts-field {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ts-field input,
+.ts-field textarea,
+.ts-blank-row > input,
+.ts-option-text,
+.ts-answer-blank input,
+.ts-answer-text,
+.ts-num input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 13px;
+}
+.ts-field textarea,
+.ts-answer-text,
+.ts-prompt textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+.ts-field input:focus,
+.ts-field textarea:focus,
+.ts-blank-row > input:focus,
+.ts-option-text:focus,
+.ts-answer-blank input:focus,
+.ts-answer-text:focus {
+  border-color: var(--focus);
+}
+.ts-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--subtle);
+}
+.ts-palette-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+}
+.ts-flow {
+  display: grid;
+  gap: 14px;
+}
+.ts-empty {
+  padding: 32px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-panel);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.ts-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ts-card.has-problem {
+  border-color: var(--danger-border);
+}
+.ts-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ts-card-index {
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ts-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 650;
+}
+.ts-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+.ts-check [data-slot="checkbox"] {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-mini);
+  background: var(--surface);
+}
+.ts-check [aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.ts-check [data-slot="checkbox-indicator"] {
+  display: flex;
+}
+@media (pointer: coarse) {
+  .ts-check {
+    min-height: 44px;
+  }
+}
+.ts-card-actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.ts-editor .icon-button,
+.ts-preview .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--secondary);
+  cursor: pointer;
+}
+.ts-editor .icon-button:hover:not(:disabled),
+.ts-preview .icon-button:hover:not(:disabled) {
+  border-color: var(--focus);
+  color: var(--primary);
+}
+.ts-editor .icon-button:disabled,
+.ts-preview .icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ts-editor .icon-button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ts-prompt textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--primary);
+  font-size: 14px;
+}
+.ts-q-body {
+  display: grid;
+  gap: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--subtle);
+}
+.ts-hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.ts-hint.ts-wrong {
+  color: var(--danger);
+}
+.ts-blank-row,
+.ts-option-row,
+.ts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-blank-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.ts-blank-label {
+  flex-shrink: 0;
+  width: 34px;
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ts-option-row input[type="checkbox"],
+.ts-option-row input[type="radio"] {
+  flex-shrink: 0;
+}
+.ts-option-text {
+  flex: 1;
+  min-width: 0;
+}
+.ts-add-inline {
+  justify-self: start;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.ts-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ts-num input {
+  width: 76px;
+}
+.ts-problem {
+  color: var(--danger);
+  font-size: 12px;
+}
+.ts-answer-list {
+  display: grid;
+  gap: 14px;
+}
+.ts-answer-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ts-answer-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ts-answer-prompt {
+  flex: 1;
+  color: var(--primary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ts-required {
+  color: var(--danger);
+}
+.ts-answer-max {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+}
+.ts-answer-score {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--subtle);
+  color: var(--secondary);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ts-answer-score.is-full {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.ts-answer-blanks,
+.ts-answer-options {
+  display: grid;
+  gap: 8px;
+}
+.ts-answer-blank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-answer-blank > span:first-child {
+  flex-shrink: 0;
+  width: 34px;
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ts-answer-blank input {
+  flex: 1;
+  min-width: 0;
+}
+.ts-answer-blank.is-right input {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+.ts-answer-blank.is-wrong input {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.ts-blank-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.ts-blank-mark.is-right {
+  color: var(--success);
+}
+.ts-blank-mark.is-wrong {
+  color: var(--danger);
+}
+.ts-answer-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: 13px;
+}
+.ts-answer-option:hover {
+  border-color: var(--focus);
+}
+.ts-answer-option.is-selected {
+  border-color: var(--accent);
+  background: var(--subtle);
+}
+.ts-answer-text {
+  width: 100%;
+}
+.ts-sheet-grid {
+  display: grid;
+  gap: 12px;
+}
+.ts-sheet-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ts-sheet-card h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.ts-sheet-meta {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ts-sheet-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.ts-sheet-actions .button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.ts-status-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 650;
+}
+.ts-status-pill.is-draft {
+  background: var(--subtle);
+  color: var(--secondary);
+}
+.ts-status-pill.is-published {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.ts-review-q {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.ts-review-q-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.ts-review-q-head .ts-answer-max {
+  margin-left: auto;
+}
+.ts-review-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-review-score input {
+  width: 72px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+}
+.ts-review-score span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ts-stat-strip {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ts-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  font-size: 12px;
+}
+.ts-stat-row .q-label {
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ts-stat-pct {
+  color: var(--primary);
+  font-weight: 700;
+}
+.ts-stat-detail {
+  color: var(--secondary);
+  font-size: 11px;
+}
+.dashboard-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+.dashboard-submeta {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.ts-review-answers {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.ts-review-answers .is-right {
+  color: var(--success);
+  font-weight: 600;
+}
+.ts-review-answers .is-wrong {
+  color: var(--danger);
+}
+.ts-review-answers .is-picked {
+  font-weight: 600;
+}
+.ts-pick-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius-pill);
+  vertical-align: 0;
+}
+.ts-pick-dot.is-picked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ts-review-short {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--subtle);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.ts-editor-status {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+}
+.ts-review-comment {
+  resize: vertical;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+}
+.ts-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+.ts-cloze {
+  font-size: 15px;
+  line-height: 2.2;
+  margin: 10px 0 4px;
+}
+.ts-cloze-slot {
+  align-items: center;
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 2px;
+}
+.ts-blank-inline {
+  border: none;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
+  font-size: 14px;
+  min-width: 72px;
+  padding: 2px 6px;
+  text-align: center;
+  width: auto;
+}
+.ts-blank-inline.is-right {
+  border-bottom-color: var(--success);
+  color: var(--success);
+}
+.ts-blank-inline.is-wrong {
+  border-bottom-color: var(--danger);
+  color: var(--danger);
+}
+.ts-cloze-fill {
+  border-bottom: 2px solid var(--accent);
+  font-weight: 600;
+  margin: 0 2px;
+  padding: 0 6px;
+}
+.ts-cloze-fill.is-right {
+  border-bottom-color: var(--success);
+  color: var(--success);
+}
+.ts-cloze-fill.is-wrong {
+  border-bottom-color: var(--danger);
+  color: var(--danger);
+}
+.ts-preview-scrim {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  overflow-y: auto;
+  position: fixed;
+}
+.ts-preview {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-md);
+  margin: 48px 16px;
+  max-width: 720px;
+  padding: 24px;
+  position: relative;
+  width: 100%;
+}
+.ts-preview-head {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.ts-preview-head h2 {
+  font-size: 20px;
+  font-weight: 650;
+  margin-top: 4px;
+}
+.ts-preview-desc {
+  color: var(--secondary);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.ts-preview-close {
+  flex: none;
+}
+.ts-preview-note {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  font-size: 13px;
+  margin: 14px 0;
+  padding: 10px 12px;
+}
+[data-slot="drawer-backdrop"].ts-review-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+}
+[data-slot="drawer-viewport"]:has(> .ts-review-drawer) {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.ts-review-drawer {
+  pointer-events: auto;
+}
+.ts-review-actions {
+  display: flex;
+  gap: 10px;
+}
