@@ -1,9 +1,5 @@
 import { For } from "solid-js";
 
-/**
- * Touch-only code shortcuts. Inserting at the CodeMirror cursor avoids the
- * soft keyboard for the most common conditions and return values.
- */
 export function TouchCodeChips(props: {
   label: string;
   items: readonly string[];

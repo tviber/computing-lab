@@ -63,7 +63,7 @@ describe("editorReducer add", () => {
     expect(fill.type === "fill" ? fill.blanks : []).toHaveLength(1);
     expect(c.type === "choice" ? c.options : []).toHaveLength(4);
     expect(short).toMatchObject({ required: true, maxScore: 10 });
-    // Every add mints a fresh id.
+
     expect(new Set(state.questions.map((q) => q.id)).size).toBe(3);
   });
 });
@@ -108,7 +108,7 @@ describe("editorReducer duplicate", () => {
     const copy = next.questions[1];
     expect(copy.id).not.toBe("q1");
     expect(copy).toEqual({ ...state.questions[0], id: copy.id });
-    // Deep copy: editing the copy leaves the source untouched.
+
     (copy as ChoiceQuestion).options[0].text = "改了副本";
     expect((state.questions[0] as ChoiceQuestion).options[0].text).toBe("");
   });

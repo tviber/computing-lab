@@ -1,13 +1,3 @@
-/**
- * Stage 3 — colour territory.
- *
- * The plane is lightness × saturation; hue is only how a colour is *drawn*, never
- * how it is compared. The big map is painted once per loadout through ImageData,
- * so a hundred-by-hundred Voronoi diagram costs one pass instead of ten thousand
- * DOM nodes. Two source inks that land in the same patch light the red lamp: that
- * difference is already gone before the printer is asked to reproduce it.
- */
-
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { Hint } from "../../../shared/ui/Hint";
 import { hslToRgb, type PlaneColor } from "../domain/plane.ts";
@@ -33,11 +23,10 @@ export type ColorTerritoryPanelProps = {
   stage: CodingStageDef;
   toners: number[];
   onToggleToner: (index: number) => void;
-  /** Stage 4 supplies a hand-written table; stage 3 uses the nearest-toner rule. */
+
   table?: MappingTable | null;
 };
 
-/** Hue of the ink that owns a plane patch — paper keeps a neutral grey. */
 function patchColor(territory: number, lightness: number, saturation: number): PlaneColor {
   if (territory === TO_PAPER) {
     return { ...PAPER, lightness, saturation: Math.round(saturation * 0.15) };
@@ -55,12 +44,11 @@ export function ColorTerritoryPanel(props: ColorTerritoryPanelProps) {
   const report = createMemo(() =>
     judgeGallery(gallery, (entry) => signatureKey(tonerSignature(entry.badge, table()))),
   );
-  /** Merged inks only cost colour contrast; shape can still separate the cards. */
+
   const shapesHold = () => report().identified === report().total;
 
   let canvas: HTMLCanvasElement | undefined;
 
-  /** Paint the whole plane in one ImageData pass — 10 000 cells, one put. */
   const paint = (grid: Int8Array) => {
     const element = canvas;
     if (!element) return;

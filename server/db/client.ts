@@ -11,7 +11,6 @@ export { SCHEMA_VERSION };
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaSql = readFileSync(resolve(here, "schema.sql"), "utf8");
 
-/** Nearest package root, so the default database does not follow the caller's CWD. */
 export function findPackageRoot(start: string = here): string {
   let directory = start;
   for (;;) {
@@ -30,7 +29,6 @@ const dbPath = resolveDbPath(here, process.env.LAB_DB_PATH);
 
 let singleton: DatabaseSync | undefined;
 
-/** Process-wide database handle (LAB_DB_PATH or <package root>/data/lab.db). */
 export function getDb(): DatabaseSync {
   if (!singleton) {
     mkdirSync(dirname(dbPath), { recursive: true });
@@ -50,7 +48,6 @@ export function openDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Test helper: isolated in-memory database. */
 export function openMemoryDb(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec(`PRAGMA busy_timeout = ${DEFAULT_BUSY_TIMEOUT_MS}`);
@@ -59,11 +56,6 @@ export function openMemoryDb(): DatabaseSync {
   return db;
 }
 
-/**
- * Run `fn` inside one IMMEDIATE transaction. IMMEDIATE takes the write lock
- * up front so the first statement cannot promote mid-flight; any throw rolls
- * back every statement the callback already ran.
- */
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -92,11 +84,6 @@ export function migrate(db: DatabaseSync): void {
     );
   }
 
-  // The whole chain — DDL and the version stamp — commits or rolls back as
-  // one transaction, so an interrupted migrate can never leave a partially
-  // applied schema behind. ALTERs are additionally guarded by table_info so a
-  // database half-migrated by an older build (which stamped the version only
-  // after the chain finished) can still be completed.
   withTransaction(db, () => {
     if (version === 0) {
       db.exec(schemaSql);

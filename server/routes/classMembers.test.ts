@@ -167,7 +167,7 @@ describe("class member routes", () => {
       (await request(app, "POST", "/api/classes/c1/members", { studentNo: "admin" }, teacher))
         .status,
     ).toBe(400);
-    // Even the caller's own teacher account cannot become a student row.
+
     expect(
       (await request(app, "POST", "/api/classes/c1/members", { studentNo: "teacher" }, teacher))
         .status,
@@ -193,7 +193,6 @@ describe("class member routes", () => {
     expect(row.role).toBe("user");
     expect(await studentCount(db, "c1")).toBe(2);
 
-    // The new account can sign in immediately.
     expect(await login(app, "20260103", "pw1234")).toBeTruthy();
 
     expect(
@@ -270,7 +269,7 @@ describe("class member routes", () => {
       (await request(app, "PATCH", "/api/classes/c1/members/nobody", { name: "谁" }, teacher))
         .status,
     ).toBe(404);
-    // Teacher members are out of scope.
+
     expect(
       (
         await request(
@@ -300,7 +299,7 @@ describe("class member routes", () => {
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(ids.studentId),
     ).toEqual({ n: 0 });
-    // The old cookie is dead; the new password logs in.
+
     expect((await request(app, "GET", "/api/auth/me", undefined, student)).status).toBe(401);
     expect(await login(app, "20260101", "new-pass-1")).toBeTruthy();
 
@@ -346,7 +345,7 @@ describe("class member routes", () => {
     );
     expect(removed.status).toBe(200);
     expect(await studentCount(db, "c1")).toBe(0);
-    // The account itself survives — only this class's seat went away.
+
     expect(db.prepare("SELECT id FROM users WHERE id = ?").get(ids.studentId)).toBeTruthy();
 
     expect(

@@ -9,7 +9,7 @@ export type AppVariables = {
   db: DatabaseSync;
   sessionId: string | null;
   user: SessionUser | null;
-  /** Set by hono/request-id middleware; "-" only before it runs. */
+
   requestId: string;
 };
 
@@ -32,7 +32,6 @@ export function attachSession() {
 }
 
 export function membershipsOf(db: DatabaseSync, user: SessionUser): Membership[] {
-  // Admins hold teacher-equivalent access to every class.
   if (user.role === "admin") {
     return db
       .prepare(
@@ -66,7 +65,6 @@ export function jsonError(c: Context, status: number, error: string) {
 
 export type GuardFailure = { error: string; status: 401 | 403 | 404 };
 
-/** Resolve the caller's membership in the `:classId` route param. */
 export function requireMembership(
   c: Context<{ Variables: AppVariables }>,
   role?: "teacher",
@@ -75,7 +73,6 @@ export function requireMembership(
   if (!user) return { error: "unauthenticated", status: 401 };
   const classId = c.req.param("classId");
 
-  // Admins act as teachers of every class; the class still has to exist.
   if (user.role === "admin") {
     const klass = classId
       ? (c.get("db").prepare("SELECT id, name FROM classes WHERE id = ?").get(classId) as
@@ -93,7 +90,6 @@ export function requireMembership(
   return { user, membership };
 }
 
-/** Account-management routes are admin-only. */
 export function requireAdmin(
   c: Context<{ Variables: AppVariables }>,
 ): { user: SessionUser } | GuardFailure {
@@ -103,7 +99,6 @@ export function requireAdmin(
   return { user };
 }
 
-/** Teacher-owned resources outside any class scope (e.g. task sheets). */
 export function requireStaff(
   c: Context<{ Variables: AppVariables }>,
 ): { user: SessionUser } | GuardFailure {

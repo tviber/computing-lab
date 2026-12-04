@@ -53,8 +53,7 @@ export function CircuitWires(props: {
               value: props.portValues[`${current.from.node}#${current.from.port}`],
             };
           });
-          // This traces changed values, not simulated electrical propagation time.
-          // Undefined (collapsed or unevaluated) resets the pulse baseline.
+
           const signalRef = useChangeAnimation<SVGPathElement>(
             () => endpoints()?.value ?? undefined,
             [

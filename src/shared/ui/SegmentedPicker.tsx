@@ -25,10 +25,6 @@ export type SegmentedPickerProps<T extends string> = {
   orientation?: "horizontal" | "vertical";
 };
 
-/**
- * Shared single-choice button row built on the ui-sdk segmented control:
- * one tab stop, arrow-key movement, and radio semantics for free.
- */
 export function SegmentedPicker<T extends string>(props: SegmentedPickerProps<T>) {
   return (
     <SegmentedControl<T>

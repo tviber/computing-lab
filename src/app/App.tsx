@@ -10,10 +10,7 @@ const previewAuth: AuthState = { status: "anonymous", session: null };
 
 function AppAuthShell(props: { children?: JSX.Element }) {
   const location = useLocation();
-  // Dev previews fire no auth request from the outer provider either.
-  // Isolation itself lives in the shell's PreviewAuthBoundary — this only
-  // skips the fetch; the provider's mount-time state can no longer leak
-  // into preview content. Leaving the route resumes normal refresh.
+
   const preview = createMemo(
     () => import.meta.env.DEV && location.pathname.includes("/__dev/labs/"),
   );

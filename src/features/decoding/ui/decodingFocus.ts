@@ -1,8 +1,3 @@
-/**
- * A small, UI-only selection model shared by the byte microscope and the
- * forensic instrument. Domain code never imports it.
- */
-
 export type DecodingFocus =
   | Readonly<{
       kind: "range";

@@ -33,7 +33,7 @@ export type CalculatorLabWorkspaceProps = {
   onSubmit?: () => void;
   submitting?: boolean;
   resetControls?: LabResetControlsProps;
-  /** Judge attempts on the current stage; drives progressive hint unlocking. */
+
   attempts?: number;
   onHintOpen?: (level: number) => void;
   inspect?: { graph: CircuitGraph; meta?: JSX.Element } | null;

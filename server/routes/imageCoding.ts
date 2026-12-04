@@ -5,7 +5,6 @@ import { judgeImageCoding } from "../judge/image-coding/judge.ts";
 import { saveStageDraft } from "../judge/pipeline.ts";
 import { labRoutes } from "./labRoutes.ts";
 
-/** `/api/labs/image-coding` — draft sync plus the five stage judges. */
 export function imageCodingRoutes() {
   return labRoutes<StageDraft, ImageCodingJudgeResult>({
     labId: "image-coding",

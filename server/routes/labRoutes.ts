@@ -275,8 +275,7 @@ export function labRoutes<TDraft, TOutcome extends object>(
     if ("error" in outcome) {
       return jsonError(c, (outcome as LabJudgeError).status, (outcome as LabJudgeError).error);
     }
-    // Attach the study record the judge just wrote: which attempts this was,
-    // which KCs it demonstrated, and how much help it took.
+
     const submissionId = (outcome as { submissionId?: unknown }).submissionId;
     const study =
       typeof submissionId === "string" && submissionId

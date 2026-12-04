@@ -77,7 +77,7 @@ export type TrainingOptions = {
   includeTrace?: boolean;
   includeBgd?: boolean;
   topWordsCount?: number;
-  /** Lesson interpreter; returns the updated bias using the same corpus and shuffle. */
+
   sampleUpdate?: (
     weights: Float64Array,
     bias: number,

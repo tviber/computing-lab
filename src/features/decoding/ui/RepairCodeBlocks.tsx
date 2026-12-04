@@ -1,8 +1,7 @@
-import type { JSX } from "@solidjs/web";
 import { pythonLanguage } from "@codemirror/lang-python";
-import { classHighlighter, highlightTree } from "@lezer/highlight";
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { Hint } from "../../../shared/ui/Hint";
+import { highlightedRange } from "../../../shared/ui/PythonCode";
 import {
   buildRepairCode,
   REPAIR_CODE_SLOTS,
@@ -17,32 +16,6 @@ type CodeSegment =
   | { kind: "slot"; start: number; end: number; slot: RepairSlotDef; value: string };
 
 const AUTORUN_DELAY_MS = 180;
-
-function highlightedRange(
-  source: string,
-  tree: ReturnType<typeof pythonLanguage.parser.parse>,
-  from: number,
-  to: number,
-): JSX.Element[] {
-  const nodes: JSX.Element[] = [];
-  let cursor = from;
-  highlightTree(
-    tree,
-    classHighlighter,
-    (tokenFrom, tokenTo, classes) => {
-      const start = Math.max(from, tokenFrom);
-      const end = Math.min(to, tokenTo);
-      if (end <= start) return;
-      if (start > cursor) nodes.push(source.slice(cursor, start));
-      nodes.push(<span class={classes}>{source.slice(start, end)}</span>);
-      cursor = end;
-    },
-    from,
-    to,
-  );
-  if (cursor < to) nodes.push(source.slice(cursor, to));
-  return nodes;
-}
 
 function markerFor(id: RepairSlotId): { prefix: string; suffix: string } {
   switch (id) {

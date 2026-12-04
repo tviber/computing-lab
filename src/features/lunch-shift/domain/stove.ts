@@ -1,4 +1,3 @@
-/** The browser evaluates the pure Python function over these 24 inputs. */
 export type StoveChoice = "A" | "B" | "wait";
 export type StoveInput = {
   urgent: boolean;
@@ -68,7 +67,7 @@ export function checkStoveTable(raw: unknown): { table: StoveChoice[] | null; er
   }
   return { table, errors: [] };
 }
-/** cook is the advertised 3/5/8 category, not the stage's 100-ms clock. */
+
 export function stoveValue(
   table: readonly StoveChoice[],
   urgent: boolean,

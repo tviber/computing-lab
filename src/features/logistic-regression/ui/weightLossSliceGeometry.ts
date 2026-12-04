@@ -21,7 +21,6 @@ export const SLICE_PAD_T = 20;
 export const SLICE_PAD_B = 30;
 export const SLICE_W_TICKS = [-4, -2, 0, 2, 4] as const;
 
-/** Liang–Barsky line segment clipping against an axis-aligned rectangle. */
 export function clipLineToBox(
   x1: number,
   y1: number,

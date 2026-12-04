@@ -1,14 +1,3 @@
-/**
- * Minimal Lab Runtime API server.
- *
- *   node server/index.ts            # API on :8788, serves dist-classroom/ when built
- *   LAB_PORT=9000 LAB_DB_PATH=…     # env overrides
- *
- * The same process can serve the built classroom SPA (dist-classroom/) with history-API fallback
- * for single-process deployments and E2E; production currently uses Caddy for
- * static dist files and this as a separate Node ≥22.13 API service.
- */
-
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -39,7 +28,6 @@ const distRoot = resolve(here, "../dist-classroom");
 
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH ?? process.env.BASE_PATH);
 
-/** JSON bodies stay small (drafts, imports, answers); refuse megabyte blobs. */
 const BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
 function stripBasePath(path: string): string {
@@ -48,7 +36,6 @@ function stripBasePath(path: string): string {
   return path.startsWith(`${basePath}/`) ? path.slice(basePath.length) || "/" : path;
 }
 
-/** Minimal access log: one line per request, tagged with its request id. */
 function accessLog() {
   return async (c: Context<{ Variables: AppVariables }>, next: Next) => {
     const start = performance.now();
@@ -105,10 +92,7 @@ export function createServerApp(db: DatabaseSync) {
 
   if (existsSync(distRoot)) {
     app.use("/*", serveStatic({ root: distRoot, rewriteRequestPath: stripBasePath }));
-    // SPA history fallback for extensionless paths. A dotted path is assumed
-    // to be an asset and 404s when missing rather than silently receiving
-    // index.html; the accepted trade-off is that no app route may contain a
-    // "." in its path segment.
+
     app.get("/*", async (c, next) => {
       const path = stripBasePath(new URL(c.req.url).pathname);
       if (path.includes(".")) return next();
@@ -124,8 +108,7 @@ if (isMain) {
   const port = Number(process.env.LAB_PORT ?? 8788);
   const host = process.env.LAB_HOST ?? "0.0.0.0";
   const db = getDb();
-  // Expired session rows are ignored on lookup but still swept so the table
-  // stays bounded: once at boot, then daily.
+
   sweepExpiredSessions(db);
   setInterval(
     () => {

@@ -59,7 +59,6 @@ describe("readBus", () => {
   });
 
   it("reads the implied sign bit as a virtual -16 MSB", () => {
-    // Stage-4 shape: R is the low 4 bits of -A; the sign is 1 iff A ≠ 0.
     const lowBits: BusDef = {
       name: "R",
       pins: ["R3", "R2", "R1", "R0"],
@@ -83,7 +82,6 @@ describe("readBus", () => {
     expect(neg.signed).toBe(-5);
     expect(neg.placeValue).toBe("-16×1 + 8×1 + 4×0 + 2×1 + 1×1 = -5");
 
-    // A = 0 keeps the sign at 0, so the same pins read as +11.
     const zero = readBus(lowBits, {
       A3: 0,
       A2: 0,
@@ -99,7 +97,6 @@ describe("readBus", () => {
   });
 
   it("derives a borrow-style implied sign from comparing two inputs", () => {
-    // Stage-5 shape: the sign of A - B is 1 iff A < B.
     const lowBits: BusDef = {
       name: "R",
       pins: ["R3", "R2", "R1", "R0"],
@@ -125,7 +122,7 @@ describe("readBus", () => {
       R1: 0,
       R0: 1,
     });
-    // 0 - 15 = -15: the low bits read 0001 while the true value is -15.
+
     expect(borrow.signBit).toBe(1);
     expect(borrow.signed).toBe(-15);
     expect(borrow.placeValue).toBe("-16×1 + 8×0 + 4×0 + 2×0 + 1×1 = -15");

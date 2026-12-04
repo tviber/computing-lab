@@ -1,56 +1,25 @@
-/**
- * Stage-3 grading probes — the layered test points for 修排队.
- *
- * Grading a single simulated round lets `return 1 if urgent else 0`
- * coast: a normal order's 18-tick window is so wide that urgent-first
- * almost always saves it anyway. So the grade is instead a battery of
- * 12 crafted queue snapshots — each probe shows a queue state (the
- * candidates listed in arrival order) and asks "who should the kitchen
- * start next?".
- *
- * The right answer is the restaurant's own rule, stated verbatim in
- * the stage task so nothing is hidden: smallest remaining slack
- * (deadline − wait: 9 urgent, 18 normal) goes first, ties keep arrival
- * order. Two guardrails keep every answer unambiguous:
- *
- *  - Every expected winner is still savable: slack > cook + delivery
- *    (2 ticks), so "this order is already doomed, save the other one"
- *    never beats the stated rule.
- *  - Every probe's answer also agrees with the cook-aware version of
- *    the same rule (deadline − wait − cook), so a student who reasons
- *    about remaining work can't lose to a technicality.
- *
- * Calibration (locked by engine.test.ts): a single-axis naive table
- * only earns the layer matching it — urgent-first gets exactly the 3
- * "urgent jumps" probes, FIFO/wait-only get the 9 wait probes but lose
- * all 3 urgent ones — so passing (QUEUE_PASS) genuinely needs both
- * inputs together.
- */
-
 import { priorityValue } from "./priority.ts";
 
 export type ProbeCandidate = { urgent: boolean; wait: number; cook: 1 | 3 };
 
 export type QueueProbe = {
   id: string;
-  /** The situation the student reads, e.g. 「一张等了很久的普通单」. */
+
   title: string;
-  /** Candidates in arrival order — the sim's FIFO tie order. */
+
   candidates: ProbeCandidate[];
-  /** Index of the candidate the kitchen should start first. */
+
   answer: number;
 };
 
 const N = (wait: number, cook: 1 | 3 = 3): ProbeCandidate => ({ urgent: false, wait, cook });
 const U = (wait: number, cook: 1 | 3 = 3): ProbeCandidate => ({ urgent: true, wait, cook });
 
-/** Remaining ticks before the order times out — the pick rule. */
 export function probeSlack(candidate: ProbeCandidate): number {
   return (candidate.urgent ? 9 : 18) - candidate.wait;
 }
 
 export const QUEUE_PROBES: QueueProbe[] = [
-  // —— 加急要快：刚到的加急单应该插到在等的普通单前面 ——
   {
     id: "K1",
     title: "普通单等了 3 拍，加急单刚到",
@@ -69,7 +38,7 @@ export const QUEUE_PROBES: QueueProbe[] = [
     candidates: [N(4, 1), U(2, 1), N(1)],
     answer: 1, // 14 vs 7 vs 17
   },
-  // —— 等得久的先救：快到期的普通单比刚到的加急单更等不起 ——
+
   {
     id: "K4",
     title: "普通单等了 12 拍做 3 拍的菜，加急单刚到",
@@ -126,8 +95,6 @@ export const QUEUE_PROBES: QueueProbe[] = [
   },
 ];
 
-/** Which candidate the student's table picks — the sim's choose()
- *  rule: largest value wins, ties keep the earlier (FIFO) candidate. */
 export function pickProbe(table: readonly number[], probe: QueueProbe): number {
   let best = 0;
   let bestValue = priorityValue(

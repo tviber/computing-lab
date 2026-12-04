@@ -1,16 +1,3 @@
-/**
- * Canonical lab catalog manifest: the single declaration of every lab id,
- * public title, home-card blurb, category, and optional default
- * visibility. Pure presentation/catalog data (no React or feature imports),
- * shared by both frontend registries and server visibility/route registries.
- *
- * Adding a new lab starts here — TypeScript enforces every downstream
- * registry (`APP_LABS`, `LAB_SPECS`, `LAB_ROUTES`, and router entries) covers
- * every `LabId`.
- *
- * Entry order is the display order on the homepage, admin/teacher lab lists,
- * and class dashboard picker.
- */
 export type LabCategory =
   "computer-architecture" | "data-encoding" | "information-systems" | "artificial-intelligence";
 
@@ -25,9 +12,9 @@ export type LabMetadataEntry = {
   title: string;
   description: string;
   category: LabCategory;
-  /** Labs awaiting review stay closed until an administrator opens them. */
+
   defaultHidden?: boolean;
-  /** Class scope before an administrator saves this lab; [] means no class. */
+
   defaultOpenClassIds?: readonly string[] | null;
 };
 

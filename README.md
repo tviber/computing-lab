@@ -133,7 +133,6 @@ ESLint 规则测试通过 `bun run test:meta` 单独运行，CI 会运行它。
 - 校内版：发布 `dist-classroom/`、`dist-server/` 和 SQLite 数据目录
 - 发布步骤、反向代理、可选 SSH 发布模板：[`docs/deployment.md`](docs/deployment.md)
 - 数据库升级边界与迁移规则：[`docs/database-migrations.md`](docs/database-migrations.md)
-- 历史设计稿与调研记录：[`docs/archive/`](docs/archive/README.md)，不作为现行契约
 
 ## 参与开发
 

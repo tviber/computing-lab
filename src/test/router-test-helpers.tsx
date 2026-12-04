@@ -12,7 +12,6 @@ import { flush, Loading } from "solid-js";
 import { AuthProvider, type AuthState } from "../shared/auth";
 import { createAppRouter } from "../app/router";
 
-/** Default harness identity for authenticated page tests. */
 export const teacherAuthState: AuthState = {
   status: "authenticated",
   session: {

@@ -15,17 +15,6 @@ import {
   WEATHER_EXPECTED,
 } from "./statsMath.ts";
 
-/**
- * Stats foundations KCs.
- *
- * The judge now returns a structured `testSummary.metrics` block (MSE, the
- * three entered percentages, the chosen p, accuracy and log loss), so evidence
- * is read from those numbers rather than parsed back out of `detail` prose.
- * `detail` is still consulted for feedback-only blockers (e.g. the concept
- * question being the one thing left unsolved). KCs that cannot be separated
- * from the stage verdict say so instead of inventing a ratio.
- */
-
 const STATS = "stats-foundations";
 
 type Kc = StageKnowledgeClaim["kcs"][number];
@@ -136,11 +125,6 @@ function percentEvidence(
   return kcEvidence(kc, ok ? "demonstrated" : "missing", detail);
 }
 
-/**
- * Evidence comes from the structured `metrics` the judge now reports, plus the
- * question bit that decides whether a stage passed on the model or on the quiz.
- * Older submissions without metrics fall back to the stage verdict.
- */
 function evidenceFor(stageIndex: number, judgment: JudgeView): KcEvidence[] {
   const claim = stages.find((entry) => entry.stageIndex === stageIndex);
   if (!claim) return [];

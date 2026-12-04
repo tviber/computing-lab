@@ -116,7 +116,7 @@ describe("draft optimistic concurrency", () => {
 
   it("rejects a stale expected revision and reports the stored one", async () => {
     const { app, classId, cookie } = await setup();
-    // Device A lands two writes: stored revision is now 2.
+
     await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,
@@ -128,8 +128,6 @@ describe("draft optimistic concurrency", () => {
       draft: { n: 4 },
     });
 
-    // Device B still believes revision 1 is latest — its write is refused
-    // rather than resurrecting older data, and it learns the true revision.
     const stale = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
@@ -164,7 +162,7 @@ describe("draft optimistic concurrency", () => {
       draft: { n: 3 },
     });
     expect(await one.json()).toMatchObject({ applied: true, revision: 1 });
-    // Stage 2 starts its own counter — stage 1's revision does not lift it.
+
     const two = await putDraft(app, classId, cookie, {
       stageIndex: 2,
       expectedRevision: 0,
@@ -175,8 +173,7 @@ describe("draft optimistic concurrency", () => {
 
   it("serializes concurrent same-stage writes deterministically", async () => {
     const { app, classId, cookie } = await setup();
-    // Two tabs both believe revision 0 is current and write at once: exactly
-    // one wins; the other learns the stored revision instead of clobbering.
+
     const [a, b] = await Promise.all([
       putDraft(app, classId, cookie, {
         stageIndex: 1,
@@ -215,8 +212,6 @@ describe("draft optimistic concurrency", () => {
     });
     expect(await second.json()).toMatchObject({ applied: true, revision: 2 });
 
-    // After a reload the client reads the stored revision back from the
-    // project payload and uses it as the next expectedRevision.
     const project = await projectOf(app, classId, cookie);
     expect(project.draftRevisions["1"]).toBe(2);
     const res = await putDraft(app, classId, cookie, {
@@ -241,8 +236,6 @@ describe("draft optimistic concurrency", () => {
     });
     expect(await stale.json()).toMatchObject({ applied: false, revision: 1 });
 
-    // The conflict-recovery client refetches and rewrites under the revision
-    // the server actually holds — the write then applies.
     const retry = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 1,
@@ -254,8 +247,7 @@ describe("draft optimistic concurrency", () => {
 
   it("still reads legacy {revision, saveToken} revision objects", async () => {
     const { app, classId, cookie, db, studentId } = await setup();
-    // Rows migrated from the client-clock protocol carry object revisions —
-    // they must keep reading as plain numbers so saves keep converging.
+
     const first = await putDraft(app, classId, cookie, {
       stageIndex: 1,
       expectedRevision: 0,

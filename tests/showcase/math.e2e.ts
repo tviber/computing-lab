@@ -10,7 +10,6 @@ function watchErrors(page: Page) {
 }
 
 async function openStage(page: Page, labId: string, stage: number) {
-  // Seed before mounting the lab so its autosave cannot overwrite the fixture.
   await page.goto("/");
   await page.evaluate(
     ({ labId, stage }) => {
@@ -31,13 +30,11 @@ async function openStage(page: Page, labId: string, stage: number) {
     },
     { labId, stage },
   );
-  // Optional stages (e.g. the logistic derivation bonus, index 5) are selected
-  // explicitly; currentStage alone resumes the lab's mainline stage.
+
   await page.goto(`/labs/${labId}?stage=${stage}`);
   await expect(page).toHaveURL(new RegExp(`/labs/${labId}\\?stage=${stage}$`));
   await expect(page).not.toHaveTitle("");
-  // Most labs open on a "本关任务" brief; logistic-regression opens on its
-  // stage-overlay card instead, so accept either page heading.
+
   await expect(
     page
       .getByRole("heading", { name: "本关任务", exact: true })
@@ -124,8 +121,6 @@ test("other formula-heavy labs preserve data and render their teaching math", as
           stage === 5 ? 1 : 0,
         );
         if (stage === 5) {
-          // The likelihood copy now wraps both branch choices and the caption
-          // in MathText, so the reasoning panel renders nine formulas.
           await expect(page.locator(".lr-bonus-reasoning math")).toHaveCount(9);
         }
         if (stage === 7) {

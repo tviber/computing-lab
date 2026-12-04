@@ -1,12 +1,3 @@
-/**
- * Server-side gate for 《极限传图》.
- *
- * These assertions run over the *judge* gallery — public eight plus hidden eight
- * — because a stage that is solvable in the browser showcase can still be
- * impossible once the hidden cards join. Stage numbers may only be tuned by
- * adjusting the palette axes in `domain/palette.ts`, never by loosening judging.
- */
-
 import { describe, expect, it } from "vitest";
 import { badgeSignature, badgeToMask } from "../../../src/features/image-coding/domain/badge.ts";
 import {
@@ -44,7 +35,6 @@ function openProject(passedStages: number[] = [1, 2, 3, 4, 5]): JudgeProject<unk
   };
 }
 
-/** A board that keeps the official 8×8 code but moves eight cells. */
 function forgedBoard(): string {
   const board = cloneMask(badgeToMask(officialBadge()));
   for (const cell of forgePlan(badgeToMask(officialBadge()), 8)) {
@@ -53,7 +43,6 @@ function forgedBoard(): string {
   return bitmaskToBase64(board);
 }
 
-/** Judges one body and unwraps the evaluation into its result or its error. */
 function judge(
   stageIndex: number,
   body: Record<string, unknown>,

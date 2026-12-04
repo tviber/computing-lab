@@ -57,7 +57,6 @@ describe("ChoiceEditor option ids", () => {
     await user.click(screen.getByLabelText("删除选项 2"));
     await user.click(screen.getByRole("button", { name: "+ 添加选项" }));
 
-    // Old behaviour minted o4 again (options.length + 1); the new row must be o5.
     const last = updates.at(-1);
     expect(last?.options.map((o) => o.id)).toEqual(["o1", "o3", "o4", "o5"]);
     expect(new Set(last?.options.map((o) => o.id)).size).toBe(4);

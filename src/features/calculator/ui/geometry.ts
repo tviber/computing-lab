@@ -1,7 +1,3 @@
-/**
- * Canvas geometry. Presentation-only: node boxes, port anchors, wire paths.
- */
-
 import type { CircuitGraph, CircuitNode } from "../domain/graph";
 import { portsForNode, type ComponentCatalog } from "../lesson/state";
 
@@ -32,7 +28,6 @@ export function nodeSize(
   return { width: NODE_WIDTH, height: HEADER_HEIGHT + rows * portSpacing + 8 };
 }
 
-/** Find the first free slot in the insertion column, accounting for moved and resized nodes. */
 export function nodeDropPosition(
   node: Pick<CircuitNode, "kind" | "name">,
   graph: CircuitGraph,
@@ -58,7 +53,6 @@ export function nodeDropPosition(
   return { x, y };
 }
 
-/** Anchor point of one port, in canvas coordinates. */
 export function portAnchor(
   node: CircuitNode,
   port: string,
@@ -81,7 +75,6 @@ export function portAnchor(
   };
 }
 
-/** Smooth cubic wire between two anchors. */
 export function wirePath(from: { x: number; y: number }, to: { x: number; y: number }): string {
   const dx = Math.max(24, Math.abs(to.x - from.x) * 0.5);
   return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;

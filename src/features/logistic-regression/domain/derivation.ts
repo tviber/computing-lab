@@ -1,11 +1,5 @@
 import type { ChainRuleDraft, LikelihoodDraft, LogLossDraft } from "./protocol.ts";
 
-/**
- * Three optional derivation stages. Each stage owns only the cards needed for
- * its current idea, so later notation cannot leak into an earlier puzzle.
- * The judge and UI share these pure data definitions.
- */
-
 export type DerivationStageIndex = 5 | 6 | 7;
 
 export type DerivationOption = {
@@ -20,7 +14,7 @@ export type DerivationStep = {
   question: string;
   correct: string;
   cheat: string;
-  /** Formula context that should stay beside the question while it is open. */
+
   given?: {
     label: string;
     tex: string;

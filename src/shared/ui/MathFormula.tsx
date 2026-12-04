@@ -22,12 +22,6 @@ export function MathFormula(props: { children: string; display?: boolean }) {
   );
 }
 
-/**
- * Explicit inline $TeX$ in repository-authored lesson prose only.
- * Never pass student input, task-sheet content, code, or arbitrary API messages.
- * Keep dynamic prose outside formulas; interpolate only validated numeric values.
- * Use MathFormula with display for standalone or multiline derivations.
- */
 export function MathText(props: { children: string; renderText?: (text: string) => JSX.Element }) {
   const parts = createMemo(() => props.children.split(/\$([^$\n]+)\$/g));
   return (

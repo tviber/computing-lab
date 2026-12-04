@@ -22,10 +22,6 @@ function sortActions(actions: readonly TimedRushAction[]): TimedRushAction[] {
     .sort((left, right) => left.at - right.at);
 }
 
-/**
- * Replays a manual run from its action log. Tick timestamps are data, so
- * the server can re-check a round without trusting the browser summary.
- */
 function replayRush(actions: readonly TimedRushAction[]): RushState {
   let state = createRushState();
   const ordered = sortActions(actions);

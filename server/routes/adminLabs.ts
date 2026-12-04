@@ -36,11 +36,6 @@ export function adminLabsRoutes() {
     return c.json({ lab: { id: labId, ...next } });
   });
 
-  /**
-   * Admin-only forensics: a student's live draft or submission snapshot.
-   *   ?revision=draft[&stage=N]
-   *   ?revision=submission[&submission=<id>|&stage=N]
-   */
   app.get("/users/:userId/labs/:labId/canvas", (c) => {
     const labId = c.req.param("labId");
     if (!labInfo(labId)) return jsonError(c, 404, "unknown-lab");

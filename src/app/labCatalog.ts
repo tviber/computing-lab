@@ -13,7 +13,6 @@ function defaultOpenClassIdsOf(id: LabId): readonly string[] | null {
   return (labMetadata[id] as LabMetadataEntry).defaultOpenClassIds ?? null;
 }
 
-/** Keep management surfaces aligned to the frontend registry during deployments. */
 export function mergeAdminLabCatalog(rows: LabVisibility[]): {
   labs: AdminLabCatalogEntry[];
   missingIds: LabId[];
@@ -39,7 +38,6 @@ export function mergeAdminLabCatalog(rows: LabVisibility[]): {
   return { labs, missingIds };
 }
 
-/** Drop retired ids and keep newly registered labs visible to teachers. */
 export function mergeTeacherLabCatalog(
   rows: TeacherLabView[],
   classes: { id: string; name: string }[],
@@ -52,7 +50,6 @@ export function mergeTeacherLabCatalog(
     const row = rowsById.get(id);
     if (row) return [{ ...row, serverRegistered: true }];
 
-    // Teacher rows intentionally omit labs hidden by an administrator.
     if (visibilityById.get(id)?.hidden || visibilityRows === null) return [];
 
     const defaultOpenClassIds = defaultOpenClassIdsOf(id);

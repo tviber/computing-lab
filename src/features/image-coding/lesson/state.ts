@@ -1,15 +1,3 @@
-/**
- * Lesson reducer for 《极限传图》.
- *
- * One page, one draft type, one reducer: all five stages share `StageDraft` and
- * the same eight save-sync actions, so autosave/conflict/reset behave exactly
- * like the other data labs without a second copy of that machinery.
- *
- * Every mutating action clamps its inputs here (never in the UI) and clears the
- * previous verdict, because a changed draft means the last judge no longer
- * describes what is on screen.
- */
-
 import { badgeToMask } from "../domain/badge.ts";
 import { bitmaskFromBase64, bitmaskToBase64, cloneMask, setBit } from "../domain/bits.ts";
 import { clampSide } from "../domain/downsample.ts";
@@ -32,24 +20,22 @@ import type { ImageCodingJudgeResult } from "../domain/protocol.ts";
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
+  applySaveSyncAction,
   markSaveStatus,
-  markSyncConflict,
-  statusForStage,
   type SaveStatusByStage,
+  type SaveSyncAction,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 
-/** Everything the five stages need from one student across visits. */
 export type StageDraft = {
-  /** Stage 1: square side, null = not chosen yet. */
   n: number | null;
-  /** Stage 2: base64 16×16 board; "" = untouched official artwork. */
+
   board: string;
-  /** Stage 3: loaded cartridge indices. */
+
   toners: number[];
-  /** Stage 4: hand-written mapping table; null = printer default. */
+
   table: number[] | null;
-  /** Stage 5: transfer width, height and colour depth. */
+
   width: number | null;
   height: number | null;
   bits: 1 | 2 | 3 | null;
@@ -60,16 +46,12 @@ export type ImageCodingLessonState = {
   currentStage: number;
   passedStages: number[];
   freeNavigation: boolean;
-  /**
-   * Whether a project payload has already landed once. The first payload decides
-   * the landing stage (so a refresh without `?stage=` resumes the server's
-   * `currentStage`); every later payload must leave the student where they are.
-   */
+
   hydrated: boolean;
   drafts: Record<number, StageDraft>;
   conflictedLocalDrafts: Record<number, StageDraft>;
   draftRevisions: Record<number, number>;
-  /** Stage-1 inspector: which colliding pair the student is looking at. */
+
   selectedPairKey: string | null;
   judgeOutcome: ImageCodingJudgeResult | null;
   saveStatusByStage: SaveStatusByStage;
@@ -96,13 +78,7 @@ export type ImageCodingLessonAction =
   | { type: "set-transfer"; width?: number; height?: number; bits?: 1 | 2 | 3 }
   | { type: "select-pair"; key: string | null }
   | { type: "judge-result"; outcome: ImageCodingJudgeResult }
-  | { type: "mark-saving"; stageIndex: number }
-  | { type: "mark-saved"; stageIndex: number; revision?: number }
-  | { type: "mark-save-error"; stageIndex: number }
-  | { type: "mark-save-sync-error"; stageIndex: number }
-  | { type: "resolve-save-conflict"; stageIndex: number; draft?: StageDraft; revision?: number }
-  | { type: "restore-conflict-draft"; stageIndex: number }
-  | { type: "discard-conflict-draft"; stageIndex: number }
+  | SaveSyncAction<StageDraft>
   | { type: "dismiss-message" }
   | { type: "message"; text: string };
 
@@ -143,7 +119,6 @@ export function createImageCodingLessonState(
   };
 }
 
-/** The board the stage-2 editor shows: the official artwork until first edit. */
 export function boardMaskOf(draft: StageDraft) {
   if (!draft.board) return badgeToMask(officialBadge());
   return bitmaskFromBase64(16, 16, draft.board) ?? badgeToMask(officialBadge());
@@ -162,23 +137,10 @@ function withDraft(
   };
 }
 
-/** A stage number that is guaranteed to name a real stage. */
 function clampedStage(candidate: number): number {
   return getCodingStage(candidate) ? candidate : IMAGE_CODING_STAGES.length;
 }
 
-/**
- * Which stage the page shows once a project payload arrives.
- *
- * The *first* payload after mount decides the landing stage, and it has to come
- * from the server: a student who passed stage 1 and refreshed the page (no
- * `?stage=` in the URL) must land back on stage 2, not on stage 1. The local
- * `stageIndex` starts at 1 — always unlocked — so trusting it on hydration
- * silently discarded `currentStage`.
- *
- * Later payloads (autosave echoes, conflict reloads) must not yank the student
- * away from the stage they are working on, so the local index wins there.
- */
 function stageAfterLoad(
   state: ImageCodingLessonState,
   action: { currentStage: number; passedStages: number[]; isReset?: boolean },
@@ -307,107 +269,24 @@ export function transitionImageCodingLesson(
       };
 
     case "mark-saving":
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saving"),
-      };
-
-    case "mark-saved": {
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved"),
-      };
-    }
-
+    case "mark-saved":
     case "mark-save-error":
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "error"),
-      };
-
-    case "mark-save-sync-error": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "sync-error"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          true,
-        ),
-      };
-    }
-
-    case "resolve-save-conflict": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      const localDraft = state.drafts[action.stageIndex];
-      if (localDraft !== undefined) conflictedLocalDrafts[action.stageIndex] = localDraft;
-      return {
-        ...state,
-        drafts: { ...state.drafts, [action.stageIndex]: sanitizeDraft(action.draft ?? {}) },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
-        selectedPairKey: action.stageIndex === state.stageIndex ? null : state.selectedPairKey,
-        judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-      };
-    }
-
-    case "restore-conflict-draft": {
-      const backup = state.conflictedLocalDrafts[action.stageIndex];
-      if (backup === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      return {
-        ...state,
-        drafts: { ...state.drafts, [action.stageIndex]: backup },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
-        judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-      };
-    }
-
-    case "discard-conflict-draft": {
-      if (state.conflictedLocalDrafts[action.stageIndex] === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      return {
-        ...state,
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage:
-          status === "conflict"
-            ? markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved")
-            : state.saveStatusByStage,
-      };
-    }
+    case "mark-save-sync-error":
+    case "resolve-save-conflict":
+    case "restore-conflict-draft":
+    case "discard-conflict-draft":
+      return applySaveSyncAction(state, action, {
+        sanitizeDraft: (_stageIndex, raw) => sanitizeDraft(raw),
+        onConflict: (next, stageIndex) => ({
+          ...next,
+          selectedPairKey: stageIndex === next.stageIndex ? null : next.selectedPairKey,
+          judgeOutcome: stageIndex === next.stageIndex ? null : next.judgeOutcome,
+        }),
+        onRestore: (next, stageIndex) => ({
+          ...next,
+          judgeOutcome: stageIndex === next.stageIndex ? null : next.judgeOutcome,
+        }),
+      });
 
     case "dismiss-message":
       return { ...state, message: null };
@@ -420,7 +299,6 @@ export function transitionImageCodingLesson(
   }
 }
 
-/** Clamps any stored draft back into the legal domain (used on load/reload). */
 export function sanitizeDraft(raw: unknown): StageDraft {
   if (!raw || typeof raw !== "object") return emptyDraft();
   const { n, board, toners, table, width, height, bits } = raw as {

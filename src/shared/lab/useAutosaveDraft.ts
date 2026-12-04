@@ -54,19 +54,12 @@ export function useAutosaveDraft<TDraft>(getOptions: () => AutosaveDraftOptions<
   const appliedRev = new Map<number, number>();
   let appliedGeneration = 0;
   let appliedComponentsRev = 0;
-  // Project-wide fence on the shared library: a refused component-carrying
-  // write blocks EVERY later component-carrying send until the lesson
-  // state resyncs both the library snapshot and its revision (the reported
-  // counter is the resync target, not an adopted revision).
+
   let componentsFenceRev: number | null = null;
   let componentsInFlight = false;
   const conflicted = new Set<number>();
   let armSeq = 0;
-  // Which scopeId the lesson state on screen belongs to. On a class switch
-  // the first update still carries the previous class's save flags — arming
-  // then would PUT a stale snapshot under the new class. The lifecycle effect
-  // below re-points this variable right after the arm effect runs, so only
-  // dirty flags raised under the new state arm saves.
+
   let armedClass = untrack(() => getOptions().scopeId);
   let generation = 0;
   const armDraft = new Map<number, { stage: number; draft: TDraft }>();
@@ -145,11 +138,7 @@ export function useAutosaveDraft<TDraft>(getOptions: () => AutosaveDraftOptions<
         }
         const componentsRev =
           typeof result?.componentsRevision === "number" ? result.componentsRevision : undefined;
-        // Only our own APPLIED write raises the counter we claim: a refusal
-        // merely reports where the server stands, and adopting that number
-        // without the matching snapshot is the stale-list overwrite hole —
-        // the fence below holds every component send until the reconcile
-        // lands both the library and its revision.
+
         if (componentsRev !== undefined && result?.applied !== false) {
           appliedComponentsRev = Math.max(appliedComponentsRev, componentsRev);
         }
@@ -196,11 +185,10 @@ export function useAutosaveDraft<TDraft>(getOptions: () => AutosaveDraftOptions<
     requests.set(stage, request);
   };
 
-  // Effect 1: Arm timers when dirty flags or deps change, and reconcile fences/queues.
   createEffect(
     () => {
       const opts = getOptions();
-      // Read deps and status collections so Solid tracks changes cleanly.
+
       const depsSnapshot = opts.deps ? [...opts.deps] : [];
       const saveStatusesSnapshot = opts.saveStatuses ? { ...opts.saveStatuses } : undefined;
       const dirtyStagesSnapshot = opts.dirtyStages ? [...opts.dirtyStages] : undefined;
@@ -280,7 +268,6 @@ export function useAutosaveDraft<TDraft>(getOptions: () => AutosaveDraftOptions<
     },
   );
 
-  // Effect 2: Expose flushPreservedDrafts handler on the caller's ref box.
   const flushTarget = createMemo(() => getOptions().flushPreservedDrafts);
   createEffect(flushTarget, (target) => {
     if (!target) return;
@@ -321,8 +308,6 @@ export function useAutosaveDraft<TDraft>(getOptions: () => AutosaveDraftOptions<
     };
   });
 
-  // Effect 3: Class / reset lifecycle — runs AFTER Effect 1 so stale dirty
-  // flags surviving a class switch never arm against the new scopeId.
   const lifecycleKey = createMemo(() => {
     const opts = getOptions();
     return `${opts.scopeId ?? "\0"}\0${opts.resetVersion ?? 0}`;

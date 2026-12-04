@@ -1,18 +1,3 @@
-/**
- * The five signals the sender actually transmits.
- *
- * Each stage compresses the same 16×16 badge with a different lossy step and
- * compares the resulting strings across the whole gallery:
- *   stage 1 — an n×n majority-threshold mask,
- *   stage 2 — a forged 16×16 mask reduced to the official 8×8 code,
- *   stage 3 — the badge printed through the nearest-toner table of a loadout,
- *   stage 4 — the badge printed through a hand-written mapping table,
- *   stage 5 — a w×h grid of brightness levels under a bit budget.
- *
- * The judge only ever compares these strings, so "the receiver can tell two
- * cards apart" is literally "their signals differ".
- */
-
 import type { BadgeImage } from "./badge.ts";
 import { badgeLuminance } from "./badge.ts";
 import { downsampleMask, downsampleValues } from "./downsample.ts";
@@ -32,29 +17,20 @@ export type ForgeSignature = { kind: "forge"; bits: string };
 
 export type CodingSignature = MaskSignature | TonerSignature | BudgetSignature | ForgeSignature;
 
-/** Stage 1: the n×n majority reduction of a badge's ink mask. */
 export function maskSignatureAt(mask: BitMask, n: number): MaskSignature {
   const small = downsampleMask(mask, n, n);
   return { kind: "mask", n, bits: small.cells.join("") };
 }
 
-/** Stages 3 and 4: the printed badge, one toner index per cell. */
 export function tonerSignature(badge: BadgeImage, table: MappingTable): TonerSignature {
   const printed = quantizeBadge(badge, table);
   return { kind: "toner", cells: printed.cells.join(",") };
 }
 
-/** Number of brightness levels a colour depth provides. */
 export function levelCount(bits: 1 | 2 | 3): number {
   return 1 << bits;
 }
 
-/**
- * Stage 5: average each w×h cell's brightness, then quantise that average into
- * `2^bits` levels. Averaging happens on the raw 0..255 brightness so a 14-point
- * ink difference survives a coarse grid; quantising per pixel first would throw
- * that difference away before the average ever saw it.
- */
 export function budgetSignature(
   badge: BadgeImage,
   width: number,
@@ -72,7 +48,6 @@ export function budgetSignature(
   return { kind: "budget", width, height, bits, levels: cells.join("") };
 }
 
-/** The compared payload of a signature — what uniqueness is measured on. */
 export function signatureKey(signature: CodingSignature): string {
   switch (signature.kind) {
     case "mask":

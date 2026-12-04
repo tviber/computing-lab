@@ -22,23 +22,19 @@
     opacity 120ms ease-out,
     scale 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-
 .ui-hint-anchor {
   display: inline-flex;
   min-width: 0;
   align-items: center;
 }
-
 .ui-tooltip-content[data-starting-style],
 .ui-tooltip-content[data-ending-style] {
   opacity: 0;
   scale: 0.96;
 }
-
 .ui-tooltip-content[data-instant] {
   transition: none;
 }
-
 .ui-tooltip-arrow {
   width: 8px;
   height: 8px;
@@ -46,42 +42,34 @@
   background: var(--ui-tooltip-bg);
   rotate: 45deg;
 }
-
 .ui-tooltip-arrow[data-side="bottom"] {
   top: -4px;
 }
-
 .ui-tooltip-arrow[data-side="top"] {
   bottom: -4px;
 }
-
 .ui-tooltip-arrow[data-side="left"] {
   right: -4px;
 }
-
 .ui-tooltip-arrow[data-side="right"] {
   left: -4px;
 }
-
 .ui-tooltip-body {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-
 .ui-tooltip-title {
   color: #fff;
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
 }
-
 .ui-tooltip-copy {
   color: rgb(255 255 255 / 84%);
   font-size: 12px;
   line-height: 1.55;
 }
-
 .ui-tooltip-meta {
   display: flex;
   flex-wrap: wrap;
@@ -91,13 +79,11 @@
   font-size: 10.5px;
   line-height: 1.5;
 }
-
 .ui-tooltip-meta strong,
 .ui-tooltip-copy strong {
   color: #fff;
   font-weight: 700;
 }
-
 .ui-tooltip-meta code,
 .ui-tooltip-copy code {
   padding: 1px 4px;
@@ -106,34 +92,28 @@
   color: #fff;
   font-size: 0.95em;
 }
-
 .ui-tooltip-term {
   display: grid;
   gap: 2px;
 }
-
 .ui-tooltip-term > strong {
   color: #fff;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
 }
-
 .ui-tooltip-term > span {
   color: rgb(255 255 255 / 84%);
 }
-
 .ui-tooltip-byte {
   display: grid;
   gap: 5px;
 }
-
 .ui-tooltip-byte__head {
   color: rgb(255 255 255 / 72%);
   font-family: var(--font-mono);
   font-size: 10.5px;
 }
-
 .ui-tooltip-byte__grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -141,7 +121,6 @@
   font-family: var(--font-mono);
   font-size: 11px;
 }
-
 .ui-tooltip-byte__grid dt {
   color: rgb(255 255 255 / 52%);
   font-family: inherit;
@@ -150,16 +129,13 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-
 .ui-tooltip-byte__grid dd {
   color: #fff;
 }
-
 @media (prefers-reduced-motion: reduce) {
   .ui-tooltip-content {
     transition: opacity 80ms linear;
   }
-
   .ui-tooltip-content[data-starting-style],
   .ui-tooltip-content[data-ending-style] {
     scale: 1;

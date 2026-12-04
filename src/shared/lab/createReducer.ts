@@ -10,20 +10,6 @@ function createSlice(initialValue: unknown): Slice {
   return { read, write: (value) => write(value) };
 }
 
-/**
- * Pure-reducer signal wrapper for lesson state machines that live in
- * `src/features/<lab>/lesson/state.ts`.
- *
- * Each top-level state field gets its own signal and a getter on a stable
- * state object. Readers therefore subscribe to the slices they read, while
- * nested lesson data (drafts, payload arrays, judge results) stays plain:
- * autosave can keep immutable draft snapshots and workers can structured-
- * clone those values without hitting Proxy objects.
- *
- * The reducer contract keeps the top-level key set stable. Lesson reducers
- * already do this by spreading the previous state; a shape change is a bug,
- * not a state transition.
- */
 export function createReducer<S extends object, A>(
   reducer: (state: S, action: A) => S,
   initialState: S,

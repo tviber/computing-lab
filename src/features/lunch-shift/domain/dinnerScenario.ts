@@ -65,7 +65,6 @@ const DINNER_FIXTURES: FixtureOrder[] = [
 
 export const DINNER_SCENARIO = buildScenario("F", DINNER_FIXTURES);
 
-/** Order wording is shared with the stage so browser and judge replay the same rush. */
 export const DINNER_PUBLIC_ORDERS = DINNER_SCENARIO.orders.map((order) => ({
   id: order.id,
   request: order.request,

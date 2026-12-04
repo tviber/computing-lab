@@ -6,9 +6,9 @@ export type LabProjectPayload<TDraft> = {
   draftRevisions?: Record<string, number>;
   projectGeneration?: number;
   staffFreeNavigation?: boolean;
-  /** Submissions already made per stage — drives progressive hint disclosure. */
+
   attemptsByStage?: Record<number, number>;
-  /** Hint disclosures opened per stage. */
+
   hintsByStage?: Record<number, number>;
 };
 
@@ -33,10 +33,7 @@ export type LabTransport = {
   save<T>(scopeId: string, labId: string, body: Record<string, unknown>): Promise<T>;
   judge<T>(scopeId: string, labId: string, body: Record<string, unknown>): Promise<T>;
   reset<T>(scopeId: string, labId: string, body: Record<string, unknown>): Promise<T>;
-  /**
-   * Record one hint disclosure open. Optional: runtimes that predate the
-   * study record simply do not report help-seeking.
-   */
+
   hint?(scopeId: string, labId: string, body: Record<string, unknown>): Promise<unknown>;
   acknowledgeGuide(scopeId: string): Promise<unknown>;
 };

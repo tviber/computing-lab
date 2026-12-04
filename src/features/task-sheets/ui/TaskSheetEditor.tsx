@@ -1,11 +1,3 @@
-/**
- * 问卷星-style sheet editor: a question palette plus a vertical flow of
- * editable question cards. Local validity is checked per card before the
- * debounced whole-document save reaches the server. Pure editing logic —
- * the reducer and the completeness/save checks — lives in lesson/ and
- * domain/; this file only composes the visual layer.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";

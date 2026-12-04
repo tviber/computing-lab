@@ -122,7 +122,6 @@ export function evaluateStatsStage(
     };
   }
 
-  // Stage 4: Sigmoid bridge
   const d = draft as SigmoidBridgeDraft;
   const fit = evaluateSigmoidFit(d.w, d.b);
   const accOk = fit.accuracy >= SIGMOID_ACCURACY_THRESHOLD;

@@ -23,7 +23,6 @@ export function defaultControls(stageIndex = 1): DecodingControls {
   };
 }
 
-/** All untrusted controls, including old saved drafts, cross this boundary. */
 export function normalizeControls(raw: unknown, stageIndex = 1): DecodingControls {
   const base = defaultControls(stageIndex);
   const value = (raw && typeof raw === "object" ? raw : {}) as Partial<DecodingControls>;
@@ -102,7 +101,7 @@ export function bitPlanePixels(
 }
 
 export const AUDIO_SAMPLE_RATE = 8000;
-/** Unsigned 8-bit PCM stays in [-0.25, 0.25], even for a wrongly routed file. */
+
 export function audioSamples(bytes: readonly number[]): number[] {
   return bytes
     .slice(0, AUDIO_SAMPLE_RATE * 4)
@@ -113,7 +112,7 @@ export function audioFingerprint(bytes: readonly number[]): number[] {
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
   return [bytes.length, hash];
 }
-/** Integer triangle synthesis avoids platform-specific trigonometric rounding. */
+
 export function melodyBytes(notes: readonly number[]): number[] {
   return notes.flatMap((note) => {
     const period = Math.max(4, Math.round(AUDIO_SAMPLE_RATE / note));
@@ -134,7 +133,7 @@ export function decodeFile(bytes: readonly number[], decoder: DecoderChoice): Fi
 }
 
 export type RepairFault = "offset" | "channels" | "height";
-/** Render the bug itself; valid wrong pixels are evidence, not exceptions. */
+
 export function repairFaultPixels(bytes: readonly number[], fault: RepairFault): PixelMatrix {
   const good = decodeBmp(bytes);
   if (fault === "channels") return good.map((row) => row.map(([r, g, b]) => [b, g, r]));

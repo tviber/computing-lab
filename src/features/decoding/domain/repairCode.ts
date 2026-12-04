@@ -1,5 +1,3 @@
-/** The stage-6 decoder template and its three choice-only code slots. */
-
 export type RepairSlotId = "offset" | "channels" | "flip";
 
 export type RepairSlotDef = Readonly<{
@@ -66,7 +64,6 @@ function chosen(values: RepairSlotValues, id: RepairSlotId): string {
     : REPAIR_CODE_SLOTS.find((slot) => slot.id === id)!.defaultValue;
 }
 
-/** Assemble the real, runnable Python source from the three selected chips. */
 export function buildRepairCode(values: RepairSlotValues): string {
   const offset = chosen(values, "offset");
   const channels = chosen(values, "channels");
@@ -93,7 +90,6 @@ export function buildRepairCode(values: RepairSlotValues): string {
 `;
 }
 
-/** Restore chip choices only when the draft is exactly this generated template. */
 export function repairSlotValuesFromCode(code: string): RepairSlotValues | null {
   const normalized = code.replace(/\r\n/g, "\n").trimEnd();
   const offsetOptions = optionFor("offset");

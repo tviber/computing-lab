@@ -6,14 +6,9 @@ import type {
 import { nextLogisticRegressionStage } from "../../../src/features/logistic-regression/domain/stages.ts";
 import { evaluateLogisticRegressionSubmission } from "../../../src/features/logistic-regression/lesson/judge.ts";
 import { sanitizeTrainDraft } from "../../../src/features/logistic-regression/lesson/state.ts";
-import { parseJsonColumn, withTransaction } from "../../db/client.ts";
-import {
-  advanceStage,
-  insertSubmission,
-  type LabJudgeError,
-  type ProjectRow,
-} from "../pipeline.ts";
+import { parseJsonColumn } from "../../db/client.ts";
 import { judgeEvidence } from "../../knowledge.ts";
+import { commitJudgeOutcome, type LabJudgeError, type ProjectRow } from "../pipeline.ts";
 
 export function latestPassedTraining(
   db: DatabaseSync,
@@ -46,25 +41,14 @@ export function judgeLogisticRegressionSubmission(
   );
   if ("error" in evaluation) return evaluation;
   const { result, snapshot, score, total, passed } = evaluation;
-  withTransaction(db, () => {
-    result.submissionId = insertSubmission(db, {
-      projectId: project.id,
-      userId: project.userId,
-      labId: project.labId,
-      stageIndex,
-      snapshot,
-      score,
-      total,
-      passed,
-      testSummary: result.testSummary,
-      evidence: judgeEvidence(project.labId, stageIndex, result),
-    });
-    if (passed) {
-      const progress = advanceStage(db, project, stageIndex, nextLogisticRegressionStage);
-      result.passedStages = progress.passedStages;
-      result.currentStage = progress.currentStage;
-    }
+  return commitJudgeOutcome(db, project, stageIndex, {
+    result,
+    snapshot,
+    score,
+    total,
+    passed,
+    testSummary: result.testSummary,
+    evidence: judgeEvidence(project.labId, stageIndex, result),
+    nextStage: nextLogisticRegressionStage,
   });
-
-  return result;
 }

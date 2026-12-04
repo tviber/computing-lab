@@ -8,10 +8,6 @@ export type CircuitCanvasProps = {
   selectedNodeId: string | null;
   pendingWire: PendingWire;
   dispatch: (action: CalculatorLessonAction) => void;
-  /**
-   * Read-only presentation for forensics/review: no editing gestures, no
-   * keyboard shortcuts, no mutation dispatch. Collapse badges still toggle —
-   * locally, without touching the stored graph.
-   */
+
   readOnly?: boolean;
 };

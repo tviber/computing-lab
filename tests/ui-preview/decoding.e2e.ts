@@ -69,11 +69,9 @@ for (const viewport of ["desktop", "tablet", "mobile"]) {
         await expect(frame.getByText("保存失败", { exact: true })).toBeVisible();
       if (scenario === "load-error")
         await expect(frame.getByRole("alert")).toContainText("草稿加载失败");
-      // Each scene switch remounts the frame — its height must re-converge
-      // to the new document before the capture.
+
       await expectFrameHeightSynced(page);
-      // Save review evidence outside the checkout; no machine-specific baselines.
-      // fullPage covers the whole scroll height, including the auto-sized frame.
+
       await fullPageShot(
         page,
         join(tmpdir(), `computing-lab-decoding-${viewport}-${scenario}.png`),

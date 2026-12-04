@@ -4,11 +4,6 @@ import type { TrainingSettings } from "./protocol.ts";
 import type { MessageInspection } from "./tokenizer.ts";
 import { inspectMessageWithModel, tokenizeWords } from "./tokenizer.ts";
 
-/**
- * The stage-1 opponent: a deliberately naive keyword blocker. It only checks
- * whether a banned substring appears, which is exactly the kind of rule a
- * student can walk around in ten seconds (拆词、换词、加空格).
- */
 export const KEYWORD_BLACKLIST = [
   "中奖",
   "免费",
@@ -20,7 +15,6 @@ export const KEYWORD_BLACKLIST = [
   "转账",
 ] as const;
 
-/** Words that still smell like an advert after the banned ones are gone. */
 const SPAM_SIGNALS = [
   "限时",
   "名额",
@@ -183,11 +177,6 @@ export function checkRedTeamHam(inspection: MessageInspection): RedTeamCheck {
   };
 }
 
-/**
- * The six mixed messages the defender sees in stage 2: three adverts the
- * hacker already slipped through, three ordinary texts that reuse advert
- * vocabulary. Tokens are precomputed once so the judge and the UI agree.
- */
 export const DEFENDER_MESSAGES: CalibrationMessage[] = [
   {
     id: "spam-1",
@@ -248,10 +237,6 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-/**
- * The stage-4 target: the model the student trained in stage 3, replayed with
- * a fixed 50% threshold so the phone readout and the judge always agree.
- */
 export function createRedTeamClassifier({ eta, epochs }: TrainingSettings): {
   bias: number;
   threshold: number;

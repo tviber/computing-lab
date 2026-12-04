@@ -5,7 +5,7 @@ import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { LAB_TITLES, type LabVisibility } from "../../shared/lab/labs";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { Redirect } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { Icon } from "../../shared/ui/Icon";
 import { mergeAdminLabCatalog, type AdminLabCatalogEntry } from "../labCatalog";
 import type { AdminClass } from "./AdminTypes";
@@ -184,272 +184,253 @@ export function AdminLabsPage() {
   });
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
-          <main aria-labelledby="labs-page-title" class="page-content profile-main">
-            <section class="profile-intro">
-              <p class="eyebrow">管理 / ADMIN</p>
-              <h1 id="labs-page-title">实验管理</h1>
-            </section>
-            <Show when={pageError()}>
-              {(msg) => (
-                <p class="auth-error" role="alert">
-                  {msg()}
-                </p>
-              )}
-            </Show>
-            <Show when={catalogWarning()}>
-              {(msg) => (
-                <p class="auth-error" role="status">
-                  {msg()}
-                </p>
-              )}
-            </Show>
-
-            <div class="admin-grid admin-grid-single">
-              <section aria-labelledby="labs-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">LABS</p>
-                  <h2 id="labs-title">实验开放状态</h2>
-                </div>
-                <p class="admin-labs-hint">
-                  隐藏的实验只有管理员可见；开放的实验对勾选班级的成员可见。修改后统一保存生效。
-                </p>
-                <div class="admin-labs-savebar">
-                  <span aria-live="polite" class="admin-labs-dirty-count">
-                    {dirtyCount() > 0 ? `${dirtyCount()} 个实验有未保存修改` : "所有设置已保存"}
-                  </span>
-                  <Button
-                    class="button button-primary"
-                    disabled={dirtyCount() === 0 || classes() === null || saving()}
-                    onClick={() => void save()}
-                    type="button"
-                  >
-                    {saving() ? "正在保存…" : "保存全部修改"}
-                  </Button>
-                </div>
-                <div
-                  aria-label="实验开放设置"
-                  class="admin-account-table-scroll"
-                  role="region"
-                  tabindex={0}
-                >
-                  <table class="admin-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">实验</th>
-                        <th scope="col">关卡数</th>
-                        <th scope="col">状态</th>
-                        <th scope="col">开放设置</th>
-                        <th scope="col">修改状态</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={labIds()}>
-                        {(labId) => {
-                          const lab = () => labsById().get(labId)!;
-                          const draft = () => drafts()[labId];
-                          const dirty = () => {
-                            const d = draft();
-                            const cls = classes();
-                            return d && cls !== null ? !sameDraft(d, draftOf(lab(), cls)) : false;
-                          };
-                          const stateLabel = () => {
-                            if (!lab().serverRegistered) return "待服务器同步";
-                            const d = draft();
-                            if (!d) return "…";
-                            if (d.hidden) return "已隐藏";
-                            const cls = classes();
-                            if (cls === null) return "班级数据不可用";
-                            return d.checked.size === cls.length
-                              ? "全部班级"
-                              : `${d.checked.size} 个班`;
-                          };
-
-                          return (
-                            <tr>
-                              <td>
-                                {LAB_TITLES[labId] ?? labId}
-                                <span class="admin-lab-id">{labId}</span>
-                              </td>
-                              <td>{lab().stageCount}</td>
-                              <td>
-                                <span
-                                  class={`admin-lab-state${draft()?.hidden ? " is-hidden" : ""}`}
-                                >
-                                  {stateLabel()}
-                                </span>
-                              </td>
-                              <td class="admin-lab-config">
-                                <Show
-                                  fallback={<span>服务器尚未注册此实验，暂不能修改开放设置。</span>}
-                                  when={lab().serverRegistered}
-                                >
-                                  <Show when={draft()}>
-                                    {(currentDraft) => (
-                                      <>
-                                        <div class="admin-lab-mode" role="radiogroup">
-                                          <label class="admin-lab-mode-option">
-                                            <input
-                                              checked={!currentDraft().hidden}
-                                              disabled={classes() === null || saving()}
-                                              name={`visibility-${labId}`}
-                                              onChange={() =>
-                                                patchDraft(labId, (d) => ({
-                                                  ...d,
-                                                  hidden: false,
-                                                }))
-                                              }
-                                              type="radio"
-                                            />
-                                            开放
-                                          </label>
-                                          <label class="admin-lab-mode-option">
-                                            <input
-                                              checked={currentDraft().hidden}
-                                              disabled={classes() === null || saving()}
-                                              name={`visibility-${labId}`}
-                                              onChange={() =>
-                                                patchDraft(labId, (d) => ({
-                                                  ...d,
-                                                  hidden: true,
-                                                }))
-                                              }
-                                              type="radio"
-                                            />
-                                            隐藏（仅管理员可见）
-                                          </label>
-                                        </div>
-                                        <Show when={!currentDraft().hidden}>
-                                          <div class="admin-lab-classes">
-                                            <div class="admin-lab-class-actions">
-                                              <Button
-                                                class="admin-lab-class-action"
-                                                disabled={classes() === null || saving()}
-                                                onClick={() =>
-                                                  patchDraft(labId, (d) => ({
-                                                    ...d,
-                                                    checked: new Set(
-                                                      classes()?.map((c) => c.id) ?? [],
-                                                    ),
-                                                  }))
-                                                }
-                                                type="button"
-                                              >
-                                                全选
-                                              </Button>
-                                              <Button
-                                                class="admin-lab-class-action"
-                                                disabled={classes() === null || saving()}
-                                                onClick={() =>
-                                                  patchDraft(labId, (d) => ({
-                                                    ...d,
-                                                    checked: new Set(),
-                                                  }))
-                                                }
-                                                type="button"
-                                              >
-                                                取消全部
-                                              </Button>
-                                            </div>
-                                            <For each={classIds()}>
-                                              {(klassId) => {
-                                                const klass = () => classesById().get(klassId)!;
-                                                return (
-                                                  <label class="admin-lab-class">
-                                                    <Checkbox
-                                                      checked={currentDraft().checked.has(klassId)}
-                                                      disabled={classes() === null || saving()}
-                                                      onCheckedChange={(nextChecked) =>
-                                                        patchDraft(labId, (d) => {
-                                                          const checkedClasses = new Set(d.checked);
-                                                          if (nextChecked === true)
-                                                            checkedClasses.add(klassId);
-                                                          else checkedClasses.delete(klassId);
-                                                          return { ...d, checked: checkedClasses };
-                                                        })
-                                                      }
-                                                    >
-                                                      <CheckboxIndicator>
-                                                        <Icon name="check" size={14} />
-                                                      </CheckboxIndicator>
-                                                    </Checkbox>
-                                                    {klass().name}
-                                                  </label>
-                                                );
-                                              }}
-                                            </For>
-                                            <Show when={classes()?.length === 0}>
-                                              <span class="admin-lab-class-empty">
-                                                还没有班级，先在账号管理里创建。
-                                              </span>
-                                            </Show>
-                                          </div>
-                                        </Show>
-                                      </>
-                                    )}
-                                  </Show>
-                                </Show>
-                              </td>
-                              <td>
-                                {dirty() ? <span class="admin-lab-unsaved">未保存</span> : "—"}
-                              </td>
-                            </tr>
-                          );
-                        }}
-                      </For>
-                      <Switch>
-                        <Match when={labs() === null}>
-                          <tr>
-                            <td colspan={5}>
-                              {labsLoadError() ? "实验列表加载失败。" : "正在加载实验…"}
-                            </td>
-                          </tr>
-                        </Match>
-                        <Match when={labs()?.length === 0}>
-                          <tr>
-                            <td colspan={5}>还没有实验。</td>
-                          </tr>
-                        </Match>
-                      </Switch>
-                    </tbody>
-                  </table>
-                </div>
-                <Switch>
-                  <Match when={classes() === null && labs() !== null && classesLoadError()}>
-                    <p class="auth-error" role="status">
-                      班级列表不可用，开放范围暂时无法编辑。
-                    </p>
-                  </Match>
-                  <Match when={classes() === null && labs() !== null}>
-                    <p class="admin-labs-hint" role="status">
-                      正在加载班级列表…
-                    </p>
-                  </Match>
-                </Switch>
-              </section>
-            </div>
-          </main>
-        </AppPageLayout>
-      }
+    <AuthGate
+      allow={() => auth.role === "admin"}
+      eyebrow="管理 / 无权访问"
+      deniedHeading="只有管理员可以打开实验管理"
     >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={auth.role !== "admin"}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">管理 / 无权访问</p>
-            <h1>只有管理员可以打开实验管理</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+      <AppPageLayout class="admin-page">
+        <main aria-labelledby="labs-page-title" class="page-content profile-main">
+          <section class="profile-intro">
+            <p class="eyebrow">管理 / ADMIN</p>
+            <h1 id="labs-page-title">实验管理</h1>
+          </section>
+          <Show when={pageError()}>
+            {(msg) => (
+              <p class="auth-error" role="alert">
+                {msg()}
+              </p>
+            )}
+          </Show>
+          <Show when={catalogWarning()}>
+            {(msg) => (
+              <p class="auth-error" role="status">
+                {msg()}
+              </p>
+            )}
+          </Show>
+
+          <div class="admin-grid admin-grid-single">
+            <section aria-labelledby="labs-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">LABS</p>
+                <h2 id="labs-title">实验开放状态</h2>
+              </div>
+              <p class="admin-labs-hint">
+                隐藏的实验只有管理员可见；开放的实验对勾选班级的成员可见。修改后统一保存生效。
+              </p>
+              <div class="admin-labs-savebar">
+                <span aria-live="polite" class="admin-labs-dirty-count">
+                  {dirtyCount() > 0 ? `${dirtyCount()} 个实验有未保存修改` : "所有设置已保存"}
+                </span>
+                <Button
+                  class="button button-primary"
+                  disabled={dirtyCount() === 0 || classes() === null || saving()}
+                  onClick={() => void save()}
+                  type="button"
+                >
+                  {saving() ? "正在保存…" : "保存全部修改"}
+                </Button>
+              </div>
+              <div
+                aria-label="实验开放设置"
+                class="admin-account-table-scroll"
+                role="region"
+                tabindex={0}
+              >
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">实验</th>
+                      <th scope="col">关卡数</th>
+                      <th scope="col">状态</th>
+                      <th scope="col">开放设置</th>
+                      <th scope="col">修改状态</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={labIds()}>
+                      {(labId) => {
+                        const lab = () => labsById().get(labId)!;
+                        const draft = () => drafts()[labId];
+                        const dirty = () => {
+                          const d = draft();
+                          const cls = classes();
+                          return d && cls !== null ? !sameDraft(d, draftOf(lab(), cls)) : false;
+                        };
+                        const stateLabel = () => {
+                          if (!lab().serverRegistered) return "待服务器同步";
+                          const d = draft();
+                          if (!d) return "…";
+                          if (d.hidden) return "已隐藏";
+                          const cls = classes();
+                          if (cls === null) return "班级数据不可用";
+                          return d.checked.size === cls.length
+                            ? "全部班级"
+                            : `${d.checked.size} 个班`;
+                        };
+
+                        return (
+                          <tr>
+                            <td>
+                              {LAB_TITLES[labId] ?? labId}
+                              <span class="admin-lab-id">{labId}</span>
+                            </td>
+                            <td>{lab().stageCount}</td>
+                            <td>
+                              <span class={`admin-lab-state${draft()?.hidden ? " is-hidden" : ""}`}>
+                                {stateLabel()}
+                              </span>
+                            </td>
+                            <td class="admin-lab-config">
+                              <Show
+                                fallback={<span>服务器尚未注册此实验，暂不能修改开放设置。</span>}
+                                when={lab().serverRegistered}
+                              >
+                                <Show when={draft()}>
+                                  {(currentDraft) => (
+                                    <>
+                                      <div class="admin-lab-mode" role="radiogroup">
+                                        <label class="admin-lab-mode-option">
+                                          <input
+                                            checked={!currentDraft().hidden}
+                                            disabled={classes() === null || saving()}
+                                            name={`visibility-${labId}`}
+                                            onChange={() =>
+                                              patchDraft(labId, (d) => ({
+                                                ...d,
+                                                hidden: false,
+                                              }))
+                                            }
+                                            type="radio"
+                                          />
+                                          开放
+                                        </label>
+                                        <label class="admin-lab-mode-option">
+                                          <input
+                                            checked={currentDraft().hidden}
+                                            disabled={classes() === null || saving()}
+                                            name={`visibility-${labId}`}
+                                            onChange={() =>
+                                              patchDraft(labId, (d) => ({
+                                                ...d,
+                                                hidden: true,
+                                              }))
+                                            }
+                                            type="radio"
+                                          />
+                                          隐藏（仅管理员可见）
+                                        </label>
+                                      </div>
+                                      <Show when={!currentDraft().hidden}>
+                                        <div class="admin-lab-classes">
+                                          <div class="admin-lab-class-actions">
+                                            <Button
+                                              class="admin-lab-class-action"
+                                              disabled={classes() === null || saving()}
+                                              onClick={() =>
+                                                patchDraft(labId, (d) => ({
+                                                  ...d,
+                                                  checked: new Set(
+                                                    classes()?.map((c) => c.id) ?? [],
+                                                  ),
+                                                }))
+                                              }
+                                              type="button"
+                                            >
+                                              全选
+                                            </Button>
+                                            <Button
+                                              class="admin-lab-class-action"
+                                              disabled={classes() === null || saving()}
+                                              onClick={() =>
+                                                patchDraft(labId, (d) => ({
+                                                  ...d,
+                                                  checked: new Set(),
+                                                }))
+                                              }
+                                              type="button"
+                                            >
+                                              取消全部
+                                            </Button>
+                                          </div>
+                                          <For each={classIds()}>
+                                            {(klassId) => {
+                                              const klass = () => classesById().get(klassId)!;
+                                              return (
+                                                <label class="admin-lab-class">
+                                                  <Checkbox
+                                                    checked={currentDraft().checked.has(klassId)}
+                                                    disabled={classes() === null || saving()}
+                                                    onCheckedChange={(nextChecked) =>
+                                                      patchDraft(labId, (d) => {
+                                                        const checkedClasses = new Set(d.checked);
+                                                        if (nextChecked === true)
+                                                          checkedClasses.add(klassId);
+                                                        else checkedClasses.delete(klassId);
+                                                        return { ...d, checked: checkedClasses };
+                                                      })
+                                                    }
+                                                  >
+                                                    <CheckboxIndicator>
+                                                      <Icon name="check" size={14} />
+                                                    </CheckboxIndicator>
+                                                  </Checkbox>
+                                                  {klass().name}
+                                                </label>
+                                              );
+                                            }}
+                                          </For>
+                                          <Show when={classes()?.length === 0}>
+                                            <span class="admin-lab-class-empty">
+                                              还没有班级，先在账号管理里创建。
+                                            </span>
+                                          </Show>
+                                        </div>
+                                      </Show>
+                                    </>
+                                  )}
+                                </Show>
+                              </Show>
+                            </td>
+                            <td>{dirty() ? <span class="admin-lab-unsaved">未保存</span> : "—"}</td>
+                          </tr>
+                        );
+                      }}
+                    </For>
+                    <Switch>
+                      <Match when={labs() === null}>
+                        <tr>
+                          <td colspan={5}>
+                            {labsLoadError() ? "实验列表加载失败。" : "正在加载实验…"}
+                          </td>
+                        </tr>
+                      </Match>
+                      <Match when={labs()?.length === 0}>
+                        <tr>
+                          <td colspan={5}>还没有实验。</td>
+                        </tr>
+                      </Match>
+                    </Switch>
+                  </tbody>
+                </table>
+              </div>
+              <Switch>
+                <Match when={classes() === null && labs() !== null && classesLoadError()}>
+                  <p class="auth-error" role="status">
+                    班级列表不可用，开放范围暂时无法编辑。
+                  </p>
+                </Match>
+                <Match when={classes() === null && labs() !== null}>
+                  <p class="admin-labs-hint" role="status">
+                    正在加载班级列表…
+                  </p>
+                </Match>
+              </Switch>
+            </section>
+          </div>
+        </main>
+      </AppPageLayout>
+    </AuthGate>
   );
 }

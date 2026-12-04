@@ -89,12 +89,12 @@ describe("NightWatchPanel", () => {
       );
       return { n: Number(cells[0]), identified: Number(cells[2].split("/")[0]) };
     });
-    // The probe list *is* the table, in order — the dip has to be visible.
+
     expect(rows.map((row) => row.n)).toEqual([...stage1.probes]);
     expect(rows.map((row) => row.identified)).toEqual([2, 4, 6, 1, 8, 8, 8]);
     const at = (n: number) => rows.find((row) => row.n === n)!.identified;
-    expect(at(8)).toBeLessThan(at(7)); // aliasing: the finer grid is worse
-    expect(at(4)).toBeLessThan(at(6)); // coarse grids lose the fine marks
+    expect(at(8)).toBeLessThan(at(7));
+    expect(at(4)).toBeLessThan(at(6));
   });
 });
 
@@ -126,8 +126,7 @@ describe("ForgeBoardPanel", () => {
         stage={stage2}
       />
     ));
-    // Untouched artwork: the whole requirement is outstanding, and the panel says
-    // so in the same words the page puts next to the disabled submit button.
+
     expect(forgeShortfall(stage2, official)).toBe(8);
     expect(
       document.querySelector(".coding-note.is-bad")?.textContent?.replace(/\s+/g, ""),
@@ -140,12 +139,10 @@ describe("ColorTerritoryPanel", () => {
     const withMagenta = render(() => (
       <ColorTerritoryPanel onToggleToner={vi.fn()} stage={stage3} toners={[0, 1, 2, 7]} />
     ));
-    // Merging is normal — the lesson is *which* inks merge. Magenta claims both
-    // indigo and rosewood; without magenta they split between blue and red.
+
     expect(withMagenta.container.textContent).toContain("靛青 与 紫檀");
     expect(withMagenta.container.querySelector(".coding-merged.has-merge")).not.toBeNull();
-    // Magenta also swallows the only difference some cards had: the lamp goes
-    // red because the receiver can no longer tell those cards apart.
+
     expect(withMagenta.container.querySelector(".coding-merged.is-collision")).not.toBeNull();
     expect(withMagenta.container.textContent).toContain(
       "接收端已经分不清。有卡片图印出来完全一样。",
@@ -158,8 +155,7 @@ describe("ColorTerritoryPanel", () => {
     expect(withoutMagenta.container.textContent).not.toContain("靛青 与 紫檀");
     expect(withoutMagenta.container.textContent).toContain("靛青 → 靛蓝");
     expect(withoutMagenta.container.textContent).toContain("紫檀 → 红");
-    // Three pairs still share a cartridge, yet every card keeps a distinct
-    // shape: the lamp stays amber and says so instead of crying failure.
+
     expect(withoutMagenta.container.querySelector(".coding-merged.has-merge")).not.toBeNull();
     expect(withoutMagenta.container.querySelector(".coding-merged.is-collision")).toBeNull();
     expect(withoutMagenta.container.textContent).toContain("形状仍可区分");

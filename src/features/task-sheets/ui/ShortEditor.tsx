@@ -1,8 +1,3 @@
-/**
- * Short-answer question editor: max score plus the teacher-only reference
- * answer shown while grading.
- */
-
 import type { ShortQuestion } from "../domain/schema";
 import type { EditorAction } from "../lesson/editorActions";
 import { NumberInput } from "./NumberInput";

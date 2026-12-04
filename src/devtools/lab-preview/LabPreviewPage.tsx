@@ -13,13 +13,6 @@ const VIEWPORTS = [
 
 const previewAuthState: AuthState = { status: "anonymous", session: null };
 
-/**
- * Isolates a dev preview from the app's auth session. Whatever surrounds
- * the preview — a signed-in account, a provider mounted before the route
- * change, a skipped /api/auth/me — the subtree sees a fixed anonymous
- * context that never fires an auth request and can never read or mutate
- * the real session. The app's own AuthProvider is left untouched.
- */
 export function PreviewAuthBoundary(props: { children?: JSX.Element }) {
   return <AuthProvider initialState={previewAuthState}>{props.children}</AuthProvider>;
 }

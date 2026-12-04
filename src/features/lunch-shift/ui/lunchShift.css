@@ -1,10 +1,7 @@
-/* Lunch-shift lab styles — all feature classes carry the lunch- prefix. */
-
 .lunch-note {
   color: var(--secondary);
   font-size: 13px;
 }
-
 .lunch-feedback {
   display: flex;
   flex-direction: column;
@@ -21,7 +18,6 @@
   background: var(--success-soft);
   border-left-color: var(--success);
 }
-
 .lunch-reference {
   margin: var(--space-2) 0;
   font-size: 13px;
@@ -31,8 +27,6 @@
   cursor: pointer;
   color: var(--accent);
 }
-
-/* Flat inside the dock: the dock is already the card. */
 .lunch-result {
   padding: 0;
   border: 0;
@@ -57,7 +51,6 @@
   font-size: 16px;
   color: var(--primary);
 }
-
 .lunch-table-wrap {
   overflow-x: auto;
   margin-top: var(--space-2);
@@ -74,12 +67,9 @@
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
-
-/* Student Python editor (CodeMirror) */
 .lunch-editor {
   margin: var(--space-2) 0 var(--space-3);
 }
-
 ul.lunch-order-fix {
   margin: var(--space-1) 0 0;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
@@ -88,8 +78,6 @@ ul.lunch-order-fix {
   border-radius: var(--radius-control);
   list-style: disc;
 }
-
-/* 参数说明（代码块外） */
 .lunch-params {
   margin: var(--space-2) 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -109,8 +97,6 @@ ul.lunch-order-fix {
   border-radius: var(--radius-mini);
   padding: 0 4px;
 }
-
-/* Stage 5 — hand calculation before the function. */
 .lunch-tryout {
   margin: var(--space-3) 0;
   padding: var(--space-3);

@@ -9,11 +9,6 @@ import {
 import { readBoolean, readJsonObject } from "../http/validation.ts";
 import { labInfo, setLabClassOpen, teacherLabView } from "../labs.ts";
 
-/**
- * Teacher-level lab management. Teachers never touch the admin layer
- * (hidden/open radio or the class scope) — they can only close or reopen a
- * lab for classes they teach, which gates that class's students.
- */
 export function teacherRoutes() {
   const app = new Hono<{ Variables: AppVariables }>();
 
@@ -23,9 +18,6 @@ export function teacherRoutes() {
     return next();
   });
 
-  // Labs × the caller's own classes: each cell reports whether the admin
-  // scope admits the class, the teacher's stored switch, and the verdict the
-  // class's students get.
   app.get("/labs", (c) => {
     const db = c.get("db");
     const classes = membershipsOf(db, c.get("user")!).filter((m) => m.role === "teacher");
@@ -38,7 +30,6 @@ export function teacherRoutes() {
     });
   });
 
-  // Set the caller's own switch for one class they teach.
   app.put("/labs/:labId/classes/:classId/open", async (c) => {
     const labId = c.req.param("labId");
     if (!labInfo(labId)) return jsonError(c, 404, "unknown-lab");

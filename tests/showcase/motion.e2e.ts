@@ -43,7 +43,7 @@ test("circuit feedback follows changes without delaying the value or removing th
   const wire = page.locator(".wires .wire");
   await expect(wire).toHaveCount(1);
   await expect(wire).toHaveClass(/is-low/);
-  // Observe WAAPI calls before the interaction; the evidence outlives the 480ms pulse.
+
   const signal = page.locator(".wire-signal");
   await signal.evaluate((element) => {
     const animate = element.animate.bind(element);
@@ -130,7 +130,7 @@ test("loss history stays accurate while feedback and keyboard epoch selection ru
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Resume an existing learner at training; no backend or hidden test data is involved.
+
   await page.addInitScript(() => {
     localStorage.setItem(
       "computing-lab:project:v1:logistic-regression",
@@ -162,7 +162,7 @@ test("loss history stays accurate while feedback and keyboard epoch selection ru
   await expect(page.getByRole("slider", { name: "回放轮次" })).toHaveValue("2");
   await next.press("Tab");
   await expect(epochs.locator(":focus")).toHaveCount(0);
-  // Click outside the small visible dot, inside the transparent hit circle.
+
   const hitArea = point.locator(".logistic-regression-epoch-hit-area");
   const box = await hitArea.boundingBox();
   expect(box).not.toBeNull();

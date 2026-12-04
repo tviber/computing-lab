@@ -6,17 +6,16 @@ import "./quizChoice.css";
 export type QuizChoiceOption<T extends string> = {
   value: T;
   label: JSX.Element;
-  /** Stable accessible name when the visible label is rich formula markup. */
+
   ariaLabel?: string;
-  /** Shown after selection, or when a revealed correct answer needs context. */
+
   note?: JSX.Element;
   disabled?: boolean;
 };
 
 export type QuizChoiceGroupProps<T extends string> = {
-  /** Accessible name for the whole question. */
   label: string;
-  /** Optional short line above the prompt, such as a step or topic label. */
+
   eyebrow?: JSX.Element;
   prompt: JSX.Element;
   options: readonly QuizChoiceOption<T>[];
@@ -26,7 +25,7 @@ export type QuizChoiceGroupProps<T extends string> = {
   class?: string;
   optionClass?: string;
   disabled?: boolean;
-  /** When both are supplied, cards can show correct / incorrect feedback. */
+
   correctValue?: T;
   reveal?: boolean;
   noteMode?: "selected" | "always";
@@ -37,11 +36,6 @@ export type QuizChoiceGroupProps<T extends string> = {
 
 type QuizChoiceResult = "correct" | "incorrect";
 
-/**
- * Shared single-choice question with formula-capable cards. Lesson scoring and
- * answer semantics stay with the caller; this component only renders choices
- * and their selected/revealed state.
- */
 export function QuizChoiceGroup<T extends string>(props: QuizChoiceGroupProps<T>) {
   const instanceId = createUniqueId();
 
@@ -126,7 +120,6 @@ export function QuizChoiceGroup<T extends string>(props: QuizChoiceGroupProps<T>
   );
 }
 
-/** Compact, non-interactive progress indicator for a multi-question exercise. */
 export function QuizProgress(props: {
   solved: number;
   total: number;

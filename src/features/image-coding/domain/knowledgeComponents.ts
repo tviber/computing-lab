@@ -7,16 +7,6 @@ import type {
   StageKnowledgeClaim,
 } from "../../../shared/lab/knowledge.ts";
 
-/**
- * Knowledge components for 《极限传图》.
- *
- * The five stages share one question — can the receiver still tell all cards
- * apart? — while each stage adds a different lossy step: sampling, forging,
- * toner assignment, a rewritten mapping table, and a joint bit budget. The
- * catalog reads the judge's existing accuracy, budget, collision and report
- * fields; it never re-judges a submission.
- */
-
 const LAB = "image-coding";
 
 const grid: KnowledgeComponent = {

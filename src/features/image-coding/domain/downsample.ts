@@ -1,18 +1,3 @@
-/**
- * The one downsampling rule of this lab, used by stages 1, 2 and 5.
- *
- * Source pixels are binned into w×h target cells with floor boundaries
- * (`x0 = floor(cx * W / w)`), so non-divisor sizes stay deterministic and
- * cells differ in area by at most one row/column — an honest property of the
- * rule, not a bug.
- *
- * Two reductions share the same binning:
- *   - `downsampleMask` — a cell is ink iff at least half of its pixels are ink
- *     (ties become ink). Stage 1 and the stage-2 forge code use this.
- *   - `downsampleValues` — a cell is the floor average of the underlying
- *     integer values (used for brightness levels in stage 5).
- */
-
 import { makeMask, type BitMask } from "./bits.ts";
 
 export const MIN_SIDE = 2;
@@ -20,7 +5,6 @@ export const MAX_SIDE = 16;
 
 export type CellBounds = { x0: number; y0: number; x1: number; y1: number };
 
-/** Cell [cx,cy] of a w×h grid covers rows [y0,y1) × columns [x0,x1). */
 function cellBounds(
   sourceWidth: number,
   sourceHeight: number,
@@ -37,7 +21,6 @@ function cellBounds(
   };
 }
 
-/** Ink pixels vs total pixels inside one target cell's source region. */
 function cellStats(
   mask: BitMask,
   w: number,
@@ -53,7 +36,6 @@ function cellStats(
   return { on, total: Math.max(1, (y1 - y0) * (x1 - x0)) };
 }
 
-/** Majority-threshold downsample: `2 * on >= total` becomes ink (ties → ink). */
 export function downsampleMask(mask: BitMask, w: number, h: number): BitMask {
   const out = makeMask(w, h);
   for (let cy = 0; cy < h; cy += 1) {
@@ -65,11 +47,6 @@ export function downsampleMask(mask: BitMask, w: number, h: number): BitMask {
   return out;
 }
 
-/**
- * Floor-average downsample of an integer grid (0..maxValue) into w×h cells.
- * Stage 5 quantises each cell's brightness into levels first, then averages
- * the levels inside every target cell.
- */
 export function downsampleValues(
   values: Uint8Array,
   width: number,
@@ -95,7 +72,6 @@ export function downsampleValues(
   return out;
 }
 
-/** Clamps a side length (or transfer dimension) into 2..16. */
 export function clampSide(raw: unknown, fallback: number | null = null): number | null {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
   const rounded = Math.round(raw);

@@ -198,7 +198,7 @@ export function insertSubmission(
     total: number;
     passed: boolean;
     testSummary: unknown;
-    /** Which KCs this attempt demonstrated; see server/knowledge.ts. */
+
     evidence?: readonly KcEvidence[];
   },
 ): string {
@@ -337,8 +337,7 @@ export function resetLabProject<TDraft = unknown>(
       projectId,
       ...preservedStages,
     );
-    // Hint events belong to the attempt being reset: keeping them would mark a
-    // student who restarts a stage and passes it first try as "勉强通过" forever.
+
     db.prepare(`DELETE FROM hint_events WHERE project_id = ?${stageFilter}`).run(
       projectId,
       ...preservedStages,
@@ -369,4 +368,44 @@ export function resetLabProject<TDraft = unknown>(
       ) as RawProject;
     return { ...toProject<TDraft>(row), draftNotices: repaired.notices };
   });
+}
+
+export function commitJudgeOutcome<
+  TDraft,
+  TResult extends { submissionId?: string; passedStages: number[]; currentStage: number },
+>(
+  db: DatabaseSync,
+  project: ProjectRow<TDraft>,
+  stageIndex: number,
+  params: {
+    result: TResult;
+    snapshot: unknown;
+    score: number;
+    total: number;
+    passed: boolean;
+    testSummary: unknown;
+    evidence: readonly KcEvidence[];
+    nextStage: (passedStages: readonly number[]) => number;
+  },
+): TResult {
+  withTransaction(db, () => {
+    params.result.submissionId = insertSubmission(db, {
+      projectId: project.id,
+      userId: project.userId,
+      labId: project.labId,
+      stageIndex,
+      snapshot: params.snapshot,
+      score: params.score,
+      total: params.total,
+      passed: params.passed,
+      testSummary: params.testSummary,
+      evidence: params.evidence,
+    });
+    if (params.passed) {
+      const progress = advanceStage(db, project, stageIndex, params.nextStage);
+      params.result.passedStages = progress.passedStages;
+      params.result.currentStage = progress.currentStage;
+    }
+  });
+  return params.result;
 }

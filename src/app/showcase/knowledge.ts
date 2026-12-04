@@ -1,8 +1,3 @@
-/**
- * Client-side KC registry for the local-first runtime. Same catalogs the
- * server uses, so a student who never signs in still sees the same evidence.
- */
-
 import { calculatorKnowledge } from "../../features/calculator/domain/knowledgeComponents";
 import { decodingKnowledge } from "../../features/decoding/domain/knowledgeComponents";
 import { imageCodingKnowledge } from "../../features/image-coding/domain/knowledgeComponents";

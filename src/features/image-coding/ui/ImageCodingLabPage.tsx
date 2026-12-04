@@ -1,12 +1,3 @@
-/**
- * 《极限传图》 — one page, five stages, one draft.
- *
- * The page owns nothing but wiring: a reducer for the drafts, the shared session
- * hook for autosave/conflict/reset, and the five panels. Every stage submits pure
- * data; the verdict comes back from the server (or the showcase judge in the
- * browser demo) and is rendered by the same `VerdictPanel`.
- */
-
 import { useSearchParams } from "@solidjs/router";
 import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
@@ -107,19 +98,12 @@ export function ImageCodingLabPage() {
 
   const board = createMemo(() => boardMaskOf(draft()));
 
-  /**
-   * Stage 2 will not let the student submit artwork that is still (almost) the
-   * official one: the whole point is that it must differ by at least
-   * `editRequired` cells. The judge keeps its own rule; this only stops an
-   * obviously doomed submission from costing a round trip.
-   */
   const shortOfForge = createMemo(() => {
     const current = stage();
     if (current?.mode !== "forge") return 0;
     return forgeShortfall(current, board());
   });
 
-  /** The submission body for the current stage, or a message saying what is missing. */
   const submission = createMemo<{ body: ImageCodingSubmission } | { missing: string } | null>(
     () => {
       const current = stage();
@@ -188,8 +172,7 @@ export function ImageCodingLabPage() {
       return;
     }
     setSubmitError(null);
-    // An edit clears the previous verdict in the reducer, so a late response can
-    // never describe a draft that is no longer on screen.
+
     const response = await project.postJudge<ImageCodingJudgeResult>(ready);
     if (response.status === "applied") {
       dispatch({ type: "judge-result", outcome: response.outcome });

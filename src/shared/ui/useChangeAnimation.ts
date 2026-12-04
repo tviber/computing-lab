@@ -1,6 +1,5 @@
 import { createEffect, createSignal } from "solid-js";
 
-/** Highlight a changed value in place. An undefined value resets the feedback baseline. */
 export function useChangeAnimation<T extends Element>(
   value: () => unknown,
   keyframes: Keyframe[],

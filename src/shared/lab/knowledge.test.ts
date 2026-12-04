@@ -48,14 +48,11 @@ describe("knowledge components", () => {
       ["demo.whole", "missing"],
     ]);
     expect(evidence[0].detail).toContain("4 / 6 条分对");
-    // A KC without partIds cannot be split; it says so rather than pretending.
+
     expect(evidence[2].detail).toBe("整关未通过，未细分");
   });
 
   it("marks mixed parts as partial", () => {
-    // A KC only reads as `partial` when it maps to several parts and some of
-    // them pass. Asserting `partial` against a single-part KC would assert a
-    // status the code cannot produce, which is why this case uses its own claim.
     const claim: StageKnowledgeClaim = {
       stageIndex: 3,
       kcs: [

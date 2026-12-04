@@ -29,7 +29,6 @@ type ImportResult = {
   error?: string;
 };
 
-/** One CSV row: 学号,姓名,密码[,角色][,班级邀请码]。逗号、全角逗号或 Tab 分隔。 */
 function parseCsvLine(line: string): string[] {
   return line.split(/[\t,，]/).map((cell) => cell.trim());
 }
@@ -122,10 +121,6 @@ function validateAccount(row: {
   return null;
 }
 
-/**
- * Insert one account + optional class membership inside the caller's
- * transaction — do NOT begin a nested transaction here.
- */
 function createAccount(
   db: DatabaseSync,
   row: ImportRow,
@@ -272,7 +267,6 @@ export function adminUsersRoutes() {
     const db = c.get("db");
     const results: ImportResult[] = [...parsed.errors];
 
-    // Validate cheap fields first so hashing only happens for viable rows.
     const valid: { row: ImportRow; passwordHash: string }[] = [];
     for (const row of parsed.rows) {
       const invalid = validateAccount(row);

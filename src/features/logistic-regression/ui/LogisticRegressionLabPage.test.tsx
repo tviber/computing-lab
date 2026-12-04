@@ -84,7 +84,6 @@ function judgeBodies(fetchSpy: ReturnType<typeof stubFetch>) {
     .map(([, init]) => JSON.parse(String(init?.body)));
 }
 
-/** The stage intro card covers the workspace until the student dismisses it. */
 function closeIntro() {
   const dialog = screen.queryByRole("dialog");
   if (!dialog) return;
@@ -107,7 +106,6 @@ describe("LogisticRegressionLabPage", () => {
     expect(within(dialog).getByText("这关要做的")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "开始本关" })).toBeInTheDocument();
 
-    // Esc dismisses it, and the dock's 「目标」 button brings the same copy back.
     fireEvent.keyDown(dialog, { key: "Escape" });
     flush();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -117,7 +115,6 @@ describe("LogisticRegressionLabPage", () => {
     closeIntro();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // The dock only mounts once the project payload lands, so wait for it.
     expect(await screen.findByRole("list", { name: "老拦截器的黑名单词" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "短信列表" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /手动调整词权重/ })).toBeDisabled();
@@ -222,7 +219,7 @@ describe("LogisticRegressionLabPage", () => {
 
     const presetButtons = await screen.findAllByRole("button", { name: /给我一个起点/ });
     expect(presetButtons).toHaveLength(2);
-    // One click per turn: each preset reads the other field's current text.
+
     for (const button of presetButtons) {
       fireEvent.click(button);
       flush();

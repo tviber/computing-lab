@@ -95,8 +95,6 @@ describe("stage 5 solvability", () => {
   });
 
   it("does not let the most expensive legal transfer be free either", () => {
-    // 16×16 at one bit is the cheapest full-resolution option; it must not pass,
-    // otherwise the budget would never force a real trade-off.
     expect(transferPasses(CARDS, { width: 16, height: 16, bits: 1 })).toBe(false);
   });
 });

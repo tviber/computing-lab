@@ -5,12 +5,10 @@
   gap: 16px;
   margin-bottom: 20px;
 }
-
 .dashboard-heading-copy {
   display: grid;
   gap: 7px;
 }
-
 .dashboard-controls {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.2fr) auto;
@@ -20,30 +18,24 @@
   max-width: 52rem;
   margin-bottom: var(--space-5);
 }
-
 .dashboard-controls select {
   width: 100%;
   min-height: 42px;
 }
-
 .dashboard-class-control {
   grid-area: class;
 }
-
 .dashboard-kind-control {
   grid-area: kind;
 }
-
 .dashboard-subject-control {
   grid-area: subject;
 }
-
 .dashboard-member-control {
   grid-area: members;
   justify-self: end;
   white-space: nowrap;
 }
-
 @media (max-width: 760px) {
   .dashboard-controls {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -52,7 +44,6 @@
       "subject members";
   }
 }
-
 @media (max-width: 520px) {
   .dashboard-controls {
     grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
@@ -62,30 +53,25 @@
       "members members";
   }
 }
-
 @media (max-width: 360px) {
   .dashboard-controls {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "class" "kind" "subject" "members";
   }
-
   .dashboard-member-control {
     justify-self: start;
   }
 }
-
 .dashboard-heading h1 {
   color: var(--primary);
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 750;
   letter-spacing: -0.06em;
 }
-
 .dashboard-heading p:last-child {
   color: var(--secondary);
   font-size: 13px;
 }
-
 .matrix-scroll {
   max-width: 100%;
   max-height: 70vh;
@@ -98,14 +84,12 @@
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
 }
-
 .matrix-table {
   width: max-content;
   min-width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
-
 .matrix-scroll[data-more-right] {
   mask-image: linear-gradient(
     to right,
@@ -113,14 +97,12 @@
     color-mix(in srgb, black 35%, transparent)
   );
 }
-
 .matrix-table th,
 .matrix-table td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   text-align: left;
 }
-
 .matrix-table thead th {
   position: sticky;
   top: 0;
@@ -131,23 +113,19 @@
   font-weight: 600;
   white-space: nowrap;
 }
-
 .matrix-stage-index {
   display: block;
   font: 11px/1.4 var(--font-mono);
   color: var(--muted);
 }
-
 .matrix-stage-title {
   display: block;
   color: var(--primary);
   font-weight: 600;
 }
-
 .matrix-stage-meter-hint {
   display: block;
 }
-
 .matrix-stage-meter {
   display: flex;
   flex-wrap: wrap;
@@ -158,12 +136,10 @@
   font-weight: 500;
   letter-spacing: normal;
 }
-
 .matrix-stage-meter-label {
   color: var(--muted);
   font-size: 11px;
 }
-
 .matrix-stage-meter-value {
   color: var(--secondary);
   font-family: var(--font-mono);
@@ -171,7 +147,6 @@
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
-
 .matrix-stage-meter-track {
   flex: 1 0 100%;
   height: 3px;
@@ -179,18 +154,15 @@
   border-radius: var(--radius-pill);
   background: var(--subtle);
 }
-
 .matrix-stage-meter-fill {
   height: 100%;
   border-radius: inherit;
   background: var(--success);
   transition: width 180ms ease;
 }
-
 .matrix-stage-meter.is-complete .matrix-stage-meter-value {
   color: var(--success);
 }
-
 .matrix-stage-completion.is-empty {
   display: block;
   margin-top: 7px;
@@ -199,27 +171,22 @@
   font-weight: 500;
   letter-spacing: normal;
 }
-
 @media (prefers-reduced-motion: reduce) {
   .matrix-stage-meter-fill {
     transition: none;
   }
 }
-
 .matrix-table tbody th {
   font-family: "SFMono-Regular", Consolas, monospace;
   font-weight: 600;
 }
-
 .matrix-table tbody tr:hover {
   background: var(--subtle);
 }
-
 .cell-pass {
   color: var(--success);
   font-weight: 700;
 }
-
 button.cell-pass {
   padding: 2px 6px;
   border: 1px solid transparent;
@@ -227,28 +194,22 @@ button.cell-pass {
   background: transparent;
   cursor: pointer;
 }
-
 button.cell-pass:hover {
   border-color: var(--success);
 }
-
 .cell-empty {
   color: var(--muted);
 }
-
 .cell-wrap {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
-
-/* Submission ordinal next to a mark: ×3 means the pass took three attempts. */
 .cell-attempts {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
 .cell-score {
   padding: 2px 8px;
   border: 1px solid var(--warning-border);
@@ -259,7 +220,6 @@ button.cell-pass:hover {
   font-size: 11px;
   font-weight: 700;
 }
-
 button.cell-score {
   cursor: pointer;
 }
@@ -285,20 +245,17 @@ button.cell-score:hover {
 .matrix-action.is-destructive:hover {
   border-color: var(--danger);
 }
-
 .dashboard-note {
   margin: 0 0 12px;
   color: var(--success);
   font-size: 13px;
 }
-
 .drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 70;
   background: var(--scrim);
 }
-
 .drawer-scrim {
   position: fixed;
   inset: 0;
@@ -306,7 +263,6 @@ button.cell-score:hover {
   justify-content: flex-end;
   background: color-mix(in srgb, var(--primary) 32%, transparent);
 }
-
 .drawer {
   position: relative;
   display: flex;
@@ -319,7 +275,6 @@ button.cell-score:hover {
   box-shadow: var(--shadow-md);
   overflow-y: auto;
 }
-
 .assign-drawer {
   position: fixed;
   inset: 0 0 0 auto;
@@ -327,7 +282,6 @@ button.cell-score:hover {
   border-inline-start: 1px solid var(--border);
   color: var(--primary);
 }
-
 .submission-dialog {
   position: fixed;
   inset: 0 0 0 auto;
@@ -340,11 +294,9 @@ button.cell-score:hover {
   border-inline-start: 1px solid var(--border);
   color: var(--primary);
 }
-
 .submission-dialog::backdrop {
   background: var(--scrim);
 }
-
 .submission-dialog-content {
   display: flex;
   flex: 1;
@@ -352,17 +304,14 @@ button.cell-score:hover {
   gap: 14px;
   padding: 24px;
 }
-
 .submission-dialog-content > :is(header, [role]) {
   padding-inline-end: 32px;
 }
-
 .drawer h2 {
   margin-top: 6px;
   font-size: 19px;
   font-weight: 650;
 }
-
 .drawer-close {
   position: absolute;
   top: 16px;
@@ -377,13 +326,11 @@ button.cell-score:hover {
   background: var(--surface);
   cursor: pointer;
 }
-
 .drawer-category-score {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-
 .drawer-categories {
   display: grid;
   gap: 6px;
@@ -391,7 +338,6 @@ button.cell-score:hover {
   padding: 0;
   list-style: none;
 }
-
 .drawer-categories li {
   display: flex;
   align-items: center;
@@ -402,12 +348,10 @@ button.cell-score:hover {
   border-radius: var(--radius-control);
   font-size: 12px;
 }
-
 .drawer-categories li span:first-child {
   font-family: "SFMono-Regular", Consolas, monospace;
   font-weight: 600;
 }
-
 .drawer-categories li span:first-child small {
   display: block;
   margin-top: 4px;
@@ -415,38 +359,30 @@ button.cell-score:hover {
   font-size: 11px;
   font-weight: 400;
 }
-
 .drawer-categories li.is-pass {
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success);
 }
-
 .drawer-categories li.is-fail {
   border-color: var(--danger-border);
   background: var(--danger-soft);
   color: var(--danger);
 }
-
 .drawer-note {
   color: var(--muted);
   font-size: 11px;
 }
-
 .matrix-row-actions {
   display: flex;
   gap: 8px;
 }
-
 @media (max-width: 760px) {
   .dashboard-page {
     padding-right: 16px;
     padding-left: 16px;
   }
 }
-
-/* Knowledge-component report: the matrix shows who passed, this shows why a
-   pass may not mean mastery. */
 .study-panel {
   display: grid;
   gap: var(--space-3);
@@ -456,7 +392,6 @@ button.cell-score:hover {
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-
 .study-panel-head {
   display: flex;
   flex-wrap: wrap;
@@ -464,12 +399,10 @@ button.cell-score:hover {
   justify-content: space-between;
   gap: var(--space-3);
 }
-
 .study-panel-head h2 {
   margin: 4px 0 0;
   font-size: 1rem;
 }
-
 .study-panel-note,
 .study-panel-foot {
   margin: 4px 0 0;
@@ -477,11 +410,9 @@ button.cell-score:hover {
   font-size: 12px;
   line-height: 1.6;
 }
-
 .study-panel-foot {
   white-space: nowrap;
 }
-
 .study-list {
   display: grid;
   gap: var(--space-2);
@@ -489,7 +420,6 @@ button.cell-score:hover {
   padding: 0;
   list-style: none;
 }
-
 .study-row {
   display: grid;
   gap: 8px;
@@ -498,18 +428,15 @@ button.cell-score:hover {
   border-radius: var(--radius-control);
   background: var(--surface-subtle, var(--surface));
 }
-
 .study-row-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
 }
-
 .study-row-head strong {
   font-size: 0.9375rem;
 }
-
 .study-stage {
   padding: 1px 7px;
   border-radius: 999px;
@@ -517,23 +444,19 @@ button.cell-score:hover {
   color: var(--accent, #6d28d9);
   font-size: 11px;
 }
-
 .study-count {
   color: var(--danger, #b42318);
   font-size: 12px;
   font-weight: 600;
 }
-
 .study-count.is-shaky {
   color: var(--warning, #b45309);
 }
-
 .study-mastered {
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
 }
-
 .study-students {
   display: grid;
   gap: 4px;
@@ -541,7 +464,6 @@ button.cell-score:hover {
   padding: 0;
   list-style: none;
 }
-
 .study-student {
   display: flex;
   flex-wrap: wrap;
@@ -549,12 +471,10 @@ button.cell-score:hover {
   gap: 8px;
   font-size: 12px;
 }
-
 .study-student-name {
   min-width: 5.5em;
   font-weight: 600;
 }
-
 .study-status {
   padding: 1px 6px;
   border-radius: 999px;
@@ -562,22 +482,18 @@ button.cell-score:hover {
   color: var(--secondary);
   font-size: 11px;
 }
-
 .study-status.is-gap {
   background: var(--danger-soft);
   color: var(--danger);
 }
-
 .study-status.is-shaky {
   background: var(--warning-soft, rgba(180, 83, 9, 0.12));
   color: var(--warning, #b45309);
 }
-
 .study-student-meta,
 .study-student-detail {
   color: var(--muted);
 }
-
 .study-student-detail {
   flex-basis: 100%;
   padding-left: calc(5.5em + 8px);

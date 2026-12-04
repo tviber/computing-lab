@@ -40,7 +40,7 @@ export type ComponentizeRequest = {
   name: string;
   inputNames: string[];
   outputNames: string[];
-  /** Boundary keys in the user-selected visual order. */
+
   inputPortKeys?: string[];
   outputPortKeys?: string[];
   componentNodeId: string;
@@ -112,11 +112,6 @@ function compareBoundaryPosition(
   );
 }
 
-/**
- * Find the public ports created by a selection's crossing wires. The selected
- * nodes themselves become the inner circuit; every wire entering or leaving
- * that set becomes one component port.
- */
 export function inspectComponentSelection(
   graph: CircuitGraph,
   selectedIds: string[],
@@ -193,7 +188,6 @@ export function inspectComponentSelection(
     compareBoundaryPosition(left, right, nodesById),
   );
 
-  // Assign defaults after sorting so the visible order and port suffixes agree.
   inputPorts.forEach((port, index) => {
     port.defaultName = `I${index}`;
   });
@@ -239,7 +233,6 @@ function reorderPortNodes(nodes: CircuitNode[], keys: string[] | undefined): Cir
   return ordered.every((node): node is CircuitNode => Boolean(node)) ? ordered : null;
 }
 
-/** Update a custom component's public port names and ordering without changing its logic. */
 export function editComponentPorts(request: ComponentPortEditRequest): ComponentPortEditResult {
   const inputNodes = request.component.graph.nodes.filter(
     (node) => node.kind === "input" && node.name,
@@ -301,7 +294,6 @@ function cloneInnerNode(node: CircuitNode, id: string, minX: number, minY: numbe
   };
 }
 
-/** Replace the selected subgraph with a reusable black-box component. */
 export function componentizeSelection(request: ComponentizeRequest): ComponentizeResult {
   const selection = inspectComponentSelection(request.graph, request.selectedIds);
   if (selection.error) return { error: selection.error };
@@ -459,15 +451,12 @@ export function componentizeSelection(request: ComponentizeRequest): Componentiz
     edges: outerEdges,
   };
 
-  // Keep this lookup here so malformed graphs cannot create a component with
-  // boundary references to a node that was not in the original graph.
   if (selection.inputPorts.some((port) => !nodesById.has(port.external.node))) {
     return { error: "选区边界包含无效连线，请撤销后重试。" };
   }
   return { component, graph: outerGraph };
 }
 
-/** Expand one custom black-box instance back into its editable inner nodes. */
 export function expandComponentNode(request: ExpandComponentRequest): ExpandComponentResult {
   const componentNode = request.graph.nodes.find((node) => node.id === request.componentNodeId);
   if (!componentNode || componentNode.kind !== "component") {

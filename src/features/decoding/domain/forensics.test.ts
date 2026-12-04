@@ -175,7 +175,7 @@ describe("sound, X ray and damaged cats", () => {
             .every(([r]) => r === 0),
         ).toBe(true);
     }
-    // Only one bit changes the underlying color; the recovered cat remains intact.
+
     expect(pixels.flat().every((pixel) => pixel.every((value) => value >= 0))).toBe(true);
   });
   it("roundtrips header offsets and negative-height BMPs and diagnoses three real faults", () => {

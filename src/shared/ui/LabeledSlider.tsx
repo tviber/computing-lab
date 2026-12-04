@@ -17,19 +17,16 @@ export type LabeledSliderProps = {
   max: number;
   step: number;
   onChange: (value: number) => void;
-  /** Formatted value shown on the right; defaults to the raw value. */
+
   valueText?: string;
   suffix?: string;
-  /** Extra class on the field wrapper. */
+
   class?: string;
   valueClass?: string;
   disabled?: boolean;
-  /** Optional content below the rail, such as a regime note. */
+
   children?: JSX.Element;
-  /**
-   * Coarse-pointer shortcuts for discrete checkpoints. Hidden on desktop so
-   * wide-screen layouts keep their existing compact slider rhythm.
-   */
+
   quickValues?: readonly { label: string; value: number }[];
   quickLabel?: string;
 };
@@ -39,7 +36,6 @@ function decimalPlaces(value: number): number {
   return text.includes(".") ? text.split(".")[1].length : 0;
 }
 
-/** Shared labelled range control: ui-sdk slider behavior with the lab styling. */
 export function LabeledSlider(props: LabeledSliderProps) {
   const precision = () => decimalPlaces(props.step);
   const clamp = (value: number) => Math.min(props.max, Math.max(props.min, value));

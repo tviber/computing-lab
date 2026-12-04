@@ -48,8 +48,6 @@ export function listTeacherAssignments(db: DatabaseSync, classId: string) {
 }
 
 export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariables }>) {
-  // Assign a sheet to this class. The snapshot freezes grading data at assign
-  // time — later template edits never reach this assignment.
   app.post("/", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -61,13 +59,11 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     const db = c.get("db");
     const sheet = db.prepare("SELECT * FROM task_sheets WHERE id = ?").get(sheetId) as
       { id: string; owner_user_id: string; title: string; schema_json: string } | undefined;
-    // v1 rule: only the owner (or admin) may assign a sheet. Future sharing
-    // grants assign-rights without weakening this check's ownership semantics.
+
     if (!sheet || (sheet.owner_user_id !== auth.user.id && auth.user.role !== "admin")) {
       return jsonError(c, 404, "sheet-not-found");
     }
-    // Assigning freezes the snapshot, so the stored draft must be complete:
-    // re-validate strictly here rather than trusting the sheet row.
+
     const sheetSchema = parseJsonColumn<SheetSchema | null>(sheet.schema_json, null);
     const strict = sheetSchema
       ? validateSheetSchema(sheetSchema)
@@ -96,8 +92,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ assignment: assignmentOf(db, auth.membership.classId, id) }, 201);
   });
 
-  // Teacher: update title/due date/archive. Schema is editable only while no
-  // response rows exist — after that, re-assign the sheet instead.
   app.patch("/:id", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -145,7 +139,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ assignment: assignmentOf(db, auth.membership.classId, row.id) });
   });
 
-  // Delete is only allowed before any response exists; afterwards archive it.
   app.delete("/:id", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -160,7 +153,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ deleted: row.id });
   });
 
-  // Teacher: per-student rows for the dashboard matrix.
   app.get("/:id/responses", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -203,7 +195,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     });
   });
 
-  // Teacher: full response detail — full schema with answers, full grading.
   app.get("/:id/responses/:responseId", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -248,8 +239,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     });
   });
 
-  // Teacher: per-question review. Any question's score may be overridden
-  // (teachers can re-mark auto-graded items); short answers get their score.
   app.patch("/:id/responses/:responseId/review", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -297,9 +286,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
       | { kind: "not-submitted" }
       | { kind: "ok"; finalScore: number; finalTotal: number };
 
-    // A return may land while the review body is being parsed. Re-read the
-    // row and write inside one transaction so a stale target cannot revive a
-    // returned submission.
     const outcome = withTransaction(db, (): ReviewOutcome => {
       const target = db
         .prepare("SELECT * FROM task_responses WHERE id = ? AND assignment_id = ?")
@@ -329,7 +315,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ ok: true, finalScore, finalTotal });
   });
 
-  // Teacher: return a submission for rework — student edits and resubmits.
   app.post("/:id/responses/:responseId/return", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -350,8 +335,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ ok: true });
   });
 
-  // Teacher: per-question statistics — correct rates, option distribution,
-  // common wrong fill answers. Powers the 题目统计 strip in the dashboard.
   app.get("/:id/stats", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);

@@ -1,10 +1,3 @@
-/**
- * Teacher-side preview of a task sheet exactly as students will see it:
- * questions rendered through publicSchema() (answer keys stripped) with the
- * same QuestionAnswer cards used by the assignment page. Answers are held in
- * local state only — previewing never touches the network or saves anything.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createSignal, For, Show } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";

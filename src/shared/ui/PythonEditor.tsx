@@ -55,7 +55,7 @@ export function PythonEditor(props: {
   height?: string;
   onChange: (value: string) => void;
   value: string;
-  /** Mobile shortcut insertion at the current cursor; the object identity is the trigger. */
+
   insertRequest?: EditorInsertRequest | null;
 }) {
   let hostEl: HTMLDivElement | undefined;

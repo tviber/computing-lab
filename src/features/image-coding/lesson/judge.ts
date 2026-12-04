@@ -1,12 +1,3 @@
-/**
- * Stage-by-stage judging for 《极限传图》.
- *
- * Input is pure data and the gallery is passed in, so the exact same function
- * grades the browser showcase (public eight cards) and the server (public plus
- * hidden sixteen). Nothing here trusts a client claim: every signal is recomputed
- * from the gallery with the same domain modules the UI used to draw its preview.
- */
-
 import { badgeToMask, type BadgeEntry } from "../domain/badge.ts";
 import {
   bitmaskFromBase64,
@@ -173,7 +164,6 @@ function stageTwo(
   return { result, score: passed ? 1 : 0, total, passed, stage };
 }
 
-/** A stage-2 payload must be an exact 16×16 packed mask. */
 function readBoard(packed: unknown): BitMask | null {
   if (!packed || typeof packed !== "object") return null;
   const { width, height, b64 } = packed as { width?: unknown; height?: unknown; b64?: unknown };
@@ -241,7 +231,6 @@ function stageFour(
   const rawTable = (raw as { table?: unknown } | null)?.table;
   const table = sanitizeTable(rawTable, loadout);
   if (!table) {
-    // Distinguish "malformed" from "used a cartridge that is not loaded".
     return sanitizeTable(rawTable) === null
       ? { error: "invalid-table", status: 400 }
       : { error: "toner-not-loaded", status: 400 };
@@ -357,11 +346,6 @@ function stageFive(
   return { result, score: report.identified, total: report.total, passed, stage };
 }
 
-/**
- * Judges one submission. Returns a `LabJudgeError` for malformed bodies and a
- * full result (pass or fail) otherwise — the caller only has to persist the
- * result and, on a pass, advance the stage.
- */
 export function evaluateImageCodingSubmission(
   project: JudgeProject<unknown>,
   stageIndex: number,

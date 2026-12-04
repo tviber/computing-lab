@@ -1,7 +1,3 @@
-/* The three optional derivation levels use the same panel rhythm as the core
-   lab. Quiz cards come from shared/ui; this file only lays out the staged
-   formula reveal and its completion states. */
-
 .lr-derive {
   display: flex;
   flex-direction: column;
@@ -10,7 +6,6 @@
   margin-inline: auto;
   min-inline-size: 0;
 }
-
 .lr-bonus-head {
   display: flex;
   flex-wrap: wrap;
@@ -20,12 +15,10 @@
   padding-block: 2px var(--space-3);
   border-block-end: 1px solid var(--border);
 }
-
 .lr-bonus-head-copy {
   flex: 1 1 30rem;
   min-inline-size: 0;
 }
-
 .lr-bonus-head-copy h2 {
   margin: 3px 0 var(--space-2);
   color: var(--primary);
@@ -35,7 +28,6 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-lede {
   max-inline-size: 46rem;
   margin: 0;
@@ -44,7 +36,6 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-progress {
   flex: 0 1 230px;
   align-self: center;
@@ -53,11 +44,9 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lr-derive .lab-stage-task {
   padding: var(--space-3) var(--space-4);
 }
-
 .lr-derive .lab-stage-task > h2 {
   margin-block-end: 2px;
   font-size: 11px;
@@ -65,14 +54,11 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-
 .lr-derive .lab-stage-task > p {
   margin-block: 0;
   font-size: 13px;
   line-height: 1.65;
 }
-
-/* Stage 5: write the two label cases before asking for the compact form. */
 .lr-bonus-reasoning {
   display: flex;
   flex-direction: column;
@@ -85,7 +71,6 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
-
 .lr-bonus-reasoning-head {
   display: flex;
   flex-wrap: wrap;
@@ -95,12 +80,10 @@
   padding-block-end: var(--space-3);
   border-block-end: 1px solid var(--border);
 }
-
 .lr-bonus-reasoning-head > div {
   max-inline-size: 64ch;
   min-inline-size: 0;
 }
-
 .lr-bonus-reasoning-head h3 {
   margin: 2px 0 var(--space-1);
   color: var(--primary);
@@ -108,7 +91,6 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-reasoning-head p {
   margin: 0;
   color: var(--secondary);
@@ -116,7 +98,6 @@
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-reasoning-tag {
   flex: 0 0 auto;
   padding: 3px 9px;
@@ -130,14 +111,12 @@
   letter-spacing: 0.06em;
   line-height: 1.5;
 }
-
 .lr-bonus-reasoning-body {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: var(--space-3);
   align-items: stretch;
 }
-
 .lr-bonus-reasoning-sheet {
   display: flex;
   flex-direction: column;
@@ -148,19 +127,16 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lr-bonus-reasoning-sheet > .math-formula-block {
   padding-block: var(--space-1);
   scrollbar-width: thin;
 }
-
 .lr-bonus-case-branches {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-block-start: auto;
 }
-
 .lr-bonus-case-branches > span {
   padding: 3px 8px;
   border: 1px solid var(--border);
@@ -175,34 +151,29 @@
     background-color 120ms ease,
     color 120ms ease;
 }
-
 .lr-bonus-case-branches > span[data-active="true"] {
   border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 700;
 }
-
 .lr-bonus-reasoning-side {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-inline-size: 0;
 }
-
 .lr-bonus-demo-control {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-inline-size: 0;
 }
-
 .lr-bonus-demo-label {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
-
 .lr-bonus-branch-board {
   display: flex;
   flex: 1 1 auto;
@@ -218,7 +189,6 @@
   background: var(--surface);
   scrollbar-width: thin;
 }
-
 .lr-bonus-branch-head {
   display: flex;
   align-items: center;
@@ -228,22 +198,18 @@
   font-size: 10px;
   line-height: 1.5;
 }
-
 .lr-bonus-branch-head > span:last-child {
   font-variant-numeric: tabular-nums;
 }
-
 .lr-bonus-branch-board .math-formula-block {
   margin-block: var(--space-1);
 }
-
 .lr-bonus-branch-board p {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-bonus-reasoning-next {
   display: flex;
   flex-wrap: wrap;
@@ -256,7 +222,6 @@
   font-size: 12px;
   line-height: 1.6;
 }
-
 .lr-bonus-reasoning-next strong {
   padding: 2px 7px;
   border: 1px solid var(--accent-line);
@@ -268,35 +233,28 @@
   letter-spacing: 0.04em;
   line-height: 1.5;
 }
-
-/* Shared rule cards keep the reference visible without printing an answer. */
 .lr-bonus-rules-disclosure {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-
 .lr-bonus-rules-disclosure > .disclosure-trigger {
   color: var(--secondary);
   font-size: 12px;
   font-weight: 650;
 }
-
 .lr-bonus-reference {
   border-color: var(--border-strong);
 }
-
 .lr-bonus-reference > .disclosure-trigger {
   inline-size: 100%;
   color: var(--primary);
   font-size: 13px;
 }
-
 .lr-bonus-reference > .disclosure-trigger:hover {
   color: var(--accent);
 }
-
 .lr-bonus-reference-summary {
   display: inline-flex;
   flex-wrap: wrap;
@@ -304,7 +262,6 @@
   gap: var(--space-2);
   min-inline-size: 0;
 }
-
 .lr-bonus-reference-label {
   padding: 2px 7px;
   border: 1px solid var(--accent-line);
@@ -317,14 +274,12 @@
   letter-spacing: 0.06em;
   line-height: 1.5;
 }
-
 .lr-bonus-reference-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding-block-start: var(--space-3);
 }
-
 .lr-bonus-reference-head {
   display: flex;
   flex-wrap: wrap;
@@ -332,14 +287,12 @@
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
 }
-
 .lr-bonus-reference-head h3 {
   margin: 2px 0 0;
   color: var(--primary);
   font-size: 14px;
   line-height: 1.5;
 }
-
 .lr-bonus-reference-head > p {
   max-inline-size: 34rem;
   margin: 0;
@@ -347,7 +300,6 @@
   font-size: 12px;
   line-height: 1.6;
 }
-
 .lr-bonus-reference-formula {
   min-inline-size: 0;
   padding: var(--space-3);
@@ -357,7 +309,6 @@
   background: var(--subtle);
   scrollbar-width: thin;
 }
-
 .lr-bonus-partial {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -368,7 +319,6 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lr-bonus-partial-glyph {
   display: inline-grid;
   inline-size: 38px;
@@ -383,14 +333,12 @@
   font-weight: 600;
   line-height: 1;
 }
-
 .lr-bonus-partial-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-inline-size: 0;
 }
-
 .lr-bonus-partial-title {
   margin: 0;
   color: var(--primary);
@@ -398,34 +346,28 @@
   font-weight: 700;
   line-height: 1.5;
 }
-
 .lr-bonus-partial-copy p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.65;
 }
-
 .lr-bonus-partial-copy strong {
   color: var(--primary);
   font-weight: 700;
 }
-
 .lr-bonus-reference .lr-bonus-rule-grid {
   padding-block-start: 0;
 }
-
 .lr-bonus-reference .lr-bonus-rule-grid.is-reference {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-
 .lr-bonus-rule-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   padding-block-start: var(--space-3);
 }
-
 .lr-bonus-rule {
   display: flex;
   flex-direction: column;
@@ -436,7 +378,6 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lr-bonus-rule-head {
   display: flex;
   align-items: baseline;
@@ -444,7 +385,6 @@
   gap: var(--space-2);
   min-inline-size: 0;
 }
-
 .lr-bonus-rule-index {
   display: inline-grid;
   inline-size: 22px;
@@ -459,20 +399,17 @@
   font-size: 9px;
   line-height: 1;
 }
-
 .lr-bonus-rule .math-formula-block {
   overflow-x: auto;
   padding-block: 2px;
   scrollbar-width: thin;
 }
-
 .lr-bonus-rule p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-bonus-given {
   display: flex;
   flex-direction: column;
@@ -483,7 +420,6 @@
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--accent-soft) 46%, var(--surface));
 }
-
 .lr-bonus-given-head {
   display: flex;
   flex-wrap: wrap;
@@ -494,20 +430,16 @@
   font-size: 10px;
   line-height: 1.5;
 }
-
 .lr-bonus-given .math-formula-block {
   padding-block: var(--space-1);
   scrollbar-width: thin;
 }
-
 .lr-bonus-given p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.6;
 }
-
-/* Solved cards stay as a visible chain, while only one new question is open. */
 .lr-bonus-solved {
   display: flex;
   flex-direction: column;
@@ -516,7 +448,6 @@
   padding: 0;
   list-style: none;
 }
-
 .lr-bonus-solved-item {
   display: flex;
   align-items: flex-start;
@@ -528,7 +459,6 @@
   background: var(--success-soft);
   animation: lr-bonus-reveal 180ms ease-out;
 }
-
 .lr-bonus-solved-mark {
   display: inline-grid;
   inline-size: 20px;
@@ -539,7 +469,6 @@
   background: var(--success);
   color: var(--on-accent);
 }
-
 .lr-bonus-solved-copy {
   display: flex;
   flex-direction: column;
@@ -549,16 +478,13 @@
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-bonus-solved-copy > span {
   font-weight: 650;
 }
-
 .lr-bonus-solved-copy .math-formula {
   color: var(--primary);
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-step {
   display: flex;
   flex-direction: column;
@@ -571,14 +497,12 @@
   box-shadow: var(--shadow-sm);
   animation: lr-bonus-reveal 220ms ease-out;
 }
-
 .lr-bonus-step-head {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   min-inline-size: 0;
 }
-
 .lr-bonus-step-number {
   display: inline-grid;
   inline-size: 30px;
@@ -593,7 +517,6 @@
   font-size: 11px;
   font-weight: 750;
 }
-
 .lr-bonus-question {
   margin: 1px 0 0;
   color: var(--primary);
@@ -602,24 +525,19 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-
 .lr-bonus-pick {
   color: var(--muted);
   font-size: 12px;
 }
-
 .lr-bonus-step .quiz-choice-group {
   padding-inline: 2px;
 }
-
 .lr-bonus-step .quiz-choice-card {
   background: var(--subtle);
 }
-
 .lr-bonus-step .quiz-choice-card[aria-pressed="true"] {
   background: var(--accent-soft);
 }
-
 .lr-bonus-feedback {
   display: flex;
   align-items: flex-start;
@@ -630,27 +548,22 @@
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-bonus-feedback.is-warn {
   border: 1px solid var(--warning-border);
   background: var(--warning-soft);
   color: var(--warning-ink);
 }
-
 .lr-bonus-cheat {
   border-block-start: 1px solid var(--border);
   padding-block-start: var(--space-2);
 }
-
 .lr-bonus-cheat .disclosure-trigger {
   color: var(--muted);
   font-size: 12px;
 }
-
 .lr-bonus-cheat .disclosure-trigger:hover {
   color: var(--accent);
 }
-
 .lr-bonus-cheat-body {
   margin: var(--space-1) 0 0;
   padding: var(--space-2) var(--space-3);
@@ -660,8 +573,6 @@
   font-size: 12px;
   line-height: 1.65;
 }
-
-/* Stage 7: placeholders become a full chain only after all three cars solve. */
 .lr-bonus-chain {
   display: flex;
   flex-direction: column;
@@ -671,7 +582,6 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lr-bonus-chain-head {
   display: flex;
   flex-wrap: wrap;
@@ -679,21 +589,18 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
 }
-
 .lr-bonus-chain-head p {
   margin: 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
-
 .lr-bonus-chain-rail {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   gap: var(--space-1);
 }
-
 .lr-bonus-chain-car {
   display: inline-flex;
   flex: 1 1 10rem;
@@ -708,14 +615,12 @@
   font-size: 11px;
   font-weight: 600;
 }
-
 .lr-bonus-chain-car.is-done {
   border-style: solid;
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-bonus-chain-mark {
   display: inline-grid;
   inline-size: 20px;
@@ -728,19 +633,16 @@
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
 .lr-bonus-chain-car.is-done .lr-bonus-chain-mark {
   background: var(--success);
   color: var(--on-accent);
 }
-
 .lr-bonus-chain-join {
   align-self: center;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
 }
-
 .lr-bonus-chain-formula {
   display: flex;
   flex-direction: column;
@@ -754,14 +656,12 @@
   scrollbar-width: thin;
   animation: lr-bonus-reveal 220ms ease-out;
 }
-
 .lr-bonus-chain-formula p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-bonus-cancel-section {
   display: flex;
   flex-wrap: wrap;
@@ -773,25 +673,21 @@
   border-radius: var(--radius-panel);
   background: var(--warning-soft);
 }
-
 .lr-bonus-cancel-section h3 {
   margin: 2px 0 var(--space-1);
   color: var(--warning-ink);
   font-size: 15px;
   line-height: 1.45;
 }
-
 .lr-bonus-cancel-section p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.6;
 }
-
 .lr-bonus-cancel {
   flex: 0 0 auto;
 }
-
 .lr-bonus-complete {
   display: flex;
   flex-direction: column;
@@ -803,13 +699,11 @@
   background: var(--accent-soft);
   animation: lr-bonus-reveal 240ms ease-out;
 }
-
 .lr-bonus-complete-head {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
-
 .lr-bonus-complete-mark {
   display: inline-grid;
   inline-size: 30px;
@@ -820,14 +714,12 @@
   background: var(--accent);
   color: var(--on-accent);
 }
-
 .lr-bonus-complete h3 {
   margin: 1px 0 0;
   color: var(--accent-ink);
   font-size: 15px;
   line-height: 1.4;
 }
-
 .lr-bonus-complete-math {
   min-inline-size: 0;
   padding: var(--space-3);
@@ -837,14 +729,12 @@
   background: var(--surface);
   scrollbar-width: thin;
 }
-
 .lr-bonus-complete > p {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.6;
 }
-
 .lr-bonus-code {
   display: block;
   overflow-x: auto;
@@ -858,70 +748,55 @@
   line-height: 1.6;
   white-space: nowrap;
 }
-
 @keyframes lr-bonus-reveal {
   from {
     opacity: 0;
     transform: translateY(5px);
   }
 }
-
 @media (max-width: 900px) {
   .lr-bonus-rule-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 @media (max-width: 720px) {
   .lr-bonus-head {
     gap: var(--space-2);
   }
-
   .lr-bonus-progress {
     inline-size: 100%;
   }
-
   .lr-bonus-reasoning {
     padding: var(--space-3);
   }
-
   .lr-bonus-reasoning-body {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .lr-bonus-reasoning-head {
     gap: var(--space-2);
   }
-
   .lr-bonus-reference-head {
     align-items: flex-start;
   }
-
   .lr-bonus-reference .lr-bonus-rule-grid.is-reference {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .lr-bonus-step {
     padding: var(--space-3);
   }
-
   .lr-bonus-step-number {
     display: none;
   }
-
   .lr-bonus-chain-car {
     flex-basis: 100%;
   }
-
   .lr-bonus-chain-join {
     display: none;
   }
-
   .lr-bonus-cancel-section {
     align-items: flex-start;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .lr-bonus-solved-item,
   .lr-bonus-step,

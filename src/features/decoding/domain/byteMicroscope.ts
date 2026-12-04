@@ -1,9 +1,3 @@
-/**
- * Byte-level teaching helpers. Everything here stays pure so the microscope
- * can explain little-endian fields, bit grouping and pixel storage without
- * asking the student to do hexadecimal or two's-complement arithmetic by hand.
- */
-
 import {
   BMP_FIELD_OFFSETS,
   BMP_PROFILE,
@@ -68,7 +62,7 @@ export type PixelByteGroup = Readonly<{
   pixelIndex: number;
   x: number;
   y: number;
-  /** Stored byte order in the file: B, G, R. */
+
   stored: readonly [number, number, number];
   offsets: readonly [number, number, number];
   rgb: readonly [number, number, number];
@@ -111,7 +105,6 @@ export function readLittleEndian32(bytes: readonly number[], offset: number): Li
   };
 }
 
-/** Human-readable weighted sum: `58 + 0×256 + 0×65536 + 0×16777216`. */
 export function littleEndianFormula(readout: LittleEndianReadout): string {
   return readout.steps
     .map((step) => (step.multiplier === 1 ? String(step.byte) : `${step.byte}×${step.multiplier}`))
@@ -138,7 +131,6 @@ export function bmpStride(width: number): number {
   return Math.ceil((Math.max(1, width) * BMP_PROFILE.bytesPerPixel) / 4) * 4;
 }
 
-/** Map a decoded (top-down) pixel index back to its three stored file bytes. */
 export function bmpPixelByteOffsets(
   bytes: readonly number[],
   pixelIndex: number,
@@ -205,7 +197,6 @@ export function lsbByteForPixels(
   };
 }
 
-/** Read the length-prefixed uppercase payload hidden in one channel's LSBs. */
 export function hiddenTextAtChannel(pixels: PixelMatrix, channel: 0 | 1 | 2): string | null {
   const flat = pixels.flat();
   const groupCount = Math.floor(flat.length / 8);
@@ -273,10 +264,6 @@ export function bitStreamView(
   return { stream, skipped, groups };
 }
 
-/**
- * The first three bytes of E-01's cipher note are the visible crib `LAB`.
- * Exposing them as a readout gives students a concrete anchor for the shift.
- */
 export function cribRows(
   codes: readonly number[],
   controls: Pick<DecodingControls, "shift" | "table">,
@@ -284,7 +271,6 @@ export function cribRows(
   return codeByteRows(codes, controls, 3);
 }
 
-/** Stable byte ranges used by the microscope legend and inspectable headers. */
 export function bmpHeaderRanges(bytes: readonly number[]): {
   start: number;
   end: number;

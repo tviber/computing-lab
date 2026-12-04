@@ -1,15 +1,5 @@
-/**
- * The lab uses real uncompressed 24-bit BMP, including row padding and
- * signed heights. The first cat is 8×8; the final repair cases expose these
- * otherwise invisible storage conventions.
- *
- *   format = BMP, compression = none, bitsPerPixel = 24
- *   pixelOffset = header + optional extension, channelOrder = BGR,
- *   rowOrder = bottom-up
- */
-
 export type Pixel = [number, number, number];
-/** Rows top-down, each pixel [r, g, b]. */
+
 export type PixelMatrix = Pixel[][];
 
 export const BMP_PROFILE = {
@@ -22,7 +12,7 @@ export const BMP_PROFILE = {
 } as const;
 
 export const BMP_FIELD_OFFSETS = { pixelOffset: 10, width: 18, height: 22 } as const;
-/** Extension sizes used by the rescue stage — never the memorable 54. */
+
 export const BMP_EXTENDED_OFFSETS = [58, 62, 66, 70] as const;
 
 export type HeightReadingResult =
@@ -71,7 +61,7 @@ export function encodeBmp(
   pixels: PixelMatrix,
   options: {
     topDown?: boolean;
-    /** Extension padding after the 54-byte header, faithfully written to bytes 10–13. */
+
     pixelOffset?: number;
     paddingBytes?: readonly number[];
   } = {},
@@ -88,13 +78,11 @@ export function encodeBmp(
   const fileSize = pixelOffset + imageSize;
   const bytes = new Array<number>(fileSize).fill(0);
 
-  // BITMAPFILEHEADER (14 bytes)
-  bytes[0] = 66; // 'B'
-  bytes[1] = 77; // 'M'
+  bytes[0] = 66;
+  bytes[1] = 77;
   writeU32(bytes, 2, fileSize);
   writeU32(bytes, BMP_FIELD_OFFSETS.pixelOffset, pixelOffset);
 
-  // BITMAPINFOHEADER (40 bytes)
   writeU32(bytes, 14, BMP_PROFILE.dibSize);
   writeU32(bytes, BMP_FIELD_OFFSETS.width, width);
   writeU32(bytes, BMP_FIELD_OFFSETS.height, options.topDown ? -height : height);
@@ -119,11 +107,6 @@ export function encodeBmp(
   return bytes;
 }
 
-/**
- * Reference decoder for the constrained profile — same steps the student is
- * asked to write: read the pixel offset from the header, walk pixels as B,G,R
- * triples in bottom-up order, and present them as top-down [r,g,b] rows.
- */
 export function decodeBmp(bytes: readonly number[]): PixelMatrix {
   const width = readU32(bytes, BMP_FIELD_OFFSETS.width);
   const signedHeight = readU32(bytes, BMP_FIELD_OFFSETS.height);
@@ -140,11 +123,10 @@ export function decodeBmp(bytes: readonly number[]): PixelMatrix {
     }
     pixels.push(row);
   }
-  if (signedHeight > 0) pixels.reverse(); // negative height stores rows top-down
+  if (signedHeight > 0) pixels.reverse();
   return pixels;
 }
 
-/** Raw-pixel variant for stage 4: bytes are R,G,B triples, rows top-down. */
 export function encodeRawPixels(pixels: PixelMatrix): number[] {
   const out: number[] = [];
   for (const row of pixels) {
@@ -172,11 +154,8 @@ export function decodeRawPixels(
   return pixels;
 }
 
-/** A hovered pixel cell — the inspector's readout coordinates. */
 export type PixelHover = { x: number; y: number; rgb: Pixel };
 
-/** Cell-wise difference over the union of both matrices' bounds — missing
- * cells count as different too, so a shrunken matrix can't report 0. */
 export function pixelDiffCount(a: PixelMatrix, b: PixelMatrix): number {
   let n = 0;
   const height = Math.max(a.length, b.length);

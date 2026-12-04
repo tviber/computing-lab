@@ -126,13 +126,6 @@ function LegacyMlIntroClassRedirect() {
   return null;
 }
 
-/**
- * Redirect factory for labs that were merged into another one.
- * `location.search` is deliberately dropped: stage numbers and scenario
- * params no longer map 1:1 (e.g. color-quantization?stage=5 would land on
- * image-coding's bit-budget instead of map-hacker), so forwarding a stale
- * teacher link would open the wrong experiment. The target lab starts clean.
- */
 function legacyLabEntryRedirect(target: string) {
   return function LegacyLabEntryRedirect() {
     const navigate = useNavigate();
@@ -160,8 +153,6 @@ function legacyLabClassRedirect(target: string) {
   };
 }
 
-// `image-sampling` and `color-quantization` were merged into `image-coding`;
-// their old URLs keep working instead of 404ing on a stale bookmark.
 const LegacyImageSamplingEntryRedirect = legacyLabEntryRedirect("image-coding");
 const LegacyImageSamplingClassRedirect = legacyLabClassRedirect("image-coding");
 const LegacyColorQuantEntryRedirect = legacyLabEntryRedirect("image-coding");

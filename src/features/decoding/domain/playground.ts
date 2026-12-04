@@ -22,7 +22,6 @@ export function rescuePhoto(scale = 3): { bytes: number[]; pixels: PixelMatrix }
   return { pixels, bytes: encodeBmp(pixels) };
 }
 
-/** Interpret the same bytes with the player's rules; partial pixels are black. */
 export function dialDecode(bytes: readonly number[], raw: DecoderDials): PixelMatrix {
   const width = bounded(raw.width, 1, 64);
   const offset = bounded(raw.offset, 0, bytes.length);

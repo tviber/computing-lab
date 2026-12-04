@@ -1,16 +1,3 @@
-/**
- * Multi-device persistence, OCC conflict reconciliation, recovery, project
- * loading, and judge-result synchronization for the calculator lesson state.
- *
- * Key invariants:
- * - Stage and library revisions (`draftRevisions[s]`, `componentsRevision`)
- *   and `componentsConfirmedSeq` are monotonic; stale responses never regress them.
- * - Server library snapshots are adopted atomically as `(unlockedSubmodules,
- *   componentsRevision)` pairs only when `serverRevision >= state.componentsRevision`.
- * - Replaced local drafts/components stay stashed until explicit restore,
- *   explicit discard, overwrite by a newer conflict, or full project load.
- */
-
 import {
   markSaveStatus,
   markSyncConflict,

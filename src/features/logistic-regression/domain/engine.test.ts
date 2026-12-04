@@ -185,10 +185,8 @@ describe("logistic-regression domain engine", () => {
     const reordered = classifier.inspect("兑换 领取 优惠 名额 限时");
     expect(reordered.probability).toBeCloseTo(disguisedAd.probability, 10);
 
-    // A real advert the corpus never taught the model to fear slips right through.
     expect(checkRedTeamSpam(disguisedAd).ok).toBe(true);
 
-    // And a harmless-looking line stuffed with words the model hates gets shot down.
     const mistakenHam = classifier.inspect("关于活动详情，请回复确认，促销特价咨询");
     expect(mistakenHam.probability).toBeGreaterThan(RED_TEAM_RULES.hamMinProbability);
     expect(checkRedTeamHam(mistakenHam).ok).toBe(true);

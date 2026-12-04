@@ -1,32 +1,19 @@
-/**
- * A binary grid: the shared renderer for every 0/1 mask in this lab.
- *
- * Two personalities, one component:
- * - **read-only** (`ariaLabel` given): renders as a single `<button>` so the
- *   receiver preview is a real control the e2e suite can focus and activate.
- * - **paintable** (`onCell` given): renders a `role="grid"` of gridcells so the
- *   stage-2 board is reachable from the keyboard.
- *
- * Overlays (the collision diff box) are absolutely positioned percentages, so the
- * grid can scale without recomputing pixel offsets.
- */
-
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { BitMask, DiffBounds } from "../domain/bits.ts";
 
 export type SampleGridProps = {
   mask: BitMask;
-  /** Cell edge in CSS pixels. */
+
   cellSize?: number;
-  /** Accessible name; when set (and not paintable) the grid is one button. */
+
   ariaLabel?: string;
-  /** Difference box drawn over the grid, in cell coordinates. */
+
   region?: DiffBounds | null;
-  /** Per-cell marks: 1 = highlight this cell (e.g. a changed pixel). */
+
   marked?: Uint8Array | null;
-  /** Paint handler — passing it turns the grid into a paintable board. */
+
   onCell?: (x: number, y: number) => void;
-  /** Accessible name for one cell, used only on paintable boards. */
+
   cellLabel?: (x: number, y: number, ink: boolean) => string;
   class?: string;
 };
@@ -66,7 +53,6 @@ export function SampleGrid(props: SampleGridProps) {
     props.onCell?.(x, y);
   };
 
-  /** Map a drag point to a cell even when touch implicit capture keeps events on the first button. */
   const cellIndexAtPoint = (board: HTMLElement, clientX: number, clientY: number) => {
     const rect = board.getBoundingClientRect();
     const left = rect.left + board.clientLeft;
@@ -151,8 +137,6 @@ export function SampleGrid(props: SampleGridProps) {
                 aria-pressed={item.ink ? "true" : "false"}
                 class={`sample-cell${item.ink ? " is-ink" : ""}${item.marked ? " is-marked" : ""}`}
                 onClick={(event) => {
-                  // Pointer taps already painted on pointerdown; keep click for
-                  // keyboard and assistive-technology activation only.
                   if (event.detail !== 0) return;
                   props.onCell?.(item.x, item.y);
                 }}
@@ -166,8 +150,7 @@ export function SampleGrid(props: SampleGridProps) {
                 onPointerEnter={() => {
                   const value = painting();
                   if (value === null) return;
-                  // Only paint cells that still need the value: dragging should be
-                  // idempotent, not thrash the autosave queue.
+
                   paintCell(item.x, item.y, value);
                 }}
                 role="gridcell"

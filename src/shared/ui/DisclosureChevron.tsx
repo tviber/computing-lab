@@ -4,19 +4,14 @@ export type DisclosureChevronDirection = "up" | "down" | "left" | "right";
 
 export type DisclosureChevronProps = {
   open: boolean;
-  /** Where the expanded content sits relative to the trigger. Defaults to below. */
+
   expandDirection?: DisclosureChevronDirection;
   size?: number;
-  /** Any CSS color; defaults to the surrounding text color. */
+
   color?: string;
   class?: string;
 };
 
-/**
- * The shared fold affordance for the whole site: a right-pointing chevron while
- * closed, then pointing toward the revealed content once open. Use the props to
- * vary direction, size, and color per disclosure.
- */
 export function DisclosureChevron(props: DisclosureChevronProps) {
   return (
     <span

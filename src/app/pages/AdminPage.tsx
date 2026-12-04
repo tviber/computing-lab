@@ -1,8 +1,8 @@
-import { createEffect, createMemo, createSignal, Match, Show, Switch, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
 import { api, describeApiError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
-import { Redirect } from "../../shared/ui/AppLink";
+import { AuthGate } from "./AuthGate";
 import { AdminAccountsSection } from "./AdminAccountsSection";
 import { CreateAccountForm, ImportPanel } from "./AdminForms";
 import type { AdminClass, AdminUser } from "./AdminTypes";
@@ -104,81 +104,66 @@ export function AdminPage() {
   };
 
   return (
-    <Switch
-      fallback={
-        <AppPageLayout class="admin-page">
-          <main aria-labelledby="admin-title" class="page-content profile-main">
-            <section class="profile-intro">
-              <p class="eyebrow">管理 / ADMIN</p>
-              <h1 id="admin-title">账号管理</h1>
-              <p>手动注册已关闭。在这里创建账号、批量导入名单并管理账号角色和密码。</p>
+    <AuthGate
+      allow={() => auth.role === "admin"}
+      eyebrow="管理 / 无权访问"
+      deniedHeading="只有管理员可以打开管理页面"
+    >
+      <AppPageLayout class="admin-page">
+        <main aria-labelledby="admin-title" class="page-content profile-main">
+          <section class="profile-intro">
+            <p class="eyebrow">管理 / ADMIN</p>
+            <h1 id="admin-title">账号管理</h1>
+            <p>手动注册已关闭。在这里创建账号、批量导入名单并管理账号角色和密码。</p>
+          </section>
+
+          <Show when={error()}>
+            {(msg) => (
+              <p class="auth-error" role="alert">
+                {msg()}
+              </p>
+            )}
+          </Show>
+
+          <div class="admin-grid">
+            <section aria-labelledby="create-account-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">ACCOUNT</p>
+                <h2 id="create-account-title">创建账号</h2>
+              </div>
+              <CreateAccountForm classes={classes()} onCreated={reload} />
             </section>
 
-            <Show when={error()}>
-              {(msg) => (
-                <p class="auth-error" role="alert">
-                  {msg()}
-                </p>
-              )}
-            </Show>
+            <section aria-labelledby="import-title" class="profile-card">
+              <div class="profile-card-heading">
+                <p class="eyebrow">IMPORT</p>
+                <h2 id="import-title">批量导入账号</h2>
+              </div>
+              <ImportPanel onImported={reload} />
+            </section>
 
-            <div class="admin-grid">
-              <section aria-labelledby="create-account-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">ACCOUNT</p>
-                  <h2 id="create-account-title">创建账号</h2>
-                </div>
-                <CreateAccountForm classes={classes()} onCreated={reload} />
-              </section>
-
-              <section aria-labelledby="import-title" class="profile-card">
-                <div class="profile-card-heading">
-                  <p class="eyebrow">IMPORT</p>
-                  <h2 id="import-title">批量导入账号</h2>
-                </div>
-                <ImportPanel onImported={reload} />
-              </section>
-
-              <AdminAccountsSection
-                classes={classes()}
-                currentUserId={auth.session?.user.id}
-                jumpPage={jumpPage()}
-                onClearSearch={clearSearch}
-                onError={setError}
-                onJumpPageInput={setJumpPage}
-                onPageChange={setPage}
-                onReload={reload}
-                onSearchInput={setSearchInput}
-                onSubmitPageJump={submitPageJump}
-                onSubmitSearch={submitSearch}
-                page={page()}
-                pageCount={pageCount()}
-                search={search()}
-                searchInput={searchInput()}
-                total={total()}
-                users={users()}
-              />
-            </div>
-          </main>
-        </AppPageLayout>
-      }
-    >
-      <Match when={auth.status === "loading"}>
-        <p class="home-loading" role="status">
-          正在载入…
-        </p>
-      </Match>
-      <Match when={auth.status === "anonymous"}>
-        <Redirect replace to="/login" />
-      </Match>
-      <Match when={auth.role !== "admin"}>
-        <AppPageLayout class="admin-page">
-          <main class="not-found" role="status">
-            <p class="eyebrow">管理 / 无权访问</p>
-            <h1>只有管理员可以打开管理页面</h1>
-          </main>
-        </AppPageLayout>
-      </Match>
-    </Switch>
+            <AdminAccountsSection
+              classes={classes()}
+              currentUserId={auth.session?.user.id}
+              jumpPage={jumpPage()}
+              onClearSearch={clearSearch}
+              onError={setError}
+              onJumpPageInput={setJumpPage}
+              onPageChange={setPage}
+              onReload={reload}
+              onSearchInput={setSearchInput}
+              onSubmitPageJump={submitPageJump}
+              onSubmitSearch={submitSearch}
+              page={page()}
+              pageCount={pageCount()}
+              search={search()}
+              searchInput={searchInput()}
+              total={total()}
+              users={users()}
+            />
+          </div>
+        </main>
+      </AppPageLayout>
+    </AuthGate>
   );
 }
