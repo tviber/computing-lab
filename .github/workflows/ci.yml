@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -26,7 +26,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -34,7 +34,7 @@ jobs:
             bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - name: Cache static-check state
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .eslintcache
@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -61,7 +61,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -92,14 +92,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -119,7 +119,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -129,7 +129,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -141,7 +141,7 @@ jobs:
       - run: bunx playwright test --config playwright.showcase.config.ts
       - name: Upload failed Playwright evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-showcase-${{ github.run_attempt }}
           path: |
@@ -161,7 +161,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -171,7 +171,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -184,7 +184,7 @@ jobs:
       - run: bunx playwright test --shard=${{ matrix.shardIndex }}/2
       - name: Upload failed Playwright evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-classroom-shard-${{ matrix.shardIndex }}-${{ github.run_attempt }}
           path: |
@@ -214,7 +214,7 @@ jobs:
       VITE_BASE_PATH: /computing-lab/
       BASE_PATH: /computing-lab
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -224,7 +224,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: Cache Bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -235,7 +235,7 @@ jobs:
       - run: bunx playwright test tests/e2e/routes.e2e.ts
       - name: Upload failed Playwright evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-base-path-${{ github.run_attempt }}
           path: |

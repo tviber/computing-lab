@@ -54,7 +54,7 @@ API 客户端或服务端代码，详细边界见 [架构说明](docs/architectu
 
 ### 启动校内版
 
-需要 Node 26（见 [`.node-version`](.node-version)）和一个可写的 SQLite 目录：
+需要 Node 24（见 [`.node-version`](.node-version)）和一个可写的 SQLite 目录：
 
 ```sh
 bun install --frozen-lockfile
