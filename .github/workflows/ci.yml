@@ -110,6 +110,7 @@ jobs:
           bunx commitlint
           --from ${{ github.event.pull_request.base.sha }}
           --to ${{ github.event.pull_request.head.sha }}
+          --git-log-args=--no-merges
           --verbose
 
   e2e-showcase:
