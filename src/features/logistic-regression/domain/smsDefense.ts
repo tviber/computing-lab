@@ -237,24 +237,38 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-export function createRedTeamClassifier({ eta, epochs }: TrainingSettings): {
+type RedTeamClassifier = {
   bias: number;
   threshold: number;
   weightsByWord: ReadonlyMap<string, number>;
   inspect: (text: string) => MessageInspection;
-} {
+};
+
+const redTeamClassifierCache = new Map<string, RedTeamClassifier>();
+
+export function createRedTeamClassifier({ eta, epochs }: TrainingSettings): RedTeamClassifier {
+  const key = `${eta}|${epochs}`;
+  const cached = redTeamClassifierCache.get(key);
+  if (cached) return cached;
   const run = trainLogisticRegression({
     trainCount: MAX_SAMPLE_SIZE,
     eta,
     epochs,
     threshold: 0.5,
+    recordHistory: false,
   });
   const { weightsByWord, bias, vocabSet, wordToIndex } = run.finalModel;
-  return {
+  const classifier: RedTeamClassifier = {
     bias,
     threshold: 0.5,
     weightsByWord,
     inspect: (text: string) =>
       inspectMessageWithModel(text, weightsByWord, bias, vocabSet, 0.5, wordToIndex),
   };
+  if (redTeamClassifierCache.size >= 32) {
+    const oldest = redTeamClassifierCache.keys().next().value;
+    if (oldest !== undefined) redTeamClassifierCache.delete(oldest);
+  }
+  redTeamClassifierCache.set(key, classifier);
+  return classifier;
 }

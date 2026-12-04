@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { jsonError, requireMembership, type AppVariables } from "../http/context.ts";
-import { parseJsonColumn } from "../db/client.ts";
+import { parseJsonColumn, prepareCached } from "../db/client.ts";
 import { isLabOpenToClass, labInfo } from "../labs.ts";
 import { allKnowledge, parseKcEvidence } from "../knowledge.ts";
 import { masteryOf } from "../../src/shared/lab/knowledge.ts";
@@ -27,6 +27,50 @@ export type MatrixRow = {
 
 const DEFAULT_LAB_ID = "calculator";
 
+const STUDENTS_SORTED_SQL = `SELECT u.student_no AS studentNo, u.name, u.id AS userId
+         FROM class_members m JOIN users u ON u.id = m.user_id
+         WHERE m.class_id = ? AND m.role = 'student'
+         ORDER BY u.student_no`;
+
+const LATEST_MATRIX_SQL = `SELECT s.user_id AS userId, s.stage_index AS stageIndex, s.score, s.total, s.passed,
+                s.id AS submissionId, s.submitted_at AS submittedAt, MAX(s.attempt_no) AS attemptNo
+         FROM class_members m
+         JOIN submissions s ON s.lab_id = ? AND s.user_id = m.user_id
+         WHERE m.class_id = ? AND s.stage_index BETWEEN 1 AND ?
+         GROUP BY s.lab_id, s.user_id, s.stage_index`;
+
+const CLASS_PROJECTS_SQL = `SELECT p.user_id AS userId, p.current_stage AS currentStage, p.updated_at AS updatedAt
+         FROM class_members m
+         JOIN student_projects p ON p.user_id = m.user_id
+         WHERE m.class_id = ? AND p.lab_id = ?`;
+
+const STUDENTS_UNSORTED_SQL = `SELECT u.student_no AS studentNo, u.name, u.id AS userId
+         FROM class_members m JOIN users u ON u.id = m.user_id
+         WHERE m.class_id = ? AND m.role = 'student'`;
+
+const LATEST_STUDY_SQL = `SELECT s.user_id AS userId, s.stage_index AS stageIndex,
+                s.kc_evidence AS kcEvidence, MAX(s.attempt_no) AS attemptNo, s.passed,
+                s.submitted_at AS submittedAt
+         FROM class_members m
+         JOIN submissions s ON s.lab_id = ? AND s.user_id = m.user_id
+         WHERE m.class_id = ?
+         GROUP BY s.lab_id, s.user_id, s.stage_index`;
+
+const HINT_EVENTS_SQL = `SELECT h.user_id AS userId, h.stage_index AS stageIndex, h.level AS level,
+                h.opened_at AS openedAt
+         FROM hint_events h
+         JOIN class_members m ON m.user_id = h.user_id AND m.class_id = ?
+         WHERE h.lab_id = ?
+         ORDER BY h.opened_at`;
+
+const SUBMISSION_DETAIL_SQL = `SELECT s.id, s.stage_index AS stageIndex, s.score, s.total, s.passed,
+                s.test_summary AS testSummary, s.submitted_at AS submittedAt,
+                u.student_no AS studentNo, u.name
+         FROM submissions s
+         JOIN users u ON u.id = s.user_id
+         JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
+         WHERE s.id = ?`;
+
 export function dashboardRoutes() {
   const app = new Hono<{ Variables: AppVariables }>();
 
@@ -42,28 +86,13 @@ export function dashboardRoutes() {
     }
     const classId = auth.membership.classId;
 
-    const students = db
-      .prepare(
-        `SELECT u.student_no AS studentNo, u.name, u.id AS userId
-         FROM class_members m JOIN users u ON u.id = m.user_id
-         WHERE m.class_id = ? AND m.role = 'student'
-         ORDER BY u.student_no`,
-      )
-      .all(classId) as { studentNo: string; name: string; userId: string }[];
+    const students = prepareCached(db, STUDENTS_SORTED_SQL).all(classId) as {
+      studentNo: string;
+      name: string;
+      userId: string;
+    }[];
 
-    const latest = db
-      .prepare(
-        `SELECT s.user_id AS userId, s.stage_index AS stageIndex, s.score, s.total, s.passed,
-                s.id AS submissionId, s.submitted_at AS submittedAt, s.attempt_no AS attemptNo
-         FROM submissions s
-         JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
-         WHERE s.lab_id = ? AND s.stage_index BETWEEN 1 AND ?
-           AND s.attempt_no = (
-             SELECT MAX(x.attempt_no) FROM submissions x
-             WHERE x.user_id = s.user_id AND x.stage_index = s.stage_index AND x.lab_id = s.lab_id
-           )`,
-      )
-      .all(classId, labId, lab.stageCount) as {
+    const latest = prepareCached(db, LATEST_MATRIX_SQL).all(labId, classId, lab.stageCount) as {
       userId: string;
       stageIndex: number;
       score: number;
@@ -74,19 +103,20 @@ export function dashboardRoutes() {
       attemptNo: number;
     }[];
 
-    const projects = db
-      .prepare(
-        `SELECT p.user_id AS userId, p.current_stage AS currentStage, p.updated_at AS updatedAt
-         FROM student_projects p
-         JOIN class_members m ON m.user_id = p.user_id AND m.class_id = ?
-         WHERE p.lab_id = ?`,
-      )
-      .all(classId, labId) as { userId: string; currentStage: number; updatedAt: string }[];
+    const projects = prepareCached(db, CLASS_PROJECTS_SQL).all(classId, labId) as {
+      userId: string;
+      currentStage: number;
+      updatedAt: string;
+    }[];
 
     const cellsByUser = new Map<string, Record<number, MatrixCell>>();
     const lastByUser = new Map<string, string>();
     for (const row of latest) {
-      const cells = cellsByUser.get(row.userId) ?? {};
+      let cells = cellsByUser.get(row.userId);
+      if (!cells) {
+        cells = {};
+        cellsByUser.set(row.userId, cells);
+      }
       cells[row.stageIndex] = {
         stageIndex: row.stageIndex,
         score: row.score,
@@ -96,7 +126,6 @@ export function dashboardRoutes() {
         submittedAt: row.submittedAt,
         attempts: row.attemptNo,
       };
-      cellsByUser.set(row.userId, cells);
       const prev = lastByUser.get(row.userId);
       if (!prev || row.submittedAt > prev) lastByUser.set(row.userId, row.submittedAt);
     }
@@ -132,29 +161,14 @@ export function dashboardRoutes() {
     }
     const classId = auth.membership.classId;
 
-    const students = db
-      .prepare(
-        `SELECT u.student_no AS studentNo, u.name, u.id AS userId
-         FROM class_members m JOIN users u ON u.id = m.user_id
-         WHERE m.class_id = ? AND m.role = 'student'`,
-      )
-      .all(classId) as { studentNo: string; name: string; userId: string }[];
+    const students = prepareCached(db, STUDENTS_UNSORTED_SQL).all(classId) as {
+      studentNo: string;
+      name: string;
+      userId: string;
+    }[];
     const byUser = new Map(students.map((student) => [student.userId, student]));
 
-    const latest = db
-      .prepare(
-        `SELECT s.user_id AS userId, s.stage_index AS stageIndex,
-                s.kc_evidence AS kcEvidence, s.attempt_no AS attemptNo, s.passed,
-                s.submitted_at AS submittedAt
-         FROM submissions s
-         JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
-         WHERE s.lab_id = ?
-           AND s.attempt_no = (
-             SELECT MAX(x.attempt_no) FROM submissions x
-             WHERE x.user_id = s.user_id AND x.stage_index = s.stage_index AND x.lab_id = s.lab_id
-           )`,
-      )
-      .all(classId, labId) as {
+    const latest = prepareCached(db, LATEST_STUDY_SQL).all(labId, classId) as {
       userId: string;
       stageIndex: number;
       kcEvidence: string;
@@ -163,16 +177,7 @@ export function dashboardRoutes() {
       submittedAt: string;
     }[];
 
-    const hintRows = db
-      .prepare(
-        `SELECT h.user_id AS userId, h.stage_index AS stageIndex, h.level AS level,
-                h.opened_at AS openedAt
-         FROM hint_events h
-         JOIN class_members m ON m.user_id = h.user_id AND m.class_id = ?
-         WHERE h.lab_id = ?
-         ORDER BY h.opened_at`,
-      )
-      .all(classId, labId) as {
+    const hintRows = prepareCached(db, HINT_EVENTS_SQL).all(classId, labId) as {
       userId: string;
       stageIndex: number;
       level: number;
@@ -189,9 +194,12 @@ export function dashboardRoutes() {
       const key = `${row.userId}:${row.stageIndex}`;
       const cutoff = judgedAt.get(key);
       if (cutoff !== undefined && row.openedAt > cutoff) continue;
-      const levels = levelsByUserStage.get(key) ?? new Set<number>();
+      let levels = levelsByUserStage.get(key);
+      if (!levels) {
+        levels = new Set<number>();
+        levelsByUserStage.set(key, levels);
+      }
       levels.add(row.level);
-      levelsByUserStage.set(key, levels);
     }
 
     type StudyStudent = {
@@ -291,18 +299,10 @@ export function dashboardRoutes() {
     const submissionId = c.req.param("submissionId");
     if (!submissionId) return jsonError(c, 400, "invalid-submission");
 
-    const row = c
-      .get("db")
-      .prepare(
-        `SELECT s.id, s.stage_index AS stageIndex, s.score, s.total, s.passed,
-                s.test_summary AS testSummary, s.submitted_at AS submittedAt,
-                u.student_no AS studentNo, u.name
-         FROM submissions s
-         JOIN users u ON u.id = s.user_id
-         JOIN class_members m ON m.user_id = s.user_id AND m.class_id = ?
-         WHERE s.id = ?`,
-      )
-      .get(auth.membership.classId, submissionId) as
+    const row = prepareCached(c.get("db"), SUBMISSION_DETAIL_SQL).get(
+      auth.membership.classId,
+      submissionId,
+    ) as
       | {
           id: string;
           stageIndex: number;

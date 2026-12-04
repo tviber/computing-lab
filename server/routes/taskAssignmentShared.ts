@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { DatabaseSync } from "node:sqlite";
-import { newId, parseJsonColumn } from "../db/client.ts";
+import { newId, parseJsonColumn, prepareCached } from "../db/client.ts";
 import {
   requireMembership,
   type AppVariables,
@@ -63,22 +63,23 @@ export function studentOnly(c: Context<{ Variables: AppVariables }>): Auth | Gua
   return auth;
 }
 
+const ASSIGNMENT_OF_SQL = "SELECT * FROM task_assignments WHERE id = ? AND class_id = ?";
+const RESPONSE_OF_SQL = "SELECT * FROM task_responses WHERE assignment_id = ? AND user_id = ?";
+const INSERT_RESPONSE_SQL =
+  "INSERT OR IGNORE INTO task_responses (id, assignment_id, user_id) VALUES (?, ?, ?)";
+
 export function assignmentOf(db: DatabaseSync, classId: string, id: string) {
-  return db
-    .prepare("SELECT * FROM task_assignments WHERE id = ? AND class_id = ?")
-    .get(id, classId) as AssignmentRow | undefined;
+  return prepareCached(db, ASSIGNMENT_OF_SQL).get(id, classId) as AssignmentRow | undefined;
 }
 
 export function responseOf(db: DatabaseSync, assignmentId: string, userId: string) {
-  return db
-    .prepare("SELECT * FROM task_responses WHERE assignment_id = ? AND user_id = ?")
-    .get(assignmentId, userId) as ResponseRow | undefined;
+  return prepareCached(db, RESPONSE_OF_SQL).get(assignmentId, userId) as ResponseRow | undefined;
 }
 
 export function getOrCreateResponse(db: DatabaseSync, assignmentId: string, userId: string) {
-  db.prepare(
-    "INSERT OR IGNORE INTO task_responses (id, assignment_id, user_id) VALUES (?, ?, ?)",
-  ).run(newId(), assignmentId, userId);
+  const existing = responseOf(db, assignmentId, userId);
+  if (existing) return existing;
+  prepareCached(db, INSERT_RESPONSE_SQL).run(newId(), assignmentId, userId);
   return responseOf(db, assignmentId, userId)!;
 }
 

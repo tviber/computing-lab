@@ -12,6 +12,7 @@ import {
 } from "./math.ts";
 import {
   buildVocabFromTrain,
+  evaluateVecMetrics,
   evaluateVecSet,
   extractTopWords,
   vectorizeMessages,
@@ -77,6 +78,7 @@ export type TrainingOptions = {
   includeTrace?: boolean;
   includeBgd?: boolean;
   topWordsCount?: number;
+  recordHistory?: boolean;
 
   sampleUpdate?: (
     weights: Float64Array,
@@ -88,6 +90,13 @@ export type TrainingOptions = {
   ) => number;
 };
 
+type CsrSplit = {
+  offsets: Int32Array;
+  indices: Int32Array;
+  labels: Uint8Array;
+  count: number;
+};
+
 type PreparedPublicSplit = {
   vocab: string[];
   vocabSet: Set<string>;
@@ -95,7 +104,33 @@ type PreparedPublicSplit = {
   docFreq: Int32Array;
   trainVecs: VectorizedMessage[];
   valVecs: VectorizedMessage[];
+  trainCsr: CsrSplit;
+  valCsr: CsrSplit;
+  trainSpamRate: number;
+  valBaselineAcc: number;
 };
+
+function buildCsr(vecs: readonly VectorizedMessage[]): CsrSplit {
+  const count = vecs.length;
+  const offsets = new Int32Array(count + 1);
+  const labels = new Uint8Array(count);
+  let total = 0;
+  for (let i = 0; i < count; i += 1) {
+    offsets[i] = total;
+    labels[i] = vecs[i].label;
+    total += vecs[i].activeIds.length;
+  }
+  offsets[count] = total;
+  const indices = new Int32Array(total);
+  let pos = 0;
+  for (let i = 0; i < count; i += 1) {
+    const ids = vecs[i].activeIds;
+    for (let k = 0; k < ids.length; k += 1) {
+      indices[pos++] = ids[k];
+    }
+  }
+  return { offsets, indices, labels, count };
+}
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -107,7 +142,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function shuffleOrder(order: number[], rng: () => number): void {
+function shuffleOrder(order: Int32Array, rng: () => number): void {
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     const tmp = order[i];
@@ -117,6 +152,7 @@ function shuffleOrder(order: number[], rng: () => number): void {
 }
 
 const publicSplitCache = new Map<number, PreparedPublicSplit>();
+const publicRunCache = new Map<string, TrainingRun>();
 
 function getPreparedPublicSplit(trainCount: number): PreparedPublicSplit {
   const cached = publicSplitCache.get(trainCount);
@@ -124,13 +160,23 @@ function getPreparedPublicSplit(trainCount: number): PreparedPublicSplit {
   const pub = getPublicCorpus();
   const trainSlice = pub.train.slice(0, trainCount);
   const { vocab, vocabSet, wordToIndex, docFreq } = buildVocabFromTrain(trainSlice);
+  const trainVecs = vectorizeMessages(trainSlice, wordToIndex);
+  const valVecs = vectorizeMessages(pub.val, wordToIndex);
+  let spam = 0;
+  for (let i = 0; i < trainVecs.length; i += 1) {
+    if (trainVecs[i].label === 1) spam += 1;
+  }
   const prepared: PreparedPublicSplit = {
     vocab,
     vocabSet,
     wordToIndex,
     docFreq,
-    trainVecs: vectorizeMessages(trainSlice, wordToIndex),
-    valVecs: vectorizeMessages(pub.val, wordToIndex),
+    trainVecs,
+    valVecs,
+    trainCsr: buildCsr(trainVecs),
+    valCsr: buildCsr(valVecs),
+    trainSpamRate: trainVecs.length > 0 ? spam / trainVecs.length : 0,
+    valBaselineAcc: alwaysZeroBaseline(pub.val),
   };
   if (publicSplitCache.size >= 32) {
     const oldest = publicSplitCache.keys().next().value;
@@ -140,11 +186,36 @@ function getPreparedPublicSplit(trainCount: number): PreparedPublicSplit {
   return prepared;
 }
 
+function evalCsrLossAndAcc(
+  csr: CsrSplit,
+  w: Float64Array,
+  b: number,
+  threshold: number,
+): { loss: number; acc: number } {
+  const { offsets, indices, labels, count } = csr;
+  let lossSum = 0;
+  let correct = 0;
+  for (let i = 0; i < count; i += 1) {
+    let z = b;
+    const start = offsets[i];
+    const end = offsets[i + 1];
+    for (let k = start; k < end; k += 1) z += w[indices[k]];
+    const p = sigmoid(z);
+    const label = labels[i] as 0 | 1;
+    lossSum += binaryLogLoss(label, p);
+    if ((p >= threshold ? 1 : 0) === label) correct += 1;
+  }
+  return {
+    loss: count > 0 ? lossSum / count : 0,
+    acc: count > 0 ? correct / count : 0,
+  };
+}
+
 export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
   const usesCustomCorpus = Boolean(options.trainMessages || options.valMessages);
-  const pub = getPublicCorpus();
-  const fullTrain = options.trainMessages ?? pub.train;
-  const valMessages = options.valMessages ?? pub.val;
+  const pub = usesCustomCorpus ? null : getPublicCorpus();
+  const fullTrain = options.trainMessages ?? pub!.train;
+  const valMessages = options.valMessages ?? pub!.val;
 
   const trainCount = clamp(
     Math.round(options.trainCount ?? fullTrain.length),
@@ -157,6 +228,16 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
   const seed = Number.isFinite(options.seed) ? Math.trunc(options.seed!) : DEFAULT_TRAIN_SEED;
   const shuffleEpochs = options.shuffleEpochs ?? true;
   const topWordsCount = options.topWordsCount ?? 10;
+  const recordHistory = options.recordHistory ?? true;
+
+  const cacheKey =
+    !usesCustomCorpus && !options.sampleUpdate
+      ? `${trainCount}|${eta}|${epochs}|${threshold}|${seed}|${shuffleEpochs ? 1 : 0}|${options.includeTrace ? 1 : 0}|${options.includeBgd ? 1 : 0}|${topWordsCount}|${recordHistory ? 1 : 0}`
+      : null;
+  if (cacheKey) {
+    const cachedRun = publicRunCache.get(cacheKey);
+    if (cachedRun) return cachedRun;
+  }
 
   let vocab: string[];
   let vocabSet: Set<string>;
@@ -164,6 +245,10 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
   let docFreq: Int32Array;
   let trainVecs: VectorizedMessage[];
   let valVecs: VectorizedMessage[];
+  let trainCsr: CsrSplit;
+  let valCsr: CsrSplit;
+  let trainSpamRate: number;
+  let baselineAcc: number;
 
   if (!usesCustomCorpus) {
     const prepared = getPreparedPublicSplit(trainCount);
@@ -173,6 +258,10 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
     docFreq = prepared.docFreq;
     trainVecs = prepared.trainVecs;
     valVecs = prepared.valVecs;
+    trainCsr = prepared.trainCsr;
+    valCsr = prepared.valCsr;
+    trainSpamRate = prepared.trainSpamRate;
+    baselineAcc = prepared.valBaselineAcc;
   } else {
     const trainSlice = fullTrain.slice(0, trainCount);
     const built = buildVocabFromTrain(trainSlice);
@@ -182,49 +271,47 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
     docFreq = built.docFreq;
     trainVecs = vectorizeMessages(trainSlice, wordToIndex);
     valVecs = vectorizeMessages(valMessages, wordToIndex);
+    trainCsr = buildCsr(trainVecs);
+    valCsr = buildCsr(valVecs);
+    let spam = 0;
+    for (let i = 0; i < trainVecs.length; i += 1) {
+      if (trainVecs[i].label === 1) spam += 1;
+    }
+    trainSpamRate = trainVecs.length > 0 ? spam / trainVecs.length : 0;
+    baselineAcc = alwaysZeroBaseline(valMessages);
   }
 
   const weights = new Float64Array(vocab.length);
   let bias = 0;
 
-  const evalLossAndAcc = (vecs: readonly VectorizedMessage[], w: Float64Array, b: number) => {
-    let lossSum = 0;
-    let correct = 0;
-    for (let i = 0; i < vecs.length; i++) {
-      const m = vecs[i];
-      let z = b;
-      const ids = m.activeIds;
-      for (let k = 0; k < ids.length; k++) z += w[ids[k]];
-      const p = sigmoid(z);
-      lossSum += binaryLogLoss(m.label, p);
-      if ((p >= threshold ? 1 : 0) === m.label) correct++;
-    }
-    return {
-      loss: vecs.length > 0 ? lossSum / vecs.length : 0,
-      acc: vecs.length > 0 ? correct / vecs.length : 0,
-    };
-  };
-
   const epochsHistory: EpochSnapshot[] = [];
-  const valEval0 = evaluateVecSet(valVecs, weights, bias, threshold);
-  const trEval0 = evalLossAndAcc(trainVecs, weights, bias);
-  epochsHistory.push({
-    epoch: 0,
-    trainLoss: trEval0.loss,
-    valLoss: valEval0.metrics.loss,
-    trainAcc: trEval0.acc,
-    valMetrics: valEval0.metrics,
-    bias,
-    topSpam: [],
-    topHam: [],
-  });
+  let trEval0Loss = Math.LN2;
+  let valEval0Loss = Math.LN2;
+  if (recordHistory || options.includeTrace) {
+    const valMetrics0 = evaluateVecMetrics(valVecs, weights, bias, threshold);
+    const trEval0 = evalCsrLossAndAcc(trainCsr, weights, bias, threshold);
+    trEval0Loss = trEval0.loss;
+    valEval0Loss = valMetrics0.loss;
+    if (recordHistory) {
+      epochsHistory.push({
+        epoch: 0,
+        trainLoss: trEval0.loss,
+        valLoss: valMetrics0.loss,
+        trainAcc: trEval0.acc,
+        valMetrics: valMetrics0,
+        bias,
+        topSpam: [],
+        topHam: [],
+      });
+    }
+  }
 
   const intraEpochTrace: IntraEpochPoint[] = [];
   if (options.includeTrace) {
     intraEpochTrace.push({
       checkpointIndex: 0,
       epochFloat: 0,
-      sgdValLoss: valEval0.metrics.loss,
+      sgdValLoss: valEval0Loss,
       sampleLabel: 0,
     });
   }
@@ -232,56 +319,92 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
   const checkpointsPerEpoch = 10;
   const traceEpochs = Math.min(3, epochs);
   let checkpointIdx = 1;
-  const order = Array.from({ length: trainVecs.length }, (_, idx) => idx);
+  const trainLen = trainCsr.count;
+  const order = new Int32Array(trainLen);
+  for (let i = 0; i < trainLen; i += 1) order[i] = i;
   const rng = mulberry32(seed);
+  const { offsets: trOffsets, indices: trIndices, labels: trLabels } = trainCsr;
+  let lastValEval: { predictions: MessagePrediction[]; metrics: ClassificationMetrics } | null =
+    null;
 
   for (let epoch = 1; epoch <= epochs; epoch++) {
     if (shuffleEpochs) shuffleOrder(order, rng);
-    const sampleStep = Math.max(1, Math.floor(trainVecs.length / checkpointsPerEpoch));
-    for (let i = 0; i < trainVecs.length; i++) {
-      const sample = trainVecs[order[i]];
-      const ids = sample.activeIds;
-      let z = bias;
-      for (let k = 0; k < ids.length; k++) z += weights[ids[k]];
-      const p = sigmoid(z);
-      if (options.sampleUpdate) {
-        bias = options.sampleUpdate(weights, bias, ids, sample.label, eta, p);
-      } else {
-        const step = eta * (p - sample.label);
-        for (let k = 0; k < ids.length; k++) {
-          weights[ids[k]] -= step;
-        }
-        bias -= step;
-      }
+    const sampleStep = Math.max(1, Math.floor(trainLen / checkpointsPerEpoch));
+    const customUpdate = options.sampleUpdate;
 
-      if (
-        options.includeTrace &&
-        epoch <= traceEpochs &&
-        ((i + 1) % sampleStep === 0 || i === trainVecs.length - 1)
-      ) {
-        const probe = evalLossAndAcc(valVecs, weights, bias);
-        intraEpochTrace.push({
-          checkpointIndex: checkpointIdx++,
-          epochFloat: Number((epoch - 1 + (i + 1) / trainVecs.length).toFixed(3)),
-          sgdValLoss: probe.loss,
-          sampleLabel: sample.label,
-        });
+    if (!customUpdate) {
+      for (let i = 0; i < trainLen; i += 1) {
+        const idx = order[i];
+        const start = trOffsets[idx];
+        const end = trOffsets[idx + 1];
+        let z = bias;
+        for (let k = start; k < end; k += 1) z += weights[trIndices[k]];
+        const p = sigmoid(z);
+        const label = trLabels[idx];
+        const step = eta * (p - label);
+        for (let k = start; k < end; k += 1) weights[trIndices[k]] -= step;
+        bias -= step;
+
+        if (
+          options.includeTrace &&
+          epoch <= traceEpochs &&
+          ((i + 1) % sampleStep === 0 || i === trainLen - 1)
+        ) {
+          const probe = evalCsrLossAndAcc(valCsr, weights, bias, threshold);
+          intraEpochTrace.push({
+            checkpointIndex: checkpointIdx++,
+            epochFloat: Math.round((epoch - 1 + (i + 1) / trainLen) * 1000) / 1000,
+            sgdValLoss: probe.loss,
+            sampleLabel: label as 0 | 1,
+          });
+        }
+      }
+    } else {
+      for (let i = 0; i < trainLen; i += 1) {
+        const sample = trainVecs[order[i]];
+        const ids = sample.activeIds;
+        let z = bias;
+        for (let k = 0; k < ids.length; k += 1) z += weights[ids[k]];
+        const p = sigmoid(z);
+        bias = customUpdate(weights, bias, ids, sample.label, eta, p);
+
+        if (
+          options.includeTrace &&
+          epoch <= traceEpochs &&
+          ((i + 1) % sampleStep === 0 || i === trainLen - 1)
+        ) {
+          const probe = evalCsrLossAndAcc(valCsr, weights, bias, threshold);
+          intraEpochTrace.push({
+            checkpointIndex: checkpointIdx++,
+            epochFloat: Math.round((epoch - 1 + (i + 1) / trainLen) * 1000) / 1000,
+            sgdValLoss: probe.loss,
+            sampleLabel: sample.label,
+          });
+        }
       }
     }
 
-    const trEval = evalLossAndAcc(trainVecs, weights, bias);
-    const valEval = evaluateVecSet(valVecs, weights, bias, threshold);
-    const top = extractTopWords(vocab, weights, docFreq, topWordsCount);
-    epochsHistory.push({
-      epoch,
-      trainLoss: trEval.loss,
-      valLoss: valEval.metrics.loss,
-      trainAcc: trEval.acc,
-      valMetrics: valEval.metrics,
-      bias,
-      topSpam: top.topSpam,
-      topHam: top.topHam,
-    });
+    if (recordHistory) {
+      const trEval = evalCsrLossAndAcc(trainCsr, weights, bias, threshold);
+      let valMetrics: ClassificationMetrics;
+      if (epoch === epochs) {
+        lastValEval = evaluateVecSet(valVecs, weights, bias, threshold);
+        valMetrics = lastValEval.metrics;
+      } else {
+        valMetrics = evaluateVecMetrics(valVecs, weights, bias, threshold);
+      }
+      const top = extractTopWords(vocab, weights, docFreq, topWordsCount);
+      epochsHistory.push({
+        epoch,
+        trainLoss: trEval.loss,
+        valLoss: valMetrics.loss,
+        trainAcc: trEval.acc,
+        valMetrics,
+        bias,
+        topSpam: top.topSpam,
+        topHam: top.topHam,
+      });
+    }
   }
 
   const bgdHistory: BgdEpochPoint[] = [];
@@ -289,53 +412,51 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
     const bgdW = new Float64Array(vocab.length);
     let bgdB = 0;
     const gradW = new Float64Array(vocab.length);
-    const tr0 = evalLossAndAcc(trainVecs, bgdW, bgdB);
-    const va0 = evalLossAndAcc(valVecs, bgdW, bgdB);
+    const tr0 = recordHistory
+      ? { loss: trEval0Loss }
+      : evalCsrLossAndAcc(trainCsr, bgdW, bgdB, threshold);
+    const va0 = recordHistory
+      ? { loss: valEval0Loss }
+      : evalCsrLossAndAcc(valCsr, bgdW, bgdB, threshold);
     bgdHistory.push({ epoch: 0, bgdTrainLoss: tr0.loss, bgdValLoss: va0.loss });
-    const invN = trainVecs.length > 0 ? eta / trainVecs.length : 0;
+    const invN = trainLen > 0 ? eta / trainLen : 0;
 
     for (let epoch = 1; epoch <= epochs; epoch++) {
       gradW.fill(0);
       let gradB = 0;
-      for (let i = 0; i < trainVecs.length; i++) {
-        const sample = trainVecs[i];
+      for (let i = 0; i < trainLen; i += 1) {
         let z = bgdB;
-        const ids = sample.activeIds;
-        for (let k = 0; k < ids.length; k++) z += bgdW[ids[k]];
-        const err = sigmoid(z) - sample.label;
-        for (let k = 0; k < ids.length; k++) gradW[ids[k]] += err;
+        const start = trOffsets[i];
+        const end = trOffsets[i + 1];
+        for (let k = start; k < end; k += 1) z += bgdW[trIndices[k]];
+        const err = sigmoid(z) - trLabels[i];
+        for (let k = start; k < end; k += 1) gradW[trIndices[k]] += err;
         gradB += err;
       }
-      for (let k = 0; k < bgdW.length; k++) {
+      for (let k = 0; k < bgdW.length; k += 1) {
         if (gradW[k] !== 0) bgdW[k] -= invN * gradW[k];
       }
       bgdB -= invN * gradB;
-      const tr = evalLossAndAcc(trainVecs, bgdW, bgdB);
-      const va = evalLossAndAcc(valVecs, bgdW, bgdB);
+      const tr = evalCsrLossAndAcc(trainCsr, bgdW, bgdB, threshold);
+      const va = evalCsrLossAndAcc(valCsr, bgdW, bgdB, threshold);
       bgdHistory.push({ epoch, bgdTrainLoss: tr.loss, bgdValLoss: va.loss });
     }
   }
 
-  const finalEval = evaluateVecSet(valVecs, weights, bias, threshold);
+  const finalEval = lastValEval ?? evaluateVecSet(valVecs, weights, bias, threshold);
   const weightsByWord = new Map<string, number>();
   for (let i = 0; i < vocab.length; i++) {
     weightsByWord.set(vocab[i], weights[i]);
   }
 
-  let trainSpamCount = 0;
-  for (let i = 0; i < trainVecs.length; i++) {
-    if (trainVecs[i].label === 1) trainSpamCount++;
-  }
-  const trainSpamRate = trainVecs.length > 0 ? trainSpamCount / trainVecs.length : 0;
-
-  return {
+  const run: TrainingRun = {
     trainCount,
     eta,
     epochs,
     threshold,
     seed,
     vocabSize: vocab.length,
-    baselineAcc: alwaysZeroBaseline(valMessages),
+    baselineAcc,
     trainSpamRate,
     epochsHistory,
     intraEpochTrace,
@@ -352,6 +473,15 @@ export function trainLogisticRegression(options: TrainingOptions): TrainingRun {
     valPredictions: finalEval.predictions,
     finalMetrics: finalEval.metrics,
   };
+
+  if (cacheKey) {
+    if (publicRunCache.size >= 32) {
+      const oldest = publicRunCache.keys().next().value;
+      if (oldest !== undefined) publicRunCache.delete(oldest);
+    }
+    publicRunCache.set(cacheKey, run);
+  }
+  return run;
 }
 
 export function singleUpdateDemo(

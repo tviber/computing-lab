@@ -4,8 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { requestId } from "hono/request-id";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
@@ -44,9 +43,7 @@ function accessLog() {
     } finally {
       const ms = Math.round(performance.now() - start);
       const rid = c.get("requestId") ?? "-";
-      console.log(
-        `[api] ${rid} ${c.req.method} ${new URL(c.req.url).pathname} ${c.res.status} ${ms}ms`,
-      );
+      console.log(`[api] ${rid} ${c.req.method} ${c.req.path} ${c.res.status} ${ms}ms`);
     }
   };
 }
@@ -91,13 +88,15 @@ export function createServerApp(db: DatabaseSync) {
   const app = createApp(db);
 
   if (existsSync(distRoot)) {
+    const indexPath = resolve(distRoot, "index.html");
+    const cachedIndexHtml = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null;
+
     app.use("/*", serveStatic({ root: distRoot, rewriteRequestPath: stripBasePath }));
 
-    app.get("/*", async (c, next) => {
-      const path = stripBasePath(new URL(c.req.url).pathname);
-      if (path.includes(".")) return next();
-      const html = await readFile(resolve(distRoot, "index.html"), "utf8");
-      return c.html(html);
+    app.get("/*", (c, next) => {
+      const path = stripBasePath(c.req.path);
+      if (path.includes(".") || cachedIndexHtml === null) return next();
+      return c.html(cachedIndexHtml);
     });
   }
   return app;

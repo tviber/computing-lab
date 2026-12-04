@@ -2,6 +2,7 @@ import type { Context, Next } from "hono";
 import type { DatabaseSync } from "node:sqlite";
 import { SESSION_COOKIE, findSessionUser } from "../auth/session.ts";
 import type { SessionUser } from "../auth/session.ts";
+import { prepareCached } from "../db/client.ts";
 
 export type Membership = { classId: string; className: string; role: "student" | "teacher" };
 
@@ -13,6 +14,17 @@ export type AppVariables = {
   requestId: string;
 };
 
+const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`);
+const ADMIN_CLASSES_SQL =
+  "SELECT id AS classId, name AS className, 'teacher' AS role FROM classes ORDER BY name";
+const USER_MEMBERSHIPS_SQL = `SELECT m.class_id AS classId, c.name AS className, m.role
+       FROM class_members m JOIN classes c ON c.id = m.class_id
+       WHERE m.user_id = ?`;
+const SINGLE_MEMBERSHIP_SQL = `SELECT m.class_id AS classId, c.name AS className, m.role
+       FROM class_members m JOIN classes c ON c.id = m.class_id
+       WHERE m.user_id = ? AND m.class_id = ?`;
+const CLASS_BY_ID_SQL = "SELECT id, name FROM classes WHERE id = ?";
+
 export function attachDb(db: DatabaseSync) {
   return async (c: Context<{ Variables: AppVariables }>, next: Next) => {
     c.set("db", db);
@@ -22,8 +34,14 @@ export function attachDb(db: DatabaseSync) {
 
 export function attachSession() {
   return async (c: Context<{ Variables: AppVariables }>, next: Next) => {
-    const header = c.req.header("cookie") ?? "";
-    const match = header.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
+    const header = c.req.header("cookie");
+    if (!header) {
+      c.set("sessionId", null);
+      c.set("user", null);
+      await next();
+      return;
+    }
+    const match = SESSION_COOKIE_RE.exec(header);
     const sessionId = match ? decodeURIComponent(match[1]) : null;
     c.set("sessionId", sessionId);
     c.set("user", sessionId ? findSessionUser(c.get("db"), sessionId) : null);
@@ -33,29 +51,14 @@ export function attachSession() {
 
 export function membershipsOf(db: DatabaseSync, user: SessionUser): Membership[] {
   if (user.role === "admin") {
-    return db
-      .prepare(
-        `SELECT id AS classId, name AS className, 'teacher' AS role FROM classes ORDER BY name`,
-      )
-      .all() as Membership[];
+    return prepareCached(db, ADMIN_CLASSES_SQL).all() as Membership[];
   }
-  return db
-    .prepare(
-      `SELECT m.class_id AS classId, c.name AS className, m.role
-       FROM class_members m JOIN classes c ON c.id = m.class_id
-       WHERE m.user_id = ?`,
-    )
-    .all(user.id) as Membership[];
+  return prepareCached(db, USER_MEMBERSHIPS_SQL).all(user.id) as Membership[];
 }
 
 function membershipOf(db: DatabaseSync, userId: string, classId: string): Membership | null {
-  const row = db
-    .prepare(
-      `SELECT m.class_id AS classId, c.name AS className, m.role
-       FROM class_members m JOIN classes c ON c.id = m.class_id
-       WHERE m.user_id = ? AND m.class_id = ?`,
-    )
-    .get(userId, classId) as Membership | undefined;
+  const row = prepareCached(db, SINGLE_MEMBERSHIP_SQL).get(userId, classId) as
+    Membership | undefined;
   return row ?? null;
 }
 
@@ -75,7 +78,7 @@ export function requireMembership(
 
   if (user.role === "admin") {
     const klass = classId
-      ? (c.get("db").prepare("SELECT id, name FROM classes WHERE id = ?").get(classId) as
+      ? (prepareCached(c.get("db"), CLASS_BY_ID_SQL).get(classId) as
           { id: string; name: string } | undefined)
       : undefined;
     if (!klass) return { error: "class-not-found", status: 404 };

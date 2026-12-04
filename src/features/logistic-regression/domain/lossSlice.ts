@@ -82,12 +82,12 @@ export type SliceStepOutcome = {
 
 export function clampSliceW(w: number): number {
   if (!Number.isFinite(w)) return 0;
-  return Number(clamp(w, SLICE_MIN_W, SLICE_MAX_W).toFixed(4));
+  return Math.round(clamp(w, SLICE_MIN_W, SLICE_MAX_W) * 10000) / 10000;
 }
 
 export function clampSliceEta(eta: number): number {
   if (!Number.isFinite(eta)) return 1.5;
-  return Number(clamp(eta, SLICE_MIN_ETA, SLICE_MAX_ETA).toFixed(2));
+  return Math.round(clamp(eta, SLICE_MIN_ETA, SLICE_MAX_ETA) * 100) / 100;
 }
 
 export function buildWordSliceDataset(
@@ -100,7 +100,8 @@ export function buildWordSliceDataset(
   let negCount = 0;
 
   if (!fixedModel) {
-    for (const msg of trainMessages) {
+    for (let i = 0; i < trainMessages.length; i += 1) {
+      const msg = trainMessages[i];
       if (!msg.tokens.includes(word)) continue;
       if (msg.label === 1) posCount++;
       else negCount++;
@@ -110,22 +111,27 @@ export function buildWordSliceDataset(
   }
 
   const targetIdx = fixedModel.wordToIndex.get(word);
-  for (const msg of trainMessages) {
-    let hasWord = false;
-    let otherZ = fixedModel.bias;
-    const seen = new Set<string>();
-    for (const tok of msg.tokens) {
-      if (seen.has(tok)) continue;
-      seen.add(tok);
-      const idx = fixedModel.wordToIndex.get(tok);
-      if (idx === undefined) continue;
-      if (idx === targetIdx) {
-        hasWord = true;
-      } else {
-        otherZ += fixedModel.weights[idx];
-      }
+  if (targetIdx === undefined) {
+    return { word, samples, posCount: 0, negCount: 0, totalCount: 0 };
+  }
+  const wordToIndex = fixedModel.wordToIndex;
+  const weights = fixedModel.weights;
+  const bias = fixedModel.bias;
+  const seenStamp = new Int32Array(weights.length);
+
+  for (let m = 0; m < trainMessages.length; m += 1) {
+    const msg = trainMessages[m];
+    const tokens = msg.tokens;
+    // Fast-path filter before touching seenStamp or summing weights
+    if (!tokens.includes(word)) continue;
+    const stamp = m + 1;
+    let otherZ = bias;
+    for (let t = 0; t < tokens.length; t += 1) {
+      const idx = wordToIndex.get(tokens[t]);
+      if (idx === undefined || seenStamp[idx] === stamp) continue;
+      seenStamp[idx] = stamp;
+      if (idx !== targetIdx) otherZ += weights[idx];
     }
-    if (!hasWord) continue;
     if (msg.label === 1) posCount++;
     else negCount++;
     samples.push({ label: msg.label, otherZ });
@@ -134,9 +140,31 @@ export function buildWordSliceDataset(
   return { word, samples, posCount, negCount, totalCount: samples.length };
 }
 
+function evaluateZeroOtherZ(posCount: number, negCount: number, safeW: number): SliceEval {
+  const totalCount = posCount + negCount;
+  const p = sigmoid(safeW);
+  const lossPos = posCount > 0 ? binaryLogLoss(1, p) : 0;
+  const lossNeg = negCount > 0 ? binaryLogLoss(0, p) : 0;
+  const pred = p >= 0.5 ? 1 : 0;
+  const correctCount = pred === 1 ? posCount : negCount;
+  const fpCount = pred === 1 ? negCount : 0;
+  const fnCount = pred === 0 ? posCount : 0;
+  return {
+    w: safeW,
+    loss: (posCount * lossPos + negCount * lossNeg) / totalCount,
+    grad: (totalCount * p - posCount) / totalCount,
+    meanProb: p,
+    correctCount,
+    totalCount,
+    fpCount,
+    fnCount,
+  };
+}
+
 export function evaluateSliceAt(samples: readonly SliceSample[], w: number): SliceEval {
   const safeW = clampSliceW(w);
-  if (samples.length === 0) {
+  const totalCount = samples.length;
+  if (totalCount === 0) {
     return {
       w: safeW,
       loss: 0,
@@ -154,7 +182,7 @@ export function evaluateSliceAt(samples: readonly SliceSample[], w: number): Sli
   let correctCount = 0;
   let fpCount = 0;
   let fnCount = 0;
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = 0; i < totalCount; i++) {
     const s = samples[i];
     const p = sigmoid(safeW + s.otherZ);
     lossSum += binaryLogLoss(s.label, p);
@@ -167,11 +195,11 @@ export function evaluateSliceAt(samples: readonly SliceSample[], w: number): Sli
   }
   return {
     w: safeW,
-    loss: lossSum / samples.length,
-    grad: gradSum / samples.length,
-    meanProb: probSum / samples.length,
+    loss: lossSum / totalCount,
+    grad: gradSum / totalCount,
+    meanProb: probSum / totalCount,
     correctCount,
-    totalCount: samples.length,
+    totalCount,
     fpCount,
     fnCount,
   };
@@ -184,15 +212,31 @@ export function sampleLossSliceCurve(
   segments = 80,
 ): SliceCurveData {
   const count = Math.max(8, Math.round(segments));
-  const points: SliceEval[] = [];
+  const points = new Array<SliceEval>(count + 1);
   let minPoint: SliceEval | null = null;
   let maxLoss = 0;
   let minLoss = Infinity;
 
+  const n = samples.length;
+  let allZeroOtherZ = n > 0;
+  let posCount = 0;
+  let negCount = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (samples[i].otherZ !== 0) {
+      allZeroOtherZ = false;
+      break;
+    }
+    if (samples[i].label === 1) posCount += 1;
+    else negCount += 1;
+  }
+
+  const span = maxW - minW;
   for (let i = 0; i <= count; i++) {
-    const w = minW + ((maxW - minW) * i) / count;
-    const pt = evaluateSliceAt(samples, w);
-    points.push(pt);
+    const w = minW + (span * i) / count;
+    const pt = allZeroOtherZ
+      ? evaluateZeroOtherZ(posCount, negCount, clampSliceW(w))
+      : evaluateSliceAt(samples, w);
+    points[i] = pt;
     if (!minPoint || pt.loss < minPoint.loss) minPoint = pt;
     if (pt.loss > maxLoss) maxLoss = pt.loss;
     if (pt.loss < minLoss) minLoss = pt.loss;
