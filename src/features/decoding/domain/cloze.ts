@@ -1,15 +1,7 @@
-/**
- * Cloze (fill-in-the-blank) starter code. A stage's starterCode may carry
- * `__(n)__` blank markers; the UI renders the surrounding code read-only and
- * an inline text input per blank. The student's answer is the fills map —
- * `assembleCloze` substitutes them back into runnable Python.
- */
-
 const BLANK_RE = /__\((\d+)\)__/g;
 
 export type ClozePart = { kind: "text"; text: string } | { kind: "blank"; id: string };
 
-/** Split starter code into alternating text segments and blank ids. */
 export function parseCloze(code: string): ClozePart[] {
   const parts: ClozePart[] = [];
   let last = 0;
@@ -24,11 +16,9 @@ export function parseCloze(code: string): ClozePart[] {
 }
 
 export function hasCloze(code: string): boolean {
-  // Not BLANK_RE: a /g regex test() advances lastIndex across calls.
   return /__\(\d+\)__/.test(code);
 }
 
-/** Substitute fills into the template; an unfilled blank becomes `?` (a syntax error on run). */
 export function assembleCloze(code: string, fills: Record<string, string>): string {
   return code.replace(BLANK_RE, (_, id: string) => {
     const fill = fills[id]?.trim();
@@ -36,7 +26,6 @@ export function assembleCloze(code: string, fills: Record<string, string>): stri
   });
 }
 
-/** True when every blank in the template has a non-empty fill. */
 export function clozeComplete(code: string, fills: Record<string, string>): boolean {
   return parseCloze(code)
     .filter((p) => p.kind === "blank")

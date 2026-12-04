@@ -1,10 +1,3 @@
-/**
- * Authoritative auto-grading for task sheets. Runs server-side at submit time
- * (grading authority lives in the server); the client may reuse it only for
- * previews. Fill answers normalize through trim + full→half width + case fold
- * unless the blank opts into case sensitivity.
- */
-
 import type { Question, SheetSchema } from "./schema.ts";
 
 export type AnswerValue =
@@ -28,16 +21,14 @@ export type QuestionGrading =
   | { type: "short"; score: number | null; max: number; text: string };
 
 export type AutoGradeResult = {
-  /** Points earned on auto-graded questions (fill + choice). */
   autoScore: number;
-  /** Points possible on auto-graded questions. */
+
   autoTotal: number;
-  /** Points possible on manually reviewed questions. */
+
   manualTotal: number;
   perQuestion: Record<string, QuestionGrading>;
 };
 
-/** Student-facing projection of grading: never leaks the accepted answers. */
 export function publicGrading(grading: Record<string, QuestionGrading>) {
   const out: Record<
     string,
@@ -65,10 +56,9 @@ export function publicGrading(grading: Record<string, QuestionGrading>) {
   return out;
 }
 
-/** trim + fullwidth→halfwidth + case fold (unless the blank opts out). */
 export function normalizeFillText(value: string, caseSensitive?: boolean): string {
   let s = value.trim();
-  // Fullwidth ASCII variants (！-～) → halfwidth; fullwidth space → space.
+
   s = s.replace(/[\uFF01-\uFF5E\u3000]/g, (ch) => {
     const code = ch.charCodeAt(0);
     return code === 0x3000 ? " " : String.fromCharCode(code - 0xfee0);
@@ -110,7 +100,6 @@ function gradeChoice(q: Extract<Question, { type: "choice" }>, raw: AnswerValue 
   if (exact) {
     score = q.score;
   } else if (q.multiple && q.partialCredit && correctSet.size > 0) {
-    // 漏选按比例得分，错选扣回部分分但不倒扣。
     score = round2(Math.max(0, ((hit - wrong) / correctSet.size) * q.score));
   }
   return {
@@ -153,11 +142,6 @@ export function autoGrade(schema: SheetSchema, answers: AnswerMap): AutoGradeRes
   return { autoScore: round2(autoScore), autoTotal: round2(autoTotal), manualTotal, perQuestion };
 }
 
-/**
- * Validate submitted answers against the schema: unknown questions/ids are
- * dropped silently but required questions must contain a non-empty answer.
- * Returns null when the map is acceptable.
- */
 export function validateAnswers(schema: SheetSchema, answers: AnswerMap): string | null {
   for (const q of schema.questions) {
     const raw = answers[q.id];
@@ -175,7 +159,6 @@ export function validateAnswers(schema: SheetSchema, answers: AnswerMap): string
   return null;
 }
 
-/** Sanitize an untrusted answers payload into the typed AnswerMap. */
 export function sanitizeAnswers(schema: SheetSchema, raw: unknown): AnswerMap {
   const out: AnswerMap = {};
   if (!raw || typeof raw !== "object") return out;

@@ -1,8 +1,3 @@
-/**
- * Action types for the task-sheet editor state machine. The reducer in
- * editorState.ts consumes these; UI dispatches the object literals directly.
- */
-
 import type { Question } from "../domain/schema.ts";
 import type { EditorState } from "./editorState.ts";
 

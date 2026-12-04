@@ -1,10 +1,3 @@
-/**
- * Reducer checks for the cross-stage wiring: stage 4's draft seeds from
- * the stage-2/3 work, and a judge result refreshes aiOrders plus the
- * per-stage run summaries (a stage-3 pass must unlock stage 4 without a
- * page reload).
- */
-
 import { describe, expect, it } from "vitest";
 import type { LunchJudgeResult } from "../domain/protocol.ts";
 import {

@@ -11,18 +11,13 @@ export type StageBriefProps = {
   hints?: readonly JSX.Element[];
   takeaway?: JSX.Element;
   passed?: boolean;
-  /**
-   * Submissions already made on this stage. When provided, hints unlock one at
-   * a time — first hint up front, one more per failed attempt — instead of all
-   * three being readable before the student has thought once. Omit to keep the
-   * old all-visible behaviour.
-   */
+
   attempts?: number;
-  /** Records a hint open; level is 1-based. */
+
   onHintOpen?: (level: number) => void;
-  /** Lab-specific explanation shown after the description. */
+
   children?: JSX.Element;
-  /** Lab-specific material shown after the hint / takeaway. */
+
   footer?: JSX.Element;
   taskTitle?: string;
   judgeNoteTitle?: string;
@@ -30,17 +25,9 @@ export type StageBriefProps = {
   class?: string;
 };
 
-/**
- * Shared stage header: task, brief, judge note, hints while working, and the
- * takeaway after passing. Every lab uses the same order and visibility rules.
- */
 export function StageBrief(props: StageBriefProps) {
   const hintCount = () => props.hints?.length ?? 0;
-  /**
-   * Progressive disclosure: the first hint is always available, each failed
-   * submission unlocks the next. Students who never submit see only the
-   * gentlest nudge, which is the point — the rest has to be asked for.
-   */
+
   const visibleHints = () => {
     const hints = props.hints ?? [];
     if (props.passed || props.attempts === undefined) return hints;

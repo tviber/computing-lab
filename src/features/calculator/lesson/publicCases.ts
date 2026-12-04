@@ -1,9 +1,3 @@
-/**
- * Public debug cases. These run in the browser so a student can iterate
- * quickly; they are deliberately small and representative. Passing them is
- * necessary but not sufficient — Submit runs the hidden vectors server-side.
- */
-
 import { intToPins } from "../domain/evaluate.ts";
 import type { JudgeCase } from "../domain/evaluate.ts";
 import type { Bit } from "../domain/graph.ts";

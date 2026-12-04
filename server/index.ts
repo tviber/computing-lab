@@ -1,22 +1,10 @@
-/**
- * Minimal Lab Runtime API server.
- *
- *   node server/index.ts            # API on :8788, serves dist-classroom/ when built
- *   LAB_PORT=9000 LAB_DB_PATH=…     # env overrides
- *
- * The same process can serve the built classroom SPA (dist-classroom/) with history-API fallback
- * for single-process deployments and E2E; production currently uses Caddy for
- * static dist files and this as a separate Node ≥22.13 API service.
- */
-
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requestId } from "hono/request-id";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
@@ -39,7 +27,6 @@ const distRoot = resolve(here, "../dist-classroom");
 
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH ?? process.env.BASE_PATH);
 
-/** JSON bodies stay small (drafts, imports, answers); refuse megabyte blobs. */
 const BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
 function stripBasePath(path: string): string {
@@ -48,7 +35,6 @@ function stripBasePath(path: string): string {
   return path.startsWith(`${basePath}/`) ? path.slice(basePath.length) || "/" : path;
 }
 
-/** Minimal access log: one line per request, tagged with its request id. */
 function accessLog() {
   return async (c: Context<{ Variables: AppVariables }>, next: Next) => {
     const start = performance.now();
@@ -57,9 +43,7 @@ function accessLog() {
     } finally {
       const ms = Math.round(performance.now() - start);
       const rid = c.get("requestId") ?? "-";
-      console.log(
-        `[api] ${rid} ${c.req.method} ${new URL(c.req.url).pathname} ${c.res.status} ${ms}ms`,
-      );
+      console.log(`[api] ${rid} ${c.req.method} ${c.req.path} ${c.res.status} ${ms}ms`);
     }
   };
 }
@@ -104,16 +88,15 @@ export function createServerApp(db: DatabaseSync) {
   const app = createApp(db);
 
   if (existsSync(distRoot)) {
+    const indexPath = resolve(distRoot, "index.html");
+    const cachedIndexHtml = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null;
+
     app.use("/*", serveStatic({ root: distRoot, rewriteRequestPath: stripBasePath }));
-    // SPA history fallback for extensionless paths. A dotted path is assumed
-    // to be an asset and 404s when missing rather than silently receiving
-    // index.html; the accepted trade-off is that no app route may contain a
-    // "." in its path segment.
-    app.get("/*", async (c, next) => {
-      const path = stripBasePath(new URL(c.req.url).pathname);
-      if (path.includes(".")) return next();
-      const html = await readFile(resolve(distRoot, "index.html"), "utf8");
-      return c.html(html);
+
+    app.get("/*", (c, next) => {
+      const path = stripBasePath(c.req.path);
+      if (path.includes(".") || cachedIndexHtml === null) return next();
+      return c.html(cachedIndexHtml);
     });
   }
   return app;
@@ -124,8 +107,7 @@ if (isMain) {
   const port = Number(process.env.LAB_PORT ?? 8788);
   const host = process.env.LAB_HOST ?? "0.0.0.0";
   const db = getDb();
-  // Expired session rows are ignored on lookup but still swept so the table
-  // stays bounded: once at boot, then daily.
+
   sweepExpiredSessions(db);
   setInterval(
     () => {

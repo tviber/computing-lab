@@ -1,26 +1,21 @@
-/* Automation editors live in the dock; the stage stays visible beside them. */
-
 .lunch-dock {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   color: var(--primary);
 }
-
 .lunch-dock-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
 }
-
 .lunch-dock-head h2 {
   margin: 2px 0 0;
   font-size: 18px;
   line-height: 1.25;
   text-wrap: balance;
 }
-
 .lunch-dock-state {
   flex: 0 0 auto;
   padding: 5px 9px;
@@ -31,25 +26,21 @@
   font-size: 11px;
   font-weight: 650;
 }
-
 .lunch-dock-state.is-ready {
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success);
 }
-
 .lunch-dock-copy {
   margin: 0;
   color: var(--secondary);
   font-size: 13px;
   line-height: 1.65;
 }
-
 .lunch-dock-copy strong {
   color: var(--primary);
   font-weight: 680;
 }
-
 .lunch-dock-goal {
   margin: 0;
   padding: 9px 11px;
@@ -61,7 +52,6 @@
   font-weight: 700;
   line-height: 1.55;
 }
-
 .lunch-dock-quickref {
   display: grid;
   gap: 1px;
@@ -70,7 +60,6 @@
   border-radius: var(--radius-control);
   background: var(--border);
 }
-
 .lunch-dock-quickref > div,
 .lunch-dock-quickref > li,
 .lunch-dock-quickref tr {
@@ -84,18 +73,15 @@
   font-size: 11px;
   line-height: 1.45;
 }
-
 .lunch-dock-quickref > li {
   list-style: none;
 }
-
 .lunch-dock-quickref table {
   width: 100%;
   border-collapse: collapse;
   background: var(--surface);
   font-size: 11px;
 }
-
 .lunch-dock-quickref th,
 .lunch-dock-quickref td {
   padding: 6px 9px;
@@ -103,12 +89,10 @@
   text-align: left;
   vertical-align: top;
 }
-
 .lunch-dock-quickref th {
   color: var(--primary);
   font-weight: 680;
 }
-
 .lunch-dock-quickref code,
 .lunch-dock-returnref code,
 .lunch-dock-example code {
@@ -118,7 +102,6 @@
   border-radius: var(--radius-mini);
   font-size: 11px;
 }
-
 .lunch-dock-quickref dl {
   display: grid;
   grid-template-columns: minmax(108px, 0.7fr) minmax(0, 1.3fr);
@@ -128,17 +111,14 @@
   background: var(--surface);
   font-size: 11px;
 }
-
 .lunch-dock-quickref dt {
   color: var(--primary);
   font-weight: 680;
 }
-
 .lunch-dock-quickref dd {
   margin: 0;
   color: var(--secondary);
 }
-
 .lunch-dock-returnref,
 .lunch-dock-example {
   margin: 0;
@@ -150,17 +130,13 @@
   font-size: 11px;
   line-height: 1.5;
 }
-
 .lunch-dock-returnref b,
 .lunch-dock-example b {
   color: var(--primary);
 }
-
 .lunch-dock-example {
   border-style: dashed;
 }
-
-/* Flat fill, no border: this sits inside the dock panel, which already has one. */
 .lunch-answer-card {
   display: grid;
   gap: 8px;
@@ -169,7 +145,6 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lunch-answer-head {
   display: flex;
   flex-wrap: wrap;
@@ -177,17 +152,14 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
-
 .lunch-answer-head > div {
   display: grid;
   gap: 2px;
 }
-
 .lunch-answer-head strong {
   color: var(--primary);
   font-size: 13px;
 }
-
 .lunch-answer-head span,
 .lunch-answer-card > p {
   margin: 0;
@@ -195,7 +167,6 @@
   font-size: 11px;
   line-height: 1.55;
 }
-
 .lunch-answer-card code {
   padding: 0 4px;
   color: var(--accent-ink);
@@ -203,25 +174,21 @@
   border-radius: var(--radius-mini);
   font-size: 11px;
 }
-
 .lunch-answer-card details {
   border-top: 1px solid var(--border);
   padding-top: 7px;
 }
-
 .lunch-answer-card summary {
   color: var(--accent-ink);
   cursor: pointer;
   font-size: 12px;
   font-weight: 650;
 }
-
 .lunch-answer-card details p {
   margin: 8px 0 3px;
   color: var(--muted);
   font-size: 11px;
 }
-
 .lunch-answer-card pre {
   margin: 0;
   padding: 9px;
@@ -234,21 +201,18 @@
   line-height: 1.55;
   white-space: pre-wrap;
 }
-
 .lunch-dock-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
-
 .lunch-dock-note {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
-
 .lunch-dock-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -259,7 +223,6 @@
   border-radius: var(--radius-control);
   background: var(--subtle);
 }
-
 .lunch-dock-metrics > span {
   display: grid;
   gap: 1px;
@@ -270,13 +233,11 @@
   color: var(--secondary);
   font-size: 11px;
 }
-
 .lunch-dock-metrics strong {
   color: var(--primary);
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
-
 .lunch-dock-metrics p {
   flex: 1 1 180px;
   align-self: center;
@@ -284,20 +245,17 @@
   color: var(--secondary);
   font-size: 12px;
 }
-
 .lunch-dock-details {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
 }
-
 .lunch-dock-details > summary {
   padding: 9px 11px;
   color: var(--secondary);
   cursor: pointer;
   font-size: 12px;
 }
-
 .lunch-dock-details ul {
   display: grid;
   gap: 1px;
@@ -307,7 +265,6 @@
   overflow-y: auto;
   list-style: none;
 }
-
 .lunch-dock-details li {
   display: flex;
   align-items: center;
@@ -318,25 +275,20 @@
   background: var(--subtle);
   font-size: 11px;
 }
-
 .lunch-dock-details li.is-pass b {
   color: var(--success);
 }
-
 .lunch-dock-details li.is-fail b {
   color: var(--danger);
 }
-
 .lunch-dock .lunch-editor {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   overflow: hidden;
 }
-
 .lunch-insert-chips {
   display: none;
 }
-
 .lunch-insert-chip {
   min-height: 44px;
   padding: 8px 12px;
@@ -352,13 +304,11 @@
   white-space: nowrap;
   touch-action: manipulation;
 }
-
 .lunch-insert-chip:active {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-
 @media (max-width: 1023px), (pointer: coarse) {
   .lunch-insert-chips {
     display: flex;
@@ -368,26 +318,21 @@
     padding-bottom: 2px;
     scrollbar-width: none;
   }
-
   .lunch-insert-chips::-webkit-scrollbar {
     display: none;
   }
-
   .lunch-insert-chip {
     flex: 0 0 auto;
   }
 }
-
 @media (max-width: 640px) {
   .lunch-dock-head h2 {
     font-size: 16px;
   }
-
   .lunch-dock-actions .button {
     flex: 1 1 100%;
   }
 }
-
 @media (max-width: 767px) {
   .lunch-dock-details ul {
     max-height: none;

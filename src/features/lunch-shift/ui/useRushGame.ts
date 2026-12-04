@@ -173,8 +173,6 @@ export function useRushGame(props: RushGameProps) {
       ? createRushStateFromOrders(props.seeds)
       : createRushState();
 
-  // Restart only when the rule contents change: parent seed getters may create
-  // fresh arrays, but a single run must never mix two versions of a rule.
   const runSignature = createMemo(() =>
     JSON.stringify({
       stage: props.stage,

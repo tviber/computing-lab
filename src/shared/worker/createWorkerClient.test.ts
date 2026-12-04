@@ -87,7 +87,7 @@ describe("createWorkerClient", () => {
     const run = client.run({ code: "x" }, 5000);
     vi.advanceTimersByTime(WORKER_LOAD_TIMEOUT_MS - 1);
     FakeWorker.instances[0].emit({ id: 1, phase: "executing" });
-    // Load budget is gone; the run now has its own 5 s budget.
+
     vi.advanceTimersByTime(4999);
     expect(FakeWorker.instances[0].terminated).toBe(false);
     FakeWorker.instances[0].emit({ id: 1, ok: true, result: 1 });
@@ -107,13 +107,12 @@ describe("createWorkerClient", () => {
     const runA = client.run({ code: "a" });
     const runB = client.run({ code: "b" });
     FakeWorker.instances[0].emit({ id: 1, phase: "executing" });
-    // id 2 still in its load phase — killing rejects it too.
+
     vi.advanceTimersByTime(15_000);
     await expect(runA).rejects.toThrow(PYODIDE_RUN_TIMEOUT_MESSAGE);
     await expect(runB).rejects.toThrow(PYODIDE_RUN_TIMEOUT_MESSAGE);
     expect(FakeWorker.instances[0].terminated).toBe(true);
 
-    // Next run spawns a fresh worker.
     const next = client.run({ code: "c" });
     expect(FakeWorker.instances).toHaveLength(2);
     FakeWorker.instances[1].emit({ id: 3, ok: true, result: 9 });

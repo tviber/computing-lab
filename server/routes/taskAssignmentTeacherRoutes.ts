@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { DatabaseSync } from "node:sqlite";
-import { newId, parseJsonColumn, withTransaction } from "../db/client.ts";
+import { newId, parseJsonColumn, prepareCached, withTransaction } from "../db/client.ts";
 import { jsonError, type AppVariables } from "../http/context.ts";
 import { readJsonObject } from "../http/validation.ts";
 import {
@@ -18,38 +18,76 @@ import {
   parseReview,
   recomputeFinal,
   teacherOnly,
-  type AssignmentRow,
   type ResponseRow,
   type ReviewPatch,
 } from "./taskAssignmentShared.ts";
 
+const CLASS_STUDENT_COUNT_SQL =
+  "SELECT COUNT(*) AS count FROM class_members WHERE class_id = ? AND role = 'student'";
+
+const LIST_TEACHER_ASSIGNMENTS_SQL = `SELECT a.id, a.sheet_id, a.class_id, a.assigned_by, a.title, a.due_at, a.archived, a.created_at,
+         COALESCE(json_array_length(a.schema_json, '$.questions'), 0) AS questionCount,
+         COALESCE(r.submittedCount, 0) AS submittedCount,
+         COALESCE(r.needsReviewCount, 0) AS needsReviewCount
+       FROM task_assignments a
+       LEFT JOIN (
+         SELECT assignment_id,
+                COUNT(*) AS submittedCount,
+                SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) AS needsReviewCount
+         FROM task_responses
+         WHERE status IN ('submitted','reviewed')
+         GROUP BY assignment_id
+       ) r ON r.assignment_id = a.id
+       WHERE a.class_id = ?
+       ORDER BY a.created_at DESC`;
+
+const ASSIGNMENT_STATS_RESPONSES_SQL = `SELECT grading_json, review_json, status FROM task_responses
+         WHERE assignment_id = ? AND status IN ('submitted','reviewed')`;
+
+const ASSIGNMENT_RESPONSES_LIST_SQL = `SELECT u.id AS userId, u.student_no AS studentNo, u.name,
+                r.id AS responseId, r.status, r.auto_score AS autoScore, r.auto_total AS autoTotal,
+                r.final_score AS finalScore, r.final_total AS finalTotal,
+                r.submitted_at AS submittedAt, r.updated_at AS updatedAt
+         FROM class_members m
+         JOIN users u ON u.id = m.user_id
+         LEFT JOIN task_responses r ON r.assignment_id = ? AND r.user_id = u.id
+         WHERE m.class_id = ? AND m.role = 'student'
+         ORDER BY u.student_no`;
+
 export function listTeacherAssignments(db: DatabaseSync, classId: string) {
-  const rows = db
-    .prepare(
-      `SELECT a.*,
-         (SELECT COUNT(*) FROM class_members m WHERE m.class_id = a.class_id AND m.role='student') AS studentCount,
-         (SELECT COUNT(*) FROM task_responses r WHERE r.assignment_id = a.id
-           AND r.status IN ('submitted','reviewed')) AS submittedCount,
-         (SELECT COUNT(*) FROM task_responses r WHERE r.assignment_id = a.id
-           AND r.status = 'submitted') AS needsReviewCount
-       FROM task_assignments a WHERE a.class_id = ? ORDER BY a.created_at DESC`,
-    )
-    .all(classId) as (AssignmentRow & {
-    studentCount: number;
+  const { count: studentCount } = prepareCached(db, CLASS_STUDENT_COUNT_SQL).get(classId) as {
+    count: number;
+  };
+  const rows = prepareCached(db, LIST_TEACHER_ASSIGNMENTS_SQL).all(classId) as {
+    id: string;
+    sheet_id: string | null;
+    class_id: string;
+    assigned_by: string;
+    title: string;
+    due_at: string | null;
+    archived: number;
+    created_at: string;
+    questionCount: number;
     submittedCount: number;
     needsReviewCount: number;
-  })[];
+  }[];
   return rows.map((row) => ({
-    ...assignmentMeta(row, assignmentSchema(row)),
-    studentCount: row.studentCount,
+    id: row.id,
+    sheetId: row.sheet_id,
+    classId: row.class_id,
+    assignedBy: row.assigned_by,
+    title: row.title,
+    dueAt: row.due_at,
+    archived: row.archived === 1,
+    createdAt: row.created_at,
+    questionCount: row.questionCount,
+    studentCount,
     submittedCount: row.submittedCount,
     needsReviewCount: row.needsReviewCount,
   }));
 }
 
 export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariables }>) {
-  // Assign a sheet to this class. The snapshot freezes grading data at assign
-  // time — later template edits never reach this assignment.
   app.post("/", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -61,13 +99,11 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     const db = c.get("db");
     const sheet = db.prepare("SELECT * FROM task_sheets WHERE id = ?").get(sheetId) as
       { id: string; owner_user_id: string; title: string; schema_json: string } | undefined;
-    // v1 rule: only the owner (or admin) may assign a sheet. Future sharing
-    // grants assign-rights without weakening this check's ownership semantics.
+
     if (!sheet || (sheet.owner_user_id !== auth.user.id && auth.user.role !== "admin")) {
       return jsonError(c, 404, "sheet-not-found");
     }
-    // Assigning freezes the snapshot, so the stored draft must be complete:
-    // re-validate strictly here rather than trusting the sheet row.
+
     const sheetSchema = parseJsonColumn<SheetSchema | null>(sheet.schema_json, null);
     const strict = sheetSchema
       ? validateSheetSchema(sheetSchema)
@@ -96,8 +132,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ assignment: assignmentOf(db, auth.membership.classId, id) }, 201);
   });
 
-  // Teacher: update title/due date/archive. Schema is editable only while no
-  // response rows exist — after that, re-assign the sheet instead.
   app.patch("/:id", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -145,7 +179,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ assignment: assignmentOf(db, auth.membership.classId, row.id) });
   });
 
-  // Delete is only allowed before any response exists; afterwards archive it.
   app.delete("/:id", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -160,26 +193,16 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ deleted: row.id });
   });
 
-  // Teacher: per-student rows for the dashboard matrix.
   app.get("/:id/responses", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
     const db = c.get("db");
     const row = assignmentOf(db, auth.membership.classId, c.req.param("id"));
     if (!row) return jsonError(c, 404, "assignment-not-found");
-    const rows = db
-      .prepare(
-        `SELECT u.id AS userId, u.student_no AS studentNo, u.name,
-                r.id AS responseId, r.status, r.auto_score AS autoScore, r.auto_total AS autoTotal,
-                r.final_score AS finalScore, r.final_total AS finalTotal,
-                r.submitted_at AS submittedAt, r.updated_at AS updatedAt
-         FROM class_members m
-         JOIN users u ON u.id = m.user_id
-         LEFT JOIN task_responses r ON r.assignment_id = ? AND r.user_id = u.id
-         WHERE m.class_id = ? AND m.role = 'student'
-         ORDER BY u.student_no`,
-      )
-      .all(row.id, auth.membership.classId) as {
+    const rows = prepareCached(db, ASSIGNMENT_RESPONSES_LIST_SQL).all(
+      row.id,
+      auth.membership.classId,
+    ) as {
       userId: string;
       studentNo: string;
       name: string;
@@ -192,9 +215,10 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
       submittedAt: string | null;
       updatedAt: string | null;
     }[];
+    const schema = assignmentSchema(row);
     return c.json({
-      assignment: assignmentMeta(row, assignmentSchema(row)),
-      schema: assignmentSchema(row),
+      assignment: assignmentMeta(row, schema),
+      schema,
       rows: rows.map((r) => ({
         ...r,
         status: r.status ?? "not_started",
@@ -203,7 +227,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     });
   });
 
-  // Teacher: full response detail — full schema with answers, full grading.
   app.get("/:id/responses/:responseId", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -223,9 +246,10 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
         })
       | undefined;
     if (!resp) return jsonError(c, 404, "response-not-found");
+    const schema = assignmentSchema(row);
     return c.json({
-      assignment: assignmentMeta(row, assignmentSchema(row)),
-      schema: assignmentSchema(row),
+      assignment: assignmentMeta(row, schema),
+      schema,
       response: {
         id: resp.id,
         userId: resp.user_id,
@@ -248,8 +272,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     });
   });
 
-  // Teacher: per-question review. Any question's score may be overridden
-  // (teachers can re-mark auto-graded items); short answers get their score.
   app.patch("/:id/responses/:responseId/review", async (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -297,9 +319,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
       | { kind: "not-submitted" }
       | { kind: "ok"; finalScore: number; finalTotal: number };
 
-    // A return may land while the review body is being parsed. Re-read the
-    // row and write inside one transaction so a stale target cannot revive a
-    // returned submission.
     const outcome = withTransaction(db, (): ReviewOutcome => {
       const target = db
         .prepare("SELECT * FROM task_responses WHERE id = ? AND assignment_id = ?")
@@ -329,7 +348,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ ok: true, finalScore, finalTotal });
   });
 
-  // Teacher: return a submission for rework — student edits and resubmits.
   app.post("/:id/responses/:responseId/return", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -350,8 +368,6 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     return c.json({ ok: true });
   });
 
-  // Teacher: per-question statistics — correct rates, option distribution,
-  // common wrong fill answers. Powers the 题目统计 strip in the dashboard.
   app.get("/:id/stats", (c) => {
     const auth = teacherOnly(c);
     if ("error" in auth) return jsonError(c, auth.status, auth.error);
@@ -359,22 +375,29 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
     const row = assignmentOf(db, auth.membership.classId, c.req.param("id"));
     if (!row) return jsonError(c, 404, "assignment-not-found");
     const schema = assignmentSchema(row);
-    const responses = db
-      .prepare(
-        `SELECT grading_json, review_json, status FROM task_responses
-         WHERE assignment_id = ? AND status IN ('submitted','reviewed')`,
-      )
-      .all(row.id) as { grading_json: string | null; review_json: string | null; status: string }[];
+    const responses = prepareCached(db, ASSIGNMENT_STATS_RESPONSES_SQL).all(row.id) as {
+      grading_json: string | null;
+      review_json: string | null;
+      status: string;
+    }[];
+
+    const needsGrading = schema.questions.some((q) => q.type === "fill" || q.type === "choice");
+    const needsReview = schema.questions.some((q) => q.type === "short");
+    // Parse each response's grading_json and review_json once (O(R) instead of O(Q * R))
+    const parsedResponses = responses.map((r) => ({
+      grading:
+        needsGrading && r.grading_json
+          ? parseJsonColumn<Record<string, QuestionGrading>>(r.grading_json, {})
+          : null,
+      review: needsReview && r.review_json ? parseReview(r.review_json) : null,
+    }));
 
     const stats = schema.questions.map((q) => {
       if (q.type === "fill") {
         const perBlank: Record<string, { correct: number; wrong: Record<string, number> }> = {};
         for (const b of q.blanks) perBlank[b.id] = { correct: 0, wrong: {} };
-        for (const r of responses) {
-          const g = r.grading_json
-            ? parseJsonColumn<Record<string, QuestionGrading>>(r.grading_json, {})
-            : null;
-          const fq = g?.[q.id];
+        for (let i = 0; i < parsedResponses.length; i += 1) {
+          const fq = parsedResponses[i].grading?.[q.id];
           if (!fq || fq.type !== "fill") continue;
           for (const b of q.blanks) {
             const entry = fq.blanks[b.id];
@@ -403,11 +426,8 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
         let correct = 0;
         const optionCounts: Record<string, number> = {};
         for (const o of q.options) optionCounts[o.id] = 0;
-        for (const r of responses) {
-          const g = r.grading_json
-            ? parseJsonColumn<Record<string, QuestionGrading>>(r.grading_json, {})
-            : null;
-          const cq = g?.[q.id];
+        for (let i = 0; i < parsedResponses.length; i += 1) {
+          const cq = parsedResponses[i].grading?.[q.id];
           if (!cq || cq.type !== "choice") continue;
           if (cq.correct) correct += 1;
           for (const id of cq.selected) if (id in optionCounts) optionCounts[id] += 1;
@@ -421,9 +441,8 @@ export function registerTeacherTaskAssignments(app: Hono<{ Variables: AppVariabl
       }
       let reviewed = 0;
       let scoreSum = 0;
-      for (const r of responses) {
-        const review = parseReview(r.review_json);
-        const s = review.questions[q.id]?.score;
+      for (let i = 0; i < parsedResponses.length; i += 1) {
+        const s = parsedResponses[i].review?.questions[q.id]?.score;
         if (typeof s === "number") {
           reviewed += 1;
           scoreSum += s;

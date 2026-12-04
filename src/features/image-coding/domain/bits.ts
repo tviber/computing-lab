@@ -1,16 +1,7 @@
-/**
- * Binary mask primitives for the image-coding lab.
- *
- * A `BitMask` is a row-major 0/1 grid: 1 means "ink". The stage-1 signal is a
- * downsampled mask, and the stage-2 submission is a 16×16 mask packed as
- * base64. All arithmetic is integer so the browser preview and the Node judge
- * agree bit for bit.
- */
-
 export type BitMask = {
   width: number;
   height: number;
-  /** Row-major 0/1 cells, length = width * height. */
+
   cells: Uint8Array;
 };
 
@@ -50,10 +41,6 @@ export function masksEqual(a: BitMask, b: BitMask): boolean {
   return true;
 }
 
-/**
- * Number of cells where two masks disagree. Masks of different sizes are
- * treated as maximally different so callers never read a bogus 0.
- */
 export function hamming(a: BitMask, b: BitMask): number {
   if (a.width !== b.width || a.height !== b.height) {
     return Math.max(a.cells.length, b.cells.length);
@@ -65,10 +52,6 @@ export function hamming(a: BitMask, b: BitMask): number {
   return differing;
 }
 
-/**
- * Bounding box (x1/y1 exclusive) plus pixel count of the positions where two
- * same-size masks differ. Returns null when nothing differs.
- */
 export function diffBounds(a: BitMask, b: BitMask): DiffBounds | null {
   if (a.width !== b.width || a.height !== b.height) return null;
   let x0 = a.width;
@@ -89,12 +72,10 @@ export function diffBounds(a: BitMask, b: BitMask): DiffBounds | null {
   return pixels ? { x0, y0, x1, y1, pixels } : null;
 }
 
-/** Stable identity string for a mask (used as the gallery dedupe key). */
 export function maskKey(mask: BitMask): string {
   return `${mask.width}x${mask.height}:${mask.cells.join("")}`;
 }
 
-/** Packs cells one bit each, MSB first — 16×16 becomes 32 base64 characters. */
 export function bitmaskToBase64(mask: BitMask): string {
   const bytes = new Uint8Array(Math.ceil(mask.cells.length / 8));
   for (let i = 0; i < mask.cells.length; i += 1) {
@@ -105,11 +86,6 @@ export function bitmaskToBase64(mask: BitMask): string {
   return btoa(binary);
 }
 
-/**
- * Decodes a packed mask. Returns null when the payload is not valid base64,
- * is shorter than the declared grid, or carries trailing garbage bits — the
- * judge rejects such boards as `invalid-board` instead of guessing.
- */
 export function bitmaskFromBase64(width: number, height: number, encoded: string): BitMask | null {
   if (!Number.isInteger(width) || !Number.isInteger(height)) return null;
   if (width <= 0 || height <= 0 || width > 64 || height > 64) return null;
@@ -130,7 +106,6 @@ export function bitmaskFromBase64(width: number, height: number, encoded: string
   return mask;
 }
 
-/** True when the mask is exactly the 16×16 badge grid. */
 export function isBadgeMask(mask: BitMask): boolean {
   return mask.width === BADGE_SIDE && mask.height === BADGE_SIDE;
 }

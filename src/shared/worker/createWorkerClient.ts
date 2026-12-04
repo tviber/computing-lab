@@ -1,19 +1,3 @@
-/**
- * Main-thread handle for a lab's Pyodide worker. Lazily spawned; calls queue
- * through an id map, so one request at a time per call site is fine.
- *
- * Timeouts are two-phase: a generous budget while the Python runtime
- * (~13 MB) is still downloading, then `timeoutMs` once the worker acks that
- * student code is executing. An execution timeout terminates the worker —
- * dead Python can't be interrupted, so the runtime is discarded and cold-loads
- * on the next run; a load timeout only rejects that request, the download
- * continues in the background and a retry reuses it.
- *
- * An idle worker is released after `idleTimeoutMs`. A hidden tab gets a shorter
- * grace period so switching tabs mid-run never interrupts Python, while a
- * pagehide releases immediately. The next `run()` or `warm()` cold-starts a
- * fresh runtime.
- */
 import type { WorkerRequestBase, WorkerResponse } from "./workerProtocol.ts";
 import {
   PYODIDE_LOAD_TIMEOUT_MESSAGE,
@@ -31,33 +15,28 @@ type Pending = {
   resolve: (payload: object) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
-  /** True once the worker acked it started running student code. */
+
   executing: boolean;
-  /** Budget applied to the execution phase after the load phase. */
+
   timeoutMs: number;
 };
 
 export type WorkerClient = {
-  /**
-   * Post a request; resolves with the ok-payload (the lab-defined fields of
-   * the worker's response) or rejects with the worker's error or a timeout.
-   */
   run: <TPayload extends object = Record<string, unknown>>(
     message: Record<string, unknown>,
     timeoutMs?: number,
   ) => Promise<TPayload>;
-  /** Spawn the worker now so the runtime download finishes before the first run. */
+
   warm: () => void;
-  /** Stop the worker and remove page-lifecycle listeners. */
+
   dispose: () => void;
 };
 
 export type WorkerClientOptions = {
-  /** Release an unused runtime after this long. Defaults to 90 seconds. */
   idleTimeoutMs?: number;
-  /** Release an unused runtime this long after the tab becomes hidden. */
+
   hiddenIdleTimeoutMs?: number;
-  /** Release on pagehide / after a hidden tab's grace period. Enabled in the browser. */
+
   pageLifecycle?: boolean;
 };
 

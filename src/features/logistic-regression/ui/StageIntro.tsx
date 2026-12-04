@@ -3,11 +3,6 @@ import { Show } from "solid-js";
 import { MathText } from "../../../shared/ui/MathFormula";
 import type { LogisticRegressionStageDef } from "../domain/stages.ts";
 
-/**
- * The 3-second "what am I doing here" card that covers the stage on entry.
- * It replaces the old wall of textbook prose; the same copy is reachable from
- * the dock's 「目标」 button.
- */
 export function StageIntro(props: {
   stage: LogisticRegressionStageDef;
   open: boolean;

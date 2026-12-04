@@ -32,10 +32,6 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-/**
- * The fixed left-hand stage: one phone, a live inbox/spam list, and the word
- * chips that explain every verdict. Stage panels only hand it data.
- */
 export function PhoneStage(props: {
   mode: string;
   caption: string;

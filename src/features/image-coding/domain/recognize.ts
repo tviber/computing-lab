@@ -1,16 +1,3 @@
-/**
- * Closed-set identification over a badge gallery.
- *
- * The judge question is the honest inverse problem: "after this lossy step,
- * could a decoder still tell every card apart?" Every member is reduced with
- * the same fixed rule and compared in the *compressed* space — the judge never
- * looks at detail the encoding no longer contains.
- *
- * A member is identified iff no other member produces the same signal. Because
- * every member is also a query, that is exactly "the signals are pairwise
- * different".
- */
-
 import type { BadgeImage } from "./badge.ts";
 import { badgeToMask } from "./badge.ts";
 import { bitmaskToBase64, diffBounds, type BitMask, type DiffBounds } from "./bits.ts";
@@ -22,7 +9,7 @@ export type GalleryVerdict = {
   id: string;
   label: string;
   ok: boolean;
-  /** Members (besides the query itself) whose signal is identical. */
+
   collidedWith: { id: string; label: string }[];
 };
 
@@ -33,50 +20,110 @@ export type GalleryReport = {
   accuracy: number;
 };
 
-/** Scores one signature function over the whole gallery. */
+export function judgeAndCollisions(
+  entries: readonly GalleryEntry[],
+  signatureOf: (entry: GalleryEntry) => string,
+  limit = 12,
+): { report: GalleryReport; collisions: CollisionPair[] } {
+  const len = entries.length;
+  const keys = new Array<string>(len);
+  const buckets = new Map<string, GalleryEntry[]>();
+  for (let i = 0; i < len; i += 1) {
+    const entry = entries[i];
+    const key = signatureOf(entry);
+    keys[i] = key;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(entry);
+    else buckets.set(key, [entry]);
+  }
+
+  const verdicts = new Array<GalleryVerdict>(len);
+  let identified = 0;
+  for (let i = 0; i < len; i += 1) {
+    const entry = entries[i];
+    const bucket = buckets.get(keys[i])!;
+    if (bucket.length === 1) {
+      identified += 1;
+      verdicts[i] = { id: entry.id, label: entry.label, ok: true, collidedWith: [] };
+    } else {
+      const collidedWith: { id: string; label: string }[] = [];
+      for (let k = 0; k < bucket.length; k += 1) {
+        const other = bucket[k];
+        if (other.id !== entry.id) collidedWith.push({ id: other.id, label: other.label });
+      }
+      verdicts[i] = {
+        id: entry.id,
+        label: entry.label,
+        ok: collidedWith.length === 0,
+        collidedWith,
+      };
+      if (collidedWith.length === 0) identified += 1;
+    }
+  }
+
+  const pairs: CollisionPair[] = [];
+  if (identified < len) {
+    for (const bucket of buckets.values()) {
+      if (bucket.length < 2) continue;
+      for (let i = 0; i < bucket.length && pairs.length < limit; i += 1) {
+        for (let j = i + 1; j < bucket.length && pairs.length < limit; j += 1) {
+          pairs.push({
+            aId: bucket[i].id,
+            aLabel: bucket[i].label,
+            bId: bucket[j].id,
+            bLabel: bucket[j].label,
+          });
+        }
+      }
+      if (pairs.length >= limit) break;
+    }
+  }
+
+  return {
+    report: {
+      verdicts,
+      identified,
+      total: len,
+      accuracy: len ? identified / len : 0,
+    },
+    collisions: pairs,
+  };
+}
+
 export function judgeGallery(
   entries: readonly GalleryEntry[],
   signatureOf: (entry: GalleryEntry) => string,
 ): GalleryReport {
-  const signals = entries.map((entry) => ({ entry, key: signatureOf(entry) }));
-  const counts = new Map<string, number>();
-  for (const signal of signals) counts.set(signal.key, (counts.get(signal.key) ?? 0) + 1);
-  const verdicts = signals.map(({ entry, key }) => {
-    const collidedWith =
-      (counts.get(key) ?? 0) > 1
-        ? signals
-            .filter((other) => other.key === key && other.entry.id !== entry.id)
-            .map((other) => ({ id: other.entry.id, label: other.entry.label }))
-        : [];
-    return { id: entry.id, label: entry.label, ok: collidedWith.length === 0, collidedWith };
-  });
-  const identified = verdicts.filter((verdict) => verdict.ok).length;
-  return {
-    verdicts,
-    identified,
-    total: verdicts.length,
-    accuracy: verdicts.length ? identified / verdicts.length : 0,
-  };
+  return judgeAndCollisions(entries, signatureOf, 0).report;
 }
 
-/** Every pair of members whose signals collide (capped for the payload). */
 export function confusionPairs(
   entries: readonly GalleryEntry[],
   signatureOf: (entry: GalleryEntry) => string,
   limit = 12,
 ): CollisionPair[] {
-  const signals = entries.map((entry) => ({ entry, key: signatureOf(entry) }));
+  const buckets = new Map<string, GalleryEntry[]>();
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    const key = signatureOf(entry);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(entry);
+    else buckets.set(key, [entry]);
+  }
   const pairs: CollisionPair[] = [];
-  for (let i = 0; i < signals.length && pairs.length < limit; i += 1) {
-    for (let j = i + 1; j < signals.length && pairs.length < limit; j += 1) {
-      if (signals[i].key !== signals[j].key) continue;
-      pairs.push({
-        aId: signals[i].entry.id,
-        aLabel: signals[i].entry.label,
-        bId: signals[j].entry.id,
-        bLabel: signals[j].entry.label,
-      });
+  for (const bucket of buckets.values()) {
+    if (bucket.length < 2) continue;
+    for (let i = 0; i < bucket.length && pairs.length < limit; i += 1) {
+      for (let j = i + 1; j < bucket.length && pairs.length < limit; j += 1) {
+        pairs.push({
+          aId: bucket[i].id,
+          aLabel: bucket[i].label,
+          bId: bucket[j].id,
+          bLabel: bucket[j].label,
+        });
+      }
     }
+    if (pairs.length >= limit) break;
   }
   return pairs;
 }
@@ -85,12 +132,6 @@ function packBits(mask: BitMask): PackedBits {
   return { width: mask.width, height: mask.height, b64: bitmaskToBase64(mask) };
 }
 
-/**
- * Serialisable evidence for one colliding pair: both 16×16 originals, both
- * reduced grids and the bounding box where the originals disagree. The stage-1
- * panel draws that box over the full-resolution card; stages 3–5 use the same
- * shape with the printed grid in `color`.
- */
 export function encodeEvidence(
   a: GalleryEntry,
   b: GalleryEntry,
@@ -115,7 +156,6 @@ export function encodeEvidence(
   };
 }
 
-/** Evidence for a printed pair: the toner-space grids ride along as `color`. */
 export function encodePrintedEvidence(
   a: GalleryEntry,
   b: GalleryEntry,

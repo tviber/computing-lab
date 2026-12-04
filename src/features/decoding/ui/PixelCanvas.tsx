@@ -1,9 +1,3 @@
-/**
- * Pixel-faithful canvas renderer for an RGB PixelMatrix — the decoded-image
- * preview. Same convention as the bit-mask canvases in `image-coding`: nearest-pixel
- * scaling, thin grid between cells when zoomed far enough.
- */
-
 import { createEffect } from "solid-js";
 import type { PixelHover, PixelMatrix } from "../domain/bmp.ts";
 
@@ -11,17 +5,17 @@ export type { PixelHover } from "../domain/bmp.ts";
 
 export function PixelCanvas(props: {
   pixels: PixelMatrix;
-  /** CSS px per cell; default scales the image into a ~200px box. */
+
   pixelSize?: number;
   grid?: boolean;
   ariaLabel?: string;
-  /** When given, mismatched cells get a bright outline. */
+
   diffAgainst?: PixelMatrix;
-  /** Called with the hovered cell (null on leave); enables the pixel inspector. */
+
   onPixelHover?: (hover: PixelHover | null) => void;
-  /** Top-down index of a selected pixel; draws a high-contrast cell outline. */
+
   selectedPixel?: number | null;
-  /** Called with a top-down pixel index; turns the canvas into a probe. */
+
   onPixelClick?: (pixelIndex: number) => void;
 }) {
   let canvasEl: HTMLCanvasElement | undefined;

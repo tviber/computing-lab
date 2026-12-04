@@ -8,7 +8,7 @@ export type LogisticRegressionStageDef = {
   kind: LogisticRegressionStageKind;
   title: string;
   englishTitle: string;
-  /** One line for the intro card. */
+
   kicker: string;
   description: string;
   task: string;
@@ -203,11 +203,6 @@ export function logisticRegressionStageUnlocked(
   );
 }
 
-/**
- * Next incomplete stage, core first and then the optional derivation chain.
- * Home clamps the core progress independently, so after stage 4 it still reads
- * "4 / 4" even while the optional stages continue at 5–7.
- */
 export function nextLogisticRegressionStage(passedStages: readonly number[]): number {
   for (const stage of LOGISTIC_REGRESSION_CORE_STAGES) {
     if (!passedStages.includes(stage.index)) return stage.index;

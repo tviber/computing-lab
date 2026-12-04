@@ -67,7 +67,7 @@ export const reconcileCalculatorDrafts: ReconcileDrafts<CircuitGraph> = (
         if (def)
           return (direction === "in" ? inputPinNames(def) : outputPinNames(def)).includes(ref.port);
         const stage = CALCULATOR_STAGES.find((stage) => stage.unlocks === node.name);
-        // A lost custom definition has no surviving port contract to rule it out.
+
         return !stage || (direction === "in" ? stage.inputs : stage.outputs).includes(ref.port);
       });
       if (candidates.length > 1 && candidates.some((node) => keptIds.has(node))) ambiguous = true;

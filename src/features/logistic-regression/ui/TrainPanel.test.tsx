@@ -62,8 +62,6 @@ describe("TrainPanel deferred parameter consistency", () => {
     );
     flush();
 
-    // The badge switches immediately and submit locks, while the numbers on
-    // screen still describe the settled run rather than the pending one.
     expect(screen.getAllByText("正在重新计算…").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "正在重新计算…" })).toBeDisabled();
     expect(lossCells()).toEqual([recordedLoss, recordedLoss]);

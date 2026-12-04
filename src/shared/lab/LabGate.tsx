@@ -6,23 +6,17 @@ import { AppLink } from "../ui/AppLink";
 
 export { SaveIndicator } from "./SaveIndicator";
 
-/**
- * Every lab page runs the same entry gates before its workspace mounts:
- * auth still loading → sign-in prompt → labs closed to this user turn them
- * away → a class membership is required. Renders `children` once a member
- * (or staff previewer) with a classId reaches the lab.
- */
 export function LabAccessGate(props: {
   status: "loading" | "anonymous" | "authenticated";
   role: AccountRole | null;
   classId: string | undefined;
-  /** Shown in the closed-lab notice, e.g. 「空间采样」. */
+
   labName: string;
-  /** True while fetching the lab catalog for a non-admin caller. */
+
   checkingAccess?: boolean;
-  /** The lab is not open to this user (hidden or scoped to other classes). */
+
   closed?: boolean;
-  /** Extra guidance under the "你还没有加入班级" heading. */
+
   noClassHint?: string;
   children?: JSX.Element;
 }) {

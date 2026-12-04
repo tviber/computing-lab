@@ -13,8 +13,6 @@ import {
 } from "./rushGame.ts";
 import type { StoveChoice } from "./stove.ts";
 
-/** Stage 2 uses one 40-second wave: two slow dishes block both stoves under the
- *  baseline, while the reference rule keeps B free for the urgent orders. */
 export function practiceRushSeeds(): RushOrderSeed[] {
   const waves: Array<[number, string, boolean]> = [
     [0, "蛋炒饭", false],
@@ -46,8 +44,7 @@ function requestIsUrgent(request: string): boolean {
   if (/不赶时间|不用加急|不着急|不要催|慢慢来|慢慢做|正常做/.test(request)) return false;
   return /加急|赶时间|急着|急单|快一点/.test(request);
 }
-/** The final service opens with six dinner orders, then puts the last four
- *  tickets at 18.8–20.6s so both stoves and the runner can clear before closing. */
+
 export function finalRushSeeds(
   orders: readonly { id: string; request: string }[],
 ): RushOrderSeed[] {
@@ -64,7 +61,7 @@ export function finalRushSeeds(
     };
   });
 }
-/** One clock and one assignment implementation serve the stage, baseline and server judge. */
+
 export function simulateRush(
   seeds: readonly RushOrderSeed[],
   assignment: readonly StoveChoice[] | null = null,

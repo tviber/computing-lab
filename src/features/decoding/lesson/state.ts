@@ -18,10 +18,10 @@ import {
 
 export type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
+  applySaveSyncAction,
   markSaveStatus,
-  markSyncConflict,
-  statusForStage,
   type SaveStatusByStage,
+  type SaveSyncAction,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 
@@ -63,18 +63,7 @@ export type DecodingLessonAction =
       expectDecoder?: DecoderChoice;
     }
   | { type: "judge-result"; outcome: DecodingJudgeResult }
-  | { type: "mark-saving"; stageIndex: number }
-  | { type: "mark-saved"; stageIndex: number; revision?: number }
-  | { type: "mark-save-error"; stageIndex: number }
-  | { type: "mark-save-sync-error"; stageIndex: number }
-  | {
-      type: "resolve-save-conflict";
-      stageIndex: number;
-      draft?: DecodingDraft;
-      revision?: number;
-    }
-  | { type: "restore-conflict-draft"; stageIndex: number }
-  | { type: "discard-conflict-draft"; stageIndex: number }
+  | SaveSyncAction<DecodingDraft>
   | { type: "dismiss-message" }
   | { type: "message"; text: string };
 
@@ -230,112 +219,25 @@ export function transitionDecodingLesson(
       };
 
     case "mark-saving":
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saving"),
-      };
-    case "mark-saved": {
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved"),
-      };
-    }
+    case "mark-saved":
     case "mark-save-error":
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "error"),
-      };
-
-    case "mark-save-sync-error": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "sync-error"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          true,
-        ),
-      };
-    }
-
-    case "resolve-save-conflict": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      const localDraft = state.drafts[action.stageIndex];
-      if (localDraft !== undefined) conflictedLocalDrafts[action.stageIndex] = localDraft;
-      return bumpInputRevision(
-        {
-          ...state,
-          drafts: {
-            ...state.drafts,
-            [action.stageIndex]: sanitizeDraft(action.draft ?? {}, action.stageIndex),
-          },
-          conflictedLocalDrafts,
-          unresolvedSyncConflicts: markSyncConflict(
-            state.unresolvedSyncConflicts,
-            action.stageIndex,
-            false,
-          ),
-          draftRevisions:
-            typeof action.revision === "number"
-              ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-              : state.draftRevisions,
-          saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
-          judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-        },
-        action.stageIndex,
-      );
-    }
-
-    case "restore-conflict-draft": {
-      const backup = state.conflictedLocalDrafts[action.stageIndex];
-      if (backup === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      return bumpInputRevision(
-        {
-          ...state,
-          drafts: { ...state.drafts, [action.stageIndex]: backup },
-          conflictedLocalDrafts,
-          unresolvedSyncConflicts: markSyncConflict(
-            state.unresolvedSyncConflicts,
-            action.stageIndex,
-            false,
-          ),
-          saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
-          judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-        },
-        action.stageIndex,
-      );
-    }
-
+    case "mark-save-sync-error":
+    case "resolve-save-conflict":
+    case "restore-conflict-draft":
     case "discard-conflict-draft": {
-      if (state.conflictedLocalDrafts[action.stageIndex] === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      return {
-        ...state,
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage:
-          status === "conflict"
-            ? markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved")
-            : state.saveStatusByStage,
-      };
+      const afterDraftSwap = (next: DecodingLessonState, stageIndex: number) =>
+        bumpInputRevision(
+          {
+            ...next,
+            judgeOutcome: stageIndex === next.stageIndex ? null : next.judgeOutcome,
+          },
+          stageIndex,
+        );
+      return applySaveSyncAction(state, action, {
+        sanitizeDraft: (stageIndex, raw) => sanitizeDraft(raw, stageIndex),
+        onConflict: afterDraftSwap,
+        onRestore: afterDraftSwap,
+      });
     }
     case "dismiss-message":
       return { ...state, message: null };

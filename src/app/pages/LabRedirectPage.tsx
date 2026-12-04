@@ -6,11 +6,6 @@ import { labMetadata, type LabId } from "../../shared/lab/labMetadata";
 import { AppPageLayout } from "../../shared/layout/AppTopbar";
 import "./home.css";
 
-/**
- * Public `/labs/<labId>` entry redirect shared by every lab: forwards a
- * signed-in member to the first class where the lab is open, and blocks
- * non-admins with a clear notice when the lab is hidden or closed to them.
- */
 export function LabRedirectPage(props: { labId: LabId }) {
   const auth = useAuth();
   const catalog = useLabCatalog(() => auth.status === "authenticated");
@@ -18,8 +13,7 @@ export function LabRedirectPage(props: { labId: LabId }) {
   const location = useLocation();
   const entry = createMemo(() => catalog()?.get(props.labId));
   const closed = createMemo(() => entry()?.visible === false);
-  // Land on the first class whose students may take the lab — the primary
-  // membership itself may be a class this lab is closed to.
+
   const classId = createMemo(
     () => entry()?.visibleClassIds?.[0] ?? auth.primaryMembership?.classId,
   );

@@ -18,7 +18,7 @@ export type PythonCodePart =
       title?: string;
     };
 
-function highlightedRange(
+export function highlightedRange(
   source: string,
   tree: ReturnType<typeof pythonLanguage.parser.parse>,
   from: number,
@@ -46,11 +46,6 @@ function highlightedRange(
   return nodes;
 }
 
-/**
- * Highlighted, editable Python. Parsing the assembled source preserves syntax
- * context around every blank, including blank expressions inside conditions
- * and arithmetic.
- */
 export function PythonCodeWithBlanks(props: {
   ariaLabel: string;
   class?: string;

@@ -32,7 +32,6 @@ describe("stats-foundations domain math", () => {
 
     expect(computeBayesRain(30).pRainGivenForecastPct).toBeCloseTo(60);
 
-    // Lower base rate reduces posterior P(Rain | Forecast Rain)
     const dryCity = computeBayesRain(5);
     const rainyCity = computeBayesRain(50);
     expect(dryCity.pRainGivenForecastPct).toBeLessThan(rainyCity.pRainGivenForecastPct);

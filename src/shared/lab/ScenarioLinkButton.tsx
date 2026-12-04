@@ -1,11 +1,3 @@
-/**
- * ScenarioLinkButton: copy-to-clipboard link generator for reproducible lab scenarios.
- *
- * Only rendered for staff (teacher/admin) because scenario params encode submission content.
- * Creates a link by dropping ALL current query params (lab routes only read scenario keys)
- * and building a clean URL from origin + pathname + the provided search record.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 

@@ -681,7 +681,6 @@ describe("record clearing", () => {
       db.prepare("SELECT id FROM class_members WHERE user_id = ?").all(studentId),
     ).toHaveLength(1);
 
-    // The account stays valid — an active session is not kicked out.
     const me = await app.fetch(
       new Request("http://lab.test/api/auth/me", { headers: { cookie: studentCookie } }),
     );
@@ -1033,7 +1032,7 @@ describe("lab visibility", () => {
     };
     expect(after.labs.find((lab) => lab.id === "decoding")?.hidden).toBe(true);
     expect(after.labs.find((lab) => lab.id === "calculator")?.hidden).toBe(false);
-    // Admins keep `visible` even on hidden labs so they can preview them.
+
     expect(after.labs.find((lab) => lab.id === "decoding")?.visible).toBe(true);
   });
 
@@ -1108,7 +1107,6 @@ describe("lab visibility", () => {
     );
     expect(draft.status).toBe(403);
 
-    // Admins keep full access — they preview and reopen hidden labs.
     expect((await project(admin)).status).toBe(200);
     expect(
       (await request(app, "GET", "/api/classes/c1/dashboard?lab=calculator", undefined, admin))
@@ -1146,7 +1144,6 @@ describe("lab visibility", () => {
     ).run(newId(), memberOf(db, "20260102"));
     const student2 = await login(app, "20260102", "pw-1234");
 
-    // Open to c2 only: c1 members lose the lab, c2 members keep it.
     const scoped = await request(
       app,
       "PUT",
@@ -1166,8 +1163,6 @@ describe("lab visibility", () => {
     expect((await project(student2, "c2")).status).toBe(200);
     expect((await project(admin)).status).toBe(200);
 
-    // The catalog reports the per-user verdict: c1's student sees visible=false
-    // while the admin row stays visible for preview.
     const studentCatalog = (await (
       await request(app, "GET", "/api/labs", undefined, student)
     ).json()) as { labs: { id: string; visible: boolean }[] };
@@ -1177,7 +1172,6 @@ describe("lab visibility", () => {
     ).json()) as { labs: { id: string; visible: boolean }[] };
     expect(adminCatalog.labs.find((lab) => lab.id === "calculator")?.visible).toBe(true);
 
-    // The dashboard follows the viewed class: c1's dashboard is closed, c2's works.
     expect(
       (await request(app, "GET", "/api/classes/c1/dashboard?lab=calculator", undefined, teacher))
         .status,
@@ -1187,7 +1181,6 @@ describe("lab visibility", () => {
         .status,
     ).toBe(200);
 
-    // An empty scope admits no class at all; null reopens to every class.
     await request(
       app,
       "PUT",

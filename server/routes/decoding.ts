@@ -12,15 +12,11 @@ import { saveStageDraft } from "../judge/pipeline.ts";
 import { labRoutes } from "./labRoutes.ts";
 
 export function decodingRoutes() {
-  // 12 submissions per stage per 10 minutes — every payload is per-user
-  // seeded anyway, but answer pools are enumerable, so guessing should stay
-  // slower than decoding.
   const judgeLimiter = new SlidingWindowLimiter(12, 10 * 60 * 1000);
   return labRoutes<DecodingDraft, DecodingJudgeResult>({
     labId: "decoding",
     stageCount: DECODING_STAGES.length,
-    // Every stage's data is derived from the student's id, so the bytes a
-    // student sees are theirs alone — and the judge can rebuild them exactly.
+
     projectExtras: (_db, project) => ({
       payloads: Object.fromEntries(
         DECODING_STAGES.map((stage) => [

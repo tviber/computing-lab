@@ -261,7 +261,6 @@ describe("readJsonObject contract across the 12 hardened route endpoints", () =>
       expect(await patchRes.json()).toEqual({ error: "invalid-body" });
     }
 
-    // Legacy contract: JSON array is treated as an object with no patch fields.
     const arrayPatch = await sendRaw(
       app,
       "PATCH",

@@ -1,12 +1,3 @@
-/**
- * Teaching-effectiveness record: what the study layer persists besides the
- * judge verdict — attempt ordinals, KC evidence and hint opens.
- *
- * Everything here is deliberately append-only. A pass is one bit; deciding
- * whether it means "mastered" needs the attempts and help it took to get there,
- * and that history must survive resets of the draft.
- */
-
 import type { DatabaseSync } from "node:sqlite";
 import { newId } from "./db/client.ts";
 import { parseKcEvidence } from "./knowledge.ts";
@@ -14,12 +5,6 @@ import { MAX_HINT_LEVEL, type KcEvidence } from "../src/shared/lab/knowledge.ts"
 
 export { MAX_HINT_LEVEL };
 
-/**
- * Append one hint disclosure open. Every open is kept as an event — re-reading
- * a hint is a real behaviour worth seeing — but the counts derived from them
- * are distinct levels, so folding a disclosure shut and open again does not
- * look like asking for a second hint.
- */
 export function recordHint(
   db: DatabaseSync,
   project: { id: string; userId: string; labId: string },
@@ -38,7 +23,6 @@ export function recordHint(
   return { recorded: true, hintsOpened: hintLevels(db, project.id, stageIndex) };
 }
 
-/** Distinct hint levels a student has opened on a stage. */
 function hintLevels(db: DatabaseSync, projectId: string, stageIndex: number): number {
   const row = db
     .prepare(
@@ -49,7 +33,6 @@ function hintLevels(db: DatabaseSync, projectId: string, stageIndex: number): nu
   return row?.count ?? 0;
 }
 
-/** Attempts and hint opens keyed by stage index, for the project payload. */
 export function studyPayload(
   db: DatabaseSync,
   projectId: string,
@@ -80,10 +63,6 @@ export type SubmissionStudy = {
   hintsOpened: number;
 };
 
-/**
- * The study fields of one submission, for the judge response. Returns
- * `undefined` for an unknown id so callers can spread it conditionally.
- */
 export function studyMetaForSubmission(
   db: DatabaseSync,
   submissionId: string,
@@ -112,7 +91,6 @@ function safeParse(raw: string): unknown {
   }
 }
 
-/** Fallback for judges whose result omits `submissionId`. */
 export function latestStudyMeta(
   db: DatabaseSync,
   projectId: string,

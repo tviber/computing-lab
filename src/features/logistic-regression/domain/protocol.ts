@@ -1,10 +1,5 @@
 import type { ClassificationMetrics } from "./logisticRegression.ts";
 
-/**
- * One draft per stage. Stages 1 and 4 store the short messages the student
- * writes; stage 2 stores slider values; stage 3 stores training knobs; the
- * optional derivative game stores the picked formula cards.
- */
 export type HackDraft = {
   variants: Record<string, string>;
 };
@@ -28,7 +23,6 @@ export type RedTeamDraft = {
 };
 
 export type LikelihoodDraft = {
-  /** Which label the illustrative switch is showing. */
   yCase: 0 | 1;
   single: string | null;
   product: string | null;

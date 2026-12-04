@@ -80,10 +80,6 @@ function projectFor(db: ReturnType<typeof openMemoryDb>, userId: string, labId: 
   return id;
 }
 
-/**
- * Pin a project's event time so "hint before submission" is a fact of the test
- * rather than a race with the millisecond clock.
- */
 function backdate(
   db: ReturnType<typeof openMemoryDb>,
   table: "submissions" | "hint_events",
@@ -133,7 +129,6 @@ describe("study record", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual({ recorded: true, hintsOpened: 1 });
 
-    // Re-reading the same hint is another event, but still one hint asked for.
     const reopen = await call(
       ctx.app,
       "POST",
@@ -221,7 +216,6 @@ describe("study record", () => {
     const s1Project = projectFor(ctx.db, "s1", labId);
     const s2Project = projectFor(ctx.db, "s2", labId);
 
-    // 张三: one attempt, the word weights are still wrong.
     insertSubmission(ctx.db, {
       projectId: s1Project,
       userId: "s1",
@@ -243,9 +237,6 @@ describe("study record", () => {
       }),
     });
 
-    // 李四: passes on the second attempt after reading two hints.
-    // The hints are recorded first and backdated so the test does not depend on
-    // the millisecond clock: help-seeking only counts before the submission.
     recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 1);
     recordHint(ctx.db, { id: s2Project, userId: "s2", labId }, 2, 2);
     backdate(ctx.db, "hint_events", s2Project, "2026-01-01T00:00:00.000Z");
@@ -296,8 +287,6 @@ describe("study record", () => {
     });
     expect(weights.gaps[0].detail).toContain("4 / 6 条分对");
 
-    // A pass on the second attempt after two hints is reported as shaky —
-    // not folded into `mastered` where the teacher would never see it.
     expect(weights.shaky).toHaveLength(1);
     expect(weights.shaky[0]).toMatchObject({
       name: "李四",
@@ -308,7 +297,7 @@ describe("study record", () => {
     });
 
     const prior = payload.kcs.find((kc) => kc.kc === "logistic-regression.bias-prior")!;
-    // 张三 did demonstrate the bias prior even though the stage as a whole failed.
+
     expect(prior).toMatchObject({ mastered: 1, gaps: [] });
     expect(prior.shaky).toHaveLength(1);
   });
@@ -339,7 +328,7 @@ describe("study record", () => {
     ctx.db
       .prepare("UPDATE submissions SET submitted_at = ? WHERE id = ?")
       .run("2026-01-02T00:00:00.000Z", submissionId);
-    // The student passed first try, then went back and read the hints.
+
     recordHint(ctx.db, { id: projectId, userId: "s1", labId }, 2, 1);
     recordHint(ctx.db, { id: projectId, userId: "s1", labId }, 2, 2);
 
@@ -376,7 +365,7 @@ describe("study record", () => {
     const rows = ctx.db
       .prepare("SELECT stage_index AS stageIndex, level FROM hint_events ORDER BY stage_index")
       .all() as { stageIndex: number; level: number }[];
-    // Stage 1 is preserved; stage 2 starts over with no help-seeking history.
+
     expect(rows).toEqual([{ stageIndex: 1, level: 1 }]);
     const payload = (await reset.json()) as { hintsByStage: Record<string, number> };
     expect(payload.hintsByStage).toEqual({ 1: 1 });

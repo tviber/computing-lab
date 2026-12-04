@@ -1,11 +1,9 @@
 .auth-page {
   padding: 0 var(--page-gutter) 32px;
 }
-
 .auth-page .auth-card {
   margin: 8vh auto 0;
 }
-
 .auth-card {
   width: 100%;
   max-width: 420px;
@@ -15,19 +13,16 @@
   background: var(--surface);
   box-shadow: var(--shadow-md);
 }
-
 .auth-card h1 {
   margin: 6px 0 20px;
   font-size: 26px;
   font-weight: 650;
   letter-spacing: -0.03em;
 }
-
 .auth-form {
   display: grid;
   gap: 14px;
 }
-
 .auth-form label {
   display: grid;
   gap: 6px;
@@ -35,7 +30,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-
 .auth-form input {
   min-height: 42px;
   padding: 8px 12px;
@@ -45,11 +39,9 @@
   color: var(--primary);
   font-size: 14px;
 }
-
 .auth-form input:focus-visible {
   border-color: var(--focus);
 }
-
 .auth-note {
   margin-top: 18px;
   color: var(--muted);

@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { DatabaseSync } from "node:sqlite";
-import { newId, parseJsonColumn } from "../db/client.ts";
+import { newId, parseJsonColumn, prepareCached } from "../db/client.ts";
 import {
   requireMembership,
   type AppVariables,
@@ -58,34 +58,31 @@ export function teacherOnly(c: Context<{ Variables: AppVariables }>): TeacherAut
 export function studentOnly(c: Context<{ Variables: AppVariables }>): Auth | GuardFailure {
   const auth = requireMembership(c);
   if ("error" in auth) return auth;
-  // Admins get a synthesized teacher membership, so this also excludes admins —
-  // consistent with the lab rule that staff accounts never produce answers.
+
   if (auth.membership.role !== "student") return { error: "student-required", status: 403 };
   return auth;
 }
 
+const ASSIGNMENT_OF_SQL = "SELECT * FROM task_assignments WHERE id = ? AND class_id = ?";
+const RESPONSE_OF_SQL = "SELECT * FROM task_responses WHERE assignment_id = ? AND user_id = ?";
+const INSERT_RESPONSE_SQL =
+  "INSERT OR IGNORE INTO task_responses (id, assignment_id, user_id) VALUES (?, ?, ?)";
+
 export function assignmentOf(db: DatabaseSync, classId: string, id: string) {
-  return db
-    .prepare("SELECT * FROM task_assignments WHERE id = ? AND class_id = ?")
-    .get(id, classId) as AssignmentRow | undefined;
+  return prepareCached(db, ASSIGNMENT_OF_SQL).get(id, classId) as AssignmentRow | undefined;
 }
 
 export function responseOf(db: DatabaseSync, assignmentId: string, userId: string) {
-  return db
-    .prepare("SELECT * FROM task_responses WHERE assignment_id = ? AND user_id = ?")
-    .get(assignmentId, userId) as ResponseRow | undefined;
+  return prepareCached(db, RESPONSE_OF_SQL).get(assignmentId, userId) as ResponseRow | undefined;
 }
 
 export function getOrCreateResponse(db: DatabaseSync, assignmentId: string, userId: string) {
-  // INSERT OR IGNORE + re-select: atomic under UNIQUE (assignment_id,
-  // user_id), so a repeat write can never crash on a duplicate key.
-  db.prepare(
-    "INSERT OR IGNORE INTO task_responses (id, assignment_id, user_id) VALUES (?, ?, ?)",
-  ).run(newId(), assignmentId, userId);
+  const existing = responseOf(db, assignmentId, userId);
+  if (existing) return existing;
+  prepareCached(db, INSERT_RESPONSE_SQL).run(newId(), assignmentId, userId);
   return responseOf(db, assignmentId, userId)!;
 }
 
-/** Corrupt schema_json degrades to an empty sheet rather than a 500. */
 const EMPTY_SCHEMA: SheetSchema = { version: 1, questions: [] };
 export const assignmentSchema = (row: { schema_json: string }): SheetSchema =>
   parseJsonColumn<SheetSchema>(row.schema_json, EMPTY_SCHEMA);
@@ -100,7 +97,6 @@ export function parseReview(raw: string | null): ReviewPatch {
   }
 }
 
-/** Recompute final_score/final_total from grading + review overrides. */
 export function recomputeFinal(
   schema: SheetSchema,
   grading: Record<string, QuestionGrading>,
@@ -142,7 +138,6 @@ export function isoDate(value: unknown): value is string {
   );
 }
 
-/** Compare instants, not formatted timestamps: dueAt may carry a UTC offset. */
 export function isLateSubmission(submittedAt: string | null, dueAt: string | null): boolean {
   if (submittedAt === null || dueAt === null) return false;
   const submitted = Date.parse(submittedAt);

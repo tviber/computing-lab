@@ -1,12 +1,3 @@
-/**
- * Test results panel. Public debug cases run locally; hidden cases come
- * back from the judge. Expected and actual values are rendered through
- * the stage's declared buses so a case reads as MSB-first binary numbers
- * (with decimal readings), not as scattered pin assignments. Bits that
- * differ from the expectation get a <mark>, not just a color. Pins not
- * covered by any bus still appear as `pin=值` so nothing is lost.
- */
-
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";
 import { readBus } from "../domain/bus";
@@ -25,7 +16,6 @@ function busesFor(stage: StageDef | undefined, role: BusDef["role"]): BusDef[] {
   return (stage?.buses ?? []).filter((bus) => bus.role === role);
 }
 
-/** One bus read against a case's pin values, MSB first + decimal. */
 function CaseBusValue(props: {
   bus: BusDef;
   values: Record<string, Bit | null>;
@@ -65,12 +55,11 @@ function CaseBusValue(props: {
   );
 }
 
-/** All buses of one role, plus bare pins no bus covers. */
 function CaseValues(props: {
   buses: BusDef[];
   values: Record<string, Bit | null>;
   compareTo?: Record<string, Bit>;
-  /** Case inputs, merged in so implied sign bits can be derived. */
+
   inputs?: Record<string, Bit>;
 }) {
   const covered = createMemo(() => new Set(props.buses.flatMap((bus) => bus.pins)));
@@ -95,7 +84,6 @@ function CaseValues(props: {
   );
 }
 
-/** Short "0110（6）" phrase per output bus for the counterexample sentence. */
 function busPhrase(buses: BusDef[], values: Record<string, Bit | null>): string {
   return buses
     .map((bus) => {

@@ -178,8 +178,6 @@ describe("teacher lab routes", () => {
     );
     expect(close.status).toBe(200);
 
-    // c1's student is blocked at the lab API, in the catalog, and on the
-    // class dashboard; the teacher and c2's student still get in.
     expect(
       (await request(app, "GET", "/api/classes/c1/labs/calculator/project", undefined, student))
         .status,
@@ -196,7 +194,6 @@ describe("teacher lab routes", () => {
         .status,
     ).toBe(403);
 
-    // Reopening restores the class.
     const open = await request(
       app,
       "PUT",
@@ -255,8 +252,6 @@ describe("teacher lab routes", () => {
     const admin = await login(app, "admin", "admin-pass");
     const teacher = await login(app, "teacher", "teacher-pass");
 
-    // Scope calculator to c2 only — the teacher's c1 gate defaults to
-    // closed but stays changeable: their switch overrides the admin scope.
     await request(
       app,
       "PUT",
@@ -272,9 +267,6 @@ describe("teacher lab routes", () => {
       { classId: "c1", adminAllowed: false, teacherOpen: false, open: false },
     ]);
 
-    // The teacher can preview an open lab scoped away from their classes
-    // and can still open it to their class themselves — only hidden stays
-    // admin-only.
     expect(
       (await request(app, "GET", "/api/classes/c1/labs/calculator/project", undefined, teacher))
         .status,
@@ -293,8 +285,6 @@ describe("teacher lab routes", () => {
         .status,
     ).toBe(200);
 
-    // Hidden drops the lab from the teacher grid entirely and still
-    // blocks the teacher at the lab API; the admin is unaffected.
     await request(
       app,
       "PUT",
@@ -318,7 +308,7 @@ describe("teacher lab routes", () => {
   it("lists the caller's open classes so redirects land on an open class", async () => {
     const { db, app } = await setup();
     const teacher = await login(app, "teacher", "teacher-pass");
-    // 李四 sits in c2; give them a second membership in c1, then close c1.
+
     const { id: studentId } = db
       .prepare("SELECT id FROM users WHERE student_no = '20260102'")
       .get() as { id: string };
@@ -349,8 +339,6 @@ describe("teacher lab routes", () => {
     const created = await request(app, "POST", "/api/admin/classes", { name: "开关班" }, admin);
     const { class: empty } = (await created.json()) as { class: { id: string } };
 
-    // Admins reach every class through the teacher endpoint, so seeding a
-    // switch on the empty class exercises the FK-guarded delete.
     const toggled = await request(
       app,
       "PUT",
@@ -385,12 +373,11 @@ describe("teacher lab routes", () => {
     };
     expect(labs.find((l) => l.id === "logistic-regression")).toMatchObject({
       id: "logistic-regression",
-      // Four core stages; the derivation bonus is optional and not counted.
+
       stageCount: 4,
       classes: [{ classId: "c1", open: true }],
     });
 
-    // Teacher closes ml-intro for c1 -> student & dashboard blocked, then reopens.
     await request(
       app,
       "PUT",
@@ -428,8 +415,6 @@ describe("teacher lab routes", () => {
       teacher,
     );
 
-    // Student submits an untouched Stage 1 attempt: the old keyword blocker
-    // still catches both adverts, so the teacher sees a failure in the drawer.
     const judgeRes = await request(
       app,
       "POST",

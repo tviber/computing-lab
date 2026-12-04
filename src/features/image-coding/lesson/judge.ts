@@ -1,12 +1,3 @@
-/**
- * Stage-by-stage judging for 《极限传图》.
- *
- * Input is pure data and the gallery is passed in, so the exact same function
- * grades the browser showcase (public eight cards) and the server (public plus
- * hidden sixteen). Nothing here trusts a client claim: every signal is recomputed
- * from the gallery with the same domain modules the UI used to draw its preview.
- */
-
 import { badgeToMask, type BadgeEntry } from "../domain/badge.ts";
 import {
   bitmaskFromBase64,
@@ -36,10 +27,9 @@ import {
   tonerSignature,
 } from "../domain/signature.ts";
 import {
-  confusionPairs,
   encodeEvidence,
   encodePrintedEvidence,
-  judgeGallery,
+  judgeAndCollisions,
   type GalleryEntry,
 } from "../domain/recognize.ts";
 import { mergedColorPairs, territories } from "../domain/territories.ts";
@@ -102,8 +92,7 @@ function stageOne(
   if (n === null) return { error: "invalid-side", status: 400 };
   const signatureOf = (entry: GalleryEntry) =>
     signatureKey(maskSignatureAt(badgeToMask(entry.badge), n));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -173,7 +162,6 @@ function stageTwo(
   return { result, score: passed ? 1 : 0, total, passed, stage };
 }
 
-/** A stage-2 payload must be an exact 16×16 packed mask. */
 function readBoard(packed: unknown): BitMask | null {
   if (!packed || typeof packed !== "object") return null;
   const { width, height, b64 } = packed as { width?: unknown; height?: unknown; b64?: unknown };
@@ -192,8 +180,7 @@ function stageThree(
   const table = nnTable(toners);
   const used = usedToners(table);
   const signatureOf = (entry: GalleryEntry) => signatureKey(tonerSignature(entry.badge, table));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -241,7 +228,6 @@ function stageFour(
   const rawTable = (raw as { table?: unknown } | null)?.table;
   const table = sanitizeTable(rawTable, loadout);
   if (!table) {
-    // Distinguish "malformed" from "used a cartridge that is not loaded".
     return sanitizeTable(rawTable) === null
       ? { error: "invalid-table", status: 400 }
       : { error: "toner-not-loaded", status: 400 };
@@ -249,8 +235,7 @@ function stageFour(
   const defaultTable = nnTable(loadout);
   const overrides = countOverrides(table, defaultTable);
   const signatureOf = (entry: GalleryEntry) => signatureKey(tonerSignature(entry.badge, table));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -298,10 +283,16 @@ function stageFive(
   const transfer = sanitizeTransfer(body?.width, body?.height, body?.bits);
   if (!transfer) return { error: "invalid-transfer", status: 400 };
   const levels = levelCount(transfer.bits);
-  const signatureOf = (entry: GalleryEntry) =>
-    signatureKey(budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits));
-  const report = judgeGallery(gallery, signatureOf);
-  const collisions = confusionPairs(gallery, signatureOf);
+  const sigById = new Map<string, ReturnType<typeof budgetSignature>>();
+  const signatureOf = (entry: GalleryEntry) => {
+    let sig = sigById.get(entry.id);
+    if (!sig) {
+      sig = budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits);
+      sigById.set(entry.id, sig);
+    }
+    return signatureKey(sig);
+  };
+  const { report, collisions } = judgeAndCollisions(gallery, signatureOf);
   const first = collisions[0];
   const a = first ? gallery.find((entry) => entry.id === first.aId) : undefined;
   const b = first ? gallery.find((entry) => entry.id === first.bId) : undefined;
@@ -322,11 +313,14 @@ function stageFive(
 
   const grids: Record<string, PackedBits> = {};
   const threshold = Math.ceil(levels / 2);
+  const cellCount = transfer.width * transfer.height;
   for (const entry of gallery) {
-    const signature = budgetSignature(entry.badge, transfer.width, transfer.height, transfer.bits);
-    const cells = new Uint8Array(transfer.width * transfer.height);
-    for (let i = 0; i < cells.length; i += 1) {
-      const level = parseInt(signature.levels[i] ?? "0", 36);
+    const signature = sigById.get(entry.id)!;
+    const cells = new Uint8Array(cellCount);
+    const lv = signature.levels;
+    for (let i = 0; i < cellCount; i += 1) {
+      const code = lv.charCodeAt(i);
+      const level = code >= 48 && code <= 57 ? code - 48 : code - 87;
       cells[i] = level >= threshold ? 1 : 0;
     }
     grids[entry.id] = {
@@ -339,7 +333,7 @@ function stageFive(
     width: transfer.width,
     height: transfer.height,
     bits: transfer.bits,
-    cells: transfer.width * transfer.height,
+    cells: cellCount,
     levels,
     used,
     limit,
@@ -357,11 +351,6 @@ function stageFive(
   return { result, score: report.identified, total: report.total, passed, stage };
 }
 
-/**
- * Judges one submission. Returns a `LabJudgeError` for malformed bodies and a
- * full result (pass or fail) otherwise — the caller only has to persist the
- * result and, on a pass, advance the stage.
- */
 export function evaluateImageCodingSubmission(
   project: JudgeProject<unknown>,
   stageIndex: number,

@@ -1,9 +1,3 @@
-/**
- * The lab's character-encoding primitives — deliberately just the classroom
- * ASCII subset (space, digits, A-Z). Payloads only generate inside this set so
- * the printed character table students learned in class is always sufficient.
- */
-
 export function encodeText(text: string): number[] {
   return [...text].map((ch) => ch.charCodeAt(0));
 }
@@ -24,11 +18,6 @@ export function bytesToBitGroups(bytes: readonly number[]): string[] {
   return bytes.map(byteToBits);
 }
 
-/**
- * Stage-1 encrypted notes all carry the same known-plaintext crib. The player
- * can use the visible `LAB` start to infer the non-zero shift without being
- * told which way to turn the dial.
- */
 export const CIPHER_NOTES: readonly string[] = [
   "LAB SIGNAL",
   "LAB CIPHER",
@@ -40,10 +29,6 @@ export const CIPHER_NOTES: readonly string[] = [
   "LAB SENSOR",
 ];
 
-/**
- * Stage-2 sentences (A-Z + space only, ≤ 20 chars). Long enough that decoding
- * by hand one bit-group at a time is genuinely tedious — the loop wins.
- */
 export const SENTENCES: readonly string[] = [
   "DATA NEEDS RULES",
   "BITS TELL SECRETS",

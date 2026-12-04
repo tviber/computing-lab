@@ -23,7 +23,6 @@ import { DECODING_STAGES, getDecodingStage } from "./stages.ts";
 import { checkText, sanitizePixels, verifyArtifact } from "./verify.ts";
 import { decodeManual, defaultControls } from "./forensics.ts";
 
-/** 4×2 — the lab profile needs width*3 % 4 === 0, so a plain 2-wide won't encode. */
 const PIXELS: PixelMatrix = [
   [
     [255, 0, 0],
@@ -58,22 +57,22 @@ describe("encoding", () => {
 describe("bmp", () => {
   it("writes the constrained header: BM signature, 54-byte offset, 24bpp", () => {
     const bytes = encodeBmp(PIXELS);
-    expect(bytes[0]).toBe(66); // 'B'
-    expect(bytes[1]).toBe(77); // 'M'
+    expect(bytes[0]).toBe(66);
+    expect(bytes[1]).toBe(77);
     expect(bytes[10]).toBe(54);
-    expect(bytes[14]).toBe(40); // DIB header size
-    expect(bytes[18]).toBe(4); // width
-    expect(bytes[22]).toBe(2); // height
-    expect(bytes[26]).toBe(1); // planes
-    expect(bytes[28]).toBe(24); // bpp
+    expect(bytes[14]).toBe(40);
+    expect(bytes[18]).toBe(4);
+    expect(bytes[22]).toBe(2);
+    expect(bytes[26]).toBe(1);
+    expect(bytes[28]).toBe(24);
     expect(bytes.length).toBe(BMP_PROFILE.pixelOffset + 4 * 2 * 3);
   });
 
   it("stores rows bottom-up as BGR triples", () => {
     const bytes = encodeBmp(PIXELS);
-    // Bottom row first: [0,0,255] [255,255,255] [10,20,30] [40,50,60] as B,G,R.
+
     expect(bytes.slice(54, 66)).toEqual([255, 0, 0, 255, 255, 255, 30, 20, 10, 60, 50, 40]);
-    // Then the top row.
+
     expect(bytes.slice(66, 78)).toEqual([0, 0, 255, 0, 255, 0, 255, 0, 0, 0, 255, 255]);
   });
 
@@ -235,7 +234,7 @@ describe("payload generation", () => {
     const message = hiddenMessageOf(bytes);
     const channel = hiddenChannelIndexForSeed(seed);
     expect(message.length).toBeGreaterThan(3);
-    // Round-trip: decodeBmp gives pixels, extraction recovers the message.
+
     expect(extractChannelMessage(decodeBmp(bytes), channel)).toBe(message);
     for (const other of [0, 1, 2] as const) {
       if (other !== channel)
@@ -260,8 +259,8 @@ describe("verify", () => {
   it("sanitizes pixel matrices", () => {
     expect(sanitizePixels(PIXELS)).toEqual(PIXELS);
     expect(sanitizePixels("nope")).toBeNull();
-    expect(sanitizePixels([[[1, 2]]])).toBeNull(); // not a triple
-    expect(sanitizePixels([[[300, 0, 0]]])).toBeNull(); // out of range
+    expect(sanitizePixels([[[1, 2]]])).toBeNull();
+    expect(sanitizePixels([[[300, 0, 0]]])).toBeNull();
     expect(
       sanitizePixels([
         [[1, 2, 3]],
@@ -270,7 +269,7 @@ describe("verify", () => {
           [7, 8, 9],
         ],
       ]),
-    ).toBeNull(); // ragged
+    ).toBeNull();
   });
 
   it("fails a wrong text with the first mismatch position", () => {
@@ -289,21 +288,17 @@ describe("verify", () => {
     const { expected } = generatePayload(stage, 5);
     const want = (expected as { pixels: PixelMatrix }).pixels;
 
-    // Missing pixels.reverse() → rows still bottom-up.
     const upsideDown = verifyArtifact(stage, { pixels: [...want].reverse() }, expected);
     expect(upsideDown[0].detail).toContain("上下颠倒");
 
-    // Read as R,G,B instead of B,G,R → R↔B swapped.
     const swapped = want.map((row) => row.map(([r, g, b]) => [b, g, r]));
     expect(verifyArtifact(stage, { pixels: swapped }, expected)[0].detail).toContain("颜色反了");
 
-    // i = (x * height + y) → transposed.
     const transposed = want[0].map((_, x) => want.map((row) => row[x]));
     expect(verifyArtifact(stage, { pixels: transposed }, expected)[0].detail).toContain(
       "行和列对调",
     );
 
-    // Anything else falls back to the first mismatch position.
     const off = want.map((row, y) => row.map((px, x) => (y === 3 && x === 3 ? [0, 0, 0] : px)));
     expect(verifyArtifact(stage, { pixels: off }, expected)[0].detail).toContain(
       "第 4 行第 4 个像素不符",
@@ -314,10 +309,10 @@ describe("verify", () => {
     const stage = getDecodingStage(4)!;
     const { expected } = generatePayload(stage, 9);
     const want = (expected as { verdicts: { decoder: string; text?: string }[] }).verdicts;
-    // Correct decoders, correct artifacts → all parts pass.
+
     const parts = verifyArtifact(stage, { verdicts: want }, expected);
     expect(parts.every((p) => p.ok)).toBe(true);
-    // Flip one decoder choice → that file's decoder part fails.
+
     const flipped = want.map((v, i) =>
       i === 0
         ? { ...v, decoder: v.decoder === "text" ? ("image" as const) : ("text" as const) }

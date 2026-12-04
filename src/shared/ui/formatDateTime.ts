@@ -10,11 +10,6 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * Format an ISO timestamp or Date in the browser's local timezone:
- * `MM-DD HH:mm` within the current year, `YYYY-MM-DD HH:mm` across years,
- * and `—` for missing or invalid values.
- */
 export function formatDateTime(value: DateTimeInput, now: Date = new Date()): string {
   const date = toValidDate(value);
   if (!date) return "—";
@@ -28,10 +23,6 @@ export function formatDateTime(value: DateTimeInput, now: Date = new Date()): st
   return `${date.getFullYear()}-${month}-${day} ${hour}:${minute}`;
 }
 
-/**
- * Full local timestamp with seconds (`YYYY-MM-DD HH:mm:ss`) for tooltip
- * `title` attributes, or `undefined` when the input is missing or invalid.
- */
 export function formatFullDateTime(value: DateTimeInput): string | undefined {
   const date = toValidDate(value);
   if (!date) return undefined;

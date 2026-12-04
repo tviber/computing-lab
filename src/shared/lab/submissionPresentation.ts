@@ -1,4 +1,3 @@
-/** Presentation data for a single stored judge check. Raw answers remain plain text. */
 export type SubmissionCheck = {
   id: string;
   label: string;

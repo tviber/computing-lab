@@ -1,28 +1,12 @@
-/* Viewport-locked shell for the spam-defence lab: fixed phone stage on the
-   left, scrollable tool dock on the right. The shared `.lab-shell-fill` block
-   owns the page/rail plumbing so both simulation labs stay in sync. */
-
 .lr-lab {
   --lab-shell-pad: 12px;
   --lr-dock-w: 400px;
-  /* Narrowest stage column that can still host the desktop phone chrome: the
-     dynamic island (126) plus two 28px status insets plus the 77px icon cluster
-     need a 336px status strip, so the frame below it needs 368px. */
   --lr-stage-min: 368px;
   min-height: 0;
 }
-
 .lr-workspace {
   position: relative;
   display: grid;
-  /* The stage column owns a floor and the dock yields the space instead. Without
-     it a wide dock squeezed the frame down to ~261px between 961 and 1051px,
-     where the centred dynamic island (126) ran into the right-aligned icon
-     cluster — the status strip needs ≥336px for both. `minmax(floor, 1fr)` keeps
-     the stage flexible, so the dock still grows to `--lr-dock-w` whenever the
-     workspace can afford it. In the 961–987px window the dock can end up a little
-     under its own 320px drag minimum (293px at 961px); that is measured to stay
-     readable and unclipped, and below 960px the media query below stacks. */
   grid-template-columns: minmax(var(--lr-stage-min), 1fr) minmax(0, var(--lr-dock-w));
   gap: var(--space-4);
   width: 100%;
@@ -31,18 +15,13 @@
   min-height: 0;
   overflow: hidden;
 }
-
 .lr-workspace.is-stage-only {
   grid-template-columns: minmax(0, 1fr) 34px;
 }
-
 .lr-workspace.is-stage-only .lr-dock,
 .lr-workspace.is-stage-only .lr-resizer {
   display: none;
 }
-
-/* ---------------------------------------------------------------- stage */
-
 .lr-stage-shell {
   position: relative;
   display: flex;
@@ -50,7 +29,6 @@
   min-height: 0;
   overflow: hidden;
 }
-
 .lr-stage {
   display: flex;
   flex: 1 1 auto;
@@ -59,7 +37,6 @@
   min-width: 0;
   min-height: 0;
 }
-
 .lr-stage-head {
   display: flex;
   flex: 0 0 auto;
@@ -68,7 +45,6 @@
   gap: var(--space-3);
   min-width: 0;
 }
-
 .lr-stage-head h2 {
   margin: 2px 0 0;
   color: var(--primary);
@@ -76,13 +52,11 @@
   font-weight: 680;
   letter-spacing: -0.01em;
 }
-
 .lr-stage-caption {
   flex: 0 0 auto;
   color: var(--secondary);
   font-size: 12px;
 }
-
 .lr-phone-wrap {
   display: flex;
   flex: 1 1 0;
@@ -91,18 +65,6 @@
   min-height: 0;
   padding: var(--space-2) 0;
 }
-
-/* Device geometry lives on the shell so the status strip, the dynamic island and
-   the frame radius stay in proportion; the breakpoints below only retune these
-   five values instead of restating each rule. Sizes are 1:1 with points because
-   the mock is 400px wide against a 393pt iPhone.
-
-   The island is fluid on purpose. It is absolutely centred while the icon cluster
-   is flush to the right padding edge, so a fixed width collides with the signal
-   bars on narrow phones (~7px overlap at 320px). `27vw` keeps it near 30% of the
-   frame, and the cap restores the 126x37 iPhone 15/16 ratio once the frame is
-   wide enough. A media query was the alternative, but DESIGN.md allows only the
-   680/760/960 steps. */
 .lr-phone {
   --lr-shell-border: 8px;
   --lr-shell-radius: 52px;
@@ -111,7 +73,6 @@
   --lr-status-inset: 28px;
   --lr-island-w: clamp(88px, 27vw, 126px);
   --lr-island-h: clamp(28px, 8.4vw, 37px);
-
   position: relative;
   display: flex;
   flex-direction: column;
@@ -125,10 +86,6 @@
     0 18px 40px color-mix(in srgb, var(--primary) 18%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
 }
-
-/* iOS status bar: time on the left, cellular → wifi → battery on the right, the
-   dynamic island floating in the centre. `--primary` stands in for the black of
-   a light-wallpaper iPhone and keeps the strip token-driven. */
 .lr-phone-status {
   position: relative;
   display: flex;
@@ -146,20 +103,15 @@
   letter-spacing: 0.01em;
   line-height: 1;
 }
-
 .lr-phone-clock {
   flex: 0 0 auto;
 }
-
 .lr-phone-status-icons {
   display: inline-flex;
   flex: 0 0 auto;
   gap: 5px;
   align-items: center;
 }
-
-/* Absolute centring instead of a flex gap: the island must stay optically
-   centred no matter how wide the clock or the icon cluster gets. */
 .lr-phone-island {
   position: absolute;
   top: 50%;
@@ -171,7 +123,6 @@
   pointer-events: none;
   transform: translate(-50%, -50%);
 }
-
 .lr-phone-app {
   flex: 0 0 auto;
   padding: 8px 16px 10px;
@@ -182,20 +133,17 @@
     color-mix(in srgb, var(--surface) 92%, var(--accent-soft))
   );
 }
-
 .lr-phone-app-title {
   margin: 0;
   color: var(--primary);
   font-size: 14px;
   font-weight: 700;
 }
-
 .lr-phone-app-sub {
   margin: 2px 0 0;
   color: var(--secondary);
   font-size: 11px;
 }
-
 .lr-phone-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -205,7 +153,6 @@
   background: var(--subtle);
   scrollbar-width: thin;
 }
-
 .lr-phone-empty {
   margin: 24px 8px;
   padding: 18px 14px;
@@ -216,7 +163,6 @@
   line-height: 1.6;
   text-align: center;
 }
-
 .lr-phone-list {
   display: flex;
   flex-direction: column;
@@ -225,7 +171,6 @@
   padding: 0;
   list-style: none;
 }
-
 .lr-phone-foot {
   display: flex;
   flex: 0 0 auto;
@@ -236,9 +181,6 @@
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-
-/* ------------------------------------------------------------ sms bubble */
-
 .lr-sms {
   display: flex;
   flex-direction: column;
@@ -252,46 +194,36 @@
     border-color 0.14s ease,
     box-shadow 0.14s ease;
 }
-
 .lr-sms.is-selectable {
   cursor: pointer;
 }
-
-/* Selection feedback is a colour change; drop the animation when the user asked
-   for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   .lr-sms {
     transition: none;
   }
 }
-
 .lr-sms.is-selectable:hover {
   border-color: var(--border-strong);
 }
-
 .lr-sms.is-active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
 }
-
 .lr-sms.is-spam {
   border-color: var(--danger-border);
   background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface));
 }
-
 .lr-sms-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
-
 .lr-sms-from {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
 .lr-sms-verdict {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -299,22 +231,18 @@
   font-size: 10px;
   font-weight: 640;
 }
-
 .lr-sms-verdict.is-inbox {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-sms-verdict.is-spam {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
-
 .lr-sms-verdict.is-pending {
   background: var(--subtle);
   color: var(--secondary);
 }
-
 .lr-sms-text {
   margin: 0;
   color: var(--primary);
@@ -322,13 +250,11 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-
 .lr-sms-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-
 .lr-sms-chip {
   display: inline-flex;
   align-items: baseline;
@@ -337,49 +263,40 @@
   border-radius: var(--radius-pill);
   font-size: 11px;
 }
-
 .lr-sms-chip b {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
 }
-
 .lr-sms-chip.is-spam {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
-
 .lr-sms-chip.is-ham {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-sms-meter {
   height: 5px;
   overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--subtle);
 }
-
 .lr-sms-meter-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
   transition: width 0.18s ease;
 }
-
 .lr-sms-meter-fill.is-spam {
   background: var(--danger);
 }
-
 .lr-sms-meter-fill.is-inbox {
   background: var(--success);
 }
-
 .lr-sms-meter-fill.is-pending {
   background: var(--border-strong);
 }
-
 .lr-sms-prob {
   display: flex;
   align-items: center;
@@ -388,37 +305,31 @@
   color: var(--secondary);
   font-size: 11px;
 }
-
 .lr-sms-prob strong {
   color: var(--primary);
   font-family: var(--font-mono);
   font-size: 12px;
 }
-
 .lr-sms-truth {
   margin-left: auto;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   font-size: 10px;
 }
-
 .lr-sms-truth.is-spam {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
-
 .lr-sms-truth.is-ham {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-sms-note {
   margin: 0;
   color: var(--secondary);
   font-size: 11px;
   line-height: 1.4;
 }
-
 .lr-foot-chip {
   padding: 3px 9px;
   border: 1px solid var(--border);
@@ -428,26 +339,20 @@
   font-size: 11px;
   font-weight: 600;
 }
-
 .lr-foot-chip.is-ok {
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-foot-chip.is-warn {
   border-color: var(--danger-border);
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
-
 .lr-foot-note {
   color: var(--muted);
   font-size: 11px;
 }
-
-/* ---------------------------------------------------------------- intro */
-
 .lr-intro {
   position: absolute;
   z-index: 20;
@@ -460,7 +365,6 @@
   backdrop-filter: blur(3px);
   animation: lr-intro-fade 0.18s ease-out;
 }
-
 .lr-intro-card {
   width: min(500px, 100%);
   max-height: 100%;
@@ -472,7 +376,6 @@
   box-shadow: var(--shadow-md);
   animation: lr-intro-pop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
 .lr-intro-card h3 {
   margin: 4px 0 var(--space-2);
   color: var(--primary);
@@ -480,21 +383,18 @@
   font-weight: 720;
   letter-spacing: -0.01em;
 }
-
 .lr-intro-kicker {
   margin: 0 0 var(--space-4);
   color: var(--secondary);
   font-size: 14px;
   line-height: 1.6;
 }
-
 .lr-intro-task {
   padding: var(--space-3);
   border: 1px solid var(--accent-line);
   border-radius: var(--radius-control);
   background: var(--accent-soft);
 }
-
 .lr-intro-task strong {
   display: block;
   margin-bottom: 4px;
@@ -503,41 +403,33 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-
 .lr-intro-task p {
   margin: 0;
   color: var(--primary);
   font-size: 13px;
   line-height: 1.6;
 }
-
 .lr-intro-actions {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
-
 .lr-intro-hint {
   color: var(--muted);
   font-size: 11px;
 }
-
 @keyframes lr-intro-fade {
   from {
     opacity: 0;
   }
 }
-
 @keyframes lr-intro-pop {
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.97);
   }
 }
-
-/* ----------------------------------------------------------------- dock */
-
 .lr-dock-head {
   display: flex;
   flex: 0 0 auto;
@@ -547,11 +439,9 @@
   padding: 12px 14px 10px;
   border-bottom: 1px solid var(--border);
 }
-
 .lr-dock-title {
   min-width: 0;
 }
-
 .lr-dock-title strong {
   display: block;
   margin-top: 2px;
@@ -559,13 +449,11 @@
   font-size: 15px;
   font-weight: 700;
 }
-
 .lr-dock-actions {
   display: flex;
   flex: 0 0 auto;
   gap: var(--space-1);
 }
-
 .lr-dock-btn {
   min-height: 30px;
   padding: 4px 9px;
@@ -576,12 +464,10 @@
   cursor: pointer;
   font-size: 11px;
 }
-
 .lr-dock-btn:hover {
   border-color: var(--border-strong);
   color: var(--primary);
 }
-
 .lr-dock-scroll {
   display: flex;
   flex: 1 1 auto;
@@ -593,20 +479,12 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-
-/* Collapsed dock: a narrow column beside the stage instead of a floating button,
-   which used to sit on top of the phone's footer. Scoped to the workspace so it
-   outranks the shared `.lab-dock-reopen` chrome regardless of load order. */
 .lr-workspace .lr-dock-reopen {
   display: none;
 }
-
 .lr-workspace.is-stage-only .lr-dock-reopen {
   display: flex;
 }
-
-/* The handle follows the dock's *rendered* edge, which is the requested width
-   only while the grid can afford it (see the track floor on `.lr-workspace`). */
 .lr-resizer {
   position: absolute;
   top: 0;
@@ -617,13 +495,9 @@
   cursor: col-resize;
   border-radius: var(--radius-pill);
 }
-
 .lr-resizer:hover {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
-
-/* --------------------------------------------------------- panel basics */
-
 .lr-panel-section {
   display: flex;
   flex-direction: column;
@@ -632,32 +506,27 @@
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
-
 .lr-panel-section:last-of-type {
   border-bottom: none;
 }
-
 .lr-panel-heading {
   margin: 0;
   color: var(--primary);
   font-size: 13px;
   font-weight: 680;
 }
-
 .lr-panel-heading-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
-
 .lr-panel-note {
   margin: 0;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.55;
 }
-
 .lr-live-chip {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -668,20 +537,17 @@
   font-size: 11px;
   font-weight: 600;
 }
-
 .lr-live-chip.is-regime-steady {
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-live-chip.is-regime-slow,
 .lr-live-chip.is-regime-volatile {
   border-color: var(--warning-border);
   background: var(--warning-soft);
   color: var(--warning-ink);
 }
-
 .lr-submit-row {
   display: flex;
   flex-direction: column;
@@ -689,7 +555,6 @@
   align-items: flex-start;
   padding-top: var(--space-1);
 }
-
 .lr-textarea {
   width: 100%;
   min-height: 74px;
@@ -703,19 +568,16 @@
   line-height: 1.6;
   resize: vertical;
 }
-
 .lr-textarea:focus-visible {
   border-color: var(--accent);
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
 }
-
 .lr-hint-stack {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-
 .lr-hint-list {
   display: flex;
   flex-direction: column;
@@ -726,20 +588,15 @@
   font-size: 12px;
   line-height: 1.55;
 }
-
-/* --------------------------------------------------------- stage 2/3 bits */
-
 .lr-weight-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2) var(--space-3);
 }
-
 .lr-weight-word {
   font-size: 12px;
   font-weight: 640;
 }
-
 .lr-ledger {
   display: flex;
   flex-direction: column;
@@ -748,7 +605,6 @@
   padding: 0;
   list-style: none;
 }
-
 .lr-ledger li {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
@@ -759,42 +615,35 @@
   background: var(--subtle);
   font-size: 11px;
 }
-
 .lr-ledger li.is-bad {
   background: var(--danger-soft);
 }
-
 .lr-ledger-tag {
   color: var(--secondary);
   font-size: 10px;
 }
-
 .lr-ledger-text {
   overflow: hidden;
   color: var(--primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .lr-ledger-prob {
   color: var(--secondary);
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
 .lr-controls-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
-
 .lr-control-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
-
 .lr-checkbox-row {
   display: flex;
   align-items: center;
@@ -802,25 +651,21 @@
   color: var(--secondary);
   font-size: 12px;
 }
-
 .lr-preset-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-
 .lr-chip-btn {
   min-height: 30px;
   padding: 3px 9px;
   font-size: 11px;
 }
-
 .lr-baseline-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
-
 .lr-stat-box {
   display: flex;
   flex-direction: column;
@@ -830,37 +675,31 @@
   border-radius: var(--radius-control);
   background: var(--surface);
 }
-
 .lr-stat-box span {
   color: var(--secondary);
   font-size: 10px;
   line-height: 1.4;
 }
-
 .lr-stat-box strong {
   color: var(--primary);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 680;
 }
-
 .lr-stat-box small {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1.4;
 }
-
 .lr-stat-box.is-ok {
   border-color: var(--success-border);
   background: var(--success-soft);
 }
-
 .lr-stat-box.is-warn {
   border-color: var(--warning-border);
   background: var(--warning-soft);
 }
-
 .lr-spotlight-list {
   display: flex;
   flex-direction: column;
@@ -869,7 +708,6 @@
   padding: 0;
   list-style: none;
 }
-
 .lr-spotlight-row {
   display: flex;
   align-items: center;
@@ -879,24 +717,20 @@
   background: var(--subtle);
   font-size: 11px;
 }
-
 .lr-mini-tag {
   flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   font-size: 10px;
 }
-
 .lr-mini-tag.is-spam {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
-
 .lr-mini-tag.is-ham {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lr-spotlight-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -905,21 +739,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .lr-spotlight-prob {
   flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
 .lr-spotlight-prob.is-ok {
   color: var(--success-ink);
 }
-
 .lr-spotlight-prob.is-bad {
   color: var(--danger-ink);
 }
-
 .lr-weights-panel,
 .lr-train-panel {
   display: flex;
@@ -927,9 +757,6 @@
   gap: var(--space-3);
   min-width: 0;
 }
-
-/* ---------------------------------------------------------------- bonus */
-
 .lr-bonus-shell {
   display: flex;
   grid-column: 1 / -1;
@@ -937,7 +764,6 @@
   min-height: 0;
   overflow: hidden;
 }
-
 .lr-bonus-scroll {
   display: flex;
   flex: 1 1 auto;
@@ -953,150 +779,111 @@
   box-shadow: var(--shadow-sm);
   scrollbar-width: thin;
 }
-
 .lr-bonus-slice {
   margin-top: var(--space-3);
 }
-
-/* ---------------------------------------------------------- responsive */
-
 @media (max-width: 1180px) {
   .lr-lab {
     --lr-dock-w: 360px;
   }
 }
-
 @media (max-width: 960px) {
   .lr-lab.lab-shell-fill .lab-page-grid {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
   }
-
   .lr-workspace {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 54%) minmax(0, 46%);
     gap: 8px;
   }
-
   .lr-workspace.is-stage-only {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
-
   .lr-workspace.is-bonus {
     grid-template-rows: minmax(0, 1fr);
   }
-
   .lr-resizer {
     display: none;
   }
-
   .lr-phone {
-    /* Wider frame, tighter row: scale the chrome down with it so the status
-       strip stays proportional (~7% of the frame) instead of eating the list.
-       The island keeps the same fluid rule, capped for this smaller status
-       strip. */
     --lr-shell-border: 6px;
     --lr-shell-radius: 44px;
     --lr-status-h: 46px;
     --lr-status-font: 15px;
-    /* Keeps 24px down to ~436px of viewport, then shrinks with the frame so the
-       island still clears the icon cluster on a 320px phone. */
     --lr-status-inset: clamp(18px, 5.5vw, 24px);
     --lr-island-w: clamp(88px, 27vw, 108px);
     --lr-island-h: clamp(28px, 8vw, 32px);
-
     width: min(100%, 420px);
   }
-
   .lr-phone-wrap {
     padding-block: 2px;
   }
-
   .lr-dock {
     border-radius: var(--radius-control);
   }
-
   .lr-dock-scroll {
     padding: 10px 12px 20px;
   }
-
   .lr-dock-head {
     padding: 8px 12px;
   }
-
   .lr-bonus-scroll {
     padding: var(--space-3);
   }
 }
-
 @media (max-width: 640px) {
   .lr-lab {
     --lab-shell-pad: 6px;
   }
-
   .lr-lab.lab-shell-fill .page-content {
     padding-inline: 6px;
   }
-
   .lr-workspace {
     grid-template-rows: minmax(0, 58%) minmax(0, 42%);
   }
-
   .lr-stage-head h2 {
     font-size: 15px;
   }
-
   .lr-stage-caption {
     display: none;
   }
-
   .lr-weight-grid,
   .lr-controls-grid,
   .lr-baseline-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .lr-ledger li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-
   .lr-ledger-tag {
     display: none;
   }
 }
-
 @media (max-height: 720px) and (min-width: 961px) {
   .lr-lab {
     --lab-shell-pad: 6px;
   }
-
   .lr-stage-head {
     display: none;
   }
-
   .lr-phone {
-    /* Short desktop window: trim the device chrome before trimming the inbox. */
     --lr-status-h: 44px;
     --lr-status-font: 15px;
     --lr-island-w: 106px;
     --lr-island-h: 31px;
   }
-
   .lr-phone-wrap {
     padding-block: 0;
   }
 }
-
 @media (pointer: coarse), (hover: none) {
   .lr-intro-hint {
     display: none;
   }
 }
-
-/* Phone-sized layout: drop the decorative device chrome and let the page
-   scroll instead of squeezing both panes into a fixed viewport split. */
 @media (max-width: 767px) {
   .lr-lab.lab-shell-fill .page-layout-content {
     overflow-y: auto;
@@ -1104,7 +891,6 @@
     scroll-padding-bottom: 40vh;
     -webkit-overflow-scrolling: touch;
   }
-
   .lr-lab.lab-shell-fill .page-content {
     flex: 0 0 auto;
     height: auto;
@@ -1112,7 +898,6 @@
     padding-block: 6px max(20px, env(safe-area-inset-bottom));
     overflow: visible;
   }
-
   .lr-lab.lab-shell-fill .lab-page-grid,
   .lr-lab.lab-shell-fill .lab-page-grid.is-collapsed {
     align-items: start;
@@ -1120,7 +905,6 @@
     height: auto;
     min-height: 0;
   }
-
   .lr-workspace,
   .lr-workspace.is-stage-only,
   .lr-workspace.is-bonus {
@@ -1131,23 +915,19 @@
     min-height: 0;
     overflow: visible;
   }
-
   .lr-stage-shell {
     display: block;
     overflow: visible;
   }
-
   .lr-stage {
     height: auto;
     gap: 8px;
   }
-
   .lr-phone-wrap {
     display: block;
     flex: none;
     padding: 0;
   }
-
   .lr-phone {
     width: 100%;
     min-height: auto;
@@ -1155,49 +935,40 @@
     border-radius: var(--radius-panel);
     box-shadow: none;
   }
-
   .lr-phone-status,
   .lr-phone-island {
     display: none;
   }
-
   .lr-phone-app {
     padding: 8px 12px;
   }
-
   .lr-phone-body {
     max-height: none;
     padding: 8px 10px 10px;
     overflow: visible;
     overscroll-behavior: auto;
   }
-
   .lr-phone-foot {
     padding: 6px 10px 8px;
   }
-
   .lr-dock,
   .lr-dock-scroll {
     overflow: visible;
   }
-
   .lr-dock {
     display: block;
     height: auto;
     min-height: auto;
   }
-
   .lr-dock-scroll {
     height: auto;
     min-height: auto;
     flex: none;
   }
-
   .lr-bonus-shell {
     display: block;
     overflow: visible;
   }
-
   .lr-bonus-scroll {
     flex: none;
     height: auto;
@@ -1205,19 +976,15 @@
     overflow: visible;
     overscroll-behavior: auto;
   }
-
   .lr-dock-scroll {
     padding: 10px 10px max(24px, env(safe-area-inset-bottom));
   }
-
   .lr-textarea {
     scroll-margin-bottom: 40vh;
   }
-
   .lr-dock-head {
     padding: 8px 10px;
   }
-
   .lr-dock-btn {
     min-height: 44px;
     padding-inline: 12px;

@@ -1,9 +1,3 @@
-/**
- * Fill-in-blank question editor: per-blank accept lists, case sensitivity,
- * and score. The prompt textarea lives on QuestionCard — this edits the
- * blanks the ${} markers bind to.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import { createMemo, For, Show } from "solid-js";
 import { Icon } from "../../../shared/ui/Icon";

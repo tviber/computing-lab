@@ -1,10 +1,3 @@
-/**
- * Frame map for the restaurant diorama. The generated 512px transparent
- * sheets are intentionally kept as small individual frames: swapping a
- * frame is cheap, every state uses the same anchor, and a future
- * high-resolution pass only needs to replace files here.
- */
-
 const ASSET_BASE = `${import.meta.env.BASE_URL}assets/lunch-shift/diorama`;
 const PRESSURE_ASSET_BASE = `${ASSET_BASE}/frames`;
 
@@ -63,10 +56,6 @@ export type ActorMotion =
   | "furious"
   | "overheat";
 
-/**
- * Deterministic frame timeline. All timers in the stage come from the
- * domain tick, so pausing the simulation also freezes every actor.
- */
 export function actorFrame(
   role: DioramaRole,
   motion: ActorMotion,

@@ -189,12 +189,12 @@ describe("task assignment JSON request contracts", () => {
   it("compares due and submitted timestamps by instant", async () => {
     const cases = [
       {
-        due: "2026-11-28T10:00:00-05:00", // 15:00Z
+        due: "2026-11-28T10:00:00-05:00",
         submitted: "2026-11-28T12:00:00.000Z",
         late: false,
       },
       {
-        due: "2026-11-28T10:00:00+08:00", // 02:00Z
+        due: "2026-11-28T10:00:00+08:00",
         submitted: "2026-11-28T02:30:00.000Z",
         late: true,
       },

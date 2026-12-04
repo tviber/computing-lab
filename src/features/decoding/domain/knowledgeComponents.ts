@@ -7,20 +7,6 @@ import {
   type StageKnowledgeClaim,
 } from "../../../shared/lab/knowledge.ts";
 
-/**
- * Decoding KCs.
- *
- * Part ids come from `verifyArtifact`, not from the student's payload, so they
- * are safe to group by shape:
- *
- *  - codes / bits / bmp / bmp-script report one `text` or `pixels` part, so a
- *    stage with one part cannot split failure across its KCs; each KC reports
- *    the same ratio and the detail names the first failed check.
- *  - files reports `file-<i>-decoder` plus `file-<i>-text|-pixels|-audio`; the
- *    suffix names the readout, so grouping by suffix survives any file order.
- *  - repair reports `repair-0|1|2` in the fixed offset / channels / height order.
- */
-
 const LAB = "decoding";
 
 type Kc = StageKnowledgeClaim["kcs"][number];
@@ -38,7 +24,6 @@ function partSuffix(...suffixes: string[]): Selector {
   return (part) => suffixes.some((suffix) => part.id.endsWith(suffix));
 }
 
-/** Bare `file-<i>` parts mean the verdict list was incomplete. */
 const fileDecoder: Selector = (part) => part.id.endsWith("-decoder") || /^file-\d+$/.test(part.id);
 
 function kc(slug: string, label: string, summary: string, matches: Selector): MatchingKc {

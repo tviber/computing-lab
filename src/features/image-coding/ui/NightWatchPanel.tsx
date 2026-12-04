@@ -1,13 +1,3 @@
-/**
- * Stage 1 — the night watch.
- *
- * One knob decides everything: the square side `n`. The scan table shows, for
- * every side the student may pick, how many of the eight public cards the
- * receiver can still tell apart, so the failure is a shape they can see rather
- * than a verdict they have to guess. Picking a colliding pair draws both
- * originals side by side with the block that swallowed their difference boxed.
- */
-
 import { createMemo, For, Show } from "solid-js";
 import { badgeToMask, type BadgeEntry } from "../domain/badge.ts";
 import { diffBounds } from "../domain/bits.ts";

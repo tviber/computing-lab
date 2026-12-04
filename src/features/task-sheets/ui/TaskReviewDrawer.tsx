@@ -1,10 +1,3 @@
-/**
- * Teacher review drawer: one student's full response with per-question score
- * overrides and comments. Teachers see the complete schema (accepted answers,
- * correct options, reference answers) — this component is never mounted for
- * students.
- */
-
 import { Button } from "@ui-sdk/solid/button";
 import {
   Drawer,

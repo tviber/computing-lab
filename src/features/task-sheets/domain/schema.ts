@@ -1,11 +1,3 @@
-/**
- * Task-sheet (任务单) domain: question schema, validation, and the public
- * projection. The full SheetSchema embeds grading data (accept lists, correct
- * option ids, reference answers); students only ever receive publicSchema().
- * Server imports this module for authoritative validation and grading — the
- * same boundary rule as lab judging.
- */
-
 export const SHEET_LIMITS = {
   questions: { min: 0, max: 50 },
   prompt: 2000,
@@ -27,7 +19,7 @@ export type FillQuestion = {
   type: "fill";
   prompt: string;
   required: boolean;
-  /** Total points for this question, split evenly across blanks. */
+
   score: number;
   blanks: FillBlank[];
 };
@@ -43,7 +35,7 @@ export type ChoiceQuestion = {
   multiple: boolean;
   options: ChoiceOption[];
   correctOptionIds: string[];
-  /** Multi-select only: award partial credit for an incomplete correct set. */
+
   partialCredit?: boolean;
 };
 
@@ -60,16 +52,10 @@ export type Question = FillQuestion | ChoiceQuestion | ShortQuestion;
 
 export type SheetSchema = { version: 1; questions: Question[] };
 
-/**
- * Cloze marker: the i-th `${}` inside a fill question's prompt renders as the
- * input for blanks[i]. Position-ordered — there is no explicit id in the text,
- * so reordering markers reorders which blank config they bind to.
- */
 export const BLANK_MARKER = "${}";
 
 export type PromptSegment = { type: "text"; text: string } | { type: "blank"; index: number };
 
-/** Split a fill prompt into text runs and blank slots (marker positions). */
 export function splitPromptBlanks(prompt: string): PromptSegment[] {
   const segments: PromptSegment[] = [];
   let index = 0;
@@ -98,7 +84,6 @@ export type PublicShortQuestion = Omit<ShortQuestion, "referenceAnswer">;
 export type PublicQuestion = PublicFillQuestion | PublicChoiceQuestion | PublicShortQuestion;
 export type PublicSheetSchema = { version: 1; questions: PublicQuestion[] };
 
-/** Student-facing projection: strips every grading field from the schema. */
 export function publicSchema(schema: SheetSchema): PublicSheetSchema {
   return {
     version: 1,
@@ -159,12 +144,6 @@ function uniqueIds(values: { id: string }[]): boolean {
 
 export type SchemaValidation = { ok: true; schema: SheetSchema } | { ok: false; error: string };
 
-/**
- * Structural validation at the server boundary. `partial` relaxes the
- * completeness rules (empty accept lists, unmarked correct options, empty
- * prompts) so in-progress drafts can autosave; assigning a sheet always
- * re-validates in strict mode.
- */
 export function validateSheetSchema(raw: unknown, opts?: { partial?: boolean }): SchemaValidation {
   const partial = opts?.partial === true;
   if (!raw || typeof raw !== "object") return { ok: false, error: "invalid-schema" };
@@ -234,8 +213,7 @@ export function validateSheetSchema(raw: unknown, opts?: { partial?: boolean }):
         if (!isId(opt.id) || !isText(opt.text, SHEET_LIMITS.optionText)) {
           return { ok: false, error: "invalid-choice" };
         }
-        // Empty option rows are dropped — drafts may hold them mid-edit, and
-        // strict validation below still requires enough real options.
+
         if (opt.text.trim() === "") continue;
         options.push({ id: opt.id, text: opt.text.trim() });
       }

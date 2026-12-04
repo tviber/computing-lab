@@ -1,18 +1,3 @@
-/**
- * Pyodide module worker — loads the Python runtime lazily and runs the
- * student decoder contract of this lab:
- *
- *   preamble? → student code → `result = call` (default `decode(data)`)
- *
- * `data` is the stage payload injected as a Python object; `preamble` injects
- * the provided helpers (decode_bmp / decode_as_text / decode_as_image) for
- * stages that hand the student ready-made decoders. Student code runs only
- * here, in the browser — the server never sees or executes it. Each run gets
- * a fresh globals dict so runs can't leak state.
- */
-
-/// <reference lib="webworker" />
-
 import type { PyodideInterface } from "pyodide";
 import { installPyodideWorker } from "../../../shared/worker/workerProtocol.ts";
 import { assertPyCallable, withPyValue } from "../../../shared/lab/pyProxy.ts";

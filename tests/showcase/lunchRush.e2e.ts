@@ -108,7 +108,6 @@ test("stage 1 teaches the first order and rewards leaving B free for the urgent 
   await expect(page.locator(".rush-key-guide")).toHaveCount(0);
   await expect(page.getByText(/40\.0s/)).toBeVisible();
 
-  // First-order guide: ticket -> stove, then ready plate -> serve.
   await page.locator('[data-ticket-id="1"].rush-stage-ticket').click();
   await page.locator(".rush-stage-burner").nth(0).click();
   await expect(page.getByText("点这里下锅！")).toHaveCount(0);
@@ -376,8 +375,6 @@ test("desktop keeps the stage in the viewport while the dock scrolls; narrow pag
   expect(Math.abs(stageAfter!.width - stageBefore!.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(stageAfter!.height - stageBefore!.height)).toBeLessThanOrEqual(1);
 
-  // The stage intro is a full-screen mobile modal. Close it before exercising
-  // the global rail so this test measures the narrow shell rather than a modal.
   await page.getByRole("button", { name: "开始这一关", exact: true }).click();
   await expect(page.locator(".rush-intro-overlay")).toHaveCount(0);
 

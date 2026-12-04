@@ -1,8 +1,3 @@
-/**
- * Pure canvas-editing transitions for the calculator lesson state machine:
- * stage selection, node/wire manipulation, undo, reset, and public test runs.
- */
-
 import { runCases } from "../domain/evaluate.ts";
 import {
   availableGraphSequence,
@@ -158,7 +153,7 @@ export function completeWire(
   return {
     ...updateGraph(state, (graph) => ({
       ...graph,
-      // One driver per input port: replace any existing edge into it.
+
       edges: [
         ...graph.edges.filter(
           (e) => !(e.to.node === action.to.node && e.to.port === action.to.port),
@@ -193,7 +188,7 @@ export function resetStage(state: CalculatorLessonState): CalculatorLessonState 
 export function undoEdit(state: CalculatorLessonState): CalculatorLessonState {
   const settled = finishNodeMove(state);
   const top = settled.past[settled.past.length - 1];
-  // Only restore a snapshot made on the stage currently on screen.
+
   if (!top || top.stageIndex !== settled.stageIndex) return settled;
   const restoredDrafts = top.drafts ?? { ...settled.drafts, [settled.stageIndex]: top.graph };
   return {

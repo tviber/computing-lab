@@ -17,18 +17,6 @@ import type { MessageInspection } from "../domain/tokenizer.ts";
 import { JudgeVerdictCard } from "./JudgeVerdictCard.tsx";
 import "./lrPanels.css";
 
-/**
- * Preset starters for the two "给我一个起点" buttons. They are illustrative
- * text only and never participate in judging: every probability in this panel
- * is still recomputed from the model the student trained in stage 3 through
- * createRedTeamClassifier.
- *
- * The spam line stays in ordinary chat vocabulary with only two light
- * marketing signals, so it tends to slide under the 30% line. The ham line
- * deliberately stacks the model's heaviest "spammy" everyday words
- * (银行、活动、品牌、促销、请、回复、确认) while avoiding every
- * KEYWORD_BLACKLIST entry, so it tends to clear 70%.
- */
 const SPAM_PRESET = "同学说学校明天有限时优惠，一起去看看吗";
 const HAM_PRESET = "您好，银行本周活动，品牌促销，请回复确认，谢谢";
 

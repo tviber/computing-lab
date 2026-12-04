@@ -11,7 +11,6 @@ const FEATURED_LABS: readonly LabId[] = [
   "logistic-regression",
 ];
 
-/** A manually selected deck; every specimen stays mounted in its own spatial slot. */
 export function FeaturedLabDeck(props: { labs?: readonly [LabId, ...LabId[]] }) {
   const labs = createMemo(() => props.labs ?? FEATURED_LABS);
   const [selection, setSelected] = createSignal<LabId>(untrack(labs)[0]);

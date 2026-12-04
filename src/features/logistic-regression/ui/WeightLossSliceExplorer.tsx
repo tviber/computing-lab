@@ -47,8 +47,6 @@ export function WeightLossSliceExplorer(props: { trainedModel: TrainedModel }) {
     contextMode() === "trained" ? props.trainedModel : null,
   );
 
-  // Fresh identity whenever (word, contextMode, activeContextModel) changes,
-  // automatically expiring trail and hint without manual field comparisons.
   const contextToken = createMemo(() => ({
     word: selectedWord(),
     mode: contextMode(),

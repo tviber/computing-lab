@@ -1,9 +1,3 @@
-/**
- * Server-side lab registry: the dashboard allowlist. Stage counts come from
- * the feature domain modules — server→features imports are an established
- * precedent (see routes/calculator.ts).
- */
-
 import type { DatabaseSync } from "node:sqlite";
 import { CALCULATOR_STAGES } from "../src/features/calculator/domain/stages.ts";
 import { DECODING_STAGES } from "../src/features/decoding/domain/stages.ts";
@@ -18,22 +12,17 @@ import {
   type LabMetadataEntry,
 } from "../src/shared/lab/labMetadata.ts";
 import type { SessionUser } from "./auth/session.ts";
-import { parseJsonColumn } from "./db/client.ts";
+import { parseJsonColumn, prepareCached } from "./db/client.ts";
 
 export type LabInfo = {
   id: LabId;
   stageCount: number;
-  /** Labs awaiting review stay closed until an administrator opens them. */
+
   defaultHidden?: boolean;
-  /** Default class scope; [] means no class is open until an admin changes it. */
+
   defaultOpenClassIds?: readonly string[] | null;
 };
 
-/**
- * Stored visibility of one lab. `hidden` locks the lab to admins; when open,
- * `openClassIds` scopes the audience — `null` means every class, an array of
- * class ids means only members of those classes ('[]' = no class).
- */
 export type LabVisibility = {
   hidden: boolean;
   openClassIds: string[] | null;
@@ -58,15 +47,39 @@ export const LAB_REGISTRY: LabInfo[] = LAB_IDS.map((id) => {
   };
 });
 
+const LAB_BY_ID = new Map<string, LabInfo>(LAB_REGISTRY.map((l) => [l.id, l]));
+
+const ALL_VISIBILITY_SQL =
+  "SELECT lab_id AS id, hidden, open_class_ids AS openClassIds FROM lab_settings";
+const ONE_VISIBILITY_SQL =
+  "SELECT hidden, open_class_ids AS openClassIds FROM lab_settings WHERE lab_id = ?";
+const UPSERT_VISIBILITY_SQL = `INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES (?, ?, ?)
+     ON CONFLICT (lab_id) DO UPDATE SET
+       hidden = excluded.hidden,
+       open_class_ids = excluded.open_class_ids,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+const MEMBER_CLASS_IDS_SQL = "SELECT class_id AS classId FROM class_members WHERE user_id = ?";
+const ALL_CLASS_SWITCHES_SQL =
+  "SELECT lab_id AS labId, class_id AS classId, open FROM lab_class_settings";
+const LAB_CLASS_SWITCHES_SQL =
+  "SELECT class_id AS classId, open FROM lab_class_settings WHERE lab_id = ?";
+const ONE_CLASS_SWITCH_SQL =
+  "SELECT open FROM lab_class_settings WHERE lab_id = ? AND class_id = ?";
+const UPSERT_CLASS_SWITCH_SQL = `INSERT INTO lab_class_settings (lab_id, class_id, open) VALUES (?, ?, ?)
+     ON CONFLICT (lab_id, class_id) DO UPDATE SET
+       open = excluded.open,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
 export function labInfo(id: string | undefined): LabInfo | undefined {
-  return LAB_REGISTRY.find((l) => l.id === id);
+  return id ? LAB_BY_ID.get(id) : undefined;
 }
 
-/** lab_settings rows keyed by lab id. */
 function visibilityRows(db: DatabaseSync): Map<string, LabVisibility> {
-  const rows = db
-    .prepare("SELECT lab_id AS id, hidden, open_class_ids AS openClassIds FROM lab_settings")
-    .all() as { id: string; hidden: number; openClassIds: string | null }[];
+  const rows = prepareCached(db, ALL_VISIBILITY_SQL).all() as {
+    id: string;
+    hidden: number;
+    openClassIds: string | null;
+  }[];
   const map = new Map<string, LabVisibility>();
   for (const row of rows) {
     map.set(row.id, {
@@ -78,7 +91,7 @@ function visibilityRows(db: DatabaseSync): Map<string, LabVisibility> {
 }
 
 function defaultVisibility(labId: string): LabVisibility {
-  const lab = LAB_REGISTRY.find((candidate) => candidate.id === labId);
+  const lab = LAB_BY_ID.get(labId);
   const defaultOpenClassIds = lab?.defaultOpenClassIds;
   return {
     hidden: lab?.defaultHidden ?? false,
@@ -87,13 +100,15 @@ function defaultVisibility(labId: string): LabVisibility {
 }
 
 function labVisibility(db: DatabaseSync, labId: string): LabVisibility {
-  return visibilityRows(db).get(labId) ?? defaultVisibility(labId);
+  const row = prepareCached(db, ONE_VISIBILITY_SQL).get(labId) as
+    { hidden: number; openClassIds: string | null } | undefined;
+  if (!row) return defaultVisibility(labId);
+  return {
+    hidden: row.hidden === 1,
+    openClassIds: parseJsonColumn<string[] | null>(row.openClassIds, null),
+  };
 }
 
-/**
- * Persist one lab's visibility. `openClassIds` omitted keeps the stored
- * scope; `null` reopens to every class; an array pins the checked classes.
- */
 export function setLabVisibility(
   db: DatabaseSync,
   labId: string,
@@ -108,13 +123,7 @@ export function setLabVisibility(
           ? null
           : [...new Set(update.openClassIds)],
   };
-  db.prepare(
-    `INSERT INTO lab_settings (lab_id, hidden, open_class_ids) VALUES (?, ?, ?)
-     ON CONFLICT (lab_id) DO UPDATE SET
-       hidden = excluded.hidden,
-       open_class_ids = excluded.open_class_ids,
-       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-  ).run(
+  prepareCached(db, UPSERT_VISIBILITY_SQL).run(
     labId,
     next.hidden ? 1 : 0,
     next.openClassIds === null ? null : JSON.stringify(next.openClassIds),
@@ -122,58 +131,54 @@ export function setLabVisibility(
   return next;
 }
 
-/** Class ids the account belongs to (any member role). */
 function memberClassIds(db: DatabaseSync, userId: string): Set<string> {
-  const rows = db
-    .prepare("SELECT class_id AS classId FROM class_members WHERE user_id = ?")
-    .all(userId) as { classId: string }[];
+  const rows = prepareCached(db, MEMBER_CLASS_IDS_SQL).all(userId) as { classId: string }[];
   return new Set(rows.map((row) => row.classId));
 }
 
-/** Teacher switches keyed by lab id, then class id (true = open). */
 function labClassSwitches(db: DatabaseSync): Map<string, Map<string, boolean>> {
-  const rows = db
-    .prepare("SELECT lab_id AS labId, class_id AS classId, open FROM lab_class_settings")
-    .all() as { labId: string; classId: string; open: number }[];
+  const rows = prepareCached(db, ALL_CLASS_SWITCHES_SQL).all() as {
+    labId: string;
+    classId: string;
+    open: number;
+  }[];
   const map = new Map<string, Map<string, boolean>>();
   for (const row of rows) {
-    const inner = map.get(row.labId) ?? new Map<string, boolean>();
+    let inner = map.get(row.labId);
+    if (!inner) {
+      inner = new Map<string, boolean>();
+      map.set(row.labId, inner);
+    }
     inner.set(row.classId, row.open === 1);
-    map.set(row.labId, inner);
   }
   return map;
 }
 
-/** A teacher's stored switch for one class, when they set one. */
+function switchesForLab(db: DatabaseSync, labId: string): Map<string, boolean> {
+  const rows = prepareCached(db, LAB_CLASS_SWITCHES_SQL).all(labId) as {
+    classId: string;
+    open: number;
+  }[];
+  const map = new Map<string, boolean>();
+  for (const row of rows) map.set(row.classId, row.open === 1);
+  return map;
+}
+
 function labClassSwitch(db: DatabaseSync, labId: string, classId: string): boolean | undefined {
-  const row = db
-    .prepare("SELECT open FROM lab_class_settings WHERE lab_id = ? AND class_id = ?")
-    .get(labId, classId) as { open: number } | undefined;
+  const row = prepareCached(db, ONE_CLASS_SWITCH_SQL).get(labId, classId) as
+    { open: number } | undefined;
   return row === undefined ? undefined : row.open === 1;
 }
 
-/** Persist a teacher's per-class switch for one of their classes. */
 export function setLabClassOpen(
   db: DatabaseSync,
   labId: string,
   classId: string,
   open: boolean,
 ): void {
-  db.prepare(
-    `INSERT INTO lab_class_settings (lab_id, class_id, open) VALUES (?, ?, ?)
-     ON CONFLICT (lab_id, class_id) DO UPDATE SET
-       open = excluded.open,
-       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-  ).run(labId, classId, open ? 1 : 0);
+  prepareCached(db, UPSERT_CLASS_SWITCH_SQL).run(labId, classId, open ? 1 : 0);
 }
 
-/**
- * Whether the user may open the lab at all: admins always; a hidden lab
- * blocks everyone else; teachers can preview every open lab — the admin
- * class scope and their own per-class switches gate only students. A
- * student needs a class that is effectively open: its teacher switch when
- * set, otherwise the admin scope default.
- */
 export function canAccessLab(
   db: DatabaseSync,
   labId: string,
@@ -185,20 +190,14 @@ export function canAccessLab(
   if (v.hidden) return false;
   if (user.role === "teacher") return true;
   const mine = memberClassIds(db, user.id);
-  const switches = labClassSwitches(db).get(labId);
-  // A teacher's switch overrides the admin scope for their class — they
-  // can open a class the scope missed or close one it admitted.
+  const switches = switchesForLab(db, labId);
+
   const openFor = (classId: string) =>
-    switches?.get(classId) ?? (v.openClassIds === null || v.openClassIds.includes(classId));
+    switches.get(classId) ?? (v.openClassIds === null || v.openClassIds.includes(classId));
   for (const classId of mine) if (openFor(classId)) return true;
   return false;
 }
 
-/**
- * Whether the lab is open to one specific class — used by the teacher
- * dashboard, which reports a class's progress and is only meaningful when
- * that class itself may take the lab.
- */
 export function isLabOpenToClass(
   db: DatabaseSync,
   labId: string,
@@ -213,13 +212,6 @@ export function isLabOpenToClass(
   );
 }
 
-/**
- * Registry rows joined with the stored visibility. `visible` is the access
- * verdict for this user (admins see everything, including hidden labs, so
- * they can preview and reopen them). `visibleClassIds` lists the caller's
- * own classes whose students may take the lab — entry redirects and the
- * dashboard picker use it to land on a class that is actually open.
- */
 export function labCatalog(
   db: DatabaseSync,
   user: SessionUser,
@@ -242,33 +234,23 @@ export function labCatalog(
       visibleClassIds = [...mine].filter(
         (id) => labSwitches?.get(id) ?? (v.openClassIds === null || v.openClassIds.includes(id)),
       );
-      // Teachers see every open lab; the admin scope and their own
-      // switches gate only students. Students must belong to at least one
-      // class whose gate is open; a global scope means all classes, not users
-      // without a class membership.
+
       visible = user.role === "teacher" ? true : visibleClassIds.length > 0;
     }
     return { id: lab.id, stageCount: lab.stageCount, ...v, visible, visibleClassIds };
   });
 }
 
-/** One class cell of the teacher lab-management grid. */
 export type LabClassGate = {
   classId: string;
-  /** The admin scope admits this class (the default before any teacher switch). */
+
   adminAllowed: boolean;
-  /** The teacher's own switch; falls back to the admin default when unset. */
+
   teacherOpen: boolean;
-  /** What this class's students experience. */
+
   open: boolean;
 };
 
-/**
- * Labs joined with the caller's own-class gate cells — the teacher
- * management view. Hidden labs are admin-domain and never listed; each
- * gate resolves to `open` for the class's students under the admin scope
- * plus the teacher's own switch.
- */
 export function teacherLabView(
   db: DatabaseSync,
   classIds: string[],

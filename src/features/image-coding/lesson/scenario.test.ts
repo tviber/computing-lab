@@ -49,8 +49,6 @@ describe("parseCodingScenario", () => {
   });
 
   it("treats empty query params as absent, not as side 2", () => {
-    // `?n=`, `?w=`, `?h=` parse to "" and Number("") is 0; clamping that to
-    // MIN_SIDE would silently override the student's draft with 2.
     expect(parseCodingScenario({ n: "", w: "", h: "", bits: "", stage: "" })).toEqual({
       stageIndex: null,
       n: null,
@@ -130,8 +128,6 @@ describe("codingScenarioActions", () => {
   });
 
   it("empties the old loadout before filling a new one, so a full slot never blocks", () => {
-    // Draft already holds 4 toners; a share link asks for 4 different ones.
-    // Removals must run first or the additions would hit the 4-slot cap.
     const state = createImageCodingLessonState(3, true);
     state.passedStages = [1, 2];
     const primed = codingScenarioActions(state, {
@@ -156,8 +152,6 @@ describe("codingScenarioActions", () => {
   });
 
   it("replays a mapping table through the reducer without exceeding the quota", () => {
-    // The scenario carries all eight rows; the reducer itself decides which ones
-    // are real edits, so a default table replays to an unedited draft.
     const defaults = nnTable([0, 1, 2, 3]);
     const replay = (table: number[]) =>
       codingScenarioActions(createImageCodingLessonState(4, true), {

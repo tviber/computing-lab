@@ -1,8 +1,3 @@
-/**
- * Calculator lab lesson state: public reducer entry point and re-exports.
- * Pure transitions only — no UI framework, no network.
- */
-
 import {
   addNode,
   completeWire,

@@ -19,11 +19,8 @@ function read(storage: Storage, labId: LabId): LocalProject {
         value.draftRevisions &&
         Number.isInteger(value.projectGeneration)
       ) {
-        // Projects written before the study record existed have no counters.
         value.attempts ??= {};
         if (!value.hintLevels) {
-          // Older copies only counted opens; treat them as distinct levels so
-          // the same student does not suddenly look like a hint abuser.
           value.hintLevels = {};
           for (const [stage, count] of Object.entries(value.hintsOpened ?? {})) {
             const opened = Number(count);
@@ -71,8 +68,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
     if (!LAB_IDS.includes(lab as LabId)) throw new LabRuntimeError("unknown-lab");
     const labId = lab as LabId;
     const { localSpecs } = await import("./specs");
-    // KC catalogs are per-lab teaching copy, not boot data: load them with the
-    // first judgement so none of the six catalogs sits in the entry chunk.
+
     const evidenceOf = operation === "judge" ? (await import("./knowledge")).localEvidence : null;
     const spec = localSpecs[labId];
     const run = () => {
@@ -132,12 +128,9 @@ export function createLocalTransport(storage: Storage): LabTransport {
       )
         throw new LabRuntimeError("invalid-stage");
 
-      // Hints are append-only events, not progress: a stale tab may still
-      // record that a student opened a disclosure after a reset elsewhere.
       if (operation === "hint") {
         const level = Number(body.level);
-        // Same bound as the server route: a level no stage declares must be
-        // rejected here too, or the two runtimes disagree on what is valid.
+
         if (!Number.isInteger(level) || level < 1 || level > MAX_HINT_LEVEL)
           throw new LabRuntimeError("invalid-hint-level");
         const opened = project.hintLevels?.[stage] ?? [];
@@ -208,8 +201,7 @@ export function createLocalTransport(storage: Storage): LabTransport {
         const summaryKey = spec.summaryKeys?.[stage];
         if (summaryKey) project.runSummaries[summaryKey] = outcome.testSummary;
       }
-      // Attempt ordinal + KC evidence: the local copy keeps the same study
-      // record the server writes, so both runtimes can answer "was this mastered?"
+
       const attemptNo = (project.attempts?.[stage] ?? 0) + 1;
       project.attempts = { ...(project.attempts ?? {}), [stage]: attemptNo };
       const kcEvidence = evidenceOf ? evidenceOf(labId, stage, outcome) : [];

@@ -1,8 +1,3 @@
-/**
- * Custom component encapsulation, port/name reference rewriting, expansion,
- * and dependency-checked deletion transitions.
- */
-
 import { markSaveStatus } from "../../../shared/lab/saveStatus.ts";
 import {
   componentizeSelection,
@@ -20,7 +15,6 @@ import {
   type CalculatorLessonState,
 } from "./stateTypes.ts";
 
-/** Find component definitions that directly or transitively depend on `targetName`. */
 function componentDependents(state: CalculatorLessonState, targetName: string): string[] {
   const reverseDependencies = new Map<string, Set<string>>();
 
@@ -53,7 +47,6 @@ function componentDependents(state: CalculatorLessonState, targetName: string): 
     .map((component) => component.name);
 }
 
-/** Point every component instance referencing `from` at `to`. */
 function rewriteComponentNameReferences(
   graph: CircuitGraph,
   from: string,

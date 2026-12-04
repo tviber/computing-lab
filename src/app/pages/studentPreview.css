@@ -1,4 +1,3 @@
-/* Admin student-preview chrome: the bar above the simulated lab. */
 .preview-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -11,7 +10,6 @@
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-
 .preview-note {
   display: inline-flex;
   align-items: center;
@@ -19,13 +17,10 @@
   color: var(--secondary);
   font-size: 12px;
 }
-
 .preview-note svg {
   color: var(--accent);
   flex-shrink: 0;
 }
-
-/* Submission snapshot banner inside the workspace column. */
 .inspect-meta {
   display: grid;
   gap: 10px;
@@ -34,7 +29,6 @@
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-
 .inspect-meta-head {
   display: flex;
   flex-wrap: wrap;
@@ -42,15 +36,12 @@
   gap: 6px 14px;
   font-size: 13px;
 }
-
 .inspect-meta-head .is-pass {
   color: var(--success);
 }
-
 .inspect-meta-head .is-fail {
   color: var(--danger);
 }
-
 .inspect-meta-time {
   color: var(--muted);
   font-size: 12px;

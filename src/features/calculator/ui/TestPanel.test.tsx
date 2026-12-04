@@ -5,9 +5,9 @@ import { getStage } from "../domain/stages";
 import type { JudgeOutcome } from "../lesson/state";
 import { TestPanel } from "./TestPanel";
 
-const stage3 = getStage(4)!; // add4: buses A, B, 真实和（5 位）, 存进 4 位字的结果
-const stage5 = getStage(6)!; // sub4: signed R bus
-const stage7 = getStage(8)!; // final calculator: R is an unsigned 4-bit word
+const stage3 = getStage(4)!;
+const stage5 = getStage(6)!;
+const stage7 = getStage(8)!;
 
 function passResult(name: string): CaseResult {
   return {
@@ -41,15 +41,15 @@ describe("TestPanel", () => {
     ));
 
     const row = screen.getByRole("rowheader", { name: "3 + 4 = 7" }).closest("tr")!;
-    // 真实和（5 位）= Cout S3..S0: expected 00111 (7), actual 00110 (6).
+
     const cells = within(row).getAllByRole("cell");
     expect(cells[1]).toHaveTextContent("00111（7）");
-    expect(cells[1]).toHaveTextContent("0111（7）"); // 存进 4 位字的结果
+    expect(cells[1]).toHaveTextContent("0111（7）");
     expect(cells[2]).toHaveTextContent("00110（6）");
     expect(cells[2]).toHaveTextContent("0110（6）");
-    // The single flipped bit is highlighted with <mark>, not just color.
+
     expect(within(cells[2]).getAllByText("0", { selector: "mark" }).length).toBeGreaterThan(0);
-    // The old pin=值 ordering must be gone: no "S0=" text remains.
+
     expect(row).not.toHaveTextContent(/S0=/);
   });
 
@@ -121,11 +121,10 @@ describe("TestPanel", () => {
 
     const block = screen.getByText("最小反例").closest(".test-counterexample")!;
     expect(block).toHaveTextContent("0 - 1 → 1111");
-    // Inputs render through the A/B buses: A=0000, B=0001.
+
     expect(block).toHaveTextContent("0000（0）");
     expect(block).toHaveTextContent("0001（1）");
-    // Expected 1111（15） vs actual 0110（6）, signed 补码 readings included.
-    // The implied sign is 1 whenever A < B, so actual 0110 reads as -10.
+
     expect(block).toHaveTextContent("1111（15）");
     expect(block).toHaveTextContent("（补码 -1）");
     expect(block).toHaveTextContent("0110（6）");
@@ -151,7 +150,7 @@ describe("TestPanel", () => {
       />
     ));
     const row = screen.getByRole("rowheader", { name: "异或" }).closest("tr")!;
-    // R bus renders as a number; the uncovered pin stays as pin=值.
+
     expect(row).toHaveTextContent("1100（12）");
     expect(row).toHaveTextContent("Extra=1");
     expect(row).toHaveTextContent("Extra=0");

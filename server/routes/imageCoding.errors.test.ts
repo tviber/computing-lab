@@ -1,16 +1,3 @@
-/**
- * 《极限传图》 HTTP-level rejection paths.
- *
- * `imageCoding.test.ts` covers the happy path and the stage lock. This file
- * walks the whole five-stage ladder over the real router and asserts that every
- * malformed payload is refused with a 4xx and an `error` code — never a 500 and
- * never a silent pass. It also replays two client-claim attacks, because the
- * judge must recompute every signal from the gallery instead of trusting the
- * body.
- *
- * Run with `--environment node` (the router mounts `node:sqlite`).
- */
-
 import { describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { hashPassword } from "../auth/password.ts";
@@ -64,7 +51,7 @@ async function setup() {
         ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       }),
     );
-  /** POST /judge with a body that is always accompanied by the generation. */
+
   const judge = (body: Record<string, unknown>) =>
     call("/judge", { method: "POST", body: { expectedGeneration: 0, ...body } });
   return { app, call, judge };
@@ -73,7 +60,6 @@ async function setup() {
 type Ctx = Awaited<ReturnType<typeof setup>>;
 type Response = Awaited<ReturnType<Ctx["judge"]>>;
 
-/** Asserts a 4xx carrying the expected error code — never a 500, never a pass. */
 async function expectRejected(response: Response, error: string) {
   expect(response.status).toBeGreaterThanOrEqual(400);
   expect(response.status).toBeLessThan(500);
@@ -82,7 +68,6 @@ async function expectRejected(response: Response, error: string) {
   expect(body.passed).toBeUndefined();
 }
 
-/** A stage-2 board that keeps the official 8×8 code but moves eight cells. */
 function forgedBoardBase64(): string {
   const board = cloneMask(badgeToMask(officialBadge()));
   for (const cell of forgePlan(badgeToMask(officialBadge()), 8)) {
@@ -91,7 +76,6 @@ function forgedBoardBase64(): string {
   return bitmaskToBase64(board);
 }
 
-/** Walks the real ladder so later stages unlock exactly as a student sees them. */
 async function passStageOne(judge: Ctx["judge"]) {
   const side = minimalPassingSide(judgeGallery())!;
   const response = await judge({ stageIndex: 1, n: side });
@@ -134,8 +118,7 @@ describe("stage index guards", () => {
 describe("stage 1 · sampling", () => {
   it("rejects a side that would escape the cell budget or is not a whole number", async () => {
     const { judge } = await setup();
-    // n² ≤ 256 is unreachable for n ≥ 17, so the ceiling is enforced by the side guard.
-    // 2.5 must not be rounded up into a legal side either.
+
     for (const n of [17, 99, 256, 1, 0, -4, 2.5, 3.4, "8", null, undefined, NaN, Infinity]) {
       await expectRejected(await judge({ stageIndex: 1, n }), "invalid-side");
     }
@@ -235,7 +218,7 @@ describe("stage 4 · free mapping table", () => {
     await passStageOne(judge);
     await passStageTwo(judge);
     await passStageThree(judge);
-    // 7 = magenta; the stage-4 loadout is welded to [0,1,2,3].
+
     for (const table of [
       [7, 1, 2, 3, 2, 1, 1, -1],
       [0, 1, 2, 3, 2, 1, 1, 7],

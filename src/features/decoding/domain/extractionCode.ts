@@ -1,5 +1,3 @@
-/** The stage-5 code template and its single replaceable channel slot. */
-
 export type ExtractionChannel = 0 | 1 | 2;
 
 export type ExtractionChannelDef = Readonly<{
@@ -18,7 +16,6 @@ function isExtractionChannel(value: unknown): value is ExtractionChannel {
   return value === 0 || value === 1 || value === 2;
 }
 
-/** Assemble the real Python source from the channel chip selected by the learner. */
 export function buildExtractionCode(channel: ExtractionChannel): string {
   return `def decode(data):
     pixels = decode_bmp(data)
@@ -34,7 +31,6 @@ export function buildExtractionCode(channel: ExtractionChannel): string {
 `;
 }
 
-/** Read the chip choice back from a saved draft, accepting only the generated template. */
 export function extractionChannelFromCode(code: string): ExtractionChannel | null {
   const match = /pixel\s*\[\s*([012])\s*\]\s*&\s*1/.exec(code);
   if (!match) return null;

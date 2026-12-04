@@ -125,7 +125,6 @@ export function LossChartSvg(props: {
     let epoch = fallbackEpoch;
     const matrix = event.detail > 0 ? point.ownerSVGElement?.getScreenCTM() : undefined;
     if (matrix) {
-      // Expanded touch targets can overlap: choose the closest visible dot.
       const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       let nearest = Infinity;
       for (const h of props.history) {
@@ -266,7 +265,7 @@ export function LossChartSvg(props: {
                   pointElements.delete(epoch);
                   if (document.activeElement !== point) return;
                   setFocusedEpoch(undefined);
-                  // Restore focus only if removing this point left it on the document body.
+
                   queueMicrotask(() => {
                     if (document.activeElement !== document.body || !pointElements.size) return;
                     const next = pointElements.get(tabEpoch()!);

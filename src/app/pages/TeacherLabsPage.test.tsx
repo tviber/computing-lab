@@ -94,12 +94,11 @@ describe("TeacherLabsPage", () => {
     await waitFor(() => expect(screen.getByText("实现ALU")).toBeInTheDocument());
 
     const calc = labRow("实现ALU");
-    // Both own classes start open; the row reports the open count.
+
     expect(calc.getByRole("checkbox", { name: "一班" })).toBeChecked();
     expect(calc.getByRole("checkbox", { name: "二班" })).toBeChecked();
     expect(calc.getByText("2 个班开放")).toBeInTheDocument();
 
-    // Closing one class fires the scoped PUT and flips the local cell.
     await user.click(calc.getByRole("checkbox", { name: "二班" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -110,8 +109,6 @@ describe("TeacherLabsPage", () => {
     await waitFor(() => expect(calc.getByText("1 个班开放")).toBeInTheDocument());
     expect(calc.getByRole("checkbox", { name: "二班" })).not.toBeChecked();
 
-    // A class outside the admin scope starts unchecked but stays
-    // changeable — the teacher can open it to their own students anyway.
     const decoding = labRow("解码侦探");
     expect(decoding.getByText("1 个班开放")).toBeInTheDocument();
     expect(decoding.getByRole("checkbox", { name: "一班" })).toBeChecked();
@@ -125,8 +122,7 @@ describe("TeacherLabsPage", () => {
         expect.objectContaining({ method: "PUT", body: JSON.stringify({ open: true }) }),
       ),
     );
-    // The open count reflects the teacher's switch regardless of the
-    // admin scope — the row reads 2 个班开放 now.
+
     await waitFor(() => expect(decoding.getByText("2 个班开放")).toBeInTheDocument());
 
     const logisticRegressionRow = labRow("逻辑回归");

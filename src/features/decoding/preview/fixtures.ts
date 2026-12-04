@@ -13,7 +13,6 @@ import type { DecodingJudgeResult } from "../domain/protocol.ts";
 
 const PREVIEW_USER = "preview-student";
 
-/** Public, synthetic data only. Never import server judge or real projects. */
 function fixture(
   options: {
     stage?: number;
@@ -31,8 +30,7 @@ function fixture(
   state.passedStages = Array.from({ length: state.stageIndex - 1 }, (_, i) => i + 1);
   state.saveStatusByStage = options.saveStatus ? { [state.stageIndex]: options.saveStatus } : {};
   const stage = getDecodingStage(state.stageIndex)!;
-  // Deterministic payloads straight from the domain generator — same path
-  // the server uses, so previews show real stage data.
+
   state.payloads = Object.fromEntries(
     DECODING_STAGES.map((entry) => [
       entry.index,
@@ -94,7 +92,6 @@ export const decodingPreviewFixtures = [
   },
 ] as const;
 
-/** Fixed scenes record intents; they never start workers, fetch or save a draft. */
 export function createDecodingPreviewActions(record: (action: string) => void): DecodingLabActions {
   return {
     selectStage: (index) => record(`selectStage(${index})`),

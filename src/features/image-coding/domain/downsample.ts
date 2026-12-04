@@ -1,18 +1,3 @@
-/**
- * The one downsampling rule of this lab, used by stages 1, 2 and 5.
- *
- * Source pixels are binned into w×h target cells with floor boundaries
- * (`x0 = floor(cx * W / w)`), so non-divisor sizes stay deterministic and
- * cells differ in area by at most one row/column — an honest property of the
- * rule, not a bug.
- *
- * Two reductions share the same binning:
- *   - `downsampleMask` — a cell is ink iff at least half of its pixels are ink
- *     (ties become ink). Stage 1 and the stage-2 forge code use this.
- *   - `downsampleValues` — a cell is the floor average of the underlying
- *     integer values (used for brightness levels in stage 5).
- */
-
 import { makeMask, type BitMask } from "./bits.ts";
 
 export const MIN_SIDE = 2;
@@ -20,56 +5,51 @@ export const MAX_SIDE = 16;
 
 export type CellBounds = { x0: number; y0: number; x1: number; y1: number };
 
-/** Cell [cx,cy] of a w×h grid covers rows [y0,y1) × columns [x0,x1). */
-function cellBounds(
-  sourceWidth: number,
-  sourceHeight: number,
-  w: number,
-  h: number,
-  cx: number,
-  cy: number,
-): CellBounds {
-  return {
-    x0: Math.floor((cx * sourceWidth) / w),
-    x1: Math.floor(((cx + 1) * sourceWidth) / w),
-    y0: Math.floor((cy * sourceHeight) / h),
-    y1: Math.floor(((cy + 1) * sourceHeight) / h),
-  };
-}
+const boundsCache = new Map<number, Int32Array>();
 
-/** Ink pixels vs total pixels inside one target cell's source region. */
-function cellStats(
-  mask: BitMask,
-  w: number,
-  h: number,
-  cx: number,
-  cy: number,
-): { on: number; total: number } {
-  const { x0, y0, x1, y1 } = cellBounds(mask.width, mask.height, w, h, cx, cy);
-  let on = 0;
-  for (let y = y0; y < y1; y += 1) {
-    for (let x = x0; x < x1; x += 1) on += mask.cells[y * mask.width + x] ? 1 : 0;
+function getBounds(srcLen: number, dstLen: number): Int32Array {
+  const key = (srcLen << 8) | dstLen;
+  let arr = boundsCache.get(key);
+  if (!arr) {
+    arr = new Int32Array(dstLen + 1);
+    for (let i = 0; i <= dstLen; i += 1) arr[i] = Math.floor((i * srcLen) / dstLen);
+    boundsCache.set(key, arr);
   }
-  return { on, total: Math.max(1, (y1 - y0) * (x1 - x0)) };
+  return arr;
 }
 
-/** Majority-threshold downsample: `2 * on >= total` becomes ink (ties → ink). */
 export function downsampleMask(mask: BitMask, w: number, h: number): BitMask {
   const out = makeMask(w, h);
+  const srcW = mask.width;
+  const srcH = mask.height;
+  const src = mask.cells;
+  const dst = out.cells;
+
+  const xBounds = getBounds(srcW, w);
+  const yBounds = getBounds(srcH, h);
+
   for (let cy = 0; cy < h; cy += 1) {
+    const y0 = yBounds[cy];
+    const y1 = yBounds[cy + 1];
+    const dy = y1 - y0;
+    const rowDst = cy * w;
     for (let cx = 0; cx < w; cx += 1) {
-      const { on, total } = cellStats(mask, w, h, cx, cy);
-      out.cells[cy * w + cx] = 2 * on >= total ? 1 : 0;
+      const x0 = xBounds[cx];
+      const x1 = xBounds[cx + 1];
+      const total = Math.max(1, dy * (x1 - x0));
+      let on = 0;
+      for (let y = y0; y < y1; y += 1) {
+        const rowSrc = y * srcW;
+        for (let x = x0; x < x1; x += 1) {
+          if (src[rowSrc + x]) on += 1;
+        }
+      }
+      dst[rowDst + cx] = 2 * on >= total ? 1 : 0;
     }
   }
   return out;
 }
 
-/**
- * Floor-average downsample of an integer grid (0..maxValue) into w×h cells.
- * Stage 5 quantises each cell's brightness into levels first, then averages
- * the levels inside every target cell.
- */
 export function downsampleValues(
   values: Uint8Array,
   width: number,
@@ -78,24 +58,31 @@ export function downsampleValues(
   h: number,
 ): Uint8Array {
   const out = new Uint8Array(w * h);
+  const xBounds = getBounds(width, w);
+  const yBounds = getBounds(height, h);
+
   for (let cy = 0; cy < h; cy += 1) {
+    const y0 = yBounds[cy];
+    const y1 = yBounds[cy + 1];
+    const dy = y1 - y0;
+    const rowDst = cy * w;
     for (let cx = 0; cx < w; cx += 1) {
-      const { x0, y0, x1, y1 } = cellBounds(width, height, w, h, cx, cy);
+      const x0 = xBounds[cx];
+      const x1 = xBounds[cx + 1];
+      const count = dy * (x1 - x0);
       let sum = 0;
-      let count = 0;
       for (let y = y0; y < y1; y += 1) {
+        const rowSrc = y * width;
         for (let x = x0; x < x1; x += 1) {
-          sum += values[y * width + x];
-          count += 1;
+          sum += values[rowSrc + x];
         }
       }
-      out[cy * w + cx] = count ? Math.floor(sum / count) : 0;
+      out[rowDst + cx] = count ? Math.floor(sum / count) : 0;
     }
   }
   return out;
 }
 
-/** Clamps a side length (or transfer dimension) into 2..16. */
 export function clampSide(raw: unknown, fallback: number | null = null): number | null {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
   const rounded = Math.round(raw);

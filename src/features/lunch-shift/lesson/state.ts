@@ -1,9 +1,9 @@
 import type { SaveStatus } from "../../../shared/lab/contracts.ts";
 import {
+  applySaveSyncAction,
   markSaveStatus,
-  markSyncConflict,
-  statusForStage,
   type SaveStatusByStage,
+  type SaveSyncAction,
   type SyncConflictByStage,
 } from "../../../shared/lab/saveStatus.ts";
 import { MAX_CODE_CHARS } from "../domain/priority.ts";
@@ -72,13 +72,7 @@ export type LunchLessonAction =
   | { type: "update-delivery"; draft: DeliveryDraft }
   | { type: "update-prep"; draft: PrepDraft }
   | { type: "judge-result"; outcome: LunchJudgeResult }
-  | { type: "mark-saving"; stageIndex: number }
-  | { type: "mark-saved"; stageIndex: number; revision?: number }
-  | { type: "mark-save-error"; stageIndex: number }
-  | { type: "mark-save-sync-error"; stageIndex: number }
-  | { type: "resolve-save-conflict"; stageIndex: number; draft?: LunchDraft; revision?: number }
-  | { type: "restore-conflict-draft"; stageIndex: number }
-  | { type: "discard-conflict-draft"; stageIndex: number }
+  | SaveSyncAction<LunchDraft>
   | { type: "dismiss-message" }
   | { type: "message"; text: string };
 
@@ -232,7 +226,6 @@ function withDraft(state: LunchLessonState, draft: LunchDraft): LunchLessonState
   };
 }
 
-/** Editing an upstream rule refreshes the combined restaurant, including stale compiled tables. */
 function withUpstreamRule(
   state: LunchLessonState,
   draft: StoveDraft | QueueDraft,
@@ -370,106 +363,21 @@ export function transitionLunchLesson(
     }
 
     case "mark-saving":
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saving"),
-      };
-    case "mark-saved": {
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved"),
-      };
-    }
+    case "mark-saved":
     case "mark-save-error":
-      if (statusForStage(state.saveStatusByStage, action.stageIndex) !== "saving") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "error"),
-      };
-
-    case "mark-save-sync-error": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      return {
-        ...state,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "sync-error"),
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          true,
-        ),
-      };
-    }
-
-    case "resolve-save-conflict": {
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      if (status !== "saving" && status !== "dirty" && status !== "sync-error") return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      const localDraft = state.drafts[action.stageIndex];
-      if (localDraft !== undefined) conflictedLocalDrafts[action.stageIndex] = localDraft;
-      return {
-        ...state,
-        drafts: {
-          ...state.drafts,
-          [action.stageIndex]: sanitizeLunchDraft(action.stageIndex, action.draft ?? {}),
-        },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        draftRevisions:
-          typeof action.revision === "number"
-            ? { ...state.draftRevisions, [action.stageIndex]: action.revision }
-            : state.draftRevisions,
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "conflict"),
-        judgeOutcome: action.stageIndex === state.stageIndex ? null : state.judgeOutcome,
-      };
-    }
-
-    case "restore-conflict-draft": {
-      const backup = state.conflictedLocalDrafts[action.stageIndex];
-      if (backup === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      const isCurrent = action.stageIndex === state.stageIndex;
-      return {
-        ...state,
-        drafts: { ...state.drafts, [action.stageIndex]: backup },
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage: markSaveStatus(state.saveStatusByStage, action.stageIndex, "dirty"),
-        judgeOutcome: isCurrent ? null : state.judgeOutcome,
-      };
-    }
+    case "mark-save-sync-error":
+    case "resolve-save-conflict":
+    case "restore-conflict-draft":
     case "discard-conflict-draft": {
-      if (state.conflictedLocalDrafts[action.stageIndex] === undefined) return state;
-      const conflictedLocalDrafts = { ...state.conflictedLocalDrafts };
-      delete conflictedLocalDrafts[action.stageIndex];
-      const status = statusForStage(state.saveStatusByStage, action.stageIndex);
-      return {
-        ...state,
-        conflictedLocalDrafts,
-        unresolvedSyncConflicts: markSyncConflict(
-          state.unresolvedSyncConflicts,
-          action.stageIndex,
-          false,
-        ),
-        saveStatusByStage:
-          status === "conflict"
-            ? markSaveStatus(state.saveStatusByStage, action.stageIndex, "saved")
-            : state.saveStatusByStage,
-      };
+      const clearJudge = (next: LunchLessonState, stageIndex: number): LunchLessonState => ({
+        ...next,
+        judgeOutcome: stageIndex === next.stageIndex ? null : next.judgeOutcome,
+      });
+      return applySaveSyncAction(state, action, {
+        sanitizeDraft: sanitizeLunchDraft,
+        onConflict: clearJudge,
+        onRestore: clearJudge,
+      });
     }
     case "dismiss-message":
       return { ...state, message: null };

@@ -54,7 +54,7 @@ describe("bit masks", () => {
     const b = makeMask(8, 8);
     setBit(b, 2, 3, 1);
     setBit(b, 4, 5, 1);
-    // Bounds are half-open: x1/y1 are one past the last differing cell.
+
     expect(diffBounds(a, b)).toEqual({ x0: 2, y0: 3, x1: 5, y1: 6, pixels: 2 });
   });
 
@@ -86,7 +86,6 @@ describe("bit masks", () => {
 
 describe("downsample block majority", () => {
   it("sends 1 only when at least half the block is ink", () => {
-    // A 2×2 block with exactly two ink cells is a tie; the rule breaks ties to 1.
     const tie = checkerboard2();
     expect(downsampleMask(tie, 1, 1).cells[0]).toBe(1);
   });

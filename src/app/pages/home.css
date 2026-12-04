@@ -11,30 +11,24 @@
       var(--canvas) 280px
     );
 }
-
 .home-page .app-topbar {
   position: relative;
   z-index: 10;
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: blur(10px);
 }
-
 .home-page [data-category="computer-architecture"] {
   --plate-accent: var(--topic-architecture);
 }
-
 .home-page [data-category="data-encoding"] {
   --plate-accent: var(--topic-encoding);
 }
-
 .home-page [data-category="information-systems"] {
   --plate-accent: var(--topic-systems);
 }
-
 .home-page [data-category="artificial-intelligence"] {
   --plate-accent: var(--topic-ai);
 }
-
 .topic-dot {
   display: inline-block;
   flex: 0 0 auto;
@@ -43,8 +37,6 @@
   border-radius: 50%;
   background: var(--plate-accent, var(--accent));
 }
-
-/* Anonymous Field Manual landing */
 .home-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
@@ -52,12 +44,10 @@
   gap: clamp(24px, 5vw, 64px);
   padding-block: clamp(20px, 3vw, 32px) clamp(36px, 5vw, 56px);
 }
-
 .home-hero-copy .eyebrow {
   color: var(--accent-ink);
   font-size: 11px;
 }
-
 .home-hero h1 {
   margin: var(--space-3) 0 var(--space-4);
   color: var(--primary);
@@ -66,27 +56,22 @@
   letter-spacing: -0.03em;
   line-height: 1.12;
 }
-
 .home-hero-actions {
   margin-top: var(--space-6);
 }
-
 .home-hero-actions:empty {
   display: none;
   margin-top: 0;
 }
-
 .home-hero-showcase {
   display: grid;
   gap: var(--space-3);
 }
-
 .featured-lab-deck {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
 }
-
 .featured-lab-stage {
   --deck-offset: 16px;
   --deck-rotation: 3deg;
@@ -95,7 +80,6 @@
   padding: 26px 20px 10px;
   isolation: isolate;
 }
-
 .featured-lab-card {
   z-index: 1;
   grid-area: 1 / 1;
@@ -105,34 +89,28 @@
   transform-origin: 50% 100%;
   pointer-events: none;
 }
-
 .featured-lab-card[data-role="active"] {
   z-index: 4;
   opacity: 1;
   transform: translateY(0) rotate(0) scale(1);
 }
-
 .featured-lab-card[data-role="next"] {
   z-index: 2;
   opacity: 0.55;
   transform: translate(var(--deck-offset), -18px) rotate(var(--deck-rotation)) scale(0.96);
 }
-
 .featured-lab-card[data-role="prev"] {
   z-index: 3;
   opacity: 0.65;
   transform: translate(calc(-1 * var(--deck-offset)), -12px) rotate(calc(-1 * var(--deck-rotation)))
     scale(0.96);
 }
-
 .featured-lab-card[data-role="active"] .atlas-plate-featured {
   box-shadow: var(--shadow-md);
 }
-
 .featured-lab-tabs {
   justify-content: center;
 }
-
 .featured-lab-description {
   min-height: 3.3em;
   margin: 0;
@@ -143,34 +121,28 @@
   text-align: center;
   text-wrap: pretty;
 }
-
 @media (pointer: coarse) {
   .featured-lab-tabs .home-specimen-tab {
     min-height: 44px;
   }
 }
-
 @media (prefers-reduced-motion: no-preference) {
   .featured-lab-card {
     transition:
       transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 240ms ease;
   }
-
-  /* Decorative only: unsupported browsers keep the complete, static catalog. */
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     .home-catalog-reveal {
       animation: home-catalog-enter auto linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 35%;
     }
-
     .home-catalog-reveal:focus-within {
       animation: none;
     }
   }
 }
-
 @keyframes home-catalog-enter {
   from {
     opacity: 0.9;
@@ -181,7 +153,6 @@
     transform: translateY(0);
   }
 }
-
 .home-specimen-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -190,7 +161,6 @@
   border: 0;
   background: transparent;
 }
-
 .home-specimen-tab {
   display: inline-flex;
   align-items: center;
@@ -209,19 +179,15 @@
     background-color 140ms ease,
     color 140ms ease;
 }
-
 .home-specimen-tab:hover {
   border-color: var(--border-strong);
   color: var(--primary);
 }
-
 .home-specimen-tab[data-checked] {
   border-color: color-mix(in srgb, var(--plate-accent) 45%, var(--border));
   background: color-mix(in srgb, var(--plate-accent) 9%, var(--surface));
   color: var(--primary);
 }
-
-/* Specimen Plates */
 .atlas-plate {
   position: relative;
   display: grid;
@@ -242,14 +208,12 @@
     background-color 140ms ease,
     border-color 140ms ease;
 }
-
 .atlas-drawing {
   display: block;
   width: 100%;
   aspect-ratio: 240 / 96;
   max-height: 112px;
 }
-
 .atlas-spec {
   position: absolute;
   right: 8px;
@@ -264,7 +228,6 @@
   letter-spacing: 0.04em;
   line-height: 1.25;
 }
-
 .atlas-plate-featured {
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-6);
@@ -278,11 +241,9 @@
   background-size: 14px 14px;
   box-shadow: var(--shadow-sm);
 }
-
 .atlas-plate-featured .atlas-drawing {
   max-height: 168px;
 }
-
 .atlas-plate-header {
   display: flex;
   align-items: baseline;
@@ -293,42 +254,34 @@
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
-
 .atlas-plate-header span:first-child {
   color: var(--primary);
   font-weight: 700;
 }
-
 .atlas-plate-header span:last-child {
   color: var(--plate-accent);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
 }
-
 .atlas-plate-featured .atlas-spec {
   right: var(--space-4);
   bottom: 8px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   font-size: 11px;
 }
-
 .plate-type {
   font-family: var(--font-mono);
 }
-
 .plate-muted {
   fill: var(--muted);
 }
-
 .plate-accent-text {
   fill: var(--plate-accent);
 }
-
 .plate-accent-fill {
   fill: color-mix(in srgb, var(--plate-accent) 12%, var(--surface));
 }
-
 .home-resume-card {
   display: inline-flex;
   align-items: center;
@@ -346,18 +299,15 @@
     box-shadow 140ms ease,
     transform 140ms ease;
 }
-
 .home-resume-card:hover {
   border-color: var(--plate-accent, var(--accent));
   transform: translateY(-1px);
 }
-
 .home-resume-meta {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-
 .home-resume-label {
   color: var(--plate-accent, var(--accent-ink));
   font-family: var(--font-mono);
@@ -365,19 +315,16 @@
   font-weight: 650;
   letter-spacing: 0.04em;
 }
-
 .home-resume-meta strong {
   font-size: 14px;
   font-weight: 700;
   line-height: 1.3;
 }
-
 .home-resume-meta > span:last-child {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 11px;
 }
-
 .home-resume-cta {
   display: inline-flex;
   align-items: center;
@@ -390,8 +337,6 @@
   font-size: 12px;
   font-weight: 650;
 }
-
-/* Topic Filter Bar */
 .home-filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -402,7 +347,6 @@
   border: 0;
   background: transparent;
 }
-
 .home-filter-pill {
   display: inline-flex;
   align-items: center;
@@ -421,63 +365,51 @@
     background-color 140ms ease,
     color 140ms ease;
 }
-
 .home-filter-pill:hover {
   border-color: var(--border-strong);
   color: var(--primary);
 }
-
 .home-filter-pill[data-checked] {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--surface);
 }
-
 .home-filter-pill[data-checked][data-category] {
   border-color: var(--plate-accent);
   background: var(--plate-accent);
 }
-
 .home-filter-pill[data-checked] .topic-dot {
   background: var(--surface);
 }
-
 .home-filter-count {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
 }
-
 .home-filter-bar + .lab-catalog-grid {
   margin-top: var(--space-4);
 }
-
 .home-filter-pill[data-checked] .home-filter-count {
   color: color-mix(in srgb, var(--surface) 82%, transparent);
 }
-
-/* Main Content Grid */
 .home-content-grid {
   display: grid;
   gap: var(--space-6);
   align-items: start;
   margin-top: var(--space-5);
 }
-
 .current-lab-section,
 .home-tasks-panel {
   min-width: 0;
   margin: 0;
 }
-
 .lab-catalog-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: var(--space-4);
 }
-
 .lab-catalog-grid .lab-card {
   position: relative;
   display: flex;
@@ -494,22 +426,18 @@
     box-shadow 140ms ease,
     transform 140ms ease;
 }
-
 .lab-catalog-grid .lab-card.is-interactive:hover {
   border-color: color-mix(in srgb, var(--plate-accent) 45%, var(--border));
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
-
 .lab-catalog-grid .lab-card.is-interactive:hover .atlas-plate {
   border-color: color-mix(in srgb, var(--plate-accent) 30%, var(--border));
   background-color: color-mix(in srgb, var(--plate-accent) 4%, var(--subtle));
 }
-
 .lab-catalog-grid .lab-card:focus-within {
   border-color: var(--accent);
 }
-
 .lab-card-topline {
   display: flex;
   align-items: center;
@@ -517,21 +445,18 @@
   gap: var(--space-2);
   margin-top: 4px;
 }
-
 .lab-card-meta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-
 .lab-card-index {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
 }
-
 .home-page .category-label {
   color: var(--plate-accent, var(--secondary));
   font-family: inherit;
@@ -540,7 +465,6 @@
   letter-spacing: 0;
   text-transform: none;
 }
-
 .lab-card-badge {
   display: inline-flex;
   align-items: center;
@@ -555,27 +479,22 @@
   font-weight: 600;
   line-height: 1.4;
 }
-
 .lab-card-badge.is-progress {
   background: color-mix(in srgb, var(--plate-accent) 10%, var(--surface));
   color: var(--plate-accent);
 }
-
 .lab-card-badge.is-done {
   background: var(--success-soft);
   color: var(--success-ink);
 }
-
 .lab-card-badge.is-hidden {
   background: var(--warning-soft);
   color: var(--warning-ink);
 }
-
 .lab-card-badge.is-scoped {
   background: var(--subtle);
   color: var(--secondary);
 }
-
 .lab-card h2 {
   margin: 0;
   color: var(--primary);
@@ -584,7 +503,6 @@
   letter-spacing: -0.01em;
   line-height: 1.35;
 }
-
 .lab-card-desc,
 .home-empty,
 .home-status {
@@ -593,7 +511,6 @@
   font-size: 13px;
   line-height: 1.65;
 }
-
 .lab-card-locked {
   margin: auto 0 0;
   padding-top: var(--space-3);
@@ -601,17 +518,14 @@
   color: var(--muted);
   font-size: 12px;
 }
-
 .progress-block {
   margin-top: var(--space-1);
 }
-
 .lab-card-footer {
   display: grid;
   gap: var(--space-2);
   margin-top: auto;
 }
-
 .home-task-notice {
   display: flex;
   align-items: center;
@@ -620,21 +534,18 @@
   color: var(--secondary);
   font-size: 13px;
 }
-
 .progress-track {
   height: 4px;
   overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--subtle);
 }
-
 .progress-fill {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--plate-accent, var(--accent));
 }
-
 .lab-card-action {
   display: flex;
   align-items: center;
@@ -649,35 +560,28 @@
   min-height: 44px;
   text-decoration: none;
 }
-
 .lab-card.is-interactive .lab-card-action::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: var(--radius-panel);
 }
-
 .lab-card-action .ui-icon {
   transition: transform 140ms ease;
 }
-
 .lab-card.is-interactive:hover .lab-card-action {
   color: var(--plate-accent, var(--accent));
 }
-
 .lab-card.is-interactive:hover .lab-card-action .ui-icon {
   transform: translateX(3px);
 }
-
 .lab-card-action:focus-visible {
   outline: none;
 }
-
 .lab-card-action:focus-visible::after {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-
 .home-empty {
   padding: var(--space-5);
   border: 1px dashed var(--border-strong);
@@ -685,8 +589,6 @@
   background: var(--surface);
   color: var(--secondary);
 }
-
-/* Student Tasks */
 .home-tasks-panel {
   max-width: 560px;
   padding: var(--space-4);
@@ -694,7 +596,6 @@
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-
 .home-tasks-heading {
   display: flex;
   align-items: baseline;
@@ -703,7 +604,6 @@
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
-
 .home-tasks-heading h2 {
   margin: 0;
   color: var(--primary);
@@ -711,23 +611,19 @@
   font-weight: 700;
   line-height: 1.3;
 }
-
 .home-task-list {
   display: grid;
 }
-
 .home-task {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
 }
-
 .home-task:last-child {
   padding-bottom: 0;
   border-bottom: 0;
 }
-
 .home-task-copy h3 {
   margin: 6px 0 4px;
   color: var(--primary);
@@ -735,14 +631,12 @@
   font-weight: 650;
   line-height: 1.45;
 }
-
 .home-task-copy p {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
 }
-
 .home-task-action {
   display: inline-flex;
   align-items: center;
@@ -762,18 +656,15 @@
     border-color 140ms ease,
     background-color 140ms ease;
 }
-
 .home-task-action:hover {
   border-color: var(--accent-line);
   background: var(--accent-soft);
 }
-
 .home-loading {
   margin: 15vh auto;
   color: var(--muted);
   text-align: center;
 }
-
 .not-found {
   display: grid;
   gap: var(--space-4);
@@ -781,17 +672,14 @@
   margin: 15vh auto;
   padding: var(--space-6);
 }
-
 .not-found h1 {
   color: var(--primary);
   font-size: 36px;
 }
-
 .error-actions {
   display: flex;
   gap: var(--space-2);
 }
-
 @media (width > 960px) {
   .home-content-grid:has(.home-tasks-panel) {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 25%);
@@ -816,17 +704,14 @@
     max-block-size: 80px;
   }
 }
-
 @media (max-width: 960px) {
   .lab-catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
   .home-resume-card {
     width: 100%;
   }
 }
-
 @media (max-width: 760px) {
   .home-hero {
     grid-template-columns: minmax(0, 1fr);
@@ -834,25 +719,21 @@
     padding-block: var(--space-4);
   }
 }
-
 @media (width > 760px) {
   .home-hero-copy {
     padding-block-start: clamp(8px, 2vw, 24px);
   }
 }
-
 @media (max-width: 680px) {
   .featured-lab-stage {
     --deck-offset: 8px;
     --deck-rotation: 2deg;
   }
-
   .lab-catalog-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .home-resume-card,
   .lab-catalog-grid .lab-card,

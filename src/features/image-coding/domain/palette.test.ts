@@ -95,8 +95,6 @@ describe("nearest-toner table", () => {
 });
 
 describe("the magenta trap", () => {
-  // Stage 3's whole lesson: adding magenta merges indigo and rosewood into one
-  // territory, so a loadout with magenta can be worse than one without it.
   const withMagenta = [0, 1, 2, 7];
   const withoutMagenta = [0, 1, 2, 6];
 

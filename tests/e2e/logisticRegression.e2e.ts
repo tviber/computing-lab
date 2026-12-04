@@ -10,18 +10,11 @@ import {
 } from "../../src/features/logistic-regression/domain/smsDefense.ts";
 import { LOGISTIC_REGRESSION_STAGES } from "../../src/features/logistic-regression/domain/stages.ts";
 
-/** Two rewrites that walk around the old keyword blocker while still selling. */
 const DISGUISED: Record<string, string> = {
   [HACK_TARGETS[0].id]: "限时名额开抢了，老客户专享优惠",
   [HACK_TARGETS[1].id]: "恭喜您被选中，专属折扣等你领取",
 };
 
-/**
- * Weight setup that separates all six defender messages at the 0.5 threshold:
- * the five advert words stay at their default +2, the three everyday words sit
- * at -2 so the "同学…优惠名额…领取" normal message lands under the line, and a
- * bias of -1 keeps every unseen-word message in the inbox.
- */
 const WEIGHTS: Record<string, number> = {
   限时: 2,
   名额: 2,
@@ -69,7 +62,6 @@ async function setSlider(slider: Locator, value: number) {
   if (!stuck) await moveSliderByKeys(slider, value);
 }
 
-/** The three-second stage card covers the workspace until the student starts. */
 async function dismissIntro(page: Page) {
   const dialog = page.getByRole("dialog");
   if ((await dialog.count()) === 0) return;
@@ -142,7 +134,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   const failures = collectFailures(page);
   const { classId } = await createStudent(page, request, "e2e-lr");
 
-  // ---------------------------------------------------------------- stage 1
   await page.goto("labs/logistic-regression", { waitUntil: "networkidle" });
   await expect(page.getByRole("main", { name: "逻辑回归实验区" })).toBeVisible();
   await expect(
@@ -159,7 +150,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(page.getByRole("list", { name: "短信列表" })).toBeVisible();
   await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeDisabled();
 
-  // The untouched adverts are still caught, and the phone says so.
   await expect(page.getByText(/老规则抓到/).first()).toBeVisible();
 
   const firstAd = page.getByRole("textbox", { name: /改写第 1 条广告/ });
@@ -173,15 +163,12 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await submitStage(page, 1);
   await expect(page.getByRole("button", { name: /手动调整词权重/ })).toBeEnabled();
 
-  // The draft survives a reload, intro card and all. Passing stage 1 moved the
-  // lab on to stage 2, so the reload pins the stage back to 1 explicitly.
   await page.goto("labs/logistic-regression?stage=1", { waitUntil: "networkidle" });
   await dismissIntro(page);
   await expect(firstAd).toHaveValue(DISGUISED[HACK_TARGETS[0].id]);
 
   await page.getByRole("button", { name: /进入下一关/ }).click();
 
-  // ---------------------------------------------------------------- stage 2
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - 手动调整词权重", exact: true }),
   ).toBeVisible();
@@ -202,7 +189,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await submitStage(page, 2);
   await page.getByRole("button", { name: /进入下一关/ }).click();
 
-  // ---------------------------------------------------------------- stage 3
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - 训练分类模型", exact: true }),
   ).toBeVisible();
@@ -216,7 +202,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await submitStage(page, 3);
   await page.getByRole("button", { name: /进入下一关/ }).click();
 
-  // ---------------------------------------------------------------- stage 4
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - 测试模型盲区", exact: true }),
   ).toBeVisible();
@@ -230,7 +215,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
 
   await submitStage(page, 4);
 
-  // ---------------------------------------------------------------- bonus 1
   await page.goto("labs/logistic-regression?stage=5", { waitUntil: "networkidle" });
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - Bonus 1 · 猜对的概率", exact: true }),
@@ -242,7 +226,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await page.getByRole("button", { name: /进入下一关/ }).click();
   await dismissIntro(page);
 
-  // ---------------------------------------------------------------- bonus 2
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - Bonus 2 · 连乘变连加", exact: true }),
   ).toBeVisible();
@@ -252,7 +235,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await page.getByRole("button", { name: /进入下一关/ }).click();
   await dismissIntro(page);
 
-  // ---------------------------------------------------------------- bonus 3
   await expect(
     page.getByRole("heading", { name: "逻辑回归 - Bonus 3 · 链式法则", exact: true }),
   ).toBeVisible();
@@ -268,7 +250,6 @@ test("walks the four spam-defence stages and then the derivation bonus", async (
   await expect(verdictDetail).not.toContainText("$");
   await expect(verdictDetail.locator(".katex-error")).toHaveCount(0);
 
-  // page.request carries the student's session; the `request` fixture is admin.
   const project = await page.request.get(
     `/api/classes/${classId}/labs/logistic-regression/project`,
   );
@@ -309,15 +290,10 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
     );
 
     if (width <= 767) {
-      // Phone-sized layouts drop the decorative iOS chrome entirely.
       await expect(page.locator(".lr-phone-status")).toBeHidden();
       await expect(page.locator(".lr-phone-island")).toBeHidden();
       expect(phoneBox!.height, `phone collapsed at ${width}px`).toBeGreaterThan(200);
     } else {
-      // The island is absolutely centred inside a clipped phone, so it can slide
-      // under the status icons without ever producing scroll overflow — only a
-      // rectangle comparison sees it. Regressions this guards: -7px at 320px and
-      // -14px at 1024px (a wide dock squeezing the stage column).
       const bar = await page.evaluate(() => {
         const rect = (selector: string) =>
           document.querySelector(selector)!.getBoundingClientRect();
@@ -341,7 +317,6 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
     }
   }
 
-  // Wide viewports put the dock beside the stage; narrow ones stack it below.
   await page.setViewportSize({ width: 1440, height: 900 });
   const wideStage = await stage.boundingBox();
   const wideDock = await dock.boundingBox();
@@ -384,8 +359,6 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
   expect(mobileScrolling.page.overflowY).toBe("auto");
   expect(mobileScrolling.page.scrollHeight).toBeGreaterThan(mobileScrolling.page.clientHeight);
 
-  // The verdict capsule belongs to its own textarea, sticks above it, and keeps
-  // every hit term highlighted instead of truncating the explanation.
   const capsules = page.locator(".lr-hack-card .lr-live-verdict");
   const editBoxes = page.getByRole("textbox", { name: /改写第/ });
   await expect(capsules).toHaveCount(2);
@@ -409,17 +382,15 @@ test("keeps the phone stage locked to the viewport and lets the dock move", asyn
     expect(layout.marks).toBeGreaterThan(0);
   }
 
-  // Collapsing hands the whole width to the phone; the floating button restores it.
   await page.setViewportSize({ width: 1440, height: 900 });
   const fullStageWidth = (await stage.boundingBox())!.width;
   await page.getByRole("button", { name: "收起", exact: true }).click();
-  // Collapsing hides the dock with CSS so the phone keeps its state.
+
   await expect(dock).toBeHidden();
   expect((await stage.boundingBox())!.width).toBeGreaterThan(fullStageWidth);
   await page.getByRole("button", { name: "打开右侧面板" }).click();
   await expect(dock).toBeVisible();
 
-  // Dragging the handle widens the dock and the width is remembered.
   const beforeDrag = (await dock.boundingBox())!.width;
   const handle = await page.locator(".lr-resizer").boundingBox();
   await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);

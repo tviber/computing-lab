@@ -1,9 +1,3 @@
-/**
- * URL scenario codec: `?stage=1&n=8` or `?stage=5&w=8&h=8&bits=3` reproduces a
- * chosen experiment so a teacher can link to it. Everything is clamped at the
- * domain boundary; malformed parameters are ignored instead of throwing.
- */
-
 import { clampSide } from "../domain/downsample.ts";
 import { TO_PAPER } from "../domain/palette.ts";
 import { sanitizeBits, sanitizeSubset, sanitizeTable } from "../domain/quantize.ts";
@@ -29,8 +23,6 @@ function parseNumberList(raw: unknown): number[] | null {
 
 export function parseCodingScenario(search: Record<string, unknown>): CodingScenario {
   const integer = (value: unknown): number | null => {
-    // `Number("")` and `Number(null)` are both 0; treat blank as "absent"
-    // instead of clamping it up to MIN_SIDE.
     if (value === null || (typeof value === "string" && value.trim() === "")) return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? Math.round(parsed) : null;
@@ -65,10 +57,6 @@ export function encodeCodingScenario(scenario: CodingScenario): Record<string, s
   return out;
 }
 
-/**
- * Scenario → actions. A stage that is not unlocked drops the whole scenario, so
- * an old teacher link can never hand a student a locked stage.
- */
 export function codingScenarioActions(
   state: ImageCodingLessonState,
   scenario: CodingScenario,
@@ -92,8 +80,6 @@ export function codingScenarioActions(
     });
   }
   if (scenario.toners) {
-    // Removals before additions: toggling on first can overshoot the stage's
-    // slot cap when the draft is already full (e.g. [4,5,6,7] -> [0,1,2,3]).
     for (let index = 0; index < 8; index += 1) {
       const wanted = scenario.toners.includes(index);
       const loaded = draft.toners.includes(index);
