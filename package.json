@@ -56,7 +56,7 @@
     "@solidjs/web": "^2.0.4",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/solid": "0.1.0-beta.17",
-    "hono": "^4.13.8",
+    "hono": "^4.13.23",
     "katex": "^0.19.1",
     "pyodide": "314.0.5",
     "solid-js": "^2.0.4"
