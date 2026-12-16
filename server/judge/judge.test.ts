@@ -509,6 +509,31 @@ describe("judge persistence and unlocking", () => {
     expect((reloaded.unlockedSubmodules as ComponentDef[]).map((s) => s.name)).toEqual(
       expect.arrayContaining(["HalfAdder", "FullAdder"]),
     );
+
+    const wrongCarry = add4Graph();
+    wrongCarry.nodes.find((node) => node.kind === "const")!.value = 1;
+    expect(judgeSubmission(db, reloaded, 4, wrongCarry)).toMatchObject({
+      score: 0,
+      total: 256,
+      passed: false,
+      currentStage: 4,
+      unlockedComponent: null,
+      testSummary: {
+        counterexample: { name: "0+0", expected: { S0: 0 }, actual: { S0: 1 } },
+        error: null,
+      },
+    });
+    expect(judgeSubmission(db, reloaded, 4, add4Graph())).toMatchObject({
+      score: 256,
+      total: 256,
+      passed: true,
+      currentStage: 5,
+      unlockedComponent: "Add4",
+      testSummary: { counterexample: null, error: null },
+    });
+    expect(
+      getOrCreateProject<CircuitGraph>(db, userId, classId, "calculator").passedStages,
+    ).toEqual([1, 2, 3, 4]);
   });
 
   it("fails a structurally invalid graph without running cases", () => {
