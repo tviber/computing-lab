@@ -92,6 +92,20 @@ describe("bit-parallel calculator grading", () => {
     });
   });
 
+  it("matches scalar byte conversion for constants in a restored component", () => {
+    const legacy = build((b) => {
+      b.output("one", b.constant(257 as Bit));
+      b.output("zero", b.constant(256 as Bit));
+      b.output("unknown", b.constant(255 as Bit));
+    });
+    const top = build((b) => {
+      const child = b.component("Legacy", {});
+      for (const pin of ["one", "zero", "unknown"]) b.output(pin, child(pin));
+    });
+    const run = compare(top, casesFor(33, ["one", "zero", "unknown"]), { Legacy: legacy });
+    expect(run.results[32].actual).toEqual({ one: 1, zero: 0, unknown: null });
+  });
+
   it("keeps first component bindings but last public output and wire drivers", () => {
     const sub = build((b) => {
       b.output("Y", b.input("A"));

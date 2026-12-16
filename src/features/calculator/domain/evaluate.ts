@@ -629,6 +629,11 @@ export type JudgeCase = {
 // as zero at a gate/component input, but as null at a public output.
 type PackedWires = { ones: Int32Array; known: Int32Array };
 
+// Legacy component values must undergo the same truncation as scalar Int8Array writes.
+function wireByte(value: number): number {
+  return (value << 24) >> 24;
+}
+
 function evaluateBatch(
   graph: CompiledGraph,
   cases: JudgeCase[],
@@ -655,8 +660,7 @@ function evaluateBatch(
     } else {
       for (let lane = 0; lane < count; lane++) {
         const raw = cases[start + lane].inputs[input.name];
-        // Match the scalar Int8Array conversion, including unknown (-1).
-        const bit = ((raw === undefined ? input.defaultVal : raw) << 24) >> 24;
+        const bit = wireByte(raw === undefined ? input.defaultVal : raw);
         if (bit === 1) value |= 1 << lane;
         if (bit === 0 || bit === 1) valid |= 1 << lane;
       }
@@ -665,8 +669,9 @@ function evaluateBatch(
     known[input.outWire] = valid;
   }
   for (const node of graph.constNodes) {
-    ones[node.outWire] = node.value === 1 ? mask : 0;
-    known[node.outWire] = node.value === 0 || node.value === 1 ? mask : 0;
+    const bit = wireByte(node.value);
+    ones[node.outWire] = bit === 1 ? mask : 0;
+    known[node.outWire] = bit === 0 || bit === 1 ? mask : 0;
   }
 
   const order = graph.topoOrder!;
