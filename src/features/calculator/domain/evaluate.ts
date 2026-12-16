@@ -9,6 +9,7 @@ import {
 } from "./graph.ts";
 
 const MAX_DEPTH = 8;
+const LANES = 32;
 
 export type EvalError =
   | { kind: "cycle"; detail: string }
@@ -71,7 +72,6 @@ type CompiledComponentSlot = {
   compiled: CompiledGraph | null;
   inWires: Int32Array;
   outWires: Int32Array;
-  outPortNames: string[];
 };
 
 type CompiledGraph = {
@@ -94,8 +94,11 @@ type CompiledGraph = {
   topoOrder: Int32Array | null;
   inPinNames: string[];
   outPinNames: string[];
+  outPinWires: Int32Array;
   memo: Map<number, Int8Array> | null;
   wireBuf: Int8Array;
+  batchWork: number;
+  batch?: PackedWires;
   compileError: EvalError | null;
 };
 
@@ -211,7 +214,6 @@ function compileGraph(
           compiled: null,
           inWires: new Int32Array(0),
           outWires: new Int32Array(0),
-          outPortNames: [],
         };
         componentNodes.push(slot);
         componentByNode.set(i, slot);
@@ -236,7 +238,6 @@ function compileGraph(
           compiled: subCompiled,
           inWires: new Int32Array(inPins.length).fill(-1),
           outWires: cOutWires,
-          outPortNames: outPins,
         };
         componentNodes.push(slot);
         componentByNode.set(i, slot);
@@ -334,6 +335,13 @@ function compileGraph(
   const topoOrder = topoLen === n ? topo : null;
   const inPinNames = inputPinNames(graph);
   const outPinNames = outputPinNames(graph);
+  // Component pins bind the first matching output, whereas the public
+  // result dictionary keeps the last one for malformed duplicate names.
+  const firstOutput = new Map<string, number>();
+  for (const output of outputNodes) {
+    if (!firstOutput.has(output.key)) firstOutput.set(output.key, output.inWire);
+  }
+  const outPinWires = Int32Array.from(outPinNames, (name) => firstOutput.get(name) ?? -1);
   const wireCount = wirePortKeys.length;
 
   return {
@@ -356,10 +364,41 @@ function compileGraph(
     topoOrder,
     inPinNames,
     outPinNames,
+    outPinWires,
     memo: topoOrder && inPinNames.length <= 12 && !compileError ? new Map() : null,
     wireBuf: new Int8Array(wireCount),
+    // Packed evaluation visits each instance instead of consulting the scalar
+    // memo. Count expanded work once, without actually expanding a shared DAG.
+    batchWork:
+      topoOrder && !compileError
+        ? componentNodes.reduce(
+            (work, slot) => work + (slot.compiled?.batchWork ?? 0),
+            n + totalCopies,
+          )
+        : Infinity,
     compileError,
   };
+}
+
+function gateValue(op: number, a: number, b: number, mask: number): number {
+  switch (op) {
+    case OP_AND:
+      return a & b;
+    case OP_OR:
+      return a | b;
+    case OP_XOR:
+      return a ^ b;
+    case OP_NAND:
+      return (a & b) ^ mask;
+    case OP_NOR:
+      return (a | b) ^ mask;
+    case OP_NOT:
+      return a ^ mask;
+    case OP_BUFFER:
+      return a;
+    default:
+      return -1;
+  }
 }
 
 function evalCompiledNode(
@@ -378,74 +417,32 @@ function evalCompiledNode(
     if (!sub) return { changed: false, error: null };
     if (sub.compileError) return { changed: false, error: sub.compileError };
 
-    const inWires = slot.inWires;
-    const outWires = slot.outWires;
-    let subOuts: Int8Array;
-
-    if (sub.memo !== null) {
-      let mask = 0;
+    const { inWires, outWires } = slot;
+    let mask = 0;
+    if (sub.memo) {
       for (let p = 0; p < inWires.length; p += 1) {
         const w = inWires[p];
         if (w >= 0 && wires[w] === 1) mask |= 1 << p;
       }
-      const cached = sub.memo.get(mask);
-      if (cached) {
-        subOuts = cached;
-      } else {
-        const err = runCompiledComponent(sub, inWires, wires);
-        if (err) return { changed: false, error: err };
-        const snap = new Int8Array(outWires.length);
-        const subWires = sub.wireBuf;
-        const subOutputs = sub.outputNodes;
-        for (let p = 0; p < outWires.length; p += 1) {
-          const outPin = slot.outPortNames[p];
-          let val = -1;
-          for (let o = 0; o < subOutputs.length; o += 1) {
-            if (subOutputs[o].key === outPin) {
-              const ow = subOutputs[o].inWire;
-              val = ow >= 0 ? subWires[ow] : -1;
-              break;
-            }
-          }
-          snap[p] = val;
-        }
-        sub.memo.set(mask, snap);
-        subOuts = snap;
-      }
-    } else {
+    }
+    const cached = sub.memo?.get(mask);
+    if (!cached) {
       const err = runCompiledComponent(sub, inWires, wires);
       if (err) return { changed: false, error: err };
-      let changed = false;
-      const subWires = sub.wireBuf;
-      const subOutputs = sub.outputNodes;
-      for (let p = 0; p < outWires.length; p += 1) {
-        const outPin = slot.outPortNames[p];
-        let val = -1;
-        for (let o = 0; o < subOutputs.length; o += 1) {
-          if (subOutputs[o].key === outPin) {
-            const ow = subOutputs[o].inWire;
-            val = ow >= 0 ? subWires[ow] : -1;
-            break;
-          }
-        }
-        const dst = outWires[p];
-        if (wires[dst] !== val) {
-          wires[dst] = val;
-          changed = true;
-        }
-      }
-      return { changed, error: null };
     }
-
+    const snapshot = sub.memo && !cached ? new Int8Array(outWires.length) : null;
     let changed = false;
     for (let p = 0; p < outWires.length; p += 1) {
       const dst = outWires[p];
-      const val = subOuts[p];
+      const src = sub.outPinWires[p];
+      const val = cached ? cached[p] : src >= 0 ? sub.wireBuf[src] : -1;
+      if (snapshot) snapshot[p] = val;
       if (wires[dst] !== val) {
         wires[dst] = val;
         changed = true;
       }
     }
+    if (snapshot) sub.memo!.set(mask, snapshot);
     return { changed, error: null };
   }
 
@@ -453,32 +450,7 @@ function evalCompiledNode(
   const w1 = compiled.inWire1[i];
   const a = w0 >= 0 && wires[w0] === 1 ? 1 : 0;
   const b = w1 >= 0 && wires[w1] === 1 ? 1 : 0;
-  let next: number;
-  switch (op) {
-    case OP_AND:
-      next = a & b;
-      break;
-    case OP_OR:
-      next = a | b;
-      break;
-    case OP_XOR:
-      next = a ^ b;
-      break;
-    case OP_NAND:
-      next = (a & b) ^ 1;
-      break;
-    case OP_NOR:
-      next = (a | b) ^ 1;
-      break;
-    case OP_NOT:
-      next = a ^ 1;
-      break;
-    case OP_BUFFER:
-      next = a;
-      break;
-    default:
-      next = -1;
-  }
+  const next = gateValue(op, a, b, 1);
   const ow = compiled.outWire[i];
   if (ow >= 0 && wires[ow] !== next) {
     wires[ow] = next;
@@ -653,6 +625,94 @@ export type JudgeCase = {
   outputs: Record<string, Bit>;
 };
 
+// Bit i is case start+i. An undriven wire has neither bit set: it reads
+// as zero at a gate/component input, but as null at a public output.
+type PackedWires = { ones: Int32Array; known: Int32Array };
+
+// Legacy component values must undergo the same truncation as scalar Int8Array writes.
+function wireByte(value: number): number {
+  return (value << 24) >> 24;
+}
+
+function evaluateBatch(
+  graph: CompiledGraph,
+  cases: JudgeCase[],
+  start: number,
+  mask: number,
+  parent?: PackedWires,
+  slot?: CompiledComponentSlot,
+): PackedWires {
+  const wires = (graph.batch ??= {
+    ones: new Int32Array(graph.wireCount),
+    known: new Int32Array(graph.wireCount),
+  });
+  const { ones, known } = wires;
+  ones.fill(0);
+  known.fill(0);
+  const count = Math.min(LANES, cases.length - start);
+  for (const input of graph.inputNodes) {
+    let value = 0;
+    let valid = 0;
+    if (parent && slot) {
+      const src = slot.inWires[graph.inPinNames.indexOf(input.name)];
+      value = src >= 0 ? parent.ones[src] : 0;
+      valid = mask;
+    } else {
+      for (let lane = 0; lane < count; lane++) {
+        const raw = cases[start + lane].inputs[input.name];
+        const bit = wireByte(raw === undefined ? input.defaultVal : raw);
+        if (bit === 1) value |= 1 << lane;
+        if (bit === 0 || bit === 1) valid |= 1 << lane;
+      }
+    }
+    ones[input.outWire] = value;
+    known[input.outWire] = valid;
+  }
+  for (const node of graph.constNodes) {
+    const bit = wireByte(node.value);
+    ones[node.outWire] = bit === 1 ? mask : 0;
+    known[node.outWire] = bit === 0 || bit === 1 ? mask : 0;
+  }
+
+  const order = graph.topoOrder!;
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k];
+    const op = graph.ops[i];
+    if (op === OP_COMPONENT) {
+      const child = graph.componentByNode.get(i)!;
+      const sub = child.compiled;
+      if (sub) {
+        const result = evaluateBatch(sub, cases, start, mask, wires, child);
+        for (let p = 0; p < child.outWires.length; p++) {
+          const src = sub.outPinWires[p];
+          const dst = child.outWires[p];
+          ones[dst] = src >= 0 ? result.ones[src] : 0;
+          known[dst] = src >= 0 ? result.known[src] : 0;
+        }
+      }
+    } else if (op >= OP_AND && op <= OP_BUFFER) {
+      const a = graph.inWire0[i];
+      const b = graph.inWire1[i];
+      const dst = graph.outWire[i];
+      ones[dst] = gateValue(op, a >= 0 ? ones[a] : 0, b >= 0 ? ones[b] : 0, mask);
+      known[dst] = mask;
+    }
+    for (let e = graph.nodeCopyStart[i]; e < graph.nodeCopyEnd[i]; e++) {
+      const src = graph.copySrc[e];
+      const dst = graph.copyDst[e];
+      ones[dst] = ones[src];
+      known[dst] = known[src];
+    }
+  }
+  return wires;
+}
+
+function readLane(batch: PackedWires, wire: number | undefined, lane: number): Bit | null {
+  const bit = 1 << lane;
+  if (wire === undefined || wire < 0 || !(batch.known[wire] & bit)) return null;
+  return batch.ones[wire] & bit ? 1 : 0;
+}
+
 export function runCases(
   graph: CircuitGraph,
   cases: JudgeCase[],
@@ -660,11 +720,23 @@ export function runCases(
 ): { results: CaseResult[]; score: number; total: number } {
   const compiled = getOrCompile(graph, components, 0, new Map());
   const results: CaseResult[] = new Array(cases.length);
+  // Preserve the per-case fixed-point solver (including inside components)
+  // and scalar memoization when expansion would exceed a whole word of work.
+  const useBatch =
+    cases.length >= LANES &&
+    compiled.batchWork <= LANES * (compiled.nodes.length + compiled.copySrc.length);
+  const outputs = useBatch ? new Map(compiled.outputNodes.map((o) => [o.key, o.inWire])) : null;
+  let batch: PackedWires | undefined;
   let score = 0;
   for (let idx = 0; idx < cases.length; idx += 1) {
     const testCase = cases[idx];
-    const result = evaluateCompiled(compiled, testCase.inputs, false);
-    if (result.error) {
+    const lane = idx % LANES;
+    if (outputs && lane === 0) {
+      const mask = -1 >>> (LANES - Math.min(LANES, cases.length - idx));
+      batch = evaluateBatch(compiled, cases, idx, mask);
+    }
+    const result = batch ? null : evaluateCompiled(compiled, testCase.inputs, false);
+    if (result?.error) {
       results[idx] = {
         name: testCase.name,
         category: testCase.category,
@@ -680,7 +752,9 @@ export function runCases(
     let passed = true;
     for (const pin in testCase.outputs) {
       const expected = testCase.outputs[pin];
-      const value = result.outputs[pin] ?? null;
+      const value = batch
+        ? readLane(batch, outputs!.get(pin), lane)
+        : (result!.outputs[pin] ?? null);
       actual[pin] = value;
       if (value !== expected) passed = false;
     }
